@@ -41,6 +41,20 @@ func Post(
 	return send(req, cr)
 }
 
+// Get asks a credential's host for something beside its API, such as what is left of a
+// quota. The address is whole, and the key travels as a bearer token.
+func Get(ctx context.Context, cr *config.Credential, address string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Set("Authorization", "Bearer "+cr.Key)
+	req.Header.Set("Accept", "application/json")
+
+	return send(req, cr)
+}
+
 // newRequest is a request to a credential's endpoint, carrying its key the way OpenAI or
 // Anthropic takes one.
 func newRequest(

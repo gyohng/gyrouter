@@ -365,6 +365,10 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 	}
 	defer res.Body.Close()
 
+	if c.s.Seen != nil {
+		c.s.Seen(l.Credential.ID, res.Header)
+	}
+
 	switch kind := res.Header.Get("Content-Type"); {
 	case c.kept == nil:
 	case textual(kind):

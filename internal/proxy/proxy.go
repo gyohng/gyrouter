@@ -25,6 +25,9 @@ type Server struct {
 	Store  *store.Store
 	Log    *slog.Logger
 
+	// Seen, when set, is shown the headers of every answer a credential gives.
+	Seen func(credential string, h http.Header)
+
 	mu      sync.Mutex
 	learned map[string]quirk.Learned // by target; read from the store when first asked
 }

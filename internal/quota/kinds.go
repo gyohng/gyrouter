@@ -1,0 +1,237 @@
+package quota
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// span writes the length of a window in words: 5 hours, 1 week.
+func span(n int, unit string) string {
+	if n != 1 {
+		unit += "s"
+	}
+
+	return fmt.Sprintf("%d %s", n, unit)
+}
+
+// number is a figure that some vendors write as 12.5 and others as "12.50".
+type number float64
+
+func (n *number) UnmarshalJSON(b []byte) error {
+	f, err := strconv.ParseFloat(strings.Trim(string(b), `"`), 64)
+	*n = number(f)
+
+	return err
+}
+
+func openrouter(body []byte) (Reading, error) {
+	var got struct {
+		Data struct {
+			Limit     *float64 `json:"limit"`
+			Remaining float64  `json:"limit_remaining"`
+			Daily     float64  `json:"usage_daily"`
+			Weekly    float64  `json:"usage_weekly"`
+			Monthly   float64  `json:"usage_monthly"`
+			Free      bool     `json:"is_free_tier"`
+		} `json:"data"`
+	}
+
+	if err := parse(body, &got); err != nil {
+		return Reading{}, err
+	}
+
+	d, r := got.Data, Reading{}
+
+	if d.Free {
+		r.Plan = "Free tier"
+	}
+
+	if d.Limit != nil {
+		r.Quotas = append(r.Quotas, Quota{"Key limit", *d.Limit - d.Remaining, *d.Limit, "USD", 0})
+	}
+
+	r.Quotas = append(r.Quotas,
+		Quota{Name: "Today", Amount: d.Daily, Unit: "USD"},
+		Quota{Name: "This week", Amount: d.Weekly, Unit: "USD"},
+		Quota{Name: "This month", Amount: d.Monthly, Unit: "USD"})
+
+	return r, nil
+}
+
+var (
+	zaiUnits = map[int]string{1: "day", 3: "hour", 5: "month", 6: "week"}
+	zaiKinds = map[string]string{"TIME_LIMIT": "Tools", "CREDIT_LIMIT": "Credits"}
+)
+
+func zai(body []byte) (Reading, error) {
+	var got struct {
+		Success bool   `json:"success"`
+		Msg     string `json:"msg"`
+		Data    struct {
+			Level  string `json:"level"`
+			Limits []struct {
+				Type       string  `json:"type"`
+				Unit       int     `json:"unit"`
+				Number     int     `json:"number"`
+				Percentage float64 `json:"percentage"`
+				Reset      int64   `json:"nextResetTime"`
+			} `json:"limits"`
+		} `json:"data"`
+	}
+
+	if err := parse(body, &got); err != nil {
+		return Reading{}, err
+	}
+
+	if !got.Success {
+		return Reading{}, errors.New(got.Msg)
+	}
+
+	r := Reading{Plan: got.Data.Level}
+
+	for _, l := range got.Data.Limits {
+		name := span(l.Number, zaiUnits[l.Unit])
+		if what := zaiKinds[l.Type]; what != "" {
+			name = what + ", " + name
+		}
+
+		r.Quotas = append(r.Quotas, Quota{name, l.Percentage, 100, "%", l.Reset})
+	}
+
+	return r, nil
+}
+
+func deepseek(body []byte) (Reading, error) {
+	var got struct {
+		Available bool `json:"is_available"`
+		Balances  []struct {
+			Currency string `json:"currency"`
+			Total    number `json:"total_balance"`
+		} `json:"balance_infos"`
+	}
+
+	if err := parse(body, &got); err != nil {
+		return Reading{}, err
+	}
+
+	var r Reading
+
+	if !got.Available {
+		r.Note = "Not enough to make a call"
+	}
+
+	for _, b := range got.Balances {
+		r.Quotas = append(r.Quotas, Quota{Name: "Balance", Amount: float64(b.Total), Unit: b.Currency})
+	}
+
+	return r, nil
+}
+
+func moonshot(body []byte) (Reading, error) {
+	var got struct {
+		Data struct {
+			Available float64 `json:"available_balance"`
+		} `json:"data"`
+	}
+
+	if err := parse(body, &got); err != nil {
+		return Reading{}, err
+	}
+
+	balance := Quota{Name: "Balance", Amount: got.Data.Available, Unit: "USD"}
+
+	return Reading{Quotas: []Quota{balance}}, nil
+}
+
+var kimiUnits = map[string]string{"m": "minute", "h": "hour", "d": "day", "w": "week"}
+
+func kimi(body []byte) (Reading, error) {
+	var got struct {
+		Usages map[string]struct {
+			Used  float64   `json:"used_ratio"`
+			Reset time.Time `json:"reset_time"`
+		} `json:"usages"`
+	}
+
+	if err := parse(body, &got); err != nil {
+		return Reading{}, err
+	}
+
+	var r Reading
+
+	for name, u := range got.Usages {
+		var (
+			n    int
+			unit string
+		)
+
+		// The windows are named limit_5h, limit_7d.
+		if _, err := fmt.Sscanf(name, "limit_%d%s", &n, &unit); err == nil && kimiUnits[unit] != "" {
+			name = span(n, kimiUnits[unit])
+		}
+
+		r.Quotas = append(r.Quotas, Quota{name, u.Used * 100, 100, "%", u.Reset.UnixMilli()})
+	}
+
+	slices.SortFunc(r.Quotas, func(a, b Quota) int { return cmp.Compare(a.ResetAt, b.ResetAt) })
+
+	return r, nil
+}
+
+func minimax(body []byte) (Reading, error) {
+	var got struct {
+		Base struct {
+			Code int    `json:"status_code"`
+			Msg  string `json:"status_msg"`
+		} `json:"base_resp"`
+		Models []struct {
+			Name string `json:"model_name"`
+
+			// What these call usage is what is left of the total.
+			Total      float64 `json:"current_interval_total_count"`
+			Left       float64 `json:"current_interval_usage_count"`
+			End        int64   `json:"end_time"`
+			WeekTotal  float64 `json:"current_weekly_total_count"`
+			WeekLeft   float64 `json:"current_weekly_usage_count"`
+			WeeklyEnds int64   `json:"weekly_end_time"`
+		} `json:"model_remains"`
+	}
+
+	if err := parse(body, &got); err != nil {
+		return Reading{}, err
+	}
+
+	if got.Base.Code != 0 {
+		return Reading{}, errors.New(got.Base.Msg)
+	}
+
+	var r Reading
+
+	for _, m := range got.Models {
+		if m.Total > 0 {
+			name := m.Name + ", 5 hours"
+			r.Quotas = append(r.Quotas, Quota{name, m.Total - m.Left, m.Total, "requests", millis(m.End)})
+		}
+
+		if m.WeekTotal > 0 {
+			name, used := m.Name+", 7 days", m.WeekTotal-m.WeekLeft
+			r.Quotas = append(r.Quotas, Quota{name, used, m.WeekTotal, "requests", millis(m.WeeklyEnds)})
+		}
+	}
+
+	return r, nil
+}
+
+// millis is a unix time that some answers give in seconds and others in milliseconds.
+func millis(t int64) int64 {
+	if t < 1e12 {
+		return t * 1000
+	}
+
+	return t
+}

@@ -1,0 +1,185 @@
+package quota
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+// show writes a reading on one line: its plan, each figure as "name used/limit unit @reset",
+// and its note.
+func show(r Reading) string {
+	var parts []string
+
+	if r.Plan != "" {
+		parts = append(parts, r.Plan)
+	}
+
+	for _, q := range r.Quotas {
+		parts = append(parts,
+			fmt.Sprintf("%s %g/%g %s @%d", q.Name, q.Amount, q.Limit, q.Unit, q.ResetAt))
+	}
+
+	if r.Note != "" {
+		parts = append(parts, r.Note)
+	}
+
+	return strings.Join(parts, "; ")
+}
+
+func TestKinds(t *testing.T) {
+	tests := []struct {
+		name, kind, body, want string
+	}{
+		{
+			"a key with a limit", "openrouter",
+			`{"data":{"label":"sk-or-…","limit":50,"limit_remaining":12.5,"limit_reset":"monthly",
+			"usage":37.5,"usage_daily":1.25,"usage_weekly":9,"usage_monthly":37.5,"is_free_tier":false}}`,
+			"Key limit 37.5/50 USD @0; Today 1.25/0 USD @0; This week 9/0 USD @0; " +
+				"This month 37.5/0 USD @0",
+		},
+		{
+			"a key without one", "openrouter",
+			`{"data":{"limit":null,"limit_remaining":null,"limit_reset":null,"usage":3,
+			"usage_daily":0,"usage_weekly":1,"usage_monthly":3,"is_free_tier":true}}`,
+			"Free tier; Today 0/0 USD @0; This week 1/0 USD @0; This month 3/0 USD @0",
+		},
+		{
+			"a coding plan", "zai",
+			`{"code":200,"msg":"ok","success":true,"data":{"level":"max","limits":[
+			{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":12,"nextResetTime":1798000000000},
+			{"type":"TOKENS_LIMIT","unit":6,"number":1,"percentage":40,"nextResetTime":1798500000000},
+			{"type":"TIME_LIMIT","unit":5,"number":1,"percentage":3,"nextResetTime":1799000000000,
+			"usage":4000,"currentValue":120,"remaining":3880}]}}`,
+			"max; 5 hours 12/100 % @1798000000000; 1 week 40/100 % @1798500000000; " +
+				"Tools, 1 month 3/100 % @1799000000000",
+		},
+		{
+			"a balance in strings", "deepseek",
+			`{"is_available":false,"balance_infos":[{"currency":"USD","total_balance":"0.02",
+			"granted_balance":"0.00","topped_up_balance":"0.02"}]}`,
+			"Balance 0.02/0 USD @0; Not enough to make a call",
+		},
+		{
+			"a balance", "moonshot",
+			`{"code":0,"data":{"available_balance":49.5,"voucher_balance":46.5,"cash_balance":3},
+			"scode":"0x0","status":true}`,
+			"Balance 49.5/0 USD @0",
+		},
+		{
+			"two windows, the nearer first", "kimi",
+			`{"usage":{"limit":"100","used":"50","remaining":"50","resetTime":"2026-12-24T00:00:00Z"},
+			"usages":{"limit_7d":{"used_ratio":0.5,"reset_time":"2026-12-24T00:00:00Z"},
+			"limit_5h":{"used_ratio":0.25,"reset_time":"2026-12-20T20:00:00Z"}}}`,
+			"5 hours 25/100 % @1797796800000; 7 days 50/100 % @1798070400000",
+		},
+		{
+			"what is left, counted", "minimax",
+			`{"model_remains":[{"model_name":"MiniMax-M2","current_interval_total_count":4500,
+			"current_interval_usage_count":4400,"end_time":1798008000,
+			"current_weekly_total_count":0,"current_weekly_usage_count":0}],
+			"base_resp":{"status_code":0,"status_msg":"success"}}`,
+			"MiniMax-M2, 5 hours 100/4500 requests @1798008000000",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.kind+": "+tt.name, func(t *testing.T) {
+			got, err := kinds[tt.kind].read([]byte(tt.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if show(got) != tt.want {
+				t.Errorf("got  %s\nwant %s", show(got), tt.want)
+			}
+		})
+	}
+}
+
+func TestRefusals(t *testing.T) {
+	tests := []struct {
+		kind, body, want string
+	}{
+		{"zai", `{"code":401,"msg":"token expired","success":false}`, "token expired"},
+		{"minimax", `{"base_resp":{"status_code":1004,"status_msg":"login fail"}}`, "login fail"},
+		{"kimi", `<html>`, "not what this kind reads"},
+	}
+
+	for _, tt := range tests {
+		_, err := kinds[tt.kind].read([]byte(tt.body))
+		if err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: %v, want %q", tt.kind, err, tt.want)
+		}
+	}
+}
+
+func TestHeaders(t *testing.T) {
+	at := time.UnixMilli(1797789600000) // 2026-12-20T18:00:00Z
+
+	tests := []struct {
+		name   string
+		header map[string]string
+		want   string
+	}{
+		{
+			"the part first, the reset a length of time",
+			map[string]string{
+				"x-ratelimit-limit-requests": "500", "x-ratelimit-remaining-requests": "499",
+				"x-ratelimit-reset-requests": "120ms",
+				"x-ratelimit-limit-tokens":   "30000", "x-ratelimit-remaining-tokens": "29000",
+				"x-ratelimit-reset-tokens": "6m0s",
+			},
+			"Requests 1/500 requests @1797789600120; Tokens 1000/30000 tokens @1797789960000",
+		},
+		{
+			"the part last, the reset a time",
+			map[string]string{
+				"anthropic-ratelimit-input-tokens-limit":     "400000",
+				"anthropic-ratelimit-input-tokens-remaining": "390000",
+				"anthropic-ratelimit-input-tokens-reset":     "2026-12-20T18:01:00Z",
+				"anthropic-ratelimit-unified-status":         "allowed",
+			},
+			"Input tokens 10000/400000 tokens @1797789660000",
+		},
+		{
+			"a window in the name, the reset in seconds",
+			map[string]string{
+				"x-ratelimit-limit-requests-day": "14400", "x-ratelimit-remaining-requests-day": "14000",
+				"x-ratelimit-reset-requests-day": "3600.5",
+			},
+			"Requests day 400/14400 requests @1797793200500",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var r Reader
+
+			h := http.Header{}
+			for name, v := range tt.header {
+				h.Set(name, v)
+			}
+
+			h.Set("Content-Type", "application/json")
+			r.Seen("a", h)
+
+			last := r.headers["a"]
+			if len(last.header) != len(tt.header) {
+				t.Errorf("kept %v", last.header)
+			}
+
+			last.at = at
+
+			if got := show(limits(last)); got != tt.want {
+				t.Errorf("got  %s\nwant %s", got, tt.want)
+			}
+		})
+	}
+
+	if got := limits(seen{}); got.Error == "" {
+		t.Error("a credential nothing has come from yet has limits to show")
+	}
+}

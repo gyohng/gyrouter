@@ -1,0 +1,178 @@
+// Package quota reads what an upstream says about its own limits. A tracker's kind is where
+// to ask and how to read the answer; every kind answers in the same shape.
+package quota
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/upstream"
+)
+
+// Quota is one figure of an account: an amount used of a limit, or, where the upstream
+// names no limit, an amount by itself — a balance, or what was spent.
+type Quota struct {
+	Name    string  `json:"name"`
+	Amount  float64 `json:"amount"`
+	Limit   float64 `json:"limit"`
+	Unit    string  `json:"unit"`             // % | tokens | requests | a currency
+	ResetAt int64   `json:"resetAt,omitzero"` // unix ms
+}
+
+// Reading is what one tracker showed when it was last read.
+type Reading struct {
+	Plan   string  `json:"plan,omitzero"`
+	Quotas []Quota `json:"quotas"`
+	Note   string  `json:"note,omitzero"`
+	Error  string  `json:"error,omitzero"` // why there is nothing to show
+	At     int64   `json:"at"`             // unix ms; of the response, for the headers kind
+}
+
+// kind is a path on the host a credential points at, and what its answer says.
+type kind struct {
+	path string
+	read func(body []byte) (Reading, error)
+}
+
+var kinds = map[string]kind{
+	"openrouter": {"/api/v1/key", openrouter},
+	"zai":        {"/api/monitor/usage/quota/limit", zai},
+	"deepseek":   {"/user/balance", deepseek},
+	"moonshot":   {"/v1/users/me/balance", moonshot},
+	"kimi":       {"/coding/v1/usages", kimi},
+	"minimax":    {"/v1/api/openplatform/coding_plan/remains", minimax},
+}
+
+// fresh is how long a reading is good for: opening the page twice asks an upstream once.
+const fresh = time.Minute
+
+// Reader reads trackers and keeps what they said. The zero value is ready.
+type Reader struct {
+	mu      sync.Mutex
+	read    map[string]Reading // by tracker
+	headers map[string]seen    // by credential: what its latest response said of limits
+}
+
+type seen struct {
+	header http.Header
+	at     time.Time
+}
+
+// Seen is shown the headers of every upstream response, and keeps the ones that speak of
+// limits: the headers kind reads traffic that is passing anyway.
+func (r *Reader) Seen(credential string, h http.Header) {
+	kept := http.Header{}
+
+	for name, v := range h {
+		if strings.Contains(strings.ToLower(name), "ratelimit-") {
+			kept[name] = v
+		}
+	}
+
+	if len(kept) == 0 {
+		return
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.headers == nil {
+		r.headers = map[string]seen{}
+	}
+
+	r.headers[credential] = seen{kept, time.Now()}
+}
+
+// Read answers with a tracker's reading: the one kept while it is fresh, a new one otherwise.
+func (r *Reader) Read(ctx context.Context, t config.Tracker, cr *config.Credential) Reading {
+	r.mu.Lock()
+	kept, ok := r.read[t.ID]
+	r.mu.Unlock()
+
+	if ok && time.Since(time.UnixMilli(kept.At)) < fresh {
+		return kept
+	}
+
+	return r.Again(ctx, t, cr)
+}
+
+// Again reads a tracker anew. A failure is a reading too, and says why in words.
+func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credential) Reading {
+	if t.Kind == "headers" {
+		r.mu.Lock()
+		last := r.headers[cr.ID]
+		r.mu.Unlock()
+
+		return limits(last)
+	}
+
+	got, err := ask(ctx, t.Kind, cr)
+	if err != nil {
+		got = Reading{Error: err.Error()}
+	}
+
+	got.At = time.Now().UnixMilli()
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.read == nil {
+		r.read = map[string]Reading{}
+	}
+
+	r.read[t.ID] = got
+
+	return got
+}
+
+func ask(ctx context.Context, name string, cr *config.Credential) (Reading, error) {
+	k, ok := kinds[name]
+	if !ok {
+		return Reading{}, fmt.Errorf("there is no %q kind of tracker", name)
+	}
+
+	base, err := url.Parse(cr.BaseURL)
+	if err != nil || base.Host == "" {
+		return Reading{}, fmt.Errorf("%s has no base URL to ask at", cr.Name)
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+
+	res, err := upstream.Get(ctx, cr, base.Scheme+"://"+base.Host+k.path)
+	if err != nil {
+		return Reading{}, err
+	}
+	defer res.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return Reading{}, err
+	}
+
+	if res.StatusCode/100 != 2 {
+		said := fmt.Sprintf("%s answered %d: %.200s", base.Host, res.StatusCode, body)
+
+		return Reading{}, errors.New(strings.TrimRight(said, ": \n"))
+	}
+
+	return k.read(body)
+}
+
+// parse reads an answer into v, and says so when the answer is some other kind's.
+func parse(body []byte, v any) error {
+	if err := json.Unmarshal(body, v); err != nil {
+		return fmt.Errorf("the answer is not what this kind reads: %w", err)
+	}
+
+	return nil
+}
