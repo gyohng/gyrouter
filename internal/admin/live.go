@@ -1,0 +1,286 @@
+package admin
+
+import (
+	"cmp"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/quirk"
+	"github.com/gyohng/gyrouter/internal/route"
+	"github.com/gyohng/gyrouter/internal/store"
+	"github.com/gyohng/gyrouter/internal/upstream"
+)
+
+// state is what the router knows that the config does not say.
+func (s *Server) state(w http.ResponseWriter, r *http.Request) {
+	cooling, busy := s.Router.State()
+
+	reply(w, http.StatusOK, struct {
+		Version string                   `json:"version"`
+		Cooling []route.Cooling          `json:"cooling"`
+		Busy    map[string]int           `json:"busy"`    // requests in flight, by credential
+		Learned map[string]quirk.Learned `json:"learned"` // by target
+	}{s.Version, cooling, busy, s.Proxy.Learned()})
+}
+
+// reset ends a cooldown — a target's, or a credential's with all its targets — or forgets
+// what a target has taught.
+func (s *Server) reset(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Cooldown string `json:"cooldown"` // "<credential>/<upstream model>", or a credential's id
+		Learned  string `json:"learned"`  // "<credential>/<upstream model>/<dialect>"
+	}
+
+	if !read(w, r, &in) {
+		return
+	}
+
+	if in.Cooldown != "" {
+		s.Router.Reset(in.Cooldown)
+	}
+
+	if in.Learned != "" {
+		if err := s.Proxy.Forget(in.Learned); err != nil {
+			refuse(w, http.StatusInternalServerError, err)
+			return
+		}
+
+		s.Events.State()
+	}
+
+	reply(w, http.StatusOK, struct{}{})
+}
+
+// test sends one small prompt to a model, or to a credential under an upstream model's
+// name, and answers with how it went.
+func (s *Server) test(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Model      string `json:"model"`
+		Credential string `json:"credential"`
+		Upstream   string `json:"upstream"`
+	}
+
+	if !read(w, r, &in) {
+		return
+	}
+
+	cfg := s.Config.Snapshot()
+	m := cfg.Model(in.Model)
+
+	switch {
+	case m != nil:
+	case cfg.Credential(in.Credential) != nil && in.Upstream != "":
+		m = &config.Model{ID: in.Upstream, Targets: []config.Target{
+			{Credential: in.Credential, Model: in.Upstream},
+		}}
+	default:
+		refuse(w, http.StatusBadRequest,
+			errors.New("name a model, or a credential and a model of its upstream"))
+
+		return
+	}
+
+	reply(w, http.StatusOK, s.Proxy.Try(r.Context(), m))
+}
+
+func (s *Server) upstreamModels(w http.ResponseWriter, r *http.Request) {
+	cr := s.Config.Snapshot().Credential(r.PathValue("id"))
+	if cr == nil {
+		refuse(w, http.StatusNotFound, errMissing)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+
+	models, err := upstream.Models(ctx, cr)
+	if err != nil {
+		refuse(w, http.StatusBadGateway, err)
+		return
+	}
+
+	reply(w, http.StatusOK, models)
+}
+
+// when reads a time given in unix milliseconds; the zero time when it is not there.
+func when(r *http.Request, name string) time.Time {
+	ms, err := strconv.ParseInt(r.URL.Query().Get(name), 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+
+	return time.UnixMilli(ms)
+}
+
+func (s *Server) requests(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
+
+	rows, err := s.Store.Requests(store.Query{
+		From: when(r, "from"), To: when(r, "to"), Before: before,
+		Key: q.Get("key"), Model: q.Get("model"), Credential: q.Get("credential"),
+		Error: q.Get("error"), Text: q.Get("text"),
+	})
+	if err != nil {
+		refuse(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	reply(w, http.StatusOK, rows)
+}
+
+// bodies answers with the four payloads kept of one request, as text.
+func (s *Server) bodies(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+
+	b, err := s.Store.Bodies(id)
+
+	switch {
+	case err != nil:
+		refuse(w, http.StatusInternalServerError, err)
+	case b == nil:
+		refuse(w, http.StatusNotFound, errors.New("no bodies are kept of this request"))
+	default:
+		reply(w, http.StatusOK, map[string]string{
+			"request": string(b.Request), "sent": string(b.Sent),
+			"received": string(b.Received), "response": string(b.Response),
+		})
+	}
+}
+
+func (s *Server) analytics(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+
+	var by []string
+	if q.Get("by") != "" {
+		by = strings.Split(q.Get("by"), ",")
+	}
+
+	bucket, err := time.ParseDuration(cmp.Or(q.Get("bucket"), "0s"))
+	if err != nil {
+		refuse(w, http.StatusBadRequest, errors.New("bucket is a length of time, like 1h"))
+		return
+	}
+
+	to := when(r, "to")
+	if to.IsZero() {
+		to = time.Now()
+	}
+
+	sums, err := s.Store.Analytics(when(r, "from"), to, by, bucket)
+	if err != nil {
+		refuse(w, http.StatusBadRequest, err)
+		return
+	}
+
+	reply(w, http.StatusOK, sums)
+}
+
+// Events is what the open pages are told as it happens. The zero value is ready.
+type Events struct {
+	mu     sync.Mutex
+	subs   map[chan string]bool
+	closed bool
+}
+
+// Close ends every open stream: a server waits for its connections before it stops, and
+// these would never finish by themselves.
+func (e *Events) Close() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	for sub := range e.subs {
+		close(sub)
+	}
+
+	e.subs, e.closed = nil, true
+}
+
+// Request tells of a request that has just been logged.
+func (e *Events) Request(r store.Request) {
+	data, _ := json.Marshal(r)
+	e.publish("request", string(data))
+}
+
+// State tells that a cooldown began or ended, or something was learned or forgotten: the
+// page asks for the state again.
+func (e *Events) State() { e.publish("state", "{}") }
+
+func (e *Events) publish(event, data string) {
+	frame := "event: " + event + "\ndata: " + data + "\n\n"
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	for sub := range e.subs {
+		select {
+		case sub <- frame:
+		default:
+			// A page too slow to keep up is let go; it reconnects and reads afresh.
+			delete(e.subs, sub)
+			close(sub)
+		}
+	}
+}
+
+func (e *Events) serve(w http.ResponseWriter, r *http.Request) {
+	sub := make(chan string, 256)
+
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return
+	}
+
+	if e.subs == nil {
+		e.subs = map[chan string]bool{}
+	}
+
+	e.subs[sub] = true
+	e.mu.Unlock()
+
+	defer func() {
+		e.mu.Lock()
+		delete(e.subs, sub)
+		e.mu.Unlock()
+	}()
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("X-Accel-Buffering", "no")
+
+	out := http.NewResponseController(w)
+	fmt.Fprint(w, ": hello\n\n")
+	out.Flush()
+
+	// A line now and then keeps a proxy from closing a quiet stream.
+	alive := time.NewTicker(25 * time.Second)
+	defer alive.Stop()
+
+	for {
+		select {
+		case frame, ok := <-sub:
+			if !ok {
+				return
+			}
+
+			fmt.Fprint(w, frame)
+		case <-alive.C:
+			fmt.Fprint(w, ": still here\n\n")
+		case <-r.Context().Done():
+			return
+		}
+
+		if out.Flush() != nil {
+			return
+		}
+	}
+}

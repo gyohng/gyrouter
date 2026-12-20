@@ -1,0 +1,247 @@
+package admin
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+)
+
+// config answers with the whole config, less what is the server's own: the password, the
+// secret that signs sessions, and the tokens a credential signed in for.
+func (s *Server) config(w http.ResponseWriter, r *http.Request) {
+	c := *s.Config.Snapshot()
+	c.Settings.Password, c.Settings.Secret = "", ""
+	c.Credentials = slices.Clone(c.Credentials)
+
+	for i, cr := range c.Credentials {
+		if cr.OAuth != nil {
+			own := *cr.OAuth
+			own.Access, own.Refresh = "", ""
+			c.Credentials[i].OAuth = &own
+		}
+	}
+
+	reply(w, http.StatusOK, &c)
+}
+
+// change applies an edit to the config and answers with what was saved, or with the first
+// thing wrong with the result.
+func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Config) error) {
+	err := s.Config.Update(edit)
+
+	switch {
+	case errors.Is(err, errMissing):
+		refuse(w, http.StatusNotFound, err)
+	case err != nil:
+		refuse(w, http.StatusBadRequest, err)
+	default:
+		reply(w, http.StatusOK, saved)
+	}
+}
+
+var errMissing = errors.New("there is no such thing")
+
+// kind is one of the config's lists of things that carry an id the server gives them.
+type kind[T any] struct {
+	of    func(*config.Config) *[]T
+	id    func(*T) *string
+	fresh func(*T)        // what a new one is given beside its id
+	keep  func(old, v *T) // what the browser never saw, carried over on a save
+}
+
+// lists registers making, saving and deleting for one kind.
+func lists[T any](s *Server, mux *http.ServeMux, name string, k kind[T]) {
+	at := func(c *config.Config, id string) int {
+		return slices.IndexFunc(*k.of(c), func(v T) bool { return *k.id(&v) == id })
+	}
+
+	mux.Handle("POST /api/"+name, s.session(func(w http.ResponseWriter, r *http.Request) {
+		var v T
+		if !read(w, r, &v) {
+			return
+		}
+
+		*k.id(&v) = config.NewID()
+		if k.fresh != nil {
+			k.fresh(&v)
+		}
+
+		s.change(w, &v, func(c *config.Config) error {
+			*k.of(c) = append(*k.of(c), v)
+			return nil
+		})
+	}))
+
+	mux.Handle("PUT /api/"+name+"/{id}", s.session(func(w http.ResponseWriter, r *http.Request) {
+		var v T
+		if !read(w, r, &v) {
+			return
+		}
+
+		*k.id(&v) = r.PathValue("id")
+
+		s.change(w, struct{}{}, func(c *config.Config) error {
+			i := at(c, r.PathValue("id"))
+			if i < 0 {
+				return errMissing
+			}
+
+			if k.keep != nil {
+				k.keep(&(*k.of(c))[i], &v)
+			}
+
+			(*k.of(c))[i] = v
+
+			return nil
+		})
+	}))
+
+	mux.Handle("DELETE /api/"+name+"/{id}", s.session(func(w http.ResponseWriter, r *http.Request) {
+		s.change(w, struct{}{}, func(c *config.Config) error {
+			i := at(c, r.PathValue("id"))
+			if i < 0 {
+				return errMissing
+			}
+
+			*k.of(c) = slices.Delete(*k.of(c), i, i+1)
+
+			return nil
+		})
+	}))
+}
+
+// A model's id is its name, chosen by the operator, so it has calls of its own.
+
+func (s *Server) addModel(w http.ResponseWriter, r *http.Request) {
+	var m config.Model
+	if !read(w, r, &m) {
+		return
+	}
+
+	m.Created = time.Now().Unix()
+
+	s.change(w, &m, func(c *config.Config) error {
+		c.Models = append(c.Models, m)
+		return nil
+	})
+}
+
+// putModel saves a model. Under a new id it is renamed, and whatever named it — another
+// model's target, a key's list — follows.
+func (s *Server) putModel(w http.ResponseWriter, r *http.Request) {
+	var m config.Model
+	if !read(w, r, &m) {
+		return
+	}
+
+	was := r.PathValue("id")
+
+	s.change(w, &m, func(c *config.Config) error {
+		i := slices.IndexFunc(c.Models, func(o config.Model) bool { return o.ID == was })
+		if i < 0 {
+			return errMissing
+		}
+
+		m.Created = c.Models[i].Created
+		c.Models[i] = m
+
+		if m.ID == was {
+			return nil
+		}
+
+		for _, o := range c.Models {
+			for j := range o.Targets {
+				if o.Targets[j].Use == was {
+					o.Targets[j].Use = m.ID
+				}
+			}
+		}
+
+		for _, k := range c.Keys {
+			for j, pattern := range k.Models {
+				if pattern == was || pattern == "!"+was {
+					k.Models[j] = pattern[:len(pattern)-len(was)] + m.ID
+				}
+			}
+		}
+
+		return nil
+	})
+}
+
+func (s *Server) deleteModel(w http.ResponseWriter, r *http.Request) {
+	s.change(w, struct{}{}, func(c *config.Config) error {
+		i := slices.IndexFunc(c.Models, func(o config.Model) bool { return o.ID == r.PathValue("id") })
+		if i < 0 {
+			return errMissing
+		}
+
+		c.Models = slices.Delete(c.Models, i, i+1)
+
+		return nil
+	})
+}
+
+// settings saves the settings. A password in them is a new one, in the clear; without one
+// the old stays.
+func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
+	var set config.Settings
+	if !read(w, r, &set) {
+		return
+	}
+
+	password := set.Password
+
+	err := s.Config.Update(func(c *config.Config) error {
+		set.Password, set.Secret = c.Settings.Password, c.Settings.Secret
+		c.Settings = set
+
+		if password == "" {
+			return nil
+		}
+
+		return setPassword(&c.Settings, password)
+	})
+	if err != nil {
+		refuse(w, http.StatusBadRequest, err)
+		return
+	}
+
+	// The new secret signed everyone out; whoever changed the password stays.
+	if password != "" {
+		s.signIn(w, r, s.Config.Snapshot().Settings.Secret)
+	}
+
+	reply(w, http.StatusOK, struct{}{})
+}
+
+// export hands out the config file as it is, secrets and all: a backup, to be kept like one.
+func (s *Server) export(w http.ResponseWriter, r *http.Request) {
+	name := fmt.Sprintf("gyrouter-%s.json", time.Now().Format("2006-01-02"))
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	w.Header().Set("Content-Type", "application/json")
+
+	json.MarshalWrite(w, s.Config.Snapshot(), jsontext.WithIndent("  "), json.Deterministic(true))
+}
+
+// replace takes a config in whole, in place of the one there is. The password stays this
+// instance's own: a backup from elsewhere must not lock its operator out.
+func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
+	var next config.Config
+	if !read(w, r, &next) {
+		return
+	}
+
+	s.change(w, struct{}{}, func(c *config.Config) error {
+		next.Settings.Password, next.Settings.Secret = c.Settings.Password, c.Settings.Secret
+		*c = next
+
+		return nil
+	})
+}

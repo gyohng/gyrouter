@@ -6,6 +6,9 @@ import (
 	"context"
 	"fmt"
 	"hash/fnv"
+	"maps"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +30,9 @@ func (l Leaf) key() string { return l.Credential.ID + "/" + l.Target.Model }
 type Try func(ctx context.Context, l Leaf) *Failure
 
 type Router struct {
+	// Changed, when set, is called after a cooldown starts or ends.
+	Changed func()
+
 	now func() time.Time
 
 	mu      sync.Mutex
@@ -250,6 +256,13 @@ func (r *Router) take(l Leaf) (free bool, until time.Time) {
 
 // give returns a leaf with how its attempt went.
 func (r *Router) give(l Leaf, f *Failure) {
+	if r.settle(l, f) && r.Changed != nil {
+		r.Changed()
+	}
+}
+
+// settle books the outcome of an attempt, and reports whether a cooldown began or ended.
+func (r *Router) settle(l Leaf, f *Failure) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -260,10 +273,12 @@ func (r *Router) give(l Leaf, f *Failure) {
 	}
 
 	if f == nil {
+		cooled := r.cooling[l.key()] != nil || r.cooling[id] != nil
+
 		delete(r.cooling, l.key())
 		delete(r.cooling, id)
 
-		return
+		return cooled
 	}
 
 	for _, key := range []string{l.key(), id} {
@@ -273,7 +288,7 @@ func (r *Router) give(l Leaf, f *Failure) {
 	}
 
 	if f.Class == Request || f.Class == Cancelled {
-		return
+		return false
 	}
 
 	key := l.key()
@@ -309,6 +324,47 @@ func (r *Router) give(l Leaf, f *Failure) {
 	// However far off the upstream says its reset is, look again after the probe interval:
 	// resets happen early.
 	c.until = now.Add(min(wait, probe))
+
+	return true
+}
+
+// Cooling is a target, or a whole credential, that is being left alone.
+type Cooling struct {
+	Key     string    `json:"key"` // "<credential>/<upstream model>", or a credential's id
+	Class   Class     `json:"class"`
+	Message string    `json:"message"`
+	Fails   int       `json:"fails"`
+	Until   time.Time `json:"until"`          // when it is next tried
+	Reset   time.Time `json:"reset,omitzero"` // when the upstream said its limit lifts
+}
+
+// State is what is cooling down and how many requests each credential has in flight.
+func (r *Router) State() (cooling []Cooling, busy map[string]int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for key, c := range r.cooling {
+		cooling = append(cooling, Cooling{key, c.class, c.message, c.fails, c.until, c.reset})
+	}
+
+	slices.SortFunc(cooling, func(a, b Cooling) int { return strings.Compare(a.Key, b.Key) })
+
+	return cooling, maps.Clone(r.busy)
+}
+
+// Reset ends the cooldown of a target, or of a credential and every target on it.
+func (r *Router) Reset(key string) {
+	r.mu.Lock()
+
+	maps.DeleteFunc(r.cooling, func(k string, _ *cooldown) bool {
+		return k == key || strings.HasPrefix(k, key+"/")
+	})
+
+	r.mu.Unlock()
+
+	if r.Changed != nil {
+		r.Changed()
+	}
 }
 
 // sleep waits for d and reports whether ctx is still alive.

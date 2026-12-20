@@ -18,26 +18,18 @@ func Post(
 	ctx context.Context, cr *config.Credential, path, contentType string, body []byte,
 	client http.Header,
 ) (*http.Response, error) {
-	address := strings.TrimRight(cr.BaseURL, "/") + path
+	anthropic := strings.HasPrefix(path, "/messages")
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
+	req, err := newRequest(ctx, cr, http.MethodPost, path, body, anthropic)
 	if err != nil {
 		return nil, err
 	}
 
 	req.Header.Set("Content-Type", contentType)
 
-	auth, pass := "Authorization", []string{"openai-beta"}
-	key := "Bearer " + cr.Key
-
-	if strings.HasPrefix(path, "/messages") {
-		auth, pass = "x-api-key", []string{"anthropic-beta", "anthropic-version"}
-		key = cr.Key
-		req.Header.Set("anthropic-version", "2023-06-01")
-	}
-
-	if cr.Key != "" {
-		req.Header.Set(auth, key)
+	pass := []string{"openai-beta"}
+	if anthropic {
+		pass = []string{"anthropic-beta", "anthropic-version"}
 	}
 
 	for _, name := range pass {
@@ -46,6 +38,36 @@ func Post(
 		}
 	}
 
+	return send(req, cr)
+}
+
+// newRequest is a request to a credential's endpoint, carrying its key the way OpenAI or
+// Anthropic takes one.
+func newRequest(
+	ctx context.Context, cr *config.Credential, method, path string, body []byte, anthropic bool,
+) (*http.Request, error) {
+	address := strings.TrimRight(cr.BaseURL, "/") + path
+
+	req, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+
+	auth, key := "Authorization", "Bearer "+cr.Key
+	if anthropic {
+		auth, key = "x-api-key", cr.Key
+		req.Header.Set("anthropic-version", "2023-06-01")
+	}
+
+	if cr.Key != "" {
+		req.Header.Set(auth, key)
+	}
+
+	return req, nil
+}
+
+// send gives the credential's own headers the last word and sends the request.
+func send(req *http.Request, cr *config.Credential) (*http.Response, error) {
 	headers, _ := config.Pairs(cr.Headers, ":")
 	for _, h := range headers {
 		req.Header.Set(h[0], strings.ReplaceAll(h[1], "{key}", cr.Key))

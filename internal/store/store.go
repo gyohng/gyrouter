@@ -54,8 +54,9 @@ CREATE TABLE IF NOT EXISTS learned (target TEXT PRIMARY KEY, fixes TEXT NOT NULL
 `
 
 type Store struct {
-	w, r *sql.DB // one connection does all the writing; reading goes on beside it
-	log  *slog.Logger
+	w, r    *sql.DB // one connection does all the writing; reading goes on beside it
+	log     *slog.Logger
+	written func(Request)
 
 	queue   chan Request
 	stop    chan struct{}
@@ -64,8 +65,8 @@ type Store struct {
 }
 
 // Open opens gyrouter.db in dir, making it if it is not there, and starts writing what
-// Add is given.
-func Open(dir string, log *slog.Logger) (*Store, error) {
+// Add is given. written, when not nil, is told of each row once it is in the log.
+func Open(dir string, log *slog.Logger, written func(Request)) (*Store, error) {
 	path, err := filepath.Abs(filepath.Join(dir, "gyrouter.db"))
 	if err != nil {
 		return nil, err
@@ -101,7 +102,7 @@ func Open(dir string, log *slog.Logger) (*Store, error) {
 	}
 
 	s := &Store{
-		w: w, r: r, log: log,
+		w: w, r: r, log: log, written: written,
 		queue: make(chan Request, 4096), stop: make(chan struct{}), done: make(chan struct{}),
 	}
 
@@ -182,6 +183,13 @@ func (s *Store) flush(batch []Request) {
 	err := s.insert(batch)
 	if err != nil {
 		s.log.Error("the log was not written", "rows", len(batch), "err", err)
+		return
+	}
+
+	for _, r := range batch {
+		if s.written != nil {
+			s.written(r)
+		}
 	}
 }
 
@@ -200,11 +208,11 @@ func (s *Store) insert(batch []Request) error {
 			return err
 		}
 
-		if b := r.Bodies; b != nil {
-			id, _ := res.LastInsertId()
+		r.ID, _ = res.LastInsertId()
 
+		if b := r.Bodies; b != nil {
 			_, err := tx.Exec(`INSERT INTO bodies VALUES (?, ?, ?, ?, ?)`,
-				id, b.Request, b.Sent, b.Received, b.Response)
+				r.ID, b.Request, b.Sent, b.Received, b.Response)
 			if err != nil {
 				return err
 			}
@@ -277,6 +285,12 @@ func (s *Store) Learn(target string, l quirk.Learned) error {
 
 	_, err = s.w.Exec(`INSERT INTO learned VALUES (?1, CAST(?2 AS TEXT))
 		ON CONFLICT (target) DO UPDATE SET fixes = excluded.fixes`, target, fixes)
+
+	return err
+}
+
+func (s *Store) Forget(target string) error {
+	_, err := s.w.Exec(`DELETE FROM learned WHERE target = ?`, target)
 
 	return err
 }

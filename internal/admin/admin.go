@@ -1,0 +1,125 @@
+// Package admin is the API behind the admin UI: the config, what the router is doing, the
+// log and its sums — all of it behind a session.
+package admin
+
+import (
+	"encoding/json/v2"
+	"log/slog"
+	"net/http"
+	"sync/atomic"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/proxy"
+	"github.com/gyohng/gyrouter/internal/route"
+	"github.com/gyohng/gyrouter/internal/store"
+)
+
+type Server struct {
+	Config  *config.File
+	Router  *route.Router
+	Store   *store.Store
+	Proxy   *proxy.Server
+	Log     *slog.Logger
+	Version string
+
+	Events *Events
+
+	wrong atomic.Int32 // passwords, since the last right one
+}
+
+// Routes registers the API on mux. Everything but signing in asks for a session.
+func (s *Server) Routes(mux *http.ServeMux) {
+	mux.Handle("POST /api/login", s.Private(http.HandlerFunc(s.login)))
+	mux.Handle("POST /api/logout", s.Private(http.HandlerFunc(s.logout)))
+
+	for pattern, h := range map[string]http.HandlerFunc{
+		"GET /api/config":   s.config,
+		"PUT /api/settings": s.settings,
+		"GET /api/export":   s.export,
+		"POST /api/import":  s.replace,
+
+		"POST /api/models":           s.addModel,
+		"PUT /api/models/{id...}":    s.putModel,
+		"DELETE /api/models/{id...}": s.deleteModel,
+
+		"GET /api/state":                   s.state,
+		"POST /api/reset":                  s.reset,
+		"POST /api/test":                   s.test,
+		"GET /api/credentials/{id}/models": s.upstreamModels,
+		"GET /api/events":                  s.Events.serve,
+
+		"GET /api/requests":      s.requests,
+		"GET /api/requests/{id}": s.bodies,
+		"GET /api/analytics":     s.analytics,
+	} {
+		mux.Handle(pattern, s.session(h))
+	}
+
+	lists(s, mux, "credentials", kind[config.Credential]{
+		of: func(c *config.Config) *[]config.Credential { return &c.Credentials },
+		id: func(v *config.Credential) *string { return &v.ID },
+
+		// A credential's tokens are the server's own: the form never saw them.
+		keep: func(old, v *config.Credential) {
+			if old.OAuth != nil && v.OAuth != nil {
+				v.OAuth.Access, v.OAuth.Refresh, v.OAuth.Expires =
+					old.OAuth.Access, old.OAuth.Refresh, old.OAuth.Expires
+			}
+		},
+	})
+
+	lists(s, mux, "policies", kind[config.Policy]{
+		of: func(c *config.Config) *[]config.Policy { return &c.Policies },
+		id: func(v *config.Policy) *string { return &v.ID },
+	})
+
+	lists(s, mux, "keys", kind[config.Key]{
+		of: func(c *config.Config) *[]config.Key { return &c.Keys },
+		id: func(v *config.Key) *string { return &v.ID },
+
+		fresh: func(v *config.Key) {
+			if v.Key == "" {
+				v.Key = "gy-" + config.NewSecret()
+			}
+		},
+	})
+
+	lists(s, mux, "trackers", kind[config.Tracker]{
+		of: func(c *config.Config) *[]config.Tracker { return &c.Trackers },
+		id: func(v *config.Tracker) *string { return &v.ID },
+	})
+}
+
+// Private keeps a handler to this machine while the settings say the admin UI is private.
+// Everyone else is told there is nothing here.
+func (s *Server) Private(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.Config.Snapshot().Settings.PrivateAdmin && !proxy.Local(r) {
+			http.NotFound(w, r)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+func reply(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.MarshalWrite(w, v)
+}
+
+// refuse answers with a problem in words the form can show as they are.
+func refuse(w http.ResponseWriter, status int, err error) {
+	reply(w, status, map[string]string{"error": err.Error()})
+}
+
+// read decodes the body into v, and answers for it when it cannot.
+func read(w http.ResponseWriter, r *http.Request, v any) bool {
+	err := json.UnmarshalRead(http.MaxBytesReader(w, r.Body, 8<<20), v)
+	if err != nil {
+		refuse(w, http.StatusBadRequest, err)
+	}
+
+	return err == nil
+}

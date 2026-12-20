@@ -1,0 +1,444 @@
+package admin
+
+import (
+	"bufio"
+	"encoding/json/v2"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/proxy"
+	"github.com/gyohng/gyrouter/internal/route"
+	"github.com/gyohng/gyrouter/internal/store"
+	"github.com/gyohng/gyrouter/internal/upstream"
+)
+
+// desk is an instance with its admin signed in, and one upstream that answers "hello" to
+// the model "good" and a rate limit to any other.
+type desk struct {
+	t      *testing.T
+	s      *Server
+	url    string
+	client *http.Client
+	up     *httptest.Server
+}
+
+func newDesk(t *testing.T) *desk {
+	t.Setenv("GYROUTER_PASSWORD", "open sesame")
+
+	d := &desk{t: t}
+	quiet := slog.New(slog.DiscardHandler)
+
+	d.up = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+
+		switch {
+		case r.URL.Path == "/v1/models":
+			io.WriteString(w, `{"data":[{"id":"good","display_name":"Good","max_input_tokens":1000,`+
+				`"max_tokens":100,"capabilities":{"effort":{"supported":true,"low":{"supported":true},`+
+				`"high":{"supported":true},"max":{"supported":false}}}},{"id":"bad"}]}`)
+		case strings.Contains(string(body), `"model":"good"`):
+			io.WriteString(w, `{"choices":[{"message":{"content":"hello"}}],`+
+				`"usage":{"prompt_tokens":5,"completion_tokens":2}}`)
+		default:
+			w.WriteHeader(http.StatusTooManyRequests)
+			io.WriteString(w, `{"error":{"message":"Rate limit reached"}}`)
+		}
+	}))
+	t.Cleanup(d.up.Close)
+
+	cfg, err := config.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Setup(cfg, quiet); err != nil {
+		t.Fatal(err)
+	}
+
+	events := new(Events)
+
+	kept, err := store.Open(t.TempDir(), quiet, events.Request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { kept.Close() })
+
+	router := route.New()
+	router.Changed = events.State
+
+	api := &proxy.Server{Config: cfg, Router: router, Store: kept, Log: quiet}
+	d.s = &Server{Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Log: quiet, Version: "test"}
+
+	mux := http.NewServeMux()
+	d.s.Routes(mux)
+
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	jar, _ := cookiejar.New(nil)
+	d.url, d.client = srv.URL, &http.Client{Jar: jar}
+
+	if status, said := d.call("POST", "/api/login", `{"password":"open sesame"}`, nil); status != 200 {
+		t.Fatalf("signing in: %d %s", status, said)
+	}
+
+	return d
+}
+
+// call makes one call, decodes a good answer into into, and returns the status with the
+// error an answer that is not good carries.
+func (d *desk) call(method, path, body string, into any) (int, string) {
+	d.t.Helper()
+
+	req, _ := http.NewRequest(method, d.url+path, strings.NewReader(body))
+
+	res, err := d.client.Do(req)
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	data, _ := io.ReadAll(res.Body)
+
+	var problem struct {
+		Error string `json:"error"`
+	}
+
+	if res.StatusCode != http.StatusOK {
+		json.Unmarshal(data, &problem)
+		return res.StatusCode, problem.Error
+	}
+
+	if into != nil {
+		if err := json.Unmarshal(data, into); err != nil {
+			d.t.Fatalf("%s %s answered %s: %v", method, path, data, err)
+		}
+	}
+
+	return res.StatusCode, ""
+}
+
+// ok makes a call that has to go well.
+func (d *desk) ok(method, path, body string, into any) {
+	d.t.Helper()
+
+	if status, said := d.call(method, path, body, into); status != http.StatusOK {
+		d.t.Fatalf("%s %s: %d %s", method, path, status, said)
+	}
+}
+
+// account makes a credential on the test upstream and returns its id.
+func (d *desk) account(name string) string {
+	d.t.Helper()
+
+	var cr config.Credential
+
+	d.ok("POST", "/api/credentials", fmt.Sprintf(
+		`{"name":%q,"method":"http","apis":["chat"],"auth":"key","key":"k","baseURL":%q}`,
+		name, d.up.URL+"/v1"), &cr)
+
+	return cr.ID
+}
+
+func TestSession(t *testing.T) {
+	d := newDesk(t)
+
+	stranger := &http.Client{}
+
+	for _, path := range []string{"/api/config", "/api/state", "/api/events", "/api/export"} {
+		res, err := stranger.Get(d.url + path)
+		if err != nil || res.StatusCode != http.StatusUnauthorized {
+			t.Errorf("%s without a session: %v, %v", path, res.StatusCode, err)
+		}
+	}
+
+	began := time.Now()
+
+	for range 2 {
+		res, _ := stranger.Post(d.url+"/api/login", "application/json", strings.NewReader(`{"password":"guess"}`))
+		if res.StatusCode != http.StatusUnauthorized {
+			t.Errorf("a wrong password: %d", res.StatusCode)
+		}
+	}
+
+	if time.Since(began) < 500*time.Millisecond {
+		t.Error("a second wrong password was answered as fast as the first")
+	}
+
+	// A new password signs every other session out, and keeps this one.
+	other, _ := cookiejar.New(nil)
+	elsewhere := &http.Client{Jar: other}
+	elsewhere.Post(d.url+"/api/login", "application/json", strings.NewReader(`{"password":"open sesame"}`))
+
+	var cfg config.Config
+	d.ok("GET", "/api/config", "", &cfg)
+
+	if cfg.Settings.Password != "" || cfg.Settings.Secret != "" {
+		t.Error("the config was sent with its secrets")
+	}
+
+	d.ok("PUT", "/api/settings", `{"password":"new words","requireKey":true,"log":{"days":7}}`, nil)
+	d.ok("GET", "/api/config", "", &cfg)
+
+	if res, _ := elsewhere.Get(d.url + "/api/config"); res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("the other session after the password changed: %d", res.StatusCode)
+	}
+
+	if cfg.Settings.Log.Days != 7 || !cfg.Settings.RequireKey {
+		t.Errorf("settings were saved as %+v", cfg.Settings)
+	}
+
+	d.ok("POST", "/api/logout", "", nil)
+
+	if status, _ := d.call("GET", "/api/config", "", nil); status != http.StatusUnauthorized {
+		t.Errorf("after signing out: %d", status)
+	}
+}
+
+func TestPrivate(t *testing.T) {
+	d := newDesk(t)
+	d.ok("PUT", "/api/settings", `{"privateAdmin":true}`, nil)
+
+	req, _ := http.NewRequest("GET", d.url+"/api/config", nil)
+	req.Header.Set("X-Forwarded-For", "203.0.113.7")
+
+	res, _ := d.client.Do(req)
+	if res.StatusCode != http.StatusNotFound {
+		t.Errorf("from elsewhere: %d", res.StatusCode)
+	}
+
+	d.ok("GET", "/api/config", "", nil)
+}
+
+func TestEntities(t *testing.T) {
+	d := newDesk(t)
+	a := d.account("first")
+
+	var (
+		key config.Key
+		m   config.Model
+		cfg config.Config
+	)
+
+	d.ok("POST", "/api/keys", `{"name":"laptop","enabled":true,"models":["glm/flash"]}`, &key)
+
+	if !strings.HasPrefix(key.Key, "gy-") || key.ID == "" {
+		t.Errorf("a new key was given %+v", key)
+	}
+
+	target := fmt.Sprintf(`"targets":[{"credential":%q,"model":"good"}]`, a)
+
+	d.ok("POST", "/api/models", `{"id":"glm/flash",`+target+`}`, &m)
+	d.ok("POST", "/api/models", `{"id":"fast","targets":[{"use":"glm/flash"}]}`, nil)
+
+	for _, tt := range []struct {
+		method, path, body string
+		status             int
+		says               string
+	}{
+		{"POST", "/api/models", `{"id":"glm/flash",` + target + `}`, 400, "exists twice"},
+		{"POST", "/api/models", `{"id":"bad id",` + target + `}`, 400, "a model id is a path"},
+		{"POST", "/api/models", `{"id":"none","targets":[]}`, 400, "needs at least one target"},
+		{"DELETE", "/api/credentials/" + a, ``, 400, "names a credential that does not exist"},
+		{"DELETE", "/api/models/glm/flash", ``, 400, `uses model "glm/flash"`},
+		{"DELETE", "/api/policies/default", ``, 400, "can be edited, not deleted"},
+		{"PUT", "/api/credentials/nobody", `{"name":"x"}`, 404, "no such"},
+		{"PUT", "/api/credentials/" + a, `{"name":"x","method":"http"}`, 400, "needs at least one API"},
+		{"POST", "/api/keys", `{"name":"twin","key":"` + key.Key + `"}`, 400, "same value"},
+		{"POST", "/api/credentials", `{"name":`, 400, ""},
+	} {
+		status, said := d.call(tt.method, tt.path, tt.body, nil)
+		if status != tt.status || !strings.Contains(said, tt.says) {
+			t.Errorf("%s %s: %d %q, want %d %q", tt.method, tt.path, status, said, tt.status, tt.says)
+		}
+	}
+
+	// A model under a new name takes along whatever named it.
+	d.ok("PUT", "/api/models/glm/flash", `{"id":"glm/flash-2","policy":"default",`+target+`}`, nil)
+	d.ok("GET", "/api/config", "", &cfg)
+
+	renamed, fast := cfg.Models[0], cfg.Models[1]
+	if renamed.ID != "glm/flash-2" || renamed.Created != m.Created || m.Created == 0 ||
+		fast.Targets[0].Use != "glm/flash-2" || cfg.Keys[0].Models[0] != "glm/flash-2" {
+		t.Errorf("after the rename: %+v, %+v, key %v", renamed, fast, cfg.Keys[0].Models)
+	}
+
+	d.ok("DELETE", "/api/models/fast", "", nil)
+	d.ok("DELETE", "/api/models/glm/flash-2", "", nil)
+	d.ok("DELETE", "/api/keys/"+key.ID, "", nil)
+	d.ok("DELETE", "/api/credentials/"+a, "", nil)
+	d.ok("GET", "/api/config", "", &cfg)
+
+	if len(cfg.Models)+len(cfg.Keys)+len(cfg.Credentials) != 0 {
+		t.Errorf("left over: %+v", cfg)
+	}
+}
+
+func TestExportImport(t *testing.T) {
+	d := newDesk(t)
+	d.account("first")
+
+	req, _ := http.NewRequest("GET", d.url+"/api/export", nil)
+	res, _ := d.client.Do(req)
+	backup, _ := io.ReadAll(res.Body)
+
+	if !strings.Contains(string(backup), `"password": "$2`) || !strings.Contains(string(backup), `"name": "first"`) {
+		t.Fatalf("the export is %s", backup)
+	}
+
+	// Brought back over a changed instance, a backup restores all but the password.
+	d.ok("PUT", "/api/settings", `{"password":"another"}`, nil)
+	d.account("second")
+	d.ok("POST", "/api/import", string(backup), nil)
+
+	var cfg config.Config
+	d.ok("GET", "/api/config", "", &cfg)
+
+	if len(cfg.Credentials) != 1 || cfg.Credentials[0].Name != "first" {
+		t.Errorf("after the import: %+v", cfg.Credentials)
+	}
+
+	if status, said := d.call("POST", "/api/import", `{"models":[{"id":"x"}]}`, nil); status != 400 {
+		t.Errorf("a config that does not hold together: %d %s", status, said)
+	}
+}
+
+func TestLive(t *testing.T) {
+	d := newDesk(t)
+	a := d.account("first")
+
+	target := func(model string) string {
+		return fmt.Sprintf(`{"credential":%q,"model":%q}`, a, model)
+	}
+
+	d.ok("POST", "/api/models", `{"id":"works","targets":[`+target("good")+`]}`, nil)
+	d.ok("POST", "/api/models", `{"id":"limited","targets":[`+target("bad")+`]}`, nil)
+
+	// What happens is told as it happens.
+	req, _ := http.NewRequest("GET", d.url+"/api/events", nil)
+
+	stream, err := d.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Body.Close()
+
+	told := make(chan string, 16)
+
+	go func() {
+		lines := bufio.NewScanner(stream.Body)
+		lines.Buffer(nil, 1<<20)
+
+		for lines.Scan() {
+			if event, ok := strings.CutPrefix(lines.Text(), "event: "); ok {
+				told <- event
+			}
+		}
+	}()
+
+	var (
+		trial proxy.Trial
+		state struct {
+			Version string          `json:"version"`
+			Cooling []route.Cooling `json:"cooling"`
+		}
+		listed []upstream.Listed
+	)
+
+	d.ok("POST", "/api/test", `{"model":"works"}`, &trial)
+
+	if trial.Status != 200 || !strings.Contains(trial.Answer, "hello") || len(trial.Trace) != 1 {
+		t.Errorf("the test of a model that works: %+v", trial)
+	}
+
+	d.ok("POST", "/api/test", `{"model":"limited"}`, &trial)
+
+	if trial.Status != 429 || trial.Trace[0].Class != route.RateLimit {
+		t.Errorf("the test of a model that is limited: %+v", trial)
+	}
+
+	d.ok("POST", "/api/test", fmt.Sprintf(`{"credential":%q,"upstream":"good"}`, a), &trial)
+
+	if trial.Status != 200 || trial.Trace[0].Upstream != "good" {
+		t.Errorf("the test of a credential: %+v", trial)
+	}
+
+	if status, _ := d.call("POST", "/api/test", `{"model":"nothing"}`, nil); status != 400 {
+		t.Errorf("the test of nothing: %d", status)
+	}
+
+	d.ok("GET", "/api/state", "", &state)
+
+	if state.Version != "test" || len(state.Cooling) != 1 || state.Cooling[0].Key != a+"/bad" ||
+		state.Cooling[0].Class != route.RateLimit || state.Cooling[0].Message != "Rate limit reached" {
+		t.Errorf("state: %+v", state)
+	}
+
+	d.ok("POST", "/api/reset", fmt.Sprintf(`{"cooldown":%q}`, a), nil)
+	d.ok("GET", "/api/state", "", &state)
+
+	if len(state.Cooling) != 0 {
+		t.Errorf("after the reset: %+v", state.Cooling)
+	}
+
+	d.ok("GET", "/api/credentials/"+a+"/models", "", &listed)
+
+	if len(listed) != 2 || listed[1].Name != "Good" || listed[1].Context != 1000 ||
+		strings.Join(listed[1].Efforts, " ") != "low high" {
+		t.Errorf("the upstream's models: %+v", listed)
+	}
+
+	// Three requests, one cooldown begun and one ended.
+	heard := map[string]int{}
+
+	for range 5 {
+		select {
+		case event := <-told:
+			heard[event]++
+		case <-time.After(3 * time.Second):
+			t.Fatalf("heard only %v", heard)
+		}
+	}
+
+	if heard["request"] != 3 || heard["state"] != 2 {
+		t.Errorf("heard %v", heard)
+	}
+
+	var (
+		rows []store.Request
+		sums []store.Sum
+		kept map[string]string
+	)
+
+	d.ok("GET", "/api/requests?error=rate_limit", "", &rows)
+
+	if len(rows) != 1 || rows[0].Model != "limited" || rows[0].Key != "admin" {
+		t.Errorf("the log: %+v", rows)
+	}
+
+	d.ok("GET", fmt.Sprintf("/api/requests/%d", rows[0].ID), "", &kept)
+
+	if !strings.Contains(kept["received"], "Rate limit reached") || !strings.Contains(kept["sent"], `"model":"bad"`) {
+		t.Errorf("its bodies: %v", kept)
+	}
+
+	d.ok("GET", "/api/analytics?by=model&bucket=24h", "", &sums)
+
+	if len(sums) != 3 || sums[0].Group[0] != "good" || sums[1].Group[0] != "limited" ||
+		sums[1].Errors != 1 || sums[2].Input != 5 {
+		t.Errorf("the sums: %+v", sums)
+	}
+
+	if status, said := d.call("GET", "/api/analytics?by=trace", "", nil); status != 400 {
+		t.Errorf("sums by something that is no column: %d %s", status, said)
+	}
+}

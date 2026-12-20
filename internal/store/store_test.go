@@ -17,7 +17,7 @@ import (
 func open(t *testing.T, dir string) *Store {
 	t.Helper()
 
-	s, err := Open(dir, slog.New(slog.DiscardHandler))
+	s, err := Open(dir, slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

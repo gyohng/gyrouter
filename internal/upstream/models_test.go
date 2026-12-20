@@ -1,0 +1,69 @@
+package upstream
+
+import (
+	"fmt"
+	"testing"
+)
+
+// Each list is cut from what the vendor's /models answered.
+func TestListed(t *testing.T) {
+	tests := []struct {
+		name, body string
+		want       []Listed
+	}{
+		{
+			name: "Anthropic",
+			body: `{"data":[{"type":"model","id":"claude-haiku-5-5","display_name":"Claude Haiku 5.5",` +
+				`"max_input_tokens":200000,"max_tokens":64000,"capabilities":{"effort":{"supported":true,` +
+				`"low":{"supported":true},"medium":{"supported":true},"max":{"supported":false}}}}],` +
+				`"has_more":false}`,
+			want: []Listed{{"claude-haiku-5-5", "Claude Haiku 5.5", 200000, 64000, []string{"low", "medium"}}},
+		},
+		{
+			name: "OpenAI, which says nothing but the name",
+			body: `{"object":"list","data":[{"id":"gpt-5.4-mini","object":"model","owned_by":"system"},` +
+				`{"id":"gpt-5.4","object":"model"}]}`,
+			want: []Listed{{ID: "gpt-5.4"}, {ID: "gpt-5.4-mini"}},
+		},
+		{
+			name: "Kimi",
+			body: `{"data":[{"id":"kimi-for-coding","display_name":"K2.8 Preview","context_length":1048576,` +
+				`"think_efforts":{"support":true,"valid_efforts":["low","high","max"]}}]}`,
+			want: []Listed{{"kimi-for-coding", "K2.8 Preview", 1048576, 0, []string{"low", "high", "max"}}},
+		},
+		{
+			name: "OpenRouter",
+			body: `{"data":[{"id":"z-ai/glm-5.3","name":"Z.ai: GLM 5.3","context_length":200000,` +
+				`"top_provider":{"max_completion_tokens":65536}}]}`,
+			want: []Listed{{"z-ai/glm-5.3", "Z.ai: GLM 5.3", 200000, 65536, nil}},
+		},
+		{
+			name: "vLLM",
+			body: `{"object":"list","data":[{"id":"qwen","max_model_len":262144,"parent":null}]}`,
+			want: []Listed{{ID: "qwen", Context: 262144}},
+		},
+		{
+			name: "a bare list",
+			body: `[{"id":"b"},{"id":"a"}]`,
+			want: []Listed{{ID: "a"}, {ID: "b"}},
+		},
+		{
+			name: "under models",
+			body: `{"models":[{"id":"a"}]}`,
+			want: []Listed{{ID: "a"}},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := listed([]byte(tt.body))
+			if err != nil || fmt.Sprint(got) != fmt.Sprint(tt.want) {
+				t.Errorf("got %+v, %v\nwant %+v", got, err, tt.want)
+			}
+		})
+	}
+
+	if _, err := listed([]byte(`{"error":"no"}`)); err == nil {
+		t.Error("an answer that is no list was read as one")
+	}
+}

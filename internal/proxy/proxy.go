@@ -90,7 +90,7 @@ func key(r *http.Request, cfg *config.Config) *config.Key {
 	}
 
 	if secret == "" {
-		if !cfg.Settings.RequireKey && local(r) {
+		if !cfg.Settings.RequireKey && Local(r) {
 			return anonymous
 		}
 
@@ -105,9 +105,9 @@ func key(r *http.Request, cfg *config.Config) *config.Key {
 	return k
 }
 
-// local reports whether a request comes from this machine. One that a reverse proxy passed
+// Local reports whether a request comes from this machine. One that a reverse proxy passed
 // on arrives from the proxy's address, which says nothing about where it began.
-func local(r *http.Request) bool {
+func Local(r *http.Request) bool {
 	if r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Forwarded") != "" {
 		return false
 	}

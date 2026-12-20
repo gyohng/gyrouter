@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
@@ -119,30 +120,77 @@ func (s *Server) serve(ep endpoint) http.HandlerFunc {
 			return
 		}
 
-		if c.cfg.Settings.Log.Bodies {
-			c.kept = &store.Bodies{Request: c.body}
-			c.w = tap{w, &c.response}
-
-			if c.fields == nil {
-				c.kept.Request = note(r.Header.Get("Content-Type"))
-			}
-		}
-
-		c.session = sync.OnceValue(c.conversation)
-		c.request = sync.OnceValues(func() (*dialect.Request, error) {
-			return dialect.For(ep.api).Parse(c.body)
-		})
-
-		status := http.StatusOK
-
-		f := s.Router.Walk(r.Context(), c.cfg, m, c.session, c.attempt)
-		if f != nil && !c.committed {
-			status = c.fail(f)
-		}
-
-		c.record(name, status, f)
+		c.run(m)
 	}
 }
+
+// run walks the model's targets with the request, and logs how it went.
+func (c *call) run(m *config.Model) {
+	if c.cfg.Settings.Log.Bodies {
+		c.kept = &store.Bodies{Request: c.body}
+		c.w = tap{c.w, &c.response}
+
+		if c.fields == nil {
+			c.kept.Request = note(c.r.Header.Get("Content-Type"))
+		}
+	}
+
+	c.session = sync.OnceValue(c.conversation)
+	c.request = sync.OnceValues(func() (*dialect.Request, error) {
+		return dialect.For(c.ep.api).Parse(c.body)
+	})
+
+	status := http.StatusOK
+
+	f := c.s.Router.Walk(c.r.Context(), c.cfg, m, c.session, c.attempt)
+	if f != nil && !c.committed {
+		status = c.fail(f)
+	}
+
+	c.record(m.ID, status, f)
+}
+
+// Trial is how a test prompt went.
+type Trial struct {
+	Status int    `json:"status"`
+	Answer string `json:"answer"` // the body a client would have got
+	Trace  []Step `json:"trace"`
+	Ms     int64  `json:"ms"`
+}
+
+var admin = &config.Key{ID: "admin", Name: "admin", Enabled: true}
+
+// Try sends one small prompt to a model — one from the config, or one made up to test a
+// credential — the way a client's request would go, the log included.
+func (s *Server) Try(ctx context.Context, m *config.Model) Trial {
+	kind, body := "chat", `{"model":%q,"messages":[{"role":"user","content":"Say hello."}]}`
+	if m.Meta.Kind == "embedding" {
+		kind, body = "embeddings", `{"model":%q,"input":"hello"}`
+	}
+
+	ep := endpoints[slices.IndexFunc(endpoints, func(e endpoint) bool { return e.kind == kind })]
+	heard := &recorder{header: http.Header{}}
+	r, _ := http.NewRequestWithContext(ctx, http.MethodPost, ep.path, nil)
+
+	c := &call{s: s, ep: ep, w: heard, r: r, cfg: s.Config.Snapshot(), key: admin, began: time.Now()}
+	c.body = fmt.Appendf(nil, body, m.ID)
+	c.fields, _ = shallow.Parse(c.body)
+
+	c.run(m)
+
+	return Trial{heard.status, heard.body.String(), c.trace, time.Since(c.began).Milliseconds()}
+}
+
+// recorder is a client that only wants to know what it would have been told.
+type recorder struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (r *recorder) Header() http.Header         { return r.header }
+func (r *recorder) WriteHeader(status int)      { r.status = status }
+func (r *recorder) Write(p []byte) (int, error) { return r.body.Write(p) }
 
 // read takes in the body and returns the model it asks for.
 func (c *call) read() (string, error) {

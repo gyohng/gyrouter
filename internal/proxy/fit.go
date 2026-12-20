@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
@@ -132,6 +133,11 @@ func (s *Server) known(target string) quirk.Learned {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	return s.lessons()[target]
+}
+
+// lessons is everything learned, read from the store when first asked. The caller holds mu.
+func (s *Server) lessons() map[string]quirk.Learned {
 	if s.learned == nil {
 		var err error
 		if s.learned, err = s.Store.Learned(); err != nil {
@@ -140,17 +146,34 @@ func (s *Server) known(target string) quirk.Learned {
 		}
 	}
 
-	return s.learned[target]
+	return s.learned
 }
 
 func (s *Server) learn(target string, know quirk.Learned) {
 	know.NoThinking = false // that was for the request in hand
 
 	s.mu.Lock()
-	s.learned[target] = know
+	s.lessons()[target] = know
 	s.mu.Unlock()
 
 	if err := s.Store.Learn(target, know); err != nil {
 		s.Log.Error("what was learned could not be kept", "err", err)
 	}
+}
+
+// Learned is what the upstreams have taught so far, by target.
+func (s *Server) Learned() map[string]quirk.Learned {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return maps.Clone(s.lessons())
+}
+
+// Forget drops what a target has taught: it will be asked plainly again.
+func (s *Server) Forget(target string) error {
+	s.mu.Lock()
+	delete(s.lessons(), target)
+	s.mu.Unlock()
+
+	return s.Store.Forget(target)
 }

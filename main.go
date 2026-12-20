@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gyohng/gyrouter/internal/admin"
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
 	"github.com/gyohng/gyrouter/internal/route"
@@ -62,7 +63,13 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	kept, err := store.Open(dir, log)
+	if err := admin.Setup(cfg, log); err != nil {
+		return err
+	}
+
+	events := new(admin.Events)
+
+	kept, err := store.Open(dir, log, events.Request)
 	if err != nil {
 		return err
 	}
@@ -70,14 +77,23 @@ func run(log *slog.Logger) error {
 
 	go sweep(kept, cfg, log)
 
-	pages := web.Pages()
-	api := &proxy.Server{Config: cfg, Router: route.New(), Store: kept, Log: log}
+	router := route.New()
+	router.Changed = events.State
+
+	api := &proxy.Server{Config: cfg, Router: router, Store: kept, Log: log}
+	ui := &admin.Server{
+		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events,
+		Log: log, Version: version,
+	}
+
+	pages := ui.Private(web.Pages())
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(w, "ok")
 	})
 	api.Routes(mux, pages)
+	ui.Routes(mux)
 	mux.Handle("/", pages)
 
 	srv := &http.Server{
@@ -85,6 +101,8 @@ func run(log *slog.Logger) error {
 		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+
+	srv.RegisterOnShutdown(events.Close)
 
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()

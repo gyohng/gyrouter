@@ -92,7 +92,7 @@ func newWorld(t *testing.T, edit func(c *config.Config)) *world {
 
 	w.file = file
 
-	w.store, err = store.Open(t.TempDir(), slog.New(slog.DiscardHandler))
+	w.store, err = store.Open(t.TempDir(), slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

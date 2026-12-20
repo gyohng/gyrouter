@@ -272,6 +272,9 @@ func (d *Duration) UnmarshalText(text []byte) error {
 // NewID returns a short random id for a credential, policy, key or tracker.
 func NewID() string { return strings.ToLower(rand.Text()[:6]) }
 
+// NewSecret returns 130 random bits in letters and digits: an API key, a signing secret.
+func NewSecret() string { return strings.ToLower(rand.Text()) }
+
 func (c *Config) Credential(id string) *Credential { return c.credentials[id] }
 func (c *Config) Model(id string) *Model           { return c.models[id] }
 
