@@ -12,7 +12,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
             span.label From
             q-select(
               v-model="credential"
-              :options="sources"
+              :options="config.credentials"
               option-value="id"
               option-label="name"
               emit-value
@@ -66,13 +66,11 @@ import { short } from '@/format'
 import { addModels, config, credentialOf, newModel, newTarget, type Model } from '@/stores/config'
 import { upstreamModels, type Listed } from '@/stores/state'
 
-// The credential to list first; the first one that has a list otherwise.
+// The credential to list first; the first one otherwise.
 const props = defineProps<{ from?: string }>()
 const emit = defineEmits<{ done: [] }>()
 
-const sources = computed(() => config.credentials.filter(c => c.method === 'http'))
-
-const credential = ref(props.from ?? sources.value[0]?.id ?? ''),
+const credential = ref(props.from ?? config.credentials[0]?.id ?? ''),
   folder = ref(''),
   find = ref('')
 

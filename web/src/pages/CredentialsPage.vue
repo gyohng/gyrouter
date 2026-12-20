@@ -31,12 +31,12 @@ q-page.page
                 i.st(:class="credentialHealth(c.id).state")
                 | {{ c.name }}
             td.dim.gt-xs {{ c.preset }}
-            td.mono {{ hostOf(c.baseURL) }}
+            td.mono.ellipsis {{ c.command || hostOf(c.baseURL) }}
             td {{ credentialHealth(c.id).text }}
             td.r.gt-xs {{ usersOf(c.id).length }}
 
       .empty(v-if="!config.credentials.length")
-        span A credential is one way to reach one account: an endpoint and its key.
+        span A credential is one way to reach one account: an endpoint and its key, or a CLI and its login.
         q-btn(:icon="symOutlinedAdd" label="New credential" @click="isPicking = true")
 
     section.pane(aria-label="Credential")

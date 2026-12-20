@@ -14,6 +14,14 @@ q-form(@submit="store")
         :disable="!item.id"
         @click="isImporting = true"
       )
+      q-btn(
+        v-if="isProcess"
+        :icon="symOutlinedTerminal"
+        label="Terminal"
+        :disable="!item.id"
+        :aria-pressed="isAtTerminal"
+        @click="isAtTerminal = !isAtTerminal"
+      )
       q-btn.icon(
         flat
         :icon="symOutlinedFileCopy"
@@ -30,7 +38,8 @@ q-form(@submit="store")
       )
     q-btn(type="submit" color="dark" label="Save")
 
-  section.sec
+  ProcessFields(v-if="isProcess" :model-value="form")
+  section.sec(v-if="!isProcess")
     header
       h2 Connection
       span.hint(v-if="form.preset") Started from the {{ form.preset }} preset. Everything it filled stays editable.
@@ -89,35 +98,39 @@ q-form(@submit="store")
         NumberInput.short(v-model="form.limit")
         span.hint 0 is unlimited.
 
-  FoldSection(title="Headers" :hint="HEADERS" :open="!!form.headers")
-    q-input.mono(
-      v-model="form.headers"
-      type="textarea"
-      aria-label="Headers"
-      placeholder="X-Title: gyrouter"
-      autogrow
-      outlined
-      dense
-    )
-    template(#said)
-      span.chip.mono(v-for="h in headers" :key="h") {{ h }}
+  //- What shapes an HTTP request means nothing to a process.
+  template(v-if="!isProcess")
+    FoldSection(title="Headers" :hint="HEADERS" :open="!!form.headers")
+      q-input.mono(
+        v-model="form.headers"
+        type="textarea"
+        aria-label="Headers"
+        placeholder="X-Title: gyrouter"
+        autogrow
+        outlined
+        dense
+      )
+      template(#said)
+        span.chip.mono(v-for="h in headers" :key="h") {{ h }}
 
-  FoldSection(title="Extra JSON" :hint="EXTRA" :open="extras.length > 0")
-    ExtraFields(v-model="form.extra" :kinds="kindsOf(form)")
-    template(#said)
-      span.chip.mono(v-for="k in extras" :key="k") {{ k }}
+    FoldSection(title="Extra JSON" :hint="EXTRA" :open="extras.length > 0")
+      ExtraFields(v-model="form.extra" :kinds="kindsOf(form)")
+      template(#said)
+        span.chip.mono(v-for="k in extras" :key="k") {{ k }}
 
-  FoldSection(title="Quirks" :hint="`${set.length} of 10 set`")
-    CompatFields(v-model="form.compat")
-    template(#said)
-      span.chip.mono(v-for="q in set" :key="q") {{ q }}
+    FoldSection(title="Quirks" :hint="`${set.length} of 10 set`")
+      CompatFields(v-model="form.compat")
+      template(#said)
+        span.chip.mono(v-for="q in set" :key="q") {{ q }}
+
+  TerminalPane(v-if="isAtTerminal" :credential="item.id" @done="isAtTerminal = false")
 
   TrialDialog(v-if="trial" :what="trial" @done="trial = null")
   ImportDialog(v-if="isImporting" :from="item.id" @done="isImporting = false")
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref } from 'vue'
 import { Dialog, Notify } from 'quasar'
 import {
   symOutlinedContentCopy,
@@ -125,6 +138,7 @@ import {
   symOutlinedDownload,
   symOutlinedFileCopy,
   symOutlinedPlayArrow,
+  symOutlinedTerminal,
   symOutlinedVisibility,
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
@@ -133,10 +147,14 @@ import ExtraFields from '@/components/ExtraFields.vue'
 import FoldSection from '@/components/FoldSection.vue'
 import ImportDialog from '@/components/ImportDialog.vue'
 import NumberInput from '@/components/NumberInput.vue'
+import ProcessFields from '@/components/ProcessFields.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { clone, kindsOf, quirks, remove, save, usersOf, type Credential } from '@/stores/config'
 import { credentialHealth } from '@/stores/state'
+
+// The terminal brings its emulator along, so it is fetched when first opened.
+const TerminalPane = defineAsyncComponent(() => import('@/components/TerminalPane.vue'))
 
 const APIS = ['chat', 'responses', 'messages', 'completions']
 const PATHS: Record<string, string> = { chat: '/chat/completions' }
@@ -152,8 +170,10 @@ const form = reactive(clone(props.item))
 
 const isShown = ref(false),
   isImporting = ref(false),
+  isAtTerminal = ref(false),
   trial = ref<{ credential: string; upstream: string } | null>(null)
 
+const isProcess = computed(() => form.method !== 'http')
 const health = computed(() => credentialHealth(props.item.id))
 const path = computed(() => PATHS[form.apis[0] ?? 'chat'] ?? `/${form.apis[0]}`)
 const headers = computed(() => form.headers.split('\n').filter(h => h.trim()))

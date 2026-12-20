@@ -17,7 +17,9 @@ export default defineConfig(() => ({
   },
 
   devServer: {
-    proxy: { '^/(api|v1)/': { target: process.env.GYROUTER_URL ?? 'http://127.0.0.1:8080' } },
+    proxy: {
+      '^/(api|v1)/': { target: process.env.GYROUTER_URL ?? 'http://127.0.0.1:8080', ws: true },
+    },
   },
 
   framework: {

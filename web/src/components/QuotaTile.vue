@@ -49,7 +49,7 @@ import {
 import { attempt } from '@/attempt'
 import { clock, short, span, whole } from '@/format'
 import { credentialName, type Tracker } from '@/stores/config'
-import { quota, readAgain, UNOFFICIAL, type Quota } from '@/stores/quota'
+import { PASSING, quota, readAgain, UNOFFICIAL, type Quota } from '@/stores/quota'
 import { now } from '@/stores/state'
 
 // What one tracker last read of its account.
@@ -60,7 +60,7 @@ const reading = computed(() => quota.readings[props.tracker.id])
 
 const read = computed(() => {
   if (!reading.value) return 'not read yet'
-  if (props.tracker.kind !== 'headers') return `read at ${clock(reading.value.at)}`
+  if (!PASSING.includes(props.tracker.kind)) return `read at ${clock(reading.value.at)}`
 
   return reading.value.error ? 'nothing read' : `from the answer at ${clock(reading.value.at)}`
 })

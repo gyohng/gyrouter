@@ -25,13 +25,21 @@ export type Credential = {
   id: string
   name: string
   preset: string
-  method: string
+  method: string // http | cli | acp | tmux | script
 
   apis: string[] // preferred first
   baseURL: string
   auth: string
   key: string
   proxy: string
+
+  command: string
+  driver: string // cli: whose CLI it is
+  ready: string // tmux: a pattern of the idle prompt
+  dir: string // the process's home
+  env: string // KEY=value per line
+  sandbox: string
+  image: string // sandbox docker: what to run it in
 
   headers: string
   extra: Extra
@@ -100,6 +108,7 @@ export type Tracker = {
   name: string
   credential: string
   kind: string
+  command?: string // kind script: what prints the reading
 }
 
 export type Settings = {
@@ -134,6 +143,13 @@ export function newCredential(): Credential {
     auth: 'key',
     key: '',
     proxy: '',
+    command: '',
+    driver: '',
+    ready: '',
+    dir: '',
+    env: '',
+    sandbox: '',
+    image: '',
     headers: '',
     extra: {},
     compat: {},

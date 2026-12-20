@@ -62,6 +62,7 @@ export const state = reactive({
   cooling: [] as Cooling[],
   busy,
   learned,
+  sandbox: '', // what a credential's sandbox "auto" means on this machine
 })
 
 // The time, for whatever counts down.

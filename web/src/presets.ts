@@ -5,10 +5,14 @@ import { newCredential, type Compat, type Credential, type Extra } from '@/store
 export type Preset = {
   name: string
   says: string // the line under its name in the grid
-  apis: string[] // preferred first
-  baseURL: string
+  apis?: string[] // an endpoint: its dialects, preferred first
+  baseURL?: string
   compat?: Compat
   extra?: Extra
+  method?: string // a process: cli | acp | tmux | script
+  driver?: string
+  command?: string
+  ready?: string
 }
 
 const chat = ['chat'],
@@ -155,8 +159,25 @@ export const groups: { title: string; presets: Preset[] }[] = [
     ],
   },
   {
+    title: 'Subscriptions, through their own CLI',
+    presets: [
+      { name: 'Claude Code', says: 'cli', method: 'cli', driver: 'claude', command: 'claude' },
+      { name: 'Codex', says: 'cli', method: 'cli', driver: 'codex', command: 'codex' },
+      { name: 'Antigravity', says: 'cli', method: 'cli', driver: 'agy', command: 'agy' },
+      { name: 'Grok Build', says: 'cli', method: 'cli', driver: 'grok', command: 'grok' },
+      { name: 'Antigravity agent', says: 'acp', method: 'acp', command: 'agy acp' },
+      { name: 'Grok agent', says: 'acp', method: 'acp', command: 'grok agent stdio' },
+      { name: 'OpenCode agent', says: 'acp', method: 'acp', command: 'opencode acp' },
+    ],
+  },
+  {
     title: 'Anything else',
-    presets: [{ name: 'Custom HTTP', says: 'any base URL', apis: chat, baseURL: '' }],
+    presets: [
+      { name: 'Custom HTTP', says: 'any base URL', apis: chat, baseURL: '' },
+      { name: 'Agent', says: 'acp · any command', method: 'acp' },
+      { name: 'Script', says: 'a command per request', method: 'script' },
+      { name: 'Terminal', says: 'tmux · a TUI', method: 'tmux', ready: '^> $' },
+    ],
   },
 ]
 
@@ -166,8 +187,12 @@ export function fresh(p: Preset): Credential {
     ...newCredential(),
     name: p.name,
     preset: p.name,
-    apis: [...p.apis],
-    baseURL: p.baseURL,
+    method: p.method ?? 'http',
+    apis: [...(p.apis ?? [])],
+    baseURL: p.baseURL ?? '',
+    driver: p.driver ?? '',
+    command: p.command ?? '',
+    ready: p.ready ?? '',
     extra: structuredClone(p.extra ?? {}),
     compat: { ...p.compat },
   }

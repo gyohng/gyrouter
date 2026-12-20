@@ -24,12 +24,13 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
               options-dense
               outlined
               dense
+              @update:model-value="settle"
             )
           label.field
             span.label Kind
             q-select(
               v-model="form.kind"
-              :options="KINDS"
+              :options="kinds"
               emit-value
               map-options
               options-dense
@@ -37,7 +38,12 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
               dense
             )
 
-        .note(v-if="form.kind === 'headers'")
+        label.field(v-if="form.kind === 'script'")
+          span.label Command
+          q-input.mono(v-model="form.command" outlined dense)
+          span.hint Given to sh in the credential's home, with its environment. It prints a reading: #[span.mono {{ READING }}]
+
+        .note(v-if="PASSING.includes(form.kind)")
           q-icon(:name="symOutlinedInfo")
           span Reads the limits stated in the answers that pass through this credential anyway. It sends nothing of its own.
         .note(v-if="UNOFFICIAL.includes(form.kind)")
@@ -52,7 +58,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { Screen } from 'quasar'
 import {
   symOutlinedClose,
@@ -60,14 +66,25 @@ import {
   symOutlinedWarning,
 } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
-import { clone, config, remove, save, type Tracker } from '@/stores/config'
-import { KINDS, readAgain, UNOFFICIAL } from '@/stores/quota'
+import { clone, config, credentialOf, remove, save, type Tracker } from '@/stores/config'
+import { kindsFor, PASSING, readAgain, UNOFFICIAL } from '@/stores/quota'
 
 // The tracker to edit; one without an id is made.
 const props = defineProps<{ item: Tracker }>()
 const emit = defineEmits<{ done: [] }>()
 
+const READING = '{"quotas": [{"name": "5 hours", "amount": 12, "limit": 100, "unit": "%"}]}'
+
 const form = reactive(clone(props.item))
+
+const kinds = computed(() => kindsFor(credentialOf(form.credential)))
+
+// A kind that cannot read the credential gives way to the first that can.
+function settle() {
+  if (!kinds.value.some(k => k.value === form.kind)) form.kind = kinds.value[0]!.value
+}
+
+settle()
 
 // What was saved is read at once: a tile with nothing on it says little.
 async function store() {

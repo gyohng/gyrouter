@@ -1,0 +1,106 @@
+<template lang="pug">
+section.sec
+  header
+    h2 Process
+    span.hint {{ started }}{{ RUNS[form.method] }}
+  .cols
+    label.field
+      span.label Name
+      q-input(v-model="form.name" :autofocus="!form.id" outlined dense)
+    label.field(v-if="form.method === 'cli'")
+      span.label Driver
+      q-select.mono(v-model="form.driver" :options="DRIVERS" options-dense outlined dense)
+      span.hint Whose CLI it is: how it is started, and how what it prints is read.
+    label.field(v-if="form.method === 'tmux'")
+      span.label Idle prompt
+      q-input.mono(v-model="form.ready" outlined dense)
+      span.hint A pattern the last line of the screen matches while the program waits.
+
+    label.field(:class="{ span2: form.method !== 'cli' }")
+      span.label Command
+      q-input.mono(v-model="form.command" outlined dense)
+      span.hint {{ COMMAND[form.method] }}
+    label.field
+      span.label Home directory
+      q-input.mono(v-model="form.dir" placeholder="its own, in the data directory" outlined dense)
+      span.hint The process's HOME, and so its own login and settings.
+
+    label.field.span2
+      span.label Environment
+      q-input.mono(
+        v-model="form.env"
+        type="textarea"
+        placeholder="KEY=value"
+        autogrow
+        outlined
+        dense
+      )
+      span.hint One KEY=value per line; {dir} stands for the home. Of gyrouter's own environment only PATH is passed on.
+
+    label.field
+      span.label Sandbox
+      q-select.mono(
+        :model-value="form.sandbox || 'auto'"
+        :options="Object.keys(SANDBOXES)"
+        options-dense
+        outlined
+        dense
+        @update:model-value="form.sandbox = $event"
+      )
+      span.hint {{ confined }}
+    label.field(v-if="form.sandbox === 'docker'")
+      span.label Image
+      q-input.mono(v-model="form.image" outlined dense)
+      span.hint What the container is made from. It has to hold the program.
+    label.field
+      span.label Concurrent requests
+      NumberInput.short(v-model="form.limit")
+      span.hint 0 is unlimited.
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import NumberInput from '@/components/NumberInput.vue'
+import type { Credential } from '@/stores/config'
+import { state } from '@/stores/state'
+
+const DRIVERS = ['claude', 'codex', 'agy', 'grok']
+
+const RUNS: Record<string, string> = {
+  cli: "One process per request, in this credential's own home.",
+  acp: 'One agent kept running, a session of it per request.',
+  tmux: 'A program at a terminal, started anew for each request. Nothing streams.',
+  script: 'Run for each request: the request on its stdin, the answer on its stdout.',
+}
+
+const COMMAND: Record<string, string> = {
+  cli: 'Fixed arguments included. The driver adds the rest.',
+  acp: 'What starts the agent speaking the Agent Client Protocol on its stdio.',
+  tmux: 'The program the prompt is typed into.',
+  script: 'Given to sh. Lines that begin data: are a chat stream; anything else is the text.',
+}
+
+const HIDDEN = 'the system read-only, no data directory, no other home'
+
+const SANDBOXES: Record<string, string> = {
+  none: 'Nothing more: its own home and environment already keep accounts apart.',
+  landlock: `Landlock: ${HIDDEN}. Linux 6.2 or newer, no privileges.`,
+  bwrap: `bubblewrap: ${HIDDEN}. Needs user namespaces.`,
+  docker: 'A container of its own. The Docker daemon has to see the home at the same path.',
+}
+
+// The process half of a credential: a CLI, an agent, a terminal program or a script.
+const form = defineModel<Credential>({ required: true })
+
+const started = computed(() => {
+  const preset = form.value.preset
+  return preset ? `Started from the ${preset} preset. ` : ''
+})
+
+const confined = computed(() => {
+  const asked = form.value.sandbox || 'auto'
+  if (asked !== 'auto') return SANDBOXES[asked]
+
+  return `On this machine auto is ${state.sandbox}. ${SANDBOXES[state.sandbox] ?? ''}`
+})
+</script>

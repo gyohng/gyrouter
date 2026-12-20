@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { api } from '@/api/http'
+import type { Credential } from '@/stores/config'
 
 // One figure of an account: an amount used of a limit, or, with no limit, an amount by
 // itself — a balance, or what was spent.
@@ -20,8 +21,11 @@ export type Reading = {
   at: number // unix ms
 }
 
-// Where a tracker reads from.
-export const KINDS = [
+// Where a tracker reads from. One with a driver asks that vendor's CLI, the script asks a
+// command of the operator's, and the rest ask an endpoint.
+type Kind = { value: string; label: string; driver?: string }
+
+const KINDS: Kind[] = [
   { value: 'headers', label: 'Rate-limit headers' },
   { value: 'openrouter', label: 'OpenRouter key' },
   { value: 'zai', label: 'Z.ai coding plan' },
@@ -29,7 +33,20 @@ export const KINDS = [
   { value: 'minimax', label: 'MiniMax coding plan' },
   { value: 'deepseek', label: 'DeepSeek balance' },
   { value: 'moonshot', label: 'Moonshot balance' },
+  { value: 'claude', label: 'Claude Code limits', driver: 'claude' },
+  { value: 'agy', label: 'Antigravity usage', driver: 'agy' },
+  { value: 'script', label: 'Script' },
 ]
+
+// The kinds that can read a credential: an endpoint's or its CLI's own, and a script
+// either way.
+export function kindsFor(c?: Credential) {
+  const reads = (k: Kind) => (k.driver ? k.driver === c?.driver : c?.method === 'http')
+  return KINDS.filter(k => k.value === 'script' || reads(k))
+}
+
+// These read what the answers passing through a credential state anyway, and ask nothing.
+export const PASSING = ['headers', 'claude']
 
 // These ask an endpoint outside the vendor's documentation, which can change without notice.
 export const UNOFFICIAL = ['zai', 'kimi', 'minimax']
