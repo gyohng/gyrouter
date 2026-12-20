@@ -7,7 +7,8 @@ data/
 *.db-shm
 *.sqlite*
 gyrouter
-web/dist/
+web/dist/*
+!web/dist/.gitkeep
 web/node_modules/
 web/.quasar/
 .DS_Store

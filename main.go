@@ -1,0 +1,150 @@
+// Command gyrouter is an LLM router. Clients talk to it in the API they already speak; it
+// picks an upstream by model name, translates where the upstream speaks something else, and
+// moves on to the next upstream when one is limited or down.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/web"
+)
+
+// version is set by the build.
+var version = "dev"
+
+func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "version":
+			fmt.Println(version)
+			return
+		case "healthcheck":
+			os.Exit(healthcheck())
+		}
+	}
+
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+
+	if err := run(log); err != nil {
+		log.Error("gyrouter stopped", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(log *slog.Logger) error {
+	dir := envOr("DATA_DIR", "./data")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+
+	held, err := lock(dir)
+	if err != nil {
+		return err
+	}
+	defer held.Close()
+
+	cfg, err := config.Open(dir)
+	if err != nil {
+		return err
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintln(w, "ok")
+	})
+	mux.Handle("/", web.Pages())
+
+	srv := &http.Server{
+		Addr:              envOr("LISTEN", ":8080"),
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	failed := make(chan error, 1)
+	go func() { failed <- srv.ListenAndServe() }()
+
+	snapshot := cfg.Snapshot()
+	log.Info("gyrouter is up", "version", version, "listen", srv.Addr, "data", dir,
+		"models", len(snapshot.Models), "credentials", len(snapshot.Credentials))
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
+
+	select {
+	case err := <-failed:
+		return err
+	case <-stop:
+	}
+
+	// Answers in flight get thirty seconds to finish.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	if err := srv.Shutdown(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+
+	return nil
+}
+
+// lock takes the data directory for this process. A second instance on the same directory
+// would overwrite the first one's config and fight over its Tailscale identity.
+func lock(dir string) (*os.File, error) {
+	f, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		f.Close()
+		return nil, fmt.Errorf("%s is in use by another gyrouter", dir)
+	}
+
+	return f, nil
+}
+
+// healthcheck asks the running instance for /healthz, for Docker's HEALTHCHECK: the image
+// has no curl.
+func healthcheck() int {
+	host, port, err := net.SplitHostPort(envOr("LISTEN", ":8080"))
+	if err != nil {
+		return 1
+	}
+
+	if host == "" {
+		host = "127.0.0.1"
+	}
+
+	client := http.Client{Timeout: 3 * time.Second}
+
+	res, err := client.Get("http://" + net.JoinHostPort(host, port) + "/healthz")
+	if err != nil {
+		return 1
+	}
+	res.Body.Close()
+
+	if res.StatusCode != http.StatusOK {
+		return 1
+	}
+
+	return 0
+}
+
+func envOr(name, fallback string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+
+	return fallback
+}

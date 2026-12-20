@@ -1,0 +1,41 @@
+{
+  "name": "gyrouter-web",
+  "version": "0.1.0",
+  "description": "The admin interface of gyrouter",
+  "productName": "gyrouter",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "quasar dev",
+    "build": "quasar build && bun dist.ts",
+    "check": "vue-tsc --noEmit",
+    "lint": "eslint -c ./eslint.config.js \"./src/**/*.{ts,vue}\"",
+    "postinstall": "quasar prepare"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/jetbrains-mono": "^5.2.8",
+    "@quasar/extras": "^1.17.0",
+    "quasar": "^2.35.5",
+    "vue": "^3.5.45",
+    "vue-router": "^5.5.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@prettier/plugin-pug": "^3.6.0",
+    "@quasar/app-vite": "^3.10.4",
+    "@types/bun": "^1.4.4",
+    "@vue/eslint-config-prettier": "^10.2.0",
+    "@vue/eslint-config-typescript": "^14.9.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-vue": "^10.12.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "pug": "^3.0.4",
+    "typescript": "~6.0.3",
+    "vite-plugin-checker": "^1.0.0",
+    "vue-eslint-parser": "^10.4.2",
+    "vue-eslint-parser-template-tokenizer-pug": "^1.0.0",
+    "vue-tsc": "^3.3.14"
+  }
+}

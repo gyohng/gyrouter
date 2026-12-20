@@ -1,0 +1,317 @@
+package config
+
+import (
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+var (
+	apis       = []string{"chat", "responses", "messages", "completions"}
+	drivers    = []string{"claude", "codex", "agy", "grok"}
+	sandboxes  = []string{"", "auto", "none", "landlock", "bwrap", "docker"}
+	strategies = []string{"failover", "round-robin", "sticky"}
+	modelKinds = []string{"", "chat", "embedding", "image", "speech", "transcription"}
+
+	thinkings = []string{
+		"", "effort", "reasoning", "adaptive", "budget", "toggle", "qwen", "template", "off",
+	}
+	// What a request going upstream can be; extra JSON is kept per kind.
+	requestKinds = []string{
+		"chat", "responses", "messages", "completions", "embeddings", "images", "audio",
+	}
+)
+
+// check validates c and builds its lookups. The error names the first problem in words the
+// admin UI can show as they are.
+func (c *Config) check() error {
+	c.credentials = make(map[string]*Credential, len(c.Credentials))
+	c.models = make(map[string]*Model, len(c.Models))
+	c.policies = make(map[string]*Policy, len(c.Policies))
+	c.keys = make(map[string]*Key, len(c.Keys))
+
+	for i := range c.Credentials {
+		cr := &c.Credentials[i]
+		if err := cr.check(); err != nil {
+			return fmt.Errorf("credential %q: %w", cr.Name, err)
+		}
+
+		if c.credentials[cr.ID] != nil {
+			return fmt.Errorf("credential id %q is used twice", cr.ID)
+		}
+
+		c.credentials[cr.ID] = cr
+	}
+
+	for i := range c.Policies {
+		p := &c.Policies[i]
+		if err := p.check(); err != nil {
+			return fmt.Errorf("policy %q: %w", p.Name, err)
+		}
+
+		if c.policies[p.ID] != nil {
+			return fmt.Errorf("policy id %q is used twice", p.ID)
+		}
+
+		c.policies[p.ID] = p
+	}
+
+	if c.policies[DefaultPolicy] == nil {
+		return errors.New("the default policy can be edited, not deleted")
+	}
+
+	for i := range c.Models {
+		m := &c.Models[i]
+		if c.models[m.ID] != nil {
+			return fmt.Errorf("model %q exists twice", m.ID)
+		}
+
+		c.models[m.ID] = m
+	}
+
+	for i := range c.Models {
+		m := &c.Models[i]
+		if err := c.checkModel(m); err != nil {
+			return fmt.Errorf("model %q: %w", m.ID, err)
+		}
+	}
+
+	if id := c.cycle(); id != "" {
+		return fmt.Errorf("model %q leads back to itself", id)
+	}
+
+	for i := range c.Keys {
+		k := &c.Keys[i]
+		if k.ID == "" || k.Key == "" {
+			return fmt.Errorf("key %q needs an id and a value", k.Name)
+		}
+
+		if c.keys[k.Key] != nil {
+			return fmt.Errorf("key %q has the same value as key %q", k.Name, c.keys[k.Key].Name)
+		}
+
+		c.keys[k.Key] = k
+	}
+
+	for _, t := range c.Trackers {
+		if t.ID == "" || t.Kind == "" {
+			return fmt.Errorf("tracker %q needs an id and a kind", t.Name)
+		}
+
+		if c.credentials[t.Credential] == nil {
+			return fmt.Errorf("tracker %q names a credential that does not exist", t.Name)
+		}
+	}
+
+	return nil
+}
+
+func (cr *Credential) check() error {
+	if cr.ID == "" {
+		return errors.New("needs an id")
+	}
+
+	switch cr.Method {
+	case "http":
+		if len(cr.APIs) == 0 {
+			return errors.New("needs at least one API it speaks")
+		}
+
+		for _, api := range cr.APIs {
+			if !slices.Contains(apis, api) {
+				return fmt.Errorf("does not know the API %q", api)
+			}
+		}
+
+		u, err := url.Parse(cr.BaseURL)
+		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+			return errors.New("the base URL has to be an http or https address")
+		}
+
+		if cr.Auth != "key" && cr.Auth != "oauth" {
+			return errors.New("auth has to be key or oauth")
+		}
+
+		if cr.Auth == "oauth" && cr.OAuth == nil {
+			return errors.New("oauth needs its endpoints")
+		}
+
+	case "cli", "acp", "tmux", "script":
+		if cr.Command == "" {
+			return errors.New("needs a command")
+		}
+
+		if cr.Method == "cli" && !slices.Contains(drivers, cr.Driver) {
+			return fmt.Errorf("does not know the driver %q", cr.Driver)
+		}
+
+		if cr.Method == "tmux" {
+			if _, err := regexp.Compile(cr.Ready); err != nil || cr.Ready == "" {
+				return errors.New("needs a pattern for the idle prompt")
+			}
+		}
+
+		if !slices.Contains(sandboxes, cr.Sandbox) {
+			return fmt.Errorf("does not know the sandbox %q", cr.Sandbox)
+		}
+
+	default:
+		return fmt.Errorf("does not know the access method %q", cr.Method)
+	}
+
+	if _, err := Pairs(cr.Headers, ":"); err != nil {
+		return fmt.Errorf("headers: %w", err)
+	}
+
+	if _, err := Pairs(cr.Env, "="); err != nil {
+		return fmt.Errorf("environment: %w", err)
+	}
+
+	if cr.Limit < 0 {
+		return errors.New("the concurrency limit cannot be negative")
+	}
+
+	return checkTuning(cr.Extra, cr.Compat)
+}
+
+// checkTuning validates what a credential and a target both carry.
+func checkTuning(extra map[string]jsontext.Value, compat Compat) error {
+	for kind := range extra {
+		if !slices.Contains(requestKinds, kind) {
+			return fmt.Errorf("extra JSON is kept per request kind, and %q is not one", kind)
+		}
+	}
+
+	if !slices.Contains(thinkings, compat.Thinking) {
+		return fmt.Errorf("does not know the thinking format %q", compat.Thinking)
+	}
+
+	switch compat.MaxTokens {
+	case "", "max_tokens", "max_completion_tokens":
+	default:
+		return fmt.Errorf("maxTokens cannot be %q", compat.MaxTokens)
+	}
+
+	if compat.CacheTTL != "" && compat.CacheTTL != "1h" {
+		return fmt.Errorf("cacheTTL cannot be %q", compat.CacheTTL)
+	}
+
+	return nil
+}
+
+func (p *Policy) check() error {
+	if p.ID == "" {
+		return errors.New("needs an id")
+	}
+
+	if !slices.Contains(strategies, p.Strategy) {
+		return fmt.Errorf("does not know the strategy %q", p.Strategy)
+	}
+
+	if p.Retries < 0 || p.Backoff < 0 || p.Wait < 0 {
+		return errors.New("retries, backoff and wait cannot be negative")
+	}
+
+	if p.Probe <= 0 || p.FirstByte <= 0 || p.Idle <= 0 {
+		return errors.New("probe, firstByte and idle have to be positive")
+	}
+
+	return nil
+}
+
+func (c *Config) checkModel(m *Model) error {
+	clean := strings.Trim(m.ID, "/")
+	if m.ID == "" || m.ID != clean || strings.ContainsAny(m.ID, " \t\n*!") {
+		return errors.New("a model id is a path like folder/name, without spaces, * or !")
+	}
+
+	if c.policies[m.Policy] == nil && m.Policy != "" {
+		return errors.New("names a policy that does not exist")
+	}
+
+	if !slices.Contains(modelKinds, m.Meta.Kind) {
+		return fmt.Errorf("does not know the kind %q", m.Meta.Kind)
+	}
+
+	for i, t := range m.Targets {
+		isUse, isCredential := t.Use != "", t.Credential != "" && t.Model != ""
+
+		switch {
+		case isUse == isCredential:
+			return fmt.Errorf("target %d has to be a credential with a model name, or another model", i+1)
+		case isUse && c.models[t.Use] == nil:
+			return fmt.Errorf("target %d uses model %q, which does not exist", i+1, t.Use)
+		case isCredential && c.credentials[t.Credential] == nil:
+			return fmt.Errorf("target %d names a credential that does not exist", i+1)
+		}
+
+		if err := checkTuning(t.Extra, t.Compat); err != nil {
+			return fmt.Errorf("target %d: %w", i+1, err)
+		}
+	}
+
+	return nil
+}
+
+// cycle returns a model that reaches itself through its use targets, or "".
+func (c *Config) cycle() string {
+	const visiting, done = 1, 2
+	state := make(map[string]int, len(c.Models))
+
+	var loops func(id string) bool
+	loops = func(id string) bool {
+		switch state[id] {
+		case visiting:
+			return true
+		case done:
+			return false
+		}
+
+		state[id] = visiting
+
+		for _, t := range c.models[id].Targets {
+			if t.Use != "" && loops(t.Use) {
+				return true
+			}
+		}
+
+		state[id] = done
+
+		return false
+	}
+
+	for _, m := range c.Models {
+		if loops(m.ID) {
+			return m.ID
+		}
+	}
+
+	return ""
+}
+
+// Pairs splits text into its non-empty lines, each cut at sep into a trimmed name and value.
+// It reads a credential's headers ("Name: value") and environment ("KEY=value").
+func Pairs(text, sep string) ([][2]string, error) {
+	var out [][2]string
+
+	for line := range strings.Lines(text) {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		name, value, ok := strings.Cut(line, sep)
+		name = strings.TrimSpace(name)
+		if !ok || name == "" {
+			return nil, fmt.Errorf("%q is not a name%svalue line", line, sep)
+		}
+
+		out = append(out, [2]string{name, strings.TrimSpace(value)})
+	}
+
+	return out, nil
+}
