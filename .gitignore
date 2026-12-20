@@ -1,1 +1,14 @@
 9router-backup*
+.env
+.env.*
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+gyrouter
+web/dist/
+web/node_modules/
+web/.quasar/
+.DS_Store
+coverage.out
