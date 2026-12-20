@@ -1,0 +1,2 @@
+{"event":"init","conversation_id":"c1","init":{"model":"gemini-helium-low","tools":[]}}
+{"event":"result","result":{"conversation_id":"c1","status":"ERROR","response":"","error":"Resource has been exhausted (e.g. check quota).","num_turns":0,"usage":{"input_tokens":0,"output_tokens":0},"finished_reason":"error"}}

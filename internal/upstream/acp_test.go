@@ -1,0 +1,168 @@
+package upstream
+
+import (
+	"bufio"
+	"encoding/json/v2"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/gyohng/gyrouter/internal/config"
+)
+
+// TestMain lets the test binary stand in for an agent: started with GY_AGENT set, it
+// speaks the Agent Client Protocol on its stdio instead of running the tests.
+func TestMain(m *testing.M) {
+	if mode := os.Getenv("GY_AGENT"); mode != "" {
+		fakeAgent(mode)
+		return
+	}
+
+	os.Exit(m.Run())
+}
+
+func fakeAgent(mode string) {
+	if mode == "dies" {
+		fmt.Fprintln(os.Stderr, "not signed in")
+		os.Exit(1)
+	}
+
+	var (
+		in     = bufio.NewReader(os.Stdin)
+		models = map[string]string{}
+	)
+
+	for {
+		line, err := in.ReadBytes('\n')
+		if err != nil {
+			return
+		}
+
+		var m rpc
+		_ = json.Unmarshal(line, &m)
+
+		var p struct {
+			Session string `json:"sessionId"`
+			Model   string `json:"modelId"`
+			Value   string `json:"value"`
+		}
+		_ = json.Unmarshal(m.Params, &p)
+
+		answer := func(format string, a ...any) {
+			result := fmt.Sprintf(format, a...)
+			fmt.Printf(`{"jsonrpc":"2.0","id":%s,"result":%s}`+"\n", m.ID, result)
+		}
+
+		update := func(format string, a ...any) {
+			fmt.Printf(`{"jsonrpc":"2.0","method":"session/update",`+
+				`"params":{"sessionId":%q,"update":%s}}`+"\n", p.Session, fmt.Sprintf(format, a...))
+		}
+
+		switch m.Method {
+		case "initialize":
+			answer(`{"protocolVersion":1,"agentCapabilities":{}}`)
+
+		case "session/new":
+			id := fmt.Sprintf("s%d", len(models)+1)
+			models[id] = ""
+
+			if mode == "options" {
+				answer(`{"sessionId":%q,"configOptions":[{"id":"model"}]}`, id)
+				continue
+			}
+
+			answer(`{"sessionId":%q,"models":{"availableModels":[{"modelId":"m-1"}]}}`, id)
+
+		case "session/set_model", "session/set_config_option":
+			if mode == "picky" {
+				fmt.Printf(`{"jsonrpc":"2.0","id":%s,"error":{"code":1,"message":"no"}}`+"\n", m.ID)
+				continue
+			}
+
+			models[p.Session] = p.Model + p.Value
+			answer(`{}`)
+
+		case "session/prompt":
+			if mode == "tool" {
+				update(`{"sessionUpdate":"tool_call","title":"Run ls"}`)
+				in.ReadBytes('\n') // session/cancel
+				answer(`{"stopReason":"cancelled"}`)
+
+				continue
+			}
+
+			chunk := func(kind, format string, a ...any) {
+				update(`{"sessionUpdate":%q,"content":{"type":"text","text":%q}}`,
+					kind, fmt.Sprintf(format, a...))
+			}
+
+			// It asks for a permission, and goes on only once refused.
+			fmt.Println(`{"jsonrpc":"2.0","id":"ask-1","method":"session/request_permission"}`)
+
+			said, _ := in.ReadBytes('\n')
+			if !strings.Contains(string(said), "-32601") {
+				chunk("agent_message_chunk", "Granted. ")
+			}
+
+			chunk("agent_thought_chunk", "Thinking.")
+			chunk("agent_message_chunk", "Hello from %s, ", p.Session)
+			chunk("agent_message_chunk", "model %s.", models[p.Session])
+
+			answer(`{"stopReason":"end_turn","usage":{"inputTokens":120,"outputTokens":7,` +
+				`"cachedReadTokens":20,"thoughtTokens":3}}`)
+		}
+	}
+}
+
+func TestACP(t *testing.T) {
+	said := func(session string) string {
+		return "start\nthinking \"Thinking.\"\ntext \"Hello from " + session + ", \"\n" +
+			"text \"model m-1.\"\nusage in=100 out=7 read=20 write=0 thought=3\nstop end\n"
+	}
+
+	cases := []struct {
+		name, mode string
+		want       []string // of one request after another, to the one agent
+		fails      string
+	}{
+		{name: "an agent answers, each request in a session of its own", mode: "say",
+			want: []string{said("s1"), said("s2")}},
+		{name: "a model chosen as a config option", mode: "options", want: []string{said("s1")}},
+		{name: "a model the agent does not have", mode: "picky",
+			fails: "does not take the model m-1"},
+		{name: "an agent that reaches for a tool of its own is stopped", mode: "tool",
+			fails: "reached for a tool of its own, Run ls"},
+		{name: "an agent that will not start says why", mode: "dies", fails: "not signed in"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := &Local{Dir: t.TempDir()}
+			t.Cleanup(p.Stop)
+
+			cr := &config.Credential{ID: "c1", Name: "Agent", Method: "acp", Command: os.Args[0]}
+			cr.Env = "GY_AGENT=" + c.mode
+
+			if c.fails != "" {
+				_, err := asked(t, p, cr, hello, "")
+				if err == nil || !strings.Contains(err.Error(), c.fails) {
+					t.Fatalf("err = %v, want it to hold %q", err, c.fails)
+				}
+
+				return
+			}
+
+			for _, want := range c.want {
+				got, err := asked(t, p, cr, hello, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				if got != want {
+					t.Errorf("got\n%s\nwant\n%s", got, want)
+				}
+			}
+		})
+	}
+}

@@ -1,0 +1,435 @@
+package upstream
+
+import (
+	"bufio"
+	"cmp"
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"os/exec"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
+)
+
+// idle is how long an agent nobody asks is kept running. Stopping it also sheds the
+// sessions it has finished.
+const idle = 10 * time.Minute
+
+// agent is one long-lived process that speaks the Agent Client Protocol on its stdio:
+// JSON-RPC, one message to a line. Every request of its credential is a session in it.
+type agent struct {
+	cmd    *exec.Cmd
+	stop   context.CancelFunc
+	said   tail
+	images bool // it takes images in a prompt
+
+	write sync.Mutex // one message at a time
+	in    io.Writer
+
+	mu       sync.Mutex
+	next     int
+	answers  map[int]chan rpc                // by the id of a call that waits for one
+	sessions map[string]func(jsontext.Value) // by session: where its updates go
+	busy     int
+	rest     *time.Timer // stops it once idle
+	gone     chan struct{}
+}
+
+// rpc is any JSON-RPC message: a call, a notification, or an answer.
+type rpc struct {
+	JSONRPC string         `json:"jsonrpc"`
+	ID      jsontext.Value `json:"id,omitzero"`
+	Method  string         `json:"method,omitzero"`
+	Params  jsontext.Value `json:"params,omitzero"`
+	Result  jsontext.Value `json:"result,omitzero"`
+	Error   *rpcError      `json:"error,omitzero"`
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+// update is what an agent says while it answers.
+type update struct {
+	Kind    string `json:"sessionUpdate"`
+	Content struct {
+		Text string `json:"text"`
+	} `json:"content"`
+	Title string `json:"title"` // of the tool it reached for
+}
+
+var errGone = errors.New("the agent stopped")
+
+// acp asks a credential's agent, in a session of its own.
+func (p *Local) acp(
+	ctx context.Context, cr *config.Credential, a Ask, emit func(dialect.Event),
+) error {
+	g, err := p.agent(cr)
+	if err != nil {
+		return err
+	}
+	defer g.release()
+
+	f := flatten(a.Request, false)
+	if len(f.images) > 0 && !g.images {
+		return Unfit(cr.Name + " takes no images")
+	}
+
+	dir, remove, err := p.scratch(cr)
+	if err != nil {
+		return err
+	}
+	defer remove()
+
+	var session struct {
+		ID     string `json:"sessionId"`
+		Models struct {
+			Available []struct {
+				ID string `json:"modelId"`
+			} `json:"availableModels"`
+		} `json:"models"`
+		Options []struct {
+			ID string `json:"id"`
+		} `json:"configOptions"`
+	}
+
+	place := map[string]any{"cwd": dir, "mcpServers": []any{}}
+	if err := g.call(ctx, "session/new", place, &session); err != nil {
+		return err
+	}
+
+	// A session offers its models one way or the other.
+	choose := map[string]any{"sessionId": session.ID, "modelId": a.Model}
+	method := "session/set_model"
+
+	if len(session.Models.Available) == 0 {
+		choose = map[string]any{"sessionId": session.ID, "configId": "model", "value": a.Model}
+		method = "session/set_config_option"
+	}
+
+	if err := g.call(ctx, method, choose, nil); err != nil {
+		return fmt.Errorf("%s does not take the model %s: %w", cr.Name, a.Model, err)
+	}
+
+	var (
+		found calls
+		own   string // the tool of its own the agent reached for
+	)
+
+	g.listen(session.ID, func(u update) {
+		switch u.Kind {
+		case "agent_message_chunk":
+			for _, e := range found.text(u.Content.Text) {
+				emit(e)
+			}
+		case "agent_thought_chunk":
+			emit(dialect.Event{Kind: "thinking", Text: u.Content.Text})
+		case "tool_call":
+			own = u.Title
+			g.notify("session/cancel", map[string]string{"sessionId": session.ID})
+		}
+	}, a.Heard)
+	defer g.listen(session.ID, nil, nil)
+
+	prompt := []any{map[string]string{"type": "text", "text": f.prompt}}
+	for _, m := range f.images {
+		prompt = append(prompt, map[string]string{"type": "image", "data": m.Data, "mimeType": m.MIME})
+	}
+
+	io.WriteString(a.Told, f.prompt)
+
+	var done struct {
+		Stop  string `json:"stopReason"`
+		Usage struct {
+			Input    int `json:"inputTokens"`
+			Output   int `json:"outputTokens"`
+			Cached   int `json:"cachedReadTokens"`
+			Thinking int `json:"thoughtTokens"`
+		} `json:"usage"`
+	}
+
+	asked := map[string]any{"sessionId": session.ID, "prompt": prompt}
+
+	err = g.call(ctx, "session/prompt", asked, &done)
+	if ctx.Err() != nil {
+		g.notify("session/cancel", map[string]string{"sessionId": session.ID})
+	}
+
+	switch {
+	case own != "":
+		return fmt.Errorf("%s reached for a tool of its own, %s, and was stopped", cr.Name, own)
+	case err != nil:
+		return err
+	}
+
+	u := done.Usage
+	emit(dialect.Event{Kind: "usage", Usage: &dialect.Usage{
+		Input: max(u.Input-u.Cached, 0), CacheRead: u.Cached, Output: u.Output, Reasoning: u.Thinking,
+	}})
+
+	stops := map[string]string{"max_tokens": "length", "refusal": "refusal"}
+	for _, e := range found.end(cmp.Or(stops[done.Stop], "end")) {
+		emit(e)
+	}
+
+	return nil
+}
+
+// agent returns the credential's running agent, starting one when there is none.
+func (p *Local) agent(cr *config.Credential) (*agent, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	if g := p.agents[cr.ID]; g != nil {
+		select {
+		case <-g.gone:
+		default:
+			g.hold()
+			return g, nil
+		}
+	}
+
+	g, err := p.startAgent(cr)
+	if err != nil {
+		return nil, err
+	}
+
+	if p.agents == nil {
+		p.agents = map[string]*agent{}
+	}
+
+	p.agents[cr.ID] = g
+	g.hold()
+
+	return g, nil
+}
+
+func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
+	dir, remove, err := p.scratch(cr)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, stop := context.WithCancel(context.Background())
+	context.AfterFunc(ctx, remove)
+
+	g := &agent{
+		stop: stop, answers: map[int]chan rpc{}, sessions: map[string]func(jsontext.Value){},
+		gone: make(chan struct{}),
+	}
+	g.rest = time.AfterFunc(idle, stop)
+
+	g.cmd, err = p.command(ctx, cr, dir, strings.Fields(cr.Command))
+	if err != nil {
+		stop()
+		return nil, err
+	}
+
+	g.cmd.Stderr = &g.said
+	g.in, _ = g.cmd.StdinPipe()
+	out, _ := g.cmd.StdoutPipe()
+
+	if err := g.cmd.Start(); err != nil {
+		stop()
+		return nil, err
+	}
+
+	go g.read(out)
+
+	var hello struct {
+		Capabilities struct {
+			Prompt struct {
+				Image bool `json:"image"`
+			} `json:"promptCapabilities"`
+		} `json:"agentCapabilities"`
+	}
+
+	first, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+
+	version := map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}
+	if err := g.call(first, "initialize", version, &hello); err != nil {
+		stop()
+		<-g.gone
+
+		return nil, errors.New(g.said.failure(cr.Name, err))
+	}
+
+	g.images = hello.Capabilities.Prompt.Image
+
+	return g, nil
+}
+
+// hold and release count the requests an agent is serving: it rests only when there are
+// none.
+func (g *agent) hold() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.busy++
+	g.rest.Stop()
+}
+
+func (g *agent) release() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.busy--; g.busy == 0 {
+		g.rest.Reset(idle)
+	}
+}
+
+// read takes in what the agent says until it stops, and then tells everyone waiting.
+func (g *agent) read(out io.Reader) {
+	lines := bufio.NewReaderSize(out, 64<<10)
+
+	for {
+		line, err := lines.ReadBytes('\n')
+
+		var m rpc
+		if json.Unmarshal(line, &m) == nil {
+			g.take(m)
+		}
+
+		if err != nil {
+			break
+		}
+	}
+
+	_ = g.cmd.Wait()
+	reap(g.cmd)
+	g.stop()
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	for id, ch := range g.answers {
+		close(ch)
+		delete(g.answers, id)
+	}
+
+	close(g.gone)
+}
+
+func (g *agent) take(m rpc) {
+	switch {
+	case m.Method == "session/update":
+		var p struct {
+			Session string         `json:"sessionId"`
+			Update  jsontext.Value `json:"update"`
+		}
+		_ = json.Unmarshal(m.Params, &p)
+
+		g.mu.Lock()
+		told := g.sessions[p.Session]
+		g.mu.Unlock()
+
+		if told != nil {
+			told(p.Update)
+		}
+
+	// The agent asks for something of ours — a permission, a file, a terminal. It gets none.
+	case m.Method != "" && m.ID != nil:
+		g.send(rpc{ID: m.ID, Error: &rpcError{Code: -32601, Message: "this client grants nothing"}})
+
+	case m.ID != nil:
+		id, _ := strconv.Atoi(string(m.ID))
+
+		g.mu.Lock()
+		ch := g.answers[id]
+		delete(g.answers, id)
+		g.mu.Unlock()
+
+		if ch != nil {
+			ch <- m
+		}
+	}
+}
+
+// listen sends a session's updates to told and a copy of them to heard; nil ends it.
+func (g *agent) listen(session string, told func(update), heard io.Writer) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if told == nil {
+		delete(g.sessions, session)
+		return
+	}
+
+	g.sessions[session] = func(raw jsontext.Value) {
+		heard.Write(append(raw, '\n'))
+
+		var u update
+		_ = json.Unmarshal(raw, &u)
+
+		told(u)
+	}
+}
+
+func (g *agent) send(m rpc) {
+	m.JSONRPC = "2.0"
+	line, _ := json.Marshal(m)
+
+	g.write.Lock()
+	defer g.write.Unlock()
+
+	g.in.Write(append(line, '\n'))
+}
+
+func (g *agent) notify(method string, params any) {
+	p, _ := json.Marshal(params)
+	g.send(rpc{Method: method, Params: p})
+}
+
+// call asks the agent and waits for its answer, read into result when one is wanted.
+func (g *agent) call(ctx context.Context, method string, params, result any) error {
+	g.mu.Lock()
+	g.next++
+	id, ch := g.next, make(chan rpc, 1)
+	g.answers[id] = ch
+	g.mu.Unlock()
+
+	p, _ := json.Marshal(params)
+	g.send(rpc{ID: jsontext.Value(strconv.Itoa(id)), Method: method, Params: p})
+
+	select {
+	case m, ok := <-ch:
+		switch {
+		case !ok:
+			return errGone
+		case m.Error != nil:
+			return errors.New(m.Error.Message)
+		case result != nil:
+			return json.Unmarshal(m.Result, result)
+		}
+
+		return nil
+
+	case <-ctx.Done():
+		g.mu.Lock()
+		delete(g.answers, id)
+		g.mu.Unlock()
+
+		return ctx.Err()
+	}
+}
+
+// Stop ends every agent: gyrouter is closing, or a credential changed under one.
+func (p *Local) Stop() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	for id, g := range p.agents {
+		g.stop()
+		delete(p.agents, id)
+	}
+}

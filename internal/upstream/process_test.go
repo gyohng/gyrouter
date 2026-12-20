@@ -1,0 +1,445 @@
+package upstream
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
+)
+
+const hello = `{"model":"m","messages":[{"role":"user","content":"Say hello."}]}`
+
+// show writes events one to a line, the way the tables below expect them.
+func show(events []dialect.Event) string {
+	var b strings.Builder
+
+	for _, e := range events {
+		switch e.Kind {
+		case "text", "thinking", "args":
+			fmt.Fprintf(&b, "%s %q\n", e.Kind, e.Text)
+		case "call":
+			fmt.Fprintf(&b, "call %d %s\n", e.Index, e.Call.Name)
+		case "usage":
+			u := e.Usage
+			fmt.Fprintf(&b, "usage in=%d out=%d read=%d write=%d thought=%d\n",
+				u.Input, u.Output, u.CacheRead, u.CacheWrite, u.Reasoning)
+		case "stop":
+			fmt.Fprintf(&b, "stop %s\n", e.Stop)
+		case "error":
+			fmt.Fprintf(&b, "error %q\n", e.Err.Message)
+		default:
+			fmt.Fprintf(&b, "%s\n", e.Kind)
+		}
+	}
+
+	return b.String()
+}
+
+func parse(t *testing.T, body string) *dialect.Request {
+	t.Helper()
+
+	r, err := dialect.For(dialect.Chat).Parse([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return r
+}
+
+// asked runs one request through a credential and returns what came of it.
+func asked(t *testing.T, p *Local, cr *config.Credential, body, effort string) (string, error) {
+	t.Helper()
+
+	var events []dialect.Event
+
+	a := Ask{Request: parse(t, body), Model: "m-1", Effort: effort, Told: io.Discard, Heard: io.Discard}
+	err := p.Run(t.Context(), cr, a, func(e dialect.Event) { events = append(events, e) })
+
+	return show(events), err
+}
+
+func replay(t *testing.T) string {
+	t.Helper()
+
+	path, err := filepath.Abs("testdata/replay")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return path
+}
+
+func TestCLI(t *testing.T) {
+	cases := []struct {
+		name, driver, env string
+		body, effort      string
+		want, args, fails string
+	}{
+		{
+			name: "claude streams what the API streams", driver: "claude", env: "REPLAY=claude.jsonl",
+			effort: "high",
+			want: `start
+usage in=2 out=4 read=0 write=595 thought=0
+thinking "A greeting."
+text "Hello there"
+text ", friend!"
+stop end
+usage in=2 out=10 read=0 write=595 thought=0
+`,
+			args: "--model m-1 --system-prompt-file",
+		},
+		{
+			name: "a call written in text is a call", driver: "claude", env: "REPLAY=claude-call.jsonl",
+			want: `start
+usage in=40 out=1 read=0 write=0 thought=0
+text "Let me look.\n"
+call 0 read_file
+args "{\"path\": \"main.go\"}"
+stop tool
+usage in=40 out=31 read=0 write=0 thought=0
+`,
+		},
+		{
+			name: "claude signed out", driver: "claude", env: "REPLAY=claude-signed-out.jsonl\nEXIT=1",
+			want: "start\nerror \"Not logged in · Please run /login\"\n",
+		},
+		{
+			name: "claude out of quota says when it resets", driver: "claude",
+			env:  "REPLAY=claude-spent.jsonl\nEXIT=1",
+			want: "start\nerror \"You've hit your usage limit · resets in",
+		},
+		{
+			name: "grok prints the same envelope", driver: "grok",
+			env:  "REPLAY=grok-signed-out.jsonl\nEXIT=1",
+			want: "start\nerror \"Not signed in. To authenticate without a browser, run:\\n  grok login",
+			args: "--prompt-file",
+		},
+		{
+			name: "codex answers in whole messages", driver: "codex", env: "REPLAY=codex.jsonl",
+			effort: "low",
+			want: `start
+thinking "A greeting."
+thinking "\n\nThinking of a greeting."
+text "Hello there, friend!"
+usage in=3222 out=9 read=9472 write=0 thought=3
+stop end
+`,
+			args: "exec --json --ephemeral --skip-git-repo-check -s read-only " +
+				"-c web_search=disabled -m m-1 -c model_reasoning_effort=low -",
+		},
+		{
+			name: "codex out of quota", driver: "codex", env: "REPLAY=codex-failed.jsonl\nEXIT=1",
+			want: "start\nerror \"You've hit your usage limit. Try again in 2 hours 5 minutes.\"\n",
+		},
+		{
+			name: "agy", driver: "agy", env: "REPLAY=agy.jsonl", effort: "low",
+			want: `start
+text "Hello there"
+text ", friend!\n"
+usage in=10114 out=42 read=2000 write=0 thought=26
+stop end
+`,
+			args: "--input-format stream-json --output-format stream-json --model m-1 --effort low -p=",
+		},
+		{
+			name: "agy refused", driver: "agy", env: "REPLAY=agy-failed.jsonl\nEXIT=1",
+			want: "start\nerror \"Resource has been exhausted (e.g. check quota).\"\n",
+		},
+		{
+			name: "a CLI that dies says why", driver: "codex",
+			env:   "REPLAY=replay\nEXIT=3\nSAYS=no such model",
+			fails: "no such model",
+		},
+		{
+			name: "images where none are taken", driver: "agy", env: "REPLAY=agy.jsonl",
+			body: `{"model":"m","messages":[{"role":"user","content":[
+				{"type":"image_url","image_url":{"url":"data:image/png;base64,aGk="}}]}]}`,
+			fails: "agy takes no images",
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := &Local{Dir: t.TempDir()}
+			cr := &config.Credential{
+				ID: "c1", Method: "cli", Command: replay(t), Driver: c.driver, Env: c.env,
+			}
+
+			if c.body == "" {
+				c.body = hello
+			}
+
+			got, err := asked(t, p, cr, c.body, c.effort)
+
+			if c.fails != "" {
+				if err == nil || !strings.Contains(err.Error(), c.fails) {
+					t.Fatalf("err = %v, want one that says %q", err, c.fails)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if !strings.HasPrefix(got, c.want) || strings.HasSuffix(c.want, "\n") && got != c.want {
+				t.Errorf("got\n%s\nwant\n%s", got, c.want)
+			}
+
+			args, _ := os.ReadFile(filepath.Join(p.Home(cr), "args"))
+			if !strings.Contains(string(args), c.args) {
+				t.Errorf("args = %s, want them to hold %q", args, c.args)
+			}
+		})
+	}
+}
+
+func TestEnvironment(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "from the operator's own shell")
+
+	p := &Local{Dir: t.TempDir()}
+	cr := &config.Credential{
+		ID: "c1", Method: "cli", Command: replay(t), Driver: "claude",
+		Env: "REPLAY=claude.jsonl\nSTATE={dir}/state\n",
+	}
+
+	if _, err := asked(t, p, cr, hello, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	home := filepath.Join(p.Dir, "cli", "c1")
+	env, _ := os.ReadFile(filepath.Join(home, "env"))
+
+	for _, want := range []string{"HOME=" + home, "STATE=" + home + "/state", "TMPDIR=" + home} {
+		if !strings.Contains(string(env), want) {
+			t.Errorf("the environment lacks %s:\n%s", want, env)
+		}
+	}
+
+	if strings.Contains(string(env), "ANTHROPIC_API_KEY") {
+		t.Error("a key from gyrouter's own environment reached the CLI")
+	}
+
+	stdin, _ := os.ReadFile(filepath.Join(home, "stdin"))
+	if !strings.Contains(string(stdin), `"text":"Say hello."`) {
+		t.Errorf("stdin = %s", stdin)
+	}
+
+	if left, _ := os.ReadDir(filepath.Join(home, ".gyrouter", "scratch")); len(left) != 0 {
+		t.Errorf("%d scratch directories were left behind", len(left))
+	}
+
+	windows, _ := p.Windows("c1")
+	if w := windows["seven_day"]; w.Used != 0.44 || w.ResetsAt != 1798336800 {
+		t.Errorf("windows = %v", windows)
+	}
+}
+
+func TestCancel(t *testing.T) {
+	p := &Local{Dir: t.TempDir()}
+	cr := &config.Credential{
+		ID: "c1", Method: "cli", Command: replay(t), Driver: "claude", Env: "HANG=1",
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+
+	a := Ask{Request: parse(t, hello), Model: "m", Told: io.Discard, Heard: io.Discard}
+	go func() { done <- p.Run(ctx, cr, a, func(dialect.Event) {}) }()
+
+	child := filepath.Join(p.Home(cr), "child")
+	for range 100 {
+		if _, err := os.Stat(child); err == nil {
+			break
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	cancel()
+
+	select {
+	case err := <-done:
+		if err != context.Canceled {
+			t.Errorf("err = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the run outlived its cancellation")
+	}
+
+	text, _ := os.ReadFile(child)
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(text)))
+
+	// The CLI's own child is gone with it: the whole group was ended.
+	for range 50 {
+		if syscall.Kill(pid, 0) != nil {
+			return
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	t.Errorf("process %d, the CLI's child, is still running", pid)
+}
+
+func TestFlatten(t *testing.T) {
+	const talk = `{"model":"m","messages":[
+		{"role":"system","content":"Be brief."},
+		{"role":"user","content":"What is in main.go?"},
+		{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function",
+			"function":{"name":"read_file","arguments":"{\"path\":\"main.go\"}"}}]},
+		{"role":"tool","tool_call_id":"c1","content":"package main"},
+		{"role":"user","content":"And?"}],
+		"tools":[{"type":"function","function":{"name":"read_file","description":"Reads a file.",
+			"parameters":{"type":"object","properties":{"path":{"type":"string"}}}}}]}`
+
+	told := `<user>
+What is in main.go?
+</user>
+
+<assistant>
+<tool_call>{"name":"read_file","arguments":{"path":"main.go"}}</tool_call>
+</assistant>
+
+<user>
+<tool_result name="read_file">
+package main
+</tool_result>
+</user>
+
+<user>
+And?
+</user>`
+
+	tools := "Be brief.\n\n" + toolsHead + "\n<tools>\n" +
+		`{"name":"read_file","description":"Reads a file.",` +
+		`"parameters":{"type":"object","properties":{"path":{"type":"string"}}}}` +
+		"\n</tools>\n\n" + transcript
+
+	cases := []struct {
+		name, body     string
+		ownSystem      bool
+		system, prompt string
+	}{
+		{"one turn goes as it is", hello, true, "", "Say hello."},
+		{
+			"an agent that keeps its tools is told to answer alone",
+			hello, false, "",
+			"<system>\n" + alone + "\n\n" + transcript + "\n</system>\n\n<user>\nSay hello.\n</user>",
+		},
+		{
+			"a system prompt without a place of its own goes first",
+			`{"model":"m","messages":[{"role":"system","content":"Be brief."},
+				{"role":"user","content":"Say hello."}]}`,
+			false, "",
+			"<system>\n" + alone + "\n\nBe brief.\n\n" + transcript +
+				"\n</system>\n\n<user>\nSay hello.\n</user>",
+		},
+		{"a conversation is told in turns", talk, true, tools, told},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := flatten(parse(t, c.body), c.ownSystem)
+
+			if f.system != c.system {
+				t.Errorf("system =\n%s\nwant\n%s", f.system, c.system)
+			}
+
+			if f.prompt != c.prompt {
+				t.Errorf("prompt =\n%s\nwant\n%s", f.prompt, c.prompt)
+			}
+		})
+	}
+}
+
+func TestCalls(t *testing.T) {
+	cases := []struct {
+		name   string
+		pieces []string
+		want   string
+	}{
+		{"plain text passes as it comes", []string{"Hel", "lo."}, "text \"Hel\"\ntext \"lo.\"\nstop end\n"},
+		{
+			"a call split over pieces",
+			[]string{"See <tool", `_call>{"name":"a","argu`, `ments":{"x":1}}</tool_`, "call> done"},
+			"text \"See \"\ncall 0 a\nargs \"{\\\"x\\\":1}\"\ntext \" done\"\nstop tool\n",
+		},
+		{
+			"two calls",
+			[]string{`<tool_call>{"name":"a","arguments":{}}</tool_call>` +
+				`<tool_call>{"name":"b"}</tool_call>`},
+			"call 0 a\nargs \"{}\"\ncall 1 b\nargs \"{}\"\nstop tool\n",
+		},
+		{
+			"what only looks like one is text",
+			[]string{"a < b and <tool_call>not json</tool_call>", " <tool_ca"},
+			"text \"a < b and \"\ntext \"<tool_call>not json</tool_call>\"\ntext \" \"\n" +
+				"text \"<tool_ca\"\nstop end\n",
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var (
+				found  calls
+				events []dialect.Event
+			)
+
+			for _, piece := range c.pieces {
+				events = append(events, found.text(piece)...)
+			}
+
+			if got := show(append(events, found.end("end")...)); got != c.want {
+				t.Errorf("got\n%s\nwant\n%s", got, c.want)
+			}
+		})
+	}
+}
+
+func TestScript(t *testing.T) {
+	const stream = `printf 'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n` +
+		`data: {"choices":[{"delta":{},"finish_reason":"stop"}],` +
+		`"usage":{"prompt_tokens":3,"completion_tokens":1}}\n\ndata: [DONE]\n\n'`
+
+	cases := []struct {
+		name, command string
+		want, fails   string
+	}{
+		{"what it prints is the answer", `cat > /dev/null; echo Hello; echo there`,
+			"start\ntext \"Hello\\n\"\ntext \"there\\n\"\nstop end\n", ""},
+		{"it is handed the request", `grep -o '"model":"[^"]*"'`,
+			"start\ntext \"\\\"model\\\":\\\"m-1\\\"\\n\"\nstop end\n", ""},
+		{"data lines are a chat stream", stream,
+			"start\ntext \"Hi\"\nstop end\nusage in=3 out=1 read=0 write=0 thought=0\n", ""},
+		{"a failure is told in its own words", `echo "quota exceeded" >&2; exit 2`, "", "quota exceeded"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := &Local{Dir: t.TempDir()}
+			cr := &config.Credential{ID: "c1", Method: "script", Command: c.command}
+
+			got, err := asked(t, p, cr, hello, "")
+
+			switch {
+			case c.fails != "" && (err == nil || !strings.Contains(err.Error(), c.fails)):
+				t.Errorf("err = %v, want one that says %q", err, c.fails)
+			case c.fails == "" && err != nil:
+				t.Error(err)
+			case c.fails == "" && got != c.want:
+				t.Errorf("got\n%s\nwant\n%s", got, c.want)
+			}
+		})
+	}
+}

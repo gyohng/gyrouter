@@ -1,0 +1,16 @@
+#!/bin/sh
+# Stands in for a vendor's CLI: notes how it was run, then prints a recording.
+echo "$@" > "$HOME/args"
+cat > "$HOME/stdin"
+env > "$HOME/env"
+
+if [ -n "$HANG" ]; then
+  sleep 300 &
+  echo $! > "$HOME/child"
+  echo '{"type":"system","subtype":"init"}'
+  wait
+fi
+
+cat "$(dirname "$0")/$REPLAY"
+echo "${SAYS:-}" >&2
+exit "${EXIT:-0}"

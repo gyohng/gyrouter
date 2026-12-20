@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","session_id":"s1","tools":[],"model":"claude-opus-5-5"}
+{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":4102444800,"rateLimitType":"five_hour","unifiedWindows":{"five_hour":{"utilization":1,"resetsAt":4102444800,"status":"rejected"},"seven_day":{"utilization":0.61,"resetsAt":4102790400,"status":"allowed"}}}}
+{"type":"result","subtype":"success","is_error":true,"api_error":"rate_limit","result":"You've hit your usage limit","terminal_reason":"api_error","num_turns":1}

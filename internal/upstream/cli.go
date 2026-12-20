@@ -1,0 +1,454 @@
+package upstream
+
+import (
+	"bufio"
+	"context"
+	"encoding/base64"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
+)
+
+// driver is how one vendor's CLI is run for a single answer: what to start it with, what
+// to hand it, and how to read a line it prints.
+type driver struct {
+	system bool     // it has a place for a system prompt
+	images bool     // and takes images
+	levels []string // the reasoning efforts it knows by name
+	start  func(t *turn) (args []string, stdin string, err error)
+	read   func(t *turn, line []byte) []dialect.Event
+}
+
+var drivers = map[string]driver{
+	"claude": {
+		system: true, images: true, levels: []string{"low", "medium", "high", "xhigh", "max"},
+		start: claudeStart, read: enveloped,
+	},
+	"grok": {
+		system: true, levels: []string{"low", "medium", "high"}, start: grokStart, read: enveloped,
+	},
+	"codex": {
+		images: true, levels: []string{"minimal", "low", "medium", "high", "xhigh"},
+		start: codexStart, read: codexRead,
+	},
+	"agy": {
+		levels: []string{"none", "low", "medium", "high", "xhigh", "max"},
+		start:  agyStart, read: agyRead,
+	},
+}
+
+// turn is one request on its way through a CLI.
+type turn struct {
+	local *Local
+	cr    *config.Credential
+	ask   Ask
+	flat  flat
+	dir   string // the scratch directory it runs in
+
+	inner  dialect.Reader  // claude, grok: reads the stream inside their envelope
+	resets string          // claude: when the window that refused resets, in words
+	whole  map[string]bool // codex: the kinds a whole message went out in already
+	ended  bool            // the answer closed, or failed in the CLI's own words
+}
+
+// cli runs a CLI once for one answer.
+func (p *Local) cli(
+	ctx context.Context, cr *config.Credential, a Ask, emit func(dialect.Event),
+) error {
+	d := drivers[cr.Driver]
+	t := &turn{local: p, cr: cr, ask: a, whole: map[string]bool{}}
+	t.flat = flatten(a.Request, d.system)
+
+	if len(t.flat.images) > 0 && !d.images {
+		return Unfit(cr.Driver + " takes no images")
+	}
+
+	dir, remove, err := p.scratch(cr)
+	if err != nil {
+		return err
+	}
+	defer remove()
+
+	t.dir = dir
+
+	args, stdin, err := d.start(t)
+	if err != nil {
+		return err
+	}
+
+	cmd, err := p.command(ctx, cr, dir, append(strings.Fields(cr.Command), args...))
+	if err != nil {
+		return err
+	}
+
+	fmt.Fprintf(a.Told, "$ %s %s\n\n%s\n\n%s\n", cr.Command, strings.Join(args, " "),
+		t.flat.system, t.flat.prompt)
+
+	var said tail
+
+	cmd.Stdin, cmd.Stderr = strings.NewReader(stdin), &said
+
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	defer reap(cmd)
+
+	var found calls
+
+	lines := bufio.NewReaderSize(io.TeeReader(out, a.Heard), 64<<10)
+
+	for {
+		line, err := lines.ReadBytes('\n')
+
+		for _, e := range d.read(t, line) {
+			switch {
+			case t.ended && e.Kind != "usage": // it has said its last word; some say it twice
+			case e.Kind == "text":
+				for _, e := range found.text(e.Text) {
+					emit(e)
+				}
+			case e.Kind == "stop":
+				for _, e := range found.end(e.Stop) {
+					emit(e)
+				}
+
+				t.ended = true
+			case e.Kind == "error":
+				emit(e)
+				t.ended = true
+			default:
+				emit(e)
+			}
+		}
+
+		if err != nil {
+			break
+		}
+	}
+
+	err = cmd.Wait()
+
+	switch {
+	case t.ended:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil:
+		return errors.New(said.failure(cr.Driver, err))
+	}
+
+	return fmt.Errorf("%s ended without an answer", cr.Driver)
+}
+
+// file writes what a CLI wants handed over as a file, into the turn's scratch directory.
+func (t *turn) file(name string, data []byte) (string, error) {
+	path := filepath.Join(t.dir, name)
+
+	return path, os.WriteFile(path, data, 0o600)
+}
+
+func (t *turn) withEffort(args []string, flag ...string) []string {
+	if t.ask.Effort == "" {
+		return args
+	}
+
+	return append(append(args, flag...), t.ask.Effort)
+}
+
+// userLine is the one line of stream-json that carries the prompt, and in content blocks
+// the images with it.
+func (t *turn) userLine(envelope string, images bool) string {
+	content := []any{map[string]string{"type": "text", "text": t.flat.prompt}}
+
+	for _, m := range t.flat.images {
+		if !images {
+			break
+		}
+
+		source := map[string]string{"type": "url", "url": m.URL}
+		if m.Data != "" {
+			source = map[string]string{"type": "base64", "media_type": m.MIME, "data": m.Data}
+		}
+
+		content = append(content, map[string]any{"type": "image", "source": source})
+	}
+
+	message, _ := json.Marshal(map[string]any{"role": "user", "content": content})
+
+	return fmt.Sprintf(envelope, message) + "\n"
+}
+
+func claudeStart(t *turn) ([]string, string, error) {
+	system, err := t.file("system.txt", []byte(t.flat.system))
+
+	args := []string{
+		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+		"--include-partial-messages", "--model", t.ask.Model, "--system-prompt-file", system,
+		"--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands",
+		"--no-session-persistence", "--permission-mode", "dontAsk", "--max-turns", "1",
+	}
+
+	return t.withEffort(args, "--effort"), t.userLine(`{"type":"user","message":%s}`, true), err
+}
+
+func grokStart(t *turn) ([]string, string, error) {
+	system, err := t.file("system.txt", []byte(t.flat.system))
+	if err != nil {
+		return nil, "", err
+	}
+
+	prompt, err := t.file("prompt.txt", []byte(t.flat.prompt))
+
+	args := []string{
+		"--prompt-file", prompt, "--output-format", "streaming-messages-json",
+		"--include-partial-messages", "-m", t.ask.Model, "--system-prompt-file", system,
+		"--tools", "", "--disable-web-search", "--no-memory", "--no-subagents", "--max-turns", "1",
+	}
+
+	return t.withEffort(args, "--reasoning-effort"), "", err
+}
+
+// enveloped reads a line of Claude Code's stream-json, which Grok Build prints too: the
+// API's own stream events wrapped one to a line, and a result line to close.
+func enveloped(t *turn, line []byte) []dialect.Event {
+	var l struct {
+		Type  string         `json:"type"`
+		Event jsontext.Value `json:"event"`
+
+		IsError  bool     `json:"is_error"`
+		Result   string   `json:"result"`
+		APIError string   `json:"api_error"`
+		Errors   []string `json:"errors"`
+
+		Limit struct {
+			Status   string `json:"status"`
+			ResetsAt int64  `json:"resetsAt"`
+			Windows  map[string]struct {
+				Utilization float64 `json:"utilization"`
+				ResetsAt    int64   `json:"resetsAt"`
+			} `json:"unifiedWindows"`
+		} `json:"rate_limit_info"`
+	}
+
+	if json.Unmarshal(line, &l) != nil {
+		return nil
+	}
+
+	switch l.Type {
+	case "stream_event":
+		if t.inner == nil {
+			t.inner = dialect.For(dialect.Messages).Reader()
+		}
+
+		var events []dialect.Event
+
+		// The proof on a thought is good for the conversation the CLI held, not for the
+		// one the client holds.
+		for _, e := range t.inner.Read(dialect.Frame{Data: l.Event}) {
+			if e.Kind != "start" && e.Kind != "signature" && e.Kind != "redacted" {
+				events = append(events, e)
+			}
+		}
+
+		return events
+
+	case "rate_limit_event":
+		windows := map[string]Window{}
+		for name, w := range l.Limit.Windows {
+			windows[name] = Window{w.Utilization, w.ResetsAt}
+		}
+
+		t.local.saw(t.cr.ID, windows)
+
+		if l.Limit.Status != "allowed" && l.Limit.ResetsAt > 0 {
+			left := time.Until(time.Unix(l.Limit.ResetsAt, 0)).Round(time.Minute)
+			t.resets = fmt.Sprintf(" · resets in %s", left)
+		}
+
+	case "result":
+		if !l.IsError {
+			return nil
+		}
+
+		message := strings.Join(append(l.Errors, l.Result), "\n")
+
+		return []dialect.Event{{
+			Kind: "error", Err: &dialect.Error{Type: l.APIError, Message: message + t.resets},
+		}}
+	}
+
+	return nil
+}
+
+func codexStart(t *turn) ([]string, string, error) {
+	args := []string{
+		"exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", "read-only",
+		"-c", "web_search=disabled", "-m", t.ask.Model,
+	}
+
+	if t.ask.Effort != "" {
+		args = append(args, "-c", "model_reasoning_effort="+t.ask.Effort)
+	}
+
+	for i, m := range t.flat.images {
+		data, err := base64.StdEncoding.DecodeString(m.Data)
+		if err != nil || m.Data == "" {
+			return nil, "", Unfit("codex takes an image as data, not as a link")
+		}
+
+		ext, _ := mime.ExtensionsByType(m.MIME)
+		if len(ext) == 0 {
+			ext = []string{".png"}
+		}
+
+		path, err := t.file(fmt.Sprintf("image-%d%s", i, ext[0]), data)
+		if err != nil {
+			return nil, "", err
+		}
+
+		args = append(args, "-i", path)
+	}
+
+	return append(args, "-"), t.flat.prompt, nil
+}
+
+// message gives a whole message, apart from the one of its kind before it.
+func (t *turn) message(kind, text string) []dialect.Event {
+	if t.whole[kind] {
+		text = "\n\n" + text
+	}
+
+	t.whole[kind] = true
+
+	return []dialect.Event{{Kind: kind, Text: text}}
+}
+
+// codexRead reads a line of codex exec --json: whole messages, no deltas. What it says on
+// the way to its answer is thinking.
+func codexRead(t *turn, line []byte) []dialect.Event {
+	var l struct {
+		Type string `json:"type"`
+		Item struct {
+			Type  string `json:"type"`
+			Text  string `json:"text"`
+			Phase string `json:"phase"`
+		} `json:"item"`
+		Usage struct {
+			Input     int `json:"input_tokens"`
+			Cached    int `json:"cached_input_tokens"`
+			Output    int `json:"output_tokens"`
+			Reasoning int `json:"reasoning_output_tokens"`
+		} `json:"usage"`
+		Message string `json:"message"`
+		Error   struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+
+	if json.Unmarshal(line, &l) != nil {
+		return nil
+	}
+
+	switch {
+	case l.Type == "item.completed" && l.Item.Type == "agent_message":
+		if l.Item.Phase == "commentary" {
+			return t.message("thinking", l.Item.Text)
+		}
+
+		return t.message("text", l.Item.Text)
+
+	case l.Type == "item.completed" && l.Item.Type == "reasoning":
+		return t.message("thinking", l.Item.Text)
+
+	case l.Type == "turn.completed":
+		u := l.Usage
+
+		return []dialect.Event{
+			{Kind: "usage", Usage: &dialect.Usage{
+				Input: u.Input - u.Cached, CacheRead: u.Cached, Output: u.Output, Reasoning: u.Reasoning,
+			}},
+			{Kind: "stop", Stop: "end"},
+		}
+
+	case l.Type == "turn.failed", l.Type == "error":
+		message := l.Error.Message + l.Message
+
+		return []dialect.Event{{Kind: "error", Err: &dialect.Error{Message: message}}}
+	}
+
+	return nil
+}
+
+func agyStart(t *turn) ([]string, string, error) {
+	args := []string{
+		"--input-format", "stream-json", "--output-format", "stream-json", "--model", t.ask.Model,
+	}
+
+	// -p takes the prompt as its value; an empty one leaves it to stdin.
+	args = append(t.withEffort(args, "--effort"), "-p=")
+
+	return args, t.userLine(`{"event":"user","message":%s}`, false), nil
+}
+
+// agyRead reads a line of Antigravity's stream-json.
+func agyRead(_ *turn, line []byte) []dialect.Event {
+	type usage struct {
+		Input    int `json:"input_tokens"`
+		Output   int `json:"output_tokens"`
+		Thinking int `json:"thinking_tokens"`
+		Cached   int `json:"cache_read_tokens"`
+	}
+
+	var l struct {
+		Event string `json:"event"`
+		Step  struct {
+			Type string `json:"step_type"`
+			Text string `json:"text_delta"`
+		} `json:"step_update"`
+		Result struct {
+			Status string `json:"status"`
+			Error  string `json:"error"`
+			Usage  usage  `json:"usage"`
+		} `json:"result"`
+	}
+
+	if json.Unmarshal(line, &l) != nil {
+		return nil
+	}
+
+	switch {
+	case l.Event == "step_update" && l.Step.Type == "agent_response" && l.Step.Text != "":
+		return []dialect.Event{{Kind: "text", Text: l.Step.Text}}
+
+	case l.Event == "result" && l.Result.Status != "SUCCESS":
+		return []dialect.Event{{Kind: "error", Err: &dialect.Error{Message: l.Result.Error}}}
+
+	case l.Event == "result":
+		u := l.Result.Usage
+
+		return []dialect.Event{
+			{Kind: "usage", Usage: &dialect.Usage{
+				Input: max(u.Input-u.Cached, 0), CacheRead: u.Cached, Output: u.Output,
+				Reasoning: u.Thinking,
+			}},
+			{Kind: "stop", Stop: "end"},
+		}
+	}
+
+	return nil
+}

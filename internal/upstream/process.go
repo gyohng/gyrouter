@@ -1,0 +1,240 @@
+package upstream
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
+)
+
+// Local runs the processes that stand for accounts: a vendor's CLI, an agent, a script.
+// What keeps two accounts apart is that each credential's process has a home of its own
+// and none of gyrouter's environment.
+type Local struct {
+	Dir string // the data directory: homes are under cli, what every home shares under npm
+	Log *slog.Logger
+
+	Sandbox string          // what the auto sandbox is on this machine; Check finds it
+	Homes   func() []string // the homes credentials were given by hand, to hide from one another
+
+	mu      sync.Mutex
+	agents  map[string]*agent // acp: the agent running for a credential
+	windows map[string]seen   // by credential
+}
+
+// Ask is one request put to a process.
+type Ask struct {
+	Request *dialect.Request
+	Model   string // the upstream's name for the model
+	Effort  string // the level to ask for, in the upstream's word; "" leaves it unsaid
+
+	Told  io.Writer // is written what the process is handed
+	Heard io.Writer // and what it prints
+}
+
+// Run puts a request to the process behind a credential and hands the answer on event by
+// event. What the process itself reports as wrong arrives as an error event, in its own
+// words; the error returned is that it could not be run at all.
+func (p *Local) Run(
+	ctx context.Context, cr *config.Credential, a Ask, emit func(dialect.Event),
+) error {
+	emit(dialect.Event{Kind: "start", Model: a.Model})
+
+	switch cr.Method {
+	case "cli":
+		return p.cli(ctx, cr, a, emit)
+	case "acp":
+		return p.acp(ctx, cr, a, emit)
+	case "tmux":
+		return p.tmux(ctx, cr, a, emit)
+	}
+
+	return p.script(ctx, cr, a, emit)
+}
+
+// Unfit is a request a process cannot be given, whatever state its account is in.
+type Unfit string
+
+func (u Unfit) Error() string { return string(u) }
+
+// Levels are the reasoning efforts a credential's CLI takes by name, where that is known.
+func Levels(cr *config.Credential) []string { return drivers[cr.Driver].levels }
+
+// Home is where a credential's process lives: its HOME, and so whatever a CLI keeps under
+// ~ — its login, its settings — belongs to this credential alone.
+func (p *Local) Home(cr *config.Credential) string {
+	if cr.Dir != "" {
+		return cr.Dir
+	}
+
+	return filepath.Join(p.Dir, "cli", cr.ID)
+}
+
+// own is what gyrouter itself keeps in a credential's home: tmp for its processes' temporary
+// files, scratch for the directories they run in.
+func (p *Local) own(cr *config.Credential, sub string) string {
+	return filepath.Join(p.Home(cr), ".gyrouter", sub)
+}
+
+// shared is where the operator installs what every credential runs.
+func (p *Local) shared() string { return filepath.Join(p.Dir, "npm") }
+
+// Env is the environment of a credential's process, built from nothing: a vendor's key
+// in gyrouter's own environment must never stand in for a login.
+func (p *Local) Env(cr *config.Credential) []string {
+	home := p.Home(cr)
+	path := filepath.Join(p.shared(), "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
+
+	env := []string{
+		"HOME=" + home, "PATH=" + path, "TERM=xterm-256color",
+		"LANG=" + cmp.Or(os.Getenv("LANG"), "C.UTF-8"), "TMPDIR=" + p.own(cr, "tmp"),
+	}
+
+	// macOS finds a login in the keychain by the user's name.
+	for _, name := range []string{"USER", "LOGNAME"} {
+		if v := os.Getenv(name); v != "" {
+			env = append(env, name+"="+v)
+		}
+	}
+
+	set, _ := config.Pairs(cr.Env, "=")
+	for _, kv := range set {
+		env = append(env, kv[0]+"="+strings.ReplaceAll(kv[1], "{dir}", home))
+	}
+
+	return env
+}
+
+// scratch makes an empty directory for one request to run in, and returns how to remove it.
+func (p *Local) scratch(cr *config.Credential) (dir string, remove func(), err error) {
+	for _, sub := range []string{"tmp", "scratch"} {
+		if err := os.MkdirAll(p.own(cr, sub), 0o700); err != nil {
+			return "", nil, err
+		}
+	}
+
+	dir, err = os.MkdirTemp(p.own(cr, "scratch"), "")
+
+	return dir, func() { os.RemoveAll(dir) }, err
+}
+
+// command is argv made ready to run for a credential: in dir, with the credential's
+// environment, inside its sandbox, and in a process group of its own. Cancelling ctx
+// interrupts the group; reap ends whatever is left of it.
+func (p *Local) command(
+	ctx context.Context, cr *config.Credential, dir string, argv []string,
+) (*exec.Cmd, error) {
+	argv, err := p.confined(cr, dir, argv)
+	if err != nil {
+		return nil, err
+	}
+
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Dir, cmd.Env = dir, p.Env(cr)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGINT) }
+	cmd.WaitDelay = 2 * time.Second
+
+	return cmd, nil
+}
+
+// reap kills what a finished command left running in its group.
+func reap(cmd *exec.Cmd) {
+	if cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
+}
+
+// find looks a program up on the PATH its process will have, which is not gyrouter's own.
+func find(name string, env []string) (string, error) {
+	if strings.ContainsRune(name, filepath.Separator) {
+		return name, nil
+	}
+
+	for _, kv := range env {
+		path, ok := strings.CutPrefix(kv, "PATH=")
+		if !ok {
+			continue
+		}
+
+		for _, dir := range filepath.SplitList(path) {
+			full := filepath.Join(dir, name)
+			if info, err := os.Stat(full); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+				return full, nil
+			}
+		}
+	}
+
+	return "", fmt.Errorf("%s is not installed: it is on no PATH this credential has", name)
+}
+
+// Window is how much of one of a subscription's windows is used, as Claude Code reports
+// it while it answers.
+type Window struct {
+	Used     float64 // 0 to 1
+	ResetsAt int64   // unix seconds
+}
+
+func (p *Local) saw(credential string, w map[string]Window) {
+	if len(w) == 0 {
+		return
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	if p.windows == nil {
+		p.windows = map[string]seen{}
+	}
+
+	p.windows[credential] = seen{w, time.Now()}
+}
+
+// Windows is what a credential's CLI last said of its limits, and when it said so.
+func (p *Local) Windows(credential string) (map[string]Window, time.Time) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.windows[credential].windows, p.windows[credential].at
+}
+
+type seen struct {
+	windows map[string]Window
+	at      time.Time
+}
+
+// tail keeps the end of what a process wrote to stderr, to say why it failed.
+type tail struct{ kept []byte }
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.kept = append(t.kept, p...)
+	if len(t.kept) > 4<<10 {
+		t.kept = t.kept[len(t.kept)-2<<10:]
+	}
+
+	return len(p), nil
+}
+
+// failure is what a process that ended badly has to say for itself.
+func (t *tail) failure(name string, err error) string {
+	said := strings.TrimSpace(string(t.kept))
+
+	var exit *exec.ExitError
+	if said == "" || !errors.As(err, &exit) {
+		return fmt.Sprintf("%s: %v %s", name, err, said)
+	}
+
+	return said
+}
