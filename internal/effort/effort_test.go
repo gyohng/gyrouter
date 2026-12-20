@@ -1,0 +1,255 @@
+package effort
+
+import (
+	"testing"
+
+	"github.com/gyohng/gyrouter/internal/shallow"
+)
+
+func body(t *testing.T, s string) *shallow.Object {
+	t.Helper()
+
+	o, err := shallow.Parse([]byte(s))
+	if err != nil {
+		t.Fatalf("%s: %v", s, err)
+	}
+
+	return o
+}
+
+func TestRead(t *testing.T) {
+	tests := []struct {
+		body string
+		want Intent
+	}{
+		{`{}`, Intent{}},
+		{`{"output_config":{"effort":"high","format":{}},"thinking":{"type":"adaptive"}}`,
+			Intent{Level: "high", Field: "output_config.effort", Wrote: "high"}},
+		{`{"reasoning_effort":"Extra_High"}`,
+			Intent{Level: "xhigh", Field: "reasoning_effort", Wrote: "Extra_High"}},
+		{`{"reasoning":{"effort":"med","summary":"auto"}}`,
+			Intent{Level: "medium", Field: "reasoning.effort", Wrote: "med"}},
+		{`{"reasoning":{"effort":"medium"},"input":[{"role":"user","content":"hi"},` +
+			`{"type":"configuration_update","reasoning":{"effort":"high"}},` +
+			`{"type":"configuration_update","reasoning":{"effort":"low"}}]}`,
+			Intent{Level: "low", Field: "input", Wrote: "low"}},
+		{`{"reasoning":{"max_tokens":20000}}`,
+			Intent{Level: "high", Budget: 20000, Field: "reasoning.max_tokens"}},
+		{`{"reasoning":{"enabled":false,"effort":"high"}}`, Intent{Level: "none", Field: "reasoning.enabled"}},
+		{`{"thinking":{"type":"enabled","budget_tokens":1500}}`,
+			Intent{Level: "minimal", Budget: 1500, Field: "thinking.budget_tokens"}},
+		{`{"thinking":{"type":"adaptive"}}`, Intent{On: true, Field: "thinking.type"}},
+		{`{"thinking":{"type":"enabled"}}`, Intent{On: true, Field: "thinking.type"}},
+		{`{"thinking":{"type":"disabled"},"output_config":{"effort":"high"}}`,
+			Intent{Level: "none", Field: "thinking.type"}},
+		{`{"enable_thinking":true,"thinking_budget":4000}`,
+			Intent{Level: "low", Budget: 4000, Field: "thinking_budget"}},
+		{`{"enable_thinking":false}`, Intent{Level: "none", Field: "enable_thinking"}},
+		{`{"chat_template_kwargs":{"enable_thinking":true}}`,
+			Intent{On: true, Field: "chat_template_kwargs.enable_thinking"}},
+		{`{"reasoning_effort":"plenty","thinking":"yes"}`, Intent{}},
+	}
+
+	for _, tt := range tests {
+		if got := Read(body(t, tt.body)); got != tt.want {
+			t.Errorf("%s\n got %+v\nwant %+v", tt.body, got, tt.want)
+		}
+	}
+}
+
+func TestPick(t *testing.T) {
+	some := map[string]string{"low": "low", "high": "high", "max": "max", "default": "high"}
+
+	tests := []struct {
+		name    string
+		efforts map[string]string
+		picks   map[string]string // level asked → literal sent
+	}{
+		{"no list: every level as it is", nil, map[string]string{"none": "none", "xhigh": "xhigh"}},
+		{"a default alone lists nothing", map[string]string{"default": "low"}, map[string]string{"max": "max"}},
+		{"up to the next level, but not onto the top", some, map[string]string{
+			"none": "low", "minimal": "low", "low": "low", "medium": "high", "high": "high",
+			"xhigh": "high", "max": "max",
+		}},
+		{"an entry may point elsewhere, and none may be listed",
+			map[string]string{"none": "off", "high": "high", "xhigh": "max", "max": "max"},
+			map[string]string{"none": "off", "low": "high", "xhigh": "max"}},
+		{"a single entry pins the model", map[string]string{"max": "max"},
+			map[string]string{"none": "max", "low": "max", "max": "max"}},
+		{"down when nothing is above", map[string]string{"low": "l", "medium": "m"},
+			map[string]string{"max": "m", "high": "m", "minimal": "l"}},
+		{"two levels: the top only by name", map[string]string{"low": "low", "max": "max"},
+			map[string]string{"medium": "low", "xhigh": "low", "max": "max", "minimal": "low"}},
+	}
+
+	for _, tt := range tests {
+		for asked, want := range tt.picks {
+			if _, got := Pick(tt.efforts, asked); got != want {
+				t.Errorf("%s: %s is sent as %q, want %q", tt.name, asked, got, want)
+			}
+		}
+	}
+}
+
+func TestApply(t *testing.T) {
+	some := map[string]string{"low": "low", "high": "high", "max": "max"}
+
+	tests := []struct {
+		name    string
+		body    string
+		efforts map[string]string
+		target  Target
+		want    string
+	}{
+		{
+			name: "nothing asked, nothing said",
+			body: `{"model":"m"}`, efforts: some, target: Target{Dialect: "chat", Format: "toggle"},
+			want: `{"model":"m"}`,
+		},
+		{
+			name: "nothing asked, and the model has a default",
+			body: `{"model":"m"}`, efforts: map[string]string{"low": "low", "default": "low"},
+			target: Target{Dialect: "chat"},
+			want:   `{"model":"m","reasoning_effort":"low"}`,
+		},
+		{
+			name: "the pipe leaves the client's spelling as it wrote it",
+			body: `{"reasoning_effort":"high","thinking":{"type":"enabled"}}`, efforts: some,
+			target: Target{Dialect: "chat"},
+			want:   `{"reasoning_effort":"high","thinking":{"type":"enabled"}}`,
+		},
+		{
+			name: "a level named loosely is written properly",
+			body: `{"reasoning_effort":"Ultra"}`, target: Target{Dialect: "chat"},
+			want: `{"reasoning_effort":"max"}`,
+		},
+		{
+			name:    "and changes only a level the model does not have",
+			body:    `{"output_config":{"effort":"medium","format":{"type":"json_schema"}},"thinking":{"type":"adaptive","display":"omitted"}}`,
+			efforts: some, target: Target{Dialect: "messages", Format: "adaptive"},
+			want: `{"output_config":{"effort":"high","format":{"type":"json_schema"}},"thinking":{"type":"adaptive","display":"omitted"}}`,
+		},
+		{
+			name: "a budget moves with its level",
+			body: `{"max_tokens":50000,"thinking":{"type":"enabled","budget_tokens":8000}}`, efforts: some,
+			target: Target{Dialect: "messages"},
+			want:   `{"max_tokens":50000,"thinking":{"type":"enabled","budget_tokens":16384}}`,
+		},
+		{
+			name: "and stays when the level does",
+			body: `{"max_tokens":50000,"thinking":{"type":"enabled","budget_tokens":20000}}`, efforts: some,
+			target: Target{Dialect: "messages"},
+			want:   `{"max_tokens":50000,"thinking":{"type":"enabled","budget_tokens":20000}}`,
+		},
+		{
+			name:    "a set format replaces every other spelling",
+			body:    `{"reasoning_effort":"high","reasoning":{"effort":"low","exclude":true},"enable_thinking":true}`,
+			efforts: some, target: Target{Dialect: "chat", Format: "toggle"},
+			want: `{"reasoning":{"exclude":true},"thinking":{"type":"enabled"},"reasoning_effort":"high"}`,
+		},
+		{
+			name: "toggle without a list of levels says only on",
+			body: `{"reasoning_effort":"high"}`, target: Target{Dialect: "chat", Format: "toggle"},
+			want: `{"thinking":{"type":"enabled"}}`,
+		},
+		{
+			name: "off, as a toggle",
+			body: `{"reasoning_effort":"none"}`, target: Target{Dialect: "chat", Format: "toggle"},
+			want: `{"thinking":{"type":"disabled"}}`,
+		},
+		{
+			name: "off, where the model cannot stop",
+			body: `{"reasoning":{"enabled":false}}`, efforts: some, target: Target{Dialect: "chat", Format: "effort"},
+			want: `{"reasoning_effort":"low"}`,
+		},
+		{
+			name: "openrouter's object",
+			body: `{"reasoning_effort":"xhigh"}`, target: Target{Dialect: "chat", Format: "reasoning"},
+			want: `{"reasoning":{"effort":"xhigh"}}`,
+		},
+		{
+			name: "qwen counts tokens",
+			body: `{"reasoning_effort":"low"}`, target: Target{Dialect: "chat", Format: "qwen"},
+			want: `{"enable_thinking":true,"thinking_budget":4096}`,
+		},
+		{
+			name:   "a chat template is on or off",
+			body:   `{"reasoning_effort":"none","chat_template_kwargs":{"x":1}}`,
+			target: Target{Dialect: "chat", Format: "template"},
+			want:   `{"chat_template_kwargs":{"x":1,"enable_thinking":false}}`,
+		},
+		{
+			name:   "an upstream that takes no spelling gets none",
+			body:   `{"reasoning_effort":"high","thinking":{"type":"enabled"}}`,
+			target: Target{Dialect: "chat", Format: "off"},
+			want:   `{}`,
+		},
+		{
+			name: "a format the dialect has not gives way to its own",
+			body: `{"reasoning_effort":"high"}`, target: Target{Dialect: "chat", Format: "adaptive"},
+			want: `{"reasoning_effort":"high"}`,
+		},
+		{
+			name: "translated to responses, with what the next turn replays",
+			body: `{"model":"m"}`, target: Target{Dialect: "responses", Translated: true},
+			want: `{"model":"m","reasoning":{"effort":"high","summary":"auto"},"include":["reasoning.encrypted_content"]}`,
+		},
+		{
+			name:   "translated to messages: a budget, room for it, and no sampling",
+			body:   `{"max_tokens":1000,"temperature":0.2,"top_k":5}`,
+			target: Target{Dialect: "messages", Translated: true},
+			want:   `{"max_tokens":17384,"thinking":{"type":"enabled","budget_tokens":16384}}`,
+		},
+		{
+			name: "the budget shrinks under the model's cap",
+			body: `{"max_tokens":1000}`, target: Target{Dialect: "messages", Translated: true, MaxOutput: 8192},
+			want: `{"max_tokens":8192,"thinking":{"type":"enabled","budget_tokens":8191}}`,
+		},
+		{
+			name:   "adaptive",
+			body:   `{"max_tokens":1000,"top_p":0.9}`,
+			target: Target{Dialect: "messages", Translated: true, Format: "adaptive"},
+			want: `{"max_tokens":1000,"thinking":{"type":"adaptive","display":"summarized"},` +
+				`"output_config":{"effort":"high"}}`,
+		},
+		{
+			name:   "a forced tool goes without thinking",
+			body:   `{"max_tokens":1000,"temperature":1,"tool_choice":{"type":"any"}}`,
+			target: Target{Dialect: "messages", Translated: true, Format: "adaptive"},
+			want:   `{"max_tokens":1000,"temperature":1,"tool_choice":{"type":"any"}}`,
+		},
+		{
+			name: "and so does a conversation that cannot carry it",
+			body: `{"max_tokens":1000}`, target: Target{Dialect: "messages", Translated: true, Mute: true},
+			want: `{"max_tokens":1000}`,
+		},
+		{
+			name:   "off, for messages",
+			body:   `{"max_tokens":1000,"temperature":0.2}`,
+			target: Target{Dialect: "messages", Translated: true, Format: "adaptive"},
+			want:   `{"max_tokens":1000,"temperature":0.2,"thinking":{"type":"disabled"}}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			o := body(t, tt.body)
+
+			// A translated body holds none of the client's spellings: what the client asked
+			// is known apart. Here it asked for high, or for nothing where the case is off.
+			in := Read(o)
+			if tt.target.Translated {
+				in = Intent{Level: "high"}
+				if tt.name == "off, for messages" {
+					in = Intent{Level: "none"}
+				}
+			}
+
+			Apply(o, in, tt.efforts, tt.target)
+
+			if got := string(o.Bytes()); got != tt.want {
+				t.Errorf("\n got %s\nwant %s", got, tt.want)
+			}
+		})
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/gyohng/gyrouter/internal/effort"
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
@@ -151,6 +152,7 @@ func (messagesCodec) Parse(body []byte) (*Request, error) {
 		r.Messages = append(r.Messages, Message{Role: m.Role, Blocks: messagesBlocks(m.Content, r)})
 	}
 
+	r.Effort = effort.Read(o)
 	r.Extra = o
 	r.settle()
 
@@ -243,10 +245,9 @@ func (messagesCodec) Render(r *Request, o Options) ([]byte, error) {
 		system = append(slices.Clip(system), text("Answer with one JSON object and nothing else."))
 	}
 
-	if blocks, err := messagesContent(system); err != nil {
+	blocks, err := messagesContent(system)
+	if err != nil {
 		return nil, err
-	} else if len(blocks) > 0 {
-		body.System = raw(blocks)
 	}
 
 	turns, err := messagesTurns(r.Messages)
@@ -254,15 +255,39 @@ func (messagesCodec) Render(r *Request, o Options) ([]byte, error) {
 		return nil, err
 	}
 
-	for _, t := range turns {
-		body.Messages = append(body.Messages, messagesMessage{Role: t.role, Content: raw(t.blocks)})
-	}
-
 	for _, t := range r.Tools {
 		body.Tools = append(body.Tools, messagesTool{
 			Name: t.Name, Description: t.Description, InputSchema: t.schema(),
 			CacheControl: cacheMark(t.Cache),
 		})
+	}
+
+	// Anthropic caches only up to where it is told. A request that says nowhere — it came
+	// from a dialect that caches by itself — is marked at the three ends that hold still
+	// from turn to turn: the system text, the tools, and what the user said last.
+	if !o.Compat.NoAutoCache && !r.marked() {
+		mark := cacheMark(cmp.Or(o.Compat.CacheTTL, "5m"))
+
+		if n := len(blocks); n > 0 {
+			blocks[n-1].CacheControl = mark
+		}
+
+		if n := len(body.Tools); n > 0 {
+			body.Tools[n-1].CacheControl = mark
+		}
+
+		if n := len(turns); n > 0 && turns[n-1].role == "user" {
+			said := turns[n-1].blocks
+			said[len(said)-1].CacheControl = mark
+		}
+	}
+
+	if len(blocks) > 0 {
+		body.System = raw(blocks)
+	}
+
+	for _, t := range turns {
+		body.Messages = append(body.Messages, messagesMessage{Role: t.role, Content: raw(t.blocks)})
 	}
 
 	modes := map[string]string{"auto": "auto", "required": "any", "tool": "tool", "none": "none"}

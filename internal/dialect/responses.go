@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/gyohng/gyrouter/internal/effort"
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
@@ -158,6 +159,8 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 		}
 	}
 
+	r.Effort = effort.Read(o) // before the input is taken: a change of level sits in it
+
 	take(o, "input", &input)
 
 	if s := str(input); s != "" {
@@ -258,6 +261,8 @@ func (r *Request) items(input jsontext.Value) error {
 			} else {
 				r.Messages = append(r.Messages, Message{Role: "user", Blocks: []Block{result}})
 			}
+
+		case "configuration_update": // a change of effort, read with the rest of it
 
 		case "item_reference":
 			return errors.New("the request refers to items the upstream stored, " +

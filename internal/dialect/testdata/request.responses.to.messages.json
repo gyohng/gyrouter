@@ -12,7 +12,10 @@
 		},
 		{
 			"type": "text",
-			"text": "Answer with one JSON object and nothing else."
+			"text": "Answer with one JSON object and nothing else.",
+			"cache_control": {
+				"type": "ephemeral"
+			}
 		}
 	],
 	"messages": [
@@ -87,7 +90,10 @@
 				},
 				{
 					"type": "text",
-					"text": "And tomorrow?"
+					"text": "And tomorrow?",
+					"cache_control": {
+						"type": "ephemeral"
+					}
 				}
 			]
 		}
@@ -121,6 +127,9 @@
 				"required": [
 					"input"
 				]
+			},
+			"cache_control": {
+				"type": "ephemeral"
 			}
 		}
 	],

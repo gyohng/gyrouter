@@ -4,11 +4,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"slices"
 	"time"
 
-	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/effort"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
@@ -17,43 +16,36 @@ var paths = map[string]string{
 	dialect.Chat: "/chat/completions", dialect.Responses: "/responses", dialect.Messages: "/messages",
 }
 
-// translated is the request rendered in a dialect the credential speaks: the client's own
-// if it has it and is only kept off the pipe, else the first it lists.
-func (c *call) translated(l route.Leaf, compat config.Compat) (outgoing, error) {
-	cr := l.Credential
-	to := c.ep.api
-
-	if to == dialect.Completions || !slices.Contains(cr.APIs, to) {
-		i := slices.IndexFunc(cr.APIs, func(api string) bool { return api != dialect.Completions })
-		if i < 0 {
-			return outgoing{}, fmt.Errorf("%s does not serve %s", cr.Name, c.ep.path)
-		}
-
-		to = cr.APIs[i]
-	}
-
+// translated is the request rendered in a dialect the credential speaks, and fitted to
+// what the target takes.
+func (c *call) translated(l route.Leaf, t terms) (outgoing, error) {
 	req, err := c.request()
 	if err != nil {
 		return outgoing{}, err
 	}
 
-	body, err := dialect.For(to).Render(req, dialect.Options{
-		Model: l.Target.Model, Compat: compat, MaxOutput: l.Model.Meta.MaxOutput, Session: c.session(),
+	if t.know.NoThinking {
+		req = req.WithoutThinking()
+	}
+
+	body, err := dialect.For(t.to).Render(req, dialect.Options{
+		Model: l.Target.Model, Compat: t.compat, MaxOutput: l.Model.Meta.MaxOutput, Session: c.session(),
 	})
 	if err != nil {
 		return outgoing{}, err
 	}
 
-	if cr.Extra[to] != nil || l.Target.Extra[to] != nil {
-		o, _ := shallow.Parse(body)
-		extra(o, l, to)
-		body = o.Bytes()
-	}
+	// Anthropic takes thinking only from a model that thought before its last tool call,
+	// and one that was asked elsewhere did not, as far as Anthropic can tell.
+	o, _ := shallow.Parse(body)
+	t.fit(o, l, req.Effort, effort.Target{
+		Translated: req.From != t.to, Mute: t.to == dialect.Messages && req.Unthought(),
+	})
 
-	out := outgoing{path: paths[to], contentType: "application/json", body: body}
-	out.via, out.request = to, req
+	out := outgoing{path: paths[t.to], contentType: "application/json", body: o.Bytes(), fields: o}
+	out.via, out.request = t.to, req
 
-	if to == c.ep.api {
+	if t.to == c.ep.api {
 		out.header = c.r.Header
 	}
 

@@ -18,6 +18,7 @@ import (
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/effort"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/shallow"
 	"github.com/gyohng/gyrouter/internal/upstream"
@@ -53,7 +54,8 @@ type Step struct {
 	Model      string      `json:"model"`
 	Credential string      `json:"credential"`
 	Upstream   string      `json:"upstream"`
-	Via        string      `json:"via,omitzero"`   // the dialect it was translated into
+	Via        string      `json:"via,omitzero"` // the dialect it was translated into
+	Learned    []string    `json:"learned,omitempty"`
 	Class      route.Class `json:"class,omitzero"` // empty for the attempt that answered
 	Status     int         `json:"status,omitzero"`
 	Ms         int64       `json:"ms"`
@@ -157,12 +159,14 @@ type outgoing struct {
 	body        []byte
 	header      http.Header // the client's, for the vendor headers that pass on
 
+	fields  *shallow.Object  // the top level of a JSON body
 	via     string           // the dialect it was translated into; "" on the pipe
 	request *dialect.Request // what it was translated from
 }
 
 // send asks one target: in the client's own bytes when the credential speaks the client's
-// dialect, translated when it speaks another.
+// dialect, translated when it speaks another. A target that refuses the request and says
+// what it will not take is asked again without it, and remembered once that works.
 func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failure {
 	cr := l.Credential
 	if cr.Method != "http" {
@@ -170,32 +174,73 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 	}
 
 	var (
-		out outgoing
-		err error
-
-		compat    = cr.Compat.Over(l.Target.Compat)
 		generates = c.ep.kind == c.ep.api
+		pipe      = slices.Contains(cr.APIs, c.ep.api)
+		to        = c.ep.kind
 	)
 
 	switch {
-	case slices.Contains(cr.APIs, c.ep.api) && !(generates && compat.NoPipe):
-		out, err = c.piped(l, compat)
+	case pipe && !(generates && cr.Compat.Over(l.Target.Compat).NoPipe):
 	case generates:
-		out, err = c.translated(l, compat)
+		pipe, to = false, spoken(cr, c.ep.api)
 	case c.ep.kind == "count_tokens":
 		return c.estimate(l)
 	default:
-		err = fmt.Errorf("%s does not serve %s", cr.Name, c.ep.path)
+		to = ""
 	}
 
-	if err != nil {
-		return refusal("%v", err)
+	if to == "" {
+		return refusal("%s does not serve %s", cr.Name, c.ep.path)
 	}
 
-	if out.request != nil {
-		step.Via, step.Note = out.via, strings.Join(out.request.Notes, "; ")
-	}
+	about := subjectOf(l, to)
+	know := c.s.known(about)
 
+	for {
+		var (
+			out outgoing
+			err error
+			t   = termsOf(l, to, know)
+		)
+
+		if pipe && !know.NoThinking {
+			out, err = c.piped(l, t)
+		} else {
+			out, err = c.translated(l, t)
+		}
+
+		if err != nil {
+			return refusal("%v", err)
+		}
+
+		if out.request != nil {
+			step.Via, step.Note = out.via, strings.Join(out.request.Notes, "; ")
+		}
+
+		f := c.post(ctx, l, out)
+		if len(step.Learned) > 0 && (f == nil || c.committed) {
+			c.s.learn(about, know)
+			c.s.Log.Info("learned", "credential", cr.Name, "model", l.Target.Model, "dialect", to,
+				"lessons", strings.Join(step.Learned, "; "))
+		}
+
+		// A lesson is only to be had from a dialect, about a body that was JSON.
+		if f == nil || f.Class != route.Request || c.committed || len(step.Learned) == 3 ||
+			paths[to] == "" || out.fields == nil {
+			return f
+		}
+
+		next, lesson, ok := know.Teach(f.Message, out.fields)
+		if !ok {
+			return f
+		}
+
+		know, step.Learned = next, append(step.Learned, lesson)
+	}
+}
+
+// post sends a body and carries the answer back.
+func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Failure {
 	// A streamed attempt has to say something soon; an answer that comes whole says
 	// nothing until it is done.
 	patience := l.Policy.Idle
@@ -209,7 +254,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 	quiet := newWatch(patience, cancel)
 	defer quiet.timer.Stop()
 
-	res, err := upstream.Post(ctx, cr, out.path, out.contentType, out.body, out.header)
+	res, err := upstream.Post(ctx, l.Credential, out.path, out.contentType, out.body, out.header)
 	if err != nil {
 		return quiet.lost(err)
 	}
@@ -226,7 +271,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 	switch {
 	case out.request != nil:
 		return c.relay(l, res, quiet, out, media == "text/event-stream")
-	case media == "text/event-stream" && generates:
+	case media == "text/event-stream" && c.ep.kind == c.ep.api:
 		return c.pipeEvents(l, res, quiet)
 	case media == "application/json":
 		return c.pipeWhole(l, res, quiet)
@@ -235,9 +280,24 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 	return c.pipeBytes(l, res, quiet)
 }
 
-// piped is the client's body made ready for a target: the model renamed, the extra JSON
-// of the credential and then of the target laid over it, everything else as it came.
-func (c *call) piped(l route.Leaf, compat config.Compat) (outgoing, error) {
+// spoken is the dialect a credential is asked in when the client's bytes will not do: the
+// client's own if it has it, else the first it lists.
+func spoken(cr *config.Credential, api string) string {
+	if api != dialect.Completions && slices.Contains(cr.APIs, api) {
+		return api
+	}
+
+	i := slices.IndexFunc(cr.APIs, func(api string) bool { return api != dialect.Completions })
+	if i < 0 {
+		return ""
+	}
+
+	return cr.APIs[i]
+}
+
+// piped is the client's body made ready for a target: the model renamed, fitted to what
+// the target takes, everything else as it came.
+func (c *call) piped(l route.Leaf, t terms) (outgoing, error) {
 	out := outgoing{path: c.ep.path, contentType: "application/json", header: c.r.Header}
 
 	if c.fields == nil {
@@ -250,12 +310,12 @@ func (c *call) piped(l route.Leaf, compat config.Compat) (outgoing, error) {
 	o := c.fields.Clone()
 	o.SetValue("model", l.Target.Model)
 
-	if c.ep.kind == "chat" && c.stream && !compat.NoStreamUsage {
+	if c.ep.kind == "chat" && c.stream && !t.compat.NoStreamUsage {
 		o.Merge([]byte(`{"stream_options":{"include_usage":true}}`))
 	}
 
-	extra(o, l, c.ep.kind)
-	out.body = o.Bytes()
+	t.fit(o, l, effort.Read(c.fields), effort.Target{})
+	out.body, out.fields = o.Bytes(), o
 
 	return out, nil
 }

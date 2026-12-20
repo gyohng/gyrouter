@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/quirk"
 	"github.com/gyohng/gyrouter/internal/route"
 )
 
@@ -20,6 +22,9 @@ type Server struct {
 	Config *config.File
 	Router *route.Router
 	Log    *slog.Logger
+
+	mu      sync.Mutex
+	learned map[subject]quirk.Learned
 }
 
 // endpoint is one path of the API. Where kind and api are the same, the endpoint generates

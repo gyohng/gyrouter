@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/gyohng/gyrouter/internal/effort"
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
@@ -233,6 +234,7 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 		}
 	}
 
+	r.Effort = effort.Read(o)
 	r.Extra = o
 	r.settle()
 

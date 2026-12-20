@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/effort"
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
@@ -34,8 +35,9 @@ type Request struct {
 	WantsUsage  bool // a chat client asked for the usage chunk
 	Format      *Format
 
-	CacheKey string // the client's own prompt_cache_key
-	User     string // chat and responses name the end user alike; it stays between them
+	Effort   effort.Intent // how much thinking the client asked for, and how it spelled it
+	CacheKey string        // the client's own prompt_cache_key
+	User     string        // chat and responses name the end user alike; it stays between them
 
 	From  string          // the dialect it was parsed from
 	Extra *shallow.Object // top-level fields with no name here; they go back only to From
@@ -266,6 +268,53 @@ func (m *Message) answers(id string) bool {
 	return m != nil && slices.ContainsFunc(m.Blocks, func(b Block) bool {
 		return b.Kind == "result" && b.Result.ID == id
 	})
+}
+
+// marked reports whether the client set a cache breakpoint anywhere.
+func (r *Request) marked() bool {
+	in := func(blocks []Block) bool {
+		return slices.ContainsFunc(blocks, func(b Block) bool { return b.Cache != "" })
+	}
+
+	return in(r.System) ||
+		slices.ContainsFunc(r.Tools, func(t Tool) bool { return t.Cache != "" }) ||
+		slices.ContainsFunc(r.Messages, func(m Message) bool { return in(m.Blocks) })
+}
+
+// WithoutThinking is the request with the thinking of earlier turns left out, for an
+// upstream that will not take it back: proofs are bound to the account that issued them.
+func (r *Request) WithoutThinking() *Request {
+	bare := *r
+	bare.Messages = make([]Message, len(r.Messages))
+
+	for i, m := range r.Messages {
+		bare.Messages[i] = Message{Role: m.Role, Blocks: slices.DeleteFunc(slices.Clone(m.Blocks),
+			func(b Block) bool { return b.Kind == "thinking" || b.Kind == "redacted" })}
+	}
+
+	return &bare
+}
+
+// Unthought reports whether the model's last turn called tools with none of Anthropic's
+// own thinking before them. Anthropic takes such a turn back with its thinking, or does
+// not think at all.
+func (r *Request) Unthought() bool {
+	for _, m := range slices.Backward(r.Messages) {
+		if m.Role != "assistant" {
+			continue
+		}
+
+		calls, thought := false, false
+
+		for _, b := range m.Blocks {
+			calls = calls || b.Kind == "call"
+			thought = thought || b.Origin == Messages && (b.Kind == "redacted" || b.Signature != "")
+		}
+
+		return calls && !thought
+	}
+
+	return false
 }
 
 // schema is a tool's parameters, which every dialect wants spelled out.

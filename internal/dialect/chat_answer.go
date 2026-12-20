@@ -211,6 +211,7 @@ var chatFinish = map[string]string{
 type chatWriter struct {
 	chunk      chatChunk // the envelope every piece shares
 	wantsUsage bool
+	twin       bool // the client spells reasoning OpenRouter's way, and reads it there too
 	started    bool
 	thought    strings.Builder
 	proofs     int
@@ -223,6 +224,7 @@ func (chatCodec) Writer(r *Request) Writer {
 			ID: newID("chatcmpl-"), Object: "chat.completion.chunk", Created: now().Unix(), Model: r.Model,
 		},
 		wantsUsage: r.WantsUsage,
+		twin:       strings.HasPrefix(r.Effort.Field, "reasoning."),
 	}
 }
 
@@ -248,7 +250,12 @@ func (w *chatWriter) Write(e Event) []byte {
 	case "thinking":
 		w.thought.WriteString(e.Text)
 
-		return w.piece(chatMessage{ReasoningContent: e.Text}, nil)
+		d := chatMessage{ReasoningContent: e.Text}
+		if w.twin {
+			d.Reasoning = raw(e.Text)
+		}
+
+		return w.piece(d, nil)
 
 	case "signature", "redacted":
 		return w.piece(chatMessage{ReasoningDetails: []chatProof{w.proof(e)}}, nil)
@@ -348,6 +355,10 @@ func (chatCodec) Encode(r *Request, events []Event) []byte {
 		case "usage":
 			usage.Add(*e.Usage)
 		}
+	}
+
+	if strings.HasPrefix(r.Effort.Field, "reasoning.") && m.ReasoningContent != "" {
+		m.Reasoning = raw(m.ReasoningContent)
 	}
 
 	m.Content = raw(said.String())

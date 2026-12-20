@@ -1,0 +1,151 @@
+package proxy
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/effort"
+	"github.com/gyohng/gyrouter/internal/quirk"
+	"github.com/gyohng/gyrouter/internal/route"
+	"github.com/gyohng/gyrouter/internal/shallow"
+)
+
+// terms are how one target takes a request: what its credential and the target itself are
+// set to, and over that what the upstream has taught.
+type terms struct {
+	to      string // the dialect it is asked in, or the endpoint's kind where there is none
+	compat  config.Compat
+	efforts map[string]string
+	know    quirk.Learned
+}
+
+func termsOf(l route.Leaf, to string, know quirk.Learned) terms {
+	t := terms{to: to, know: know, efforts: l.Model.Efforts}
+
+	t.compat = l.Credential.Compat.Over(l.Target.Compat).Over(config.Compat{
+		Thinking: know.Thinking, MaxTokens: know.MaxTokens, NoDeveloper: know.NoDeveloper,
+	})
+
+	if l.Target.Efforts != nil {
+		t.efforts = l.Target.Efforts
+	}
+
+	// The levels an upstream named are the levels it has; what each is called there, and
+	// which is the default, stay as configured.
+	if len(know.Levels) > 0 {
+		set := t.efforts
+		t.efforts = map[string]string{}
+
+		for _, level := range know.Levels {
+			t.efforts[level] = cmp.Or(set[level], level)
+		}
+
+		if level, ok := set["default"]; ok {
+			t.efforts["default"] = level
+		}
+	}
+
+	return t
+}
+
+// fit makes a body the one a target takes: effort at a level it has and in its spelling,
+// the output cap under its name and within its limit, nothing it has refused — and over
+// all of that the extra JSON, which is the operator's last word.
+func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort.Target) {
+	most := t.know.MaxOutput
+
+	how.Format, how.Dialect, how.MaxOutput = t.compat.Thinking, t.to, l.Model.Meta.MaxOutput
+	if most > 0 && (how.MaxOutput == 0 || most < how.MaxOutput) {
+		how.MaxOutput = most
+	}
+
+	effort.Apply(o, in, t.efforts, how)
+
+	if t.to == dialect.Chat {
+		switch t.compat.MaxTokens {
+		case "max_completion_tokens":
+			o.Rename("max_tokens", "max_completion_tokens")
+		case "max_tokens":
+			o.Rename("max_completion_tokens", "max_tokens")
+		}
+
+		if t.compat.NoDeveloper {
+			o.Set("messages", asSystem(o.Get("messages")))
+		}
+	}
+
+	for _, name := range t.know.Drop {
+		o.Delete(name)
+	}
+
+	for _, name := range []string{"max_tokens", "max_completion_tokens", "max_output_tokens"} {
+		var n int
+		if most > 0 && json.Unmarshal(o.Get(name), &n) == nil && n > most {
+			o.SetValue(name, most)
+		}
+	}
+
+	extra(o, l, t.to)
+}
+
+// asSystem gives the developer messages of a chat body the role every endpoint knows.
+// The messages keep their bytes, the role apart.
+func asSystem(messages jsontext.Value) jsontext.Value {
+	if !bytes.Contains(messages, []byte(`"developer"`)) {
+		return messages
+	}
+
+	var all []jsontext.Value
+	if json.Unmarshal(messages, &all) != nil {
+		return messages
+	}
+
+	out := []byte{'['}
+
+	for i, m := range all {
+		if o, err := shallow.Parse(m); err == nil && o.Text("role") == "developer" {
+			o.SetValue("role", "system")
+			m = o.Bytes()
+		}
+
+		if i > 0 {
+			out = append(out, ',')
+		}
+
+		out = append(out, m...)
+	}
+
+	return append(out, ']')
+}
+
+// subject is what a lesson is about: a credential, the model it is asked for and the
+// dialect it is asked in.
+type subject struct{ credential, model, dialect string }
+
+func subjectOf(l route.Leaf, to string) subject {
+	return subject{l.Credential.ID, l.Target.Model, to}
+}
+
+func (s *Server) known(about subject) quirk.Learned {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.learned[about]
+}
+
+func (s *Server) learn(about subject, know quirk.Learned) {
+	know.NoThinking = false // that was for the request in hand
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.learned == nil {
+		s.learned = map[subject]quirk.Learned{}
+	}
+
+	s.learned[about] = know
+}

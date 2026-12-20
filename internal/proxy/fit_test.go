@@ -1,0 +1,331 @@
+package proxy
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
+)
+
+func TestEffort(t *testing.T) {
+	some := map[string]string{"low": "low", "high": "high", "max": "max"}
+
+	efforts := func(m map[string]string) func(c *config.Config) {
+		return func(c *config.Config) { c.Models[0].Efforts = m }
+	}
+	thinking := func(format string, m map[string]string) func(c *config.Config) {
+		return func(c *config.Config) {
+			c.Credentials[0].Compat.Thinking = format
+			c.Models[0].Efforts = m
+		}
+	}
+	both := func(edits ...func(c *config.Config)) func(c *config.Config) {
+		return func(c *config.Config) {
+			for _, edit := range edits {
+				edit(c)
+			}
+		}
+	}
+
+	const (
+		hi       = `"messages":[{"role":"user","content":"hi"}]`
+		messages = `{"model":"m","max_tokens":%s,"messages":[{"role":"user","content":` +
+			`[{"type":"text","text":"hi","cache_control":{"type":"ephemeral"}}]}]`
+	)
+
+	tests := []struct {
+		name string
+		edit func(c *config.Config)
+		path string
+		body string
+		want string
+	}{
+		{
+			name: "a level the model has passes as the client wrote it",
+			edit: efforts(some), path: "/chat/completions",
+			body: `{"model":"one","reasoning_effort":"high",` + hi + `}`,
+			want: `{"model":"m","reasoning_effort":"high",` + hi + `}`,
+		},
+		{
+			name: "one it lacks is replaced where it stands",
+			edit: efforts(some), path: "/chat/completions",
+			body: `{"model":"one","reasoning_effort":"medium",` + hi + `}`,
+			want: `{"model":"m","reasoning_effort":"high",` + hi + `}`,
+		},
+		{
+			name: "the top level is not rounded up to",
+			edit: efforts(some), path: "/chat/completions",
+			body: `{"model":"one","reasoning":{"effort":"xhigh","summary":"auto"},` + hi + `}`,
+			want: `{"model":"m","reasoning":{"effort":"high","summary":"auto"},` + hi + `}`,
+		},
+		{
+			name: "a level is sent under the model's own word for it",
+			edit: efforts(map[string]string{"high": "on", "max": "deep"}), path: "/chat/completions",
+			body: `{"model":"one","reasoning_effort":"low",` + hi + `}`,
+			want: `{"model":"m","reasoning_effort":"on",` + hi + `}`,
+		},
+		{
+			name: "a model's default stands in for a client that asks for none",
+			edit: efforts(map[string]string{"low": "low", "high": "high", "default": "high"}),
+			path: "/chat/completions",
+			body: `{"model":"one",` + hi + `}`,
+			want: `{"model":"m",` + hi + `,"reasoning_effort":"high"}`,
+		},
+		{
+			name: "a target's levels replace the model's",
+			edit: both(efforts(some), func(c *config.Config) {
+				c.Models[0].Targets[0].Efforts = map[string]string{"medium": "medium"}
+			}),
+			path: "/chat/completions",
+			body: `{"model":"one","reasoning_effort":"max",` + hi + `}`,
+			want: `{"model":"m","reasoning_effort":"medium",` + hi + `}`,
+		},
+		{
+			name: "the spelling a credential takes replaces every other",
+			edit: thinking("toggle", some), path: "/chat/completions",
+			body: `{"model":"one","reasoning_effort":"medium","reasoning":{"enabled":true},` + hi + `}`,
+			want: `{"model":"m",` + hi + `,"thinking":{"type":"enabled"},"reasoning_effort":"high"}`,
+		},
+		{
+			name: "and off is that spelling's own off",
+			edit: thinking("toggle", nil), path: "/chat/completions",
+			body: `{"model":"one","reasoning_effort":"none",` + hi + `}`,
+			want: `{"model":"m",` + hi + `,"thinking":{"type":"disabled"}}`,
+		},
+		{
+			name: "translated, the dialect's default is written",
+			edit: only(dialect.Messages), path: "/chat/completions",
+			body: `{"model":"one","reasoning_effort":"high","temperature":0.5,"max_tokens":1000,` + hi + `}`,
+			want: strings.Replace(messages, "%s", "17384", 1) +
+				`,"thinking":{"type":"enabled","budget_tokens":16384}}`,
+		},
+		{
+			name: "or the spelling the credential takes, within what the model writes",
+			edit: both(only(dialect.Messages), thinking("adaptive", some), func(c *config.Config) {
+				c.Models[0].Meta.MaxOutput = 8000
+			}),
+			path: "/chat/completions",
+			body: `{"model":"one","reasoning_effort":"medium",` + hi + `}`,
+			want: strings.Replace(messages, "%s", "8000", 1) +
+				`,"thinking":{"type":"adaptive","display":"summarized"},"output_config":{"effort":"high"}}`,
+		},
+		{
+			name: "a budget that would not fit is cut to fit",
+			edit: both(only(dialect.Messages), func(c *config.Config) { c.Models[0].Meta.MaxOutput = 8000 }),
+			path: "/chat/completions",
+			body: `{"model":"one","reasoning_effort":"high","max_tokens":1000,` + hi + `}`,
+			want: strings.Replace(messages, "%s", "8000", 1) +
+				`,"thinking":{"type":"enabled","budget_tokens":7999}}`,
+		},
+		{
+			name: "from messages to chat",
+			edit: both(only(dialect.Chat), efforts(some)), path: "/messages",
+			body: `{"model":"one","max_tokens":1000,"thinking":{"type":"adaptive"},` +
+				`"output_config":{"effort":"xhigh"},` + hi + `}`,
+			want: `{"model":"m",` + hi + `,"max_tokens":1000,"reasoning_effort":"high"}`,
+		},
+		{
+			name: "to responses, which has to be asked for what the client replays",
+			edit: only(dialect.Responses), path: "/messages",
+			body: `{"model":"one","max_tokens":1000,"thinking":{"type":"enabled","budget_tokens":4000},` + hi + `}`,
+			want: `{"model":"m","input":[{"type":"message","role":"user","content":` +
+				`[{"type":"input_text","text":"hi"}]}],"max_output_tokens":1000,"store":false,` +
+				`"reasoning":{"effort":"low","summary":"auto"},"include":["reasoning.encrypted_content"]}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWorld(t, tt.edit)
+			w.plays["a/m"] = []http.HandlerFunc{w.hello("a")}
+
+			w.post("/v1"+tt.path, tt.body)
+
+			if sent := w.last().body; sent != tt.want || w.hits() != "a/m" {
+				t.Errorf("upstream got %s\nwant         %s", sent, tt.want)
+			}
+		})
+	}
+}
+
+func TestCompatOnThePipe(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Credentials[0].Compat = config.Compat{MaxTokens: "max_completion_tokens", NoDeveloper: true}
+	})
+
+	w.post("/v1/chat/completions", `{"model":"one","max_tokens":9,"messages":[`+
+		`{"role":"developer", "content":"Be brief."},{"role":"user", "content":"hi"}]}`)
+
+	want := `{"model":"m","max_completion_tokens":9,"messages":[` +
+		`{"role":"system","content":"Be brief."},{"role":"user", "content":"hi"}]}`
+	if sent := w.last().body; sent != want {
+		t.Errorf("upstream got %s\nwant         %s", sent, want)
+	}
+}
+
+// hello is an account's answer in the first dialect it speaks.
+func (w *world) hello(id string) http.HandlerFunc {
+	return reply(200, hello[w.file.Snapshot().Credential(id).APIs[0]].whole)
+}
+
+// complains is an upstream that refuses a request the way a vendor words it.
+func complains(message string) http.HandlerFunc {
+	return reply(400, `{"error":{"type":"invalid_request_error","message":"`+message+`"}}`)
+}
+
+func TestLearns(t *testing.T) {
+	const (
+		hi      = `"messages":[{"role":"user","content":"hi"}]`
+		thought = `{"model":"one","max_tokens":50,"messages":[{"role":"user","content":"hi"},` +
+			`{"role":"assistant","content":[{"type":"thinking","thinking":"Hm.","signature":"sig"},` +
+			`{"type":"text","text":"Hello"}]},{"role":"user","content":"and?"}]}`
+	)
+
+	tests := []struct {
+		name      string
+		edit      func(c *config.Config)
+		path      string
+		body      string
+		complaint string
+		fixed     string // what the upstream is sent after its complaint, and from then on
+		forgets   bool   // the lesson is for the one request
+	}{
+		{
+			name: "the name of the output cap",
+			path: "/chat/completions",
+			body: `{"model":"one","max_tokens":9,` + hi + `}`,
+			complaint: "Unsupported parameter: 'max_tokens' is not supported with this model. " +
+				"Use 'max_completion_tokens' instead.",
+			fixed: `{"model":"m","max_completion_tokens":9,` + hi + `}`,
+		},
+		{
+			name:      "a parameter the upstream does not know",
+			path:      "/chat/completions",
+			body:      `{"model":"one","zeta":1,` + hi + `}`,
+			complaint: "Unknown parameter: 'zeta'.",
+			fixed:     `{"model":"m",` + hi + `}`,
+		},
+		{
+			name:      "the levels it has",
+			path:      "/chat/completions",
+			body:      `{"model":"one","reasoning_effort":"xhigh",` + hi + `}`,
+			complaint: "Invalid value: 'xhigh'. Supported values are: 'low', 'medium', and 'high'.",
+			fixed:     `{"model":"m","reasoning_effort":"high",` + hi + `}`,
+		},
+		{
+			name: "the most it writes",
+			edit: only(dialect.Messages), path: "/messages",
+			body: `{"model":"one","max_tokens":100000,` + hi + `}`,
+			complaint: "max_tokens: 100000 > 64000, which is the maximum allowed number of " +
+				"output tokens for claude-haiku-5-5",
+			fixed: `{"model":"m","max_tokens":64000,` + hi + `}`,
+		},
+		{
+			name: "the spelling of thinking, on a request it was translated for",
+			edit: only(dialect.Messages), path: "/chat/completions",
+			body: `{"model":"one","reasoning_effort":"low","max_tokens":50,` + hi + `}`,
+			complaint: "thinking.type.enabled is not supported for this model. " +
+				"Use thinking.type.adaptive and output_config.effort to control thinking behavior.",
+			fixed: `{"model":"m","max_tokens":50,"messages":[{"role":"user","content":[{"type":"text",` +
+				`"text":"hi","cache_control":{"type":"ephemeral"}}]}],` +
+				`"thinking":{"type":"adaptive","display":"summarized"},"output_config":{"effort":"low"}}`,
+		},
+		{
+			name: "thinking another account signed, which only this request is rid of",
+			edit: only(dialect.Messages), path: "/messages",
+			body:      thought,
+			complaint: "messages.1.content.0: Invalid `signature` in `thinking` block",
+			fixed: `{"model":"m","max_tokens":50,"messages":[{"role":"user","content":` +
+				`[{"type":"text","text":"hi"}]},{"role":"assistant","content":[{"type":"text",` +
+				`"text":"Hello"}]},{"role":"user","content":[{"type":"text","text":"and?",` +
+				`"cache_control":{"type":"ephemeral"}}]}]}`,
+			forgets: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := newWorld(t, tt.edit)
+			w.plays["a/m"] = []http.HandlerFunc{complains(tt.complaint), w.hello("a")}
+
+			got := w.post("/v1"+tt.path, tt.body)
+
+			if got.status != 200 || got.header.Get("X-Gyrouter-Attempts") != "1" {
+				t.Fatalf("client got %d %s", got.status, got.body)
+			}
+
+			if sent := w.last().body; sent != tt.fixed || w.hits() != "a/m a/m" {
+				t.Errorf("upstream got %s\nwant         %s", sent, tt.fixed)
+			}
+
+			// The next request is sent right the first time, if the lesson was one to keep.
+			w.post("/v1"+tt.path, tt.body)
+
+			if sent := w.last().body; (sent == tt.fixed) == tt.forgets || w.hits() != "a/m" {
+				t.Errorf("the next time upstream got %s", sent)
+			}
+		})
+	}
+
+	t.Run("a fix that did not help is not kept", func(t *testing.T) {
+		w := newWorld(t, nil)
+		w.plays["a/m"] = []http.HandlerFunc{
+			complains("Unknown parameter: 'zeta'."), complains("No."), w.hello("a"),
+		}
+
+		body := `{"model":"one","zeta":1,` + hi + `}`
+
+		if got := w.post("/v1/chat/completions", body); !strings.Contains(got.body, "from b") {
+			t.Fatalf("client got %d %s", got.status, got.body)
+		}
+
+		w.hits()
+		w.post("/v1/chat/completions", body)
+
+		if sent := w.last().body; !strings.Contains(sent, "zeta") || w.hits() != "a/m" {
+			t.Errorf("the next time upstream got %s", sent)
+		}
+	})
+
+	t.Run("three fixes to an attempt and no more", func(t *testing.T) {
+		w := newWorld(t, nil)
+		w.plays["a/m"] = []http.HandlerFunc{
+			complains("Unknown parameter: 'p1'."), complains("Unknown parameter: 'p2'."),
+			complains("Unknown parameter: 'p3'."), complains("Unknown parameter: 'p4'."),
+		}
+
+		got := w.post("/v1/chat/completions", `{"model":"one","p1":1,"p2":2,"p3":3,"p4":4,`+hi+`}`)
+
+		if hits := w.hits(); !strings.Contains(got.body, "from b") || hits != "a/m a/m a/m a/m b/m" {
+			t.Errorf("client got %d %s after [%s]", got.status, got.body, hits)
+		}
+	})
+
+	t.Run("what the client gets back is never dropped", func(t *testing.T) {
+		w := newWorld(t, nil)
+		w.plays["a/m"] = []http.HandlerFunc{complains("Unknown parameter: 'tools'.")}
+
+		w.post("/v1/chat/completions", `{"model":"one","tools":[],`+hi+`}`)
+
+		if hits := w.hits(); hits != "a/m b/m" {
+			t.Errorf("asked [%s]", hits)
+		}
+	})
+}
+
+// A chat client that wrote reasoning the OpenRouter way reads it back under that name.
+func TestReasoningTwin(t *testing.T) {
+	w := newWorld(t, only(dialect.Messages))
+	w.plays["a/m"] = []http.HandlerFunc{reply(200, `{"type":"message","role":"assistant","content":[`+
+		`{"type":"thinking","thinking":"Hm.","signature":"sig"},{"type":"text","text":"Hello"}],`+
+		`"stop_reason":"end_turn","usage":{"input_tokens":5,"output_tokens":2}}`)}
+
+	got := w.post("/v1/chat/completions",
+		`{"model":"one","reasoning":{"effort":"low"},"messages":[{"role":"user","content":"hi"}]}`)
+
+	if !strings.Contains(got.body, `"reasoning_content":"Hm."`) || !strings.Contains(got.body, `"reasoning":"Hm."`) {
+		t.Errorf("client got %s", got.body)
+	}
+}

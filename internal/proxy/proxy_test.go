@@ -25,9 +25,10 @@ import (
 // world is a gyrouter in front of one fake upstream that plays every account: what it
 // answers depends on the key and model a request arrives with.
 type world struct {
-	t   *testing.T
-	api *httptest.Server
-	up  *httptest.Server
+	t    *testing.T
+	api  *httptest.Server
+	up   *httptest.Server
+	file *config.File
 
 	mu    sync.Mutex
 	plays map[string][]http.HandlerFunc // by "<key>/<model>", call after call; the last repeats
@@ -86,6 +87,7 @@ func newWorld(t *testing.T, edit func(c *config.Config)) *world {
 		t.Fatal(err)
 	}
 
+	w.file = file
 	s := &Server{Config: file, Router: route.New(), Log: slog.New(slog.DiscardHandler)}
 
 	mux := http.NewServeMux()
