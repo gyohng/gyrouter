@@ -58,6 +58,25 @@ type rpcError struct {
 	Message string `json:"message"`
 }
 
+// opened is what an agent says of a session it has opened: its id, and the models it can
+// be set to, which agents offer in one of two ways.
+type opened struct {
+	ID     string `json:"sessionId"`
+	Models struct {
+		Available []struct {
+			ID   string `json:"modelId"`
+			Name string `json:"name"`
+		} `json:"availableModels"`
+	} `json:"models"`
+	Options []struct {
+		ID      string `json:"id"`
+		Options []struct {
+			Value string `json:"value"`
+			Name  string `json:"name"`
+		} `json:"options"`
+	} `json:"configOptions"`
+}
+
 // update is what an agent says while it answers.
 type update struct {
 	Kind    string `json:"sessionUpdate"`
@@ -90,17 +109,7 @@ func (p *Local) acp(
 	}
 	defer remove()
 
-	var session struct {
-		ID     string `json:"sessionId"`
-		Models struct {
-			Available []struct {
-				ID string `json:"modelId"`
-			} `json:"availableModels"`
-		} `json:"models"`
-		Options []struct {
-			ID string `json:"id"`
-		} `json:"configOptions"`
-	}
+	var session opened
 
 	place := map[string]any{"cwd": dir, "mcpServers": []any{}}
 	if err := g.call(ctx, "session/new", place, &session); err != nil {
@@ -182,6 +191,45 @@ func (p *Local) acp(
 	}
 
 	return nil
+}
+
+// offered opens a session only to read which models it could be set to.
+func (p *Local) offered(ctx context.Context, cr *config.Credential) ([]Listed, error) {
+	g, err := p.agent(cr)
+	if err != nil {
+		return nil, err
+	}
+	defer g.release()
+
+	dir, remove, err := p.scratch(cr)
+	if err != nil {
+		return nil, err
+	}
+	defer remove()
+
+	var session opened
+
+	place := map[string]any{"cwd": dir, "mcpServers": []any{}}
+	if err := g.call(ctx, "session/new", place, &session); err != nil {
+		return nil, err
+	}
+
+	var models []Listed
+	for _, m := range session.Models.Available {
+		models = append(models, Listed{ID: m.ID, Name: m.Name})
+	}
+
+	for _, o := range session.Options {
+		if o.ID != "model" {
+			continue
+		}
+
+		for _, v := range o.Options {
+			models = append(models, Listed{ID: v.Value, Name: v.Name})
+		}
+	}
+
+	return models, nil
 }
 
 // agent returns the credential's running agent, starting one when there is none.

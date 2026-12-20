@@ -27,15 +27,19 @@ type driver struct {
 	levels []string // the reasoning efforts it knows by name
 	start  func(t *turn) (args []string, stdin string, err error)
 	read   func(t *turn, line []byte) []dialect.Event
+
+	known  []string                  // the models it takes by a lasting alias
+	listed func(line string) *Listed // or reads a line of what its `models` prints
 }
 
 var drivers = map[string]driver{
 	"claude": {
 		system: true, images: true, levels: []string{"low", "medium", "high", "xhigh", "max"},
-		start: claudeStart, read: enveloped,
+		start: claudeStart, read: enveloped, known: []string{"fable", "opus", "sonnet", "haiku"},
 	},
 	"grok": {
 		system: true, levels: []string{"low", "medium", "high"}, start: grokStart, read: enveloped,
+		listed: grokListed,
 	},
 	"codex": {
 		images: true, levels: []string{"minimal", "low", "medium", "high", "xhigh"},
@@ -43,8 +47,65 @@ var drivers = map[string]driver{
 	},
 	"agy": {
 		levels: []string{"none", "low", "medium", "high", "xhigh", "max"},
-		start:  agyStart, read: agyRead,
+		start:  agyStart, read: agyRead, listed: agyListed,
 	},
+}
+
+// Models lists what a credential's process offers, where it has a way to say.
+func (p *Local) Models(ctx context.Context, cr *config.Credential) ([]Listed, error) {
+	if cr.Method == "acp" {
+		return p.offered(ctx, cr)
+	}
+
+	d := drivers[cr.Driver]
+
+	var models []Listed
+	for _, id := range d.known {
+		models = append(models, Listed{ID: id})
+	}
+
+	if d.listed != nil {
+		out, err := p.Output(ctx, cr, append(strings.Fields(cr.Command), "models")...)
+		if err != nil {
+			return nil, err
+		}
+
+		for line := range strings.Lines(string(out)) {
+			if m := d.listed(line); m != nil {
+				models = append(models, *m)
+			}
+		}
+	}
+
+	if len(models) == 0 {
+		return nil, fmt.Errorf("%s lists no models: name the one to ask for by hand", cr.Name)
+	}
+
+	for i := range models {
+		models[i].Efforts = d.levels
+	}
+
+	return models, nil
+}
+
+// agyListed reads a line of `agy models`: an id and a name, a tab between.
+func agyListed(line string) *Listed {
+	id, name, ok := strings.Cut(strings.TrimSpace(line), "\t")
+	if !ok {
+		return nil
+	}
+
+	return &Listed{ID: id, Name: name}
+}
+
+// grokListed reads a line of `grok models`: a bulleted list, the default starred.
+func grokListed(line string) *Listed {
+	f := strings.Fields(line)
+	if len(f) < 2 || (f[0] != "*" && f[0] != "-") {
+		return nil
+	}
+
+	return &Listed{ID: f[1]}
 }
 
 // turn is one request on its way through a CLI.

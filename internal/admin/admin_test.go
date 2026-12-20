@@ -2,6 +2,7 @@ package admin
 
 import (
 	"bufio"
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"io"
@@ -9,9 +10,12 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
@@ -83,9 +87,14 @@ func newDesk(t *testing.T) *desk {
 	router := route.New()
 	router.Changed = events.State
 
-	limits := &quota.Reader{}
+	local := &upstream.Local{Dir: dir, Sandbox: "none"}
+	t.Cleanup(local.Stop)
 
-	api := &proxy.Server{Config: cfg, Router: router, Store: kept, Log: quiet, Seen: limits.Seen}
+	limits := &quota.Reader{Local: local}
+
+	api := &proxy.Server{
+		Config: cfg, Router: router, Store: kept, Log: quiet, Local: local, Seen: limits.Seen,
+	}
 	d.s = &Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
 		Log: quiet, Version: "test", Dir: dir,
@@ -512,5 +521,98 @@ func TestQuota(t *testing.T) {
 
 	if status, _ := d.call("POST", "/api/quota/nothing", "", nil); status != 404 {
 		t.Errorf("reading a tracker that is not there: %d", status)
+	}
+}
+
+// TestProcesses is a credential that is a CLI, seen from the pages: the models it lists,
+// a trial of it, the sandbox it runs in and a tracker that is a command.
+func TestProcesses(t *testing.T) {
+	d := newDesk(t)
+
+	fake, err := filepath.Abs("../upstream/testdata/replay")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cli := func(driver, replay string) string {
+		var cr config.Credential
+
+		d.ok("POST", "/api/credentials", fmt.Sprintf(
+			`{"name":%q,"method":"cli","driver":%[1]q,"command":%q,"env":"REPLAY=%s"}`,
+			driver, fake, replay), &cr)
+
+		return cr.ID
+	}
+
+	var (
+		listed  []upstream.Listed
+		trial   proxy.Trial
+		tracker config.Tracker
+		read    quota.Reading
+		state   struct {
+			Sandbox string `json:"sandbox"`
+		}
+	)
+
+	d.ok("GET", "/api/credentials/"+cli("agy", "agy-models.txt")+"/models", "", &listed)
+
+	if len(listed) != 2 || listed[1].ID != "gemini-helium-high" ||
+		listed[1].Name != "Gemini Helium (High)" || len(listed[1].Efforts) != 6 {
+		t.Errorf("the models a CLI lists: %+v", listed)
+	}
+
+	codex := cli("codex", "codex.jsonl")
+
+	if status, said := d.call("GET", "/api/credentials/"+codex+"/models", "", nil); status != 502 {
+		t.Errorf("the models of a CLI that lists none: %d %s", status, said)
+	}
+
+	d.ok("POST", "/api/test", fmt.Sprintf(`{"credential":%q,"upstream":"m"}`, codex), &trial)
+
+	if trial.Status != 200 || !strings.Contains(trial.Answer, "Hello there") {
+		t.Errorf("the test of a CLI: %+v", trial)
+	}
+
+	d.ok("GET", "/api/state", "", &state)
+
+	if state.Sandbox != "none" {
+		t.Errorf("the sandbox: %q", state.Sandbox)
+	}
+
+	d.ok("POST", "/api/trackers", fmt.Sprintf(
+		`{"name":"Seats","credential":%q,"kind":"script","command":"echo '{\"plan\":\"Team\"}'"}`,
+		codex), &tracker)
+	d.ok("POST", "/api/quota/"+tracker.ID, "", &read)
+
+	if read.Plan != "Team" {
+		t.Errorf("what a tracker's command said: %+v", read)
+	}
+
+	// Its terminal is a shell in its own home.
+	t.Setenv("SHELL", "/bin/sh")
+
+	url := "ws" + strings.TrimPrefix(d.url, "http") + "/api/credentials/" + codex + "/terminal"
+
+	conn, _, err := websocket.Dial(t.Context(), url, &websocket.DialOptions{HTTPClient: d.client})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+
+	conn.Write(t.Context(), websocket.MessageText, []byte(`{"cols":120,"rows":30}`))
+	conn.Write(t.Context(), websocket.MessageBinary, []byte("echo at $HOME, $(stty size)\n"))
+
+	want := "at " + filepath.Join(d.s.Dir, "cli", codex) + ", 30 120"
+
+	for shown := ""; !strings.Contains(shown, want); {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		_, data, err := conn.Read(ctx)
+		cancel()
+
+		if err != nil {
+			t.Fatalf("the terminal showed %q, want it to show %q: %v", shown, want, err)
+		}
+
+		shown += string(data)
 	}
 }

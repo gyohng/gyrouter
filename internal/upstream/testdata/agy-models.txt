@@ -1,0 +1,3 @@
+Fetching available models...
+gemini-helium-low	Gemini Helium (Low)
+gemini-helium-high	Gemini Helium (High)

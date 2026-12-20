@@ -55,8 +55,11 @@ var kinds = map[string]kind{
 // fresh is how long a reading is good for: opening the page twice asks an upstream once.
 const fresh = time.Minute
 
-// Reader reads trackers and keeps what they said. The zero value is ready.
+// Reader reads trackers and keeps what they said. The zero value is ready, for the kinds
+// that ask over HTTP.
 type Reader struct {
+	Local *upstream.Local // runs the kinds that ask a process
+
 	mu      sync.Mutex
 	read    map[string]Reading // by tracker
 	headers map[string]seen    // by credential: what its latest response said of limits
@@ -107,15 +110,35 @@ func (r *Reader) Read(ctx context.Context, t config.Tracker, cr *config.Credenti
 
 // Again reads a tracker anew. A failure is a reading too, and says why in words.
 func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credential) Reading {
-	if t.Kind == "headers" {
+	switch t.Kind {
+	case "headers":
 		r.mu.Lock()
 		last := r.headers[cr.ID]
 		r.mu.Unlock()
 
 		return limits(last)
+
+	case "claude":
+		return windows(r.Local.Windows(cr.ID))
 	}
 
-	got, err := ask(ctx, t.Kind, cr)
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+
+	var (
+		got Reading
+		err error
+	)
+
+	switch t.Kind {
+	case "agy":
+		got, err = r.run(ctx, cr, agy, append(strings.Fields(cr.Command), "usage", "--json")...)
+	case "script":
+		got, err = r.run(ctx, cr, script, "sh", "-c", t.Command)
+	default:
+		got, err = ask(ctx, t.Kind, cr)
+	}
+
 	if err != nil {
 		got = Reading{Error: err.Error()}
 	}
@@ -134,6 +157,18 @@ func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credent
 	return got
 }
 
+// run reads what a command, run as the credential's requests are, has to say.
+func (r *Reader) run(
+	ctx context.Context, cr *config.Credential, read func([]byte) (Reading, error), argv ...string,
+) (Reading, error) {
+	out, err := r.Local.Output(ctx, cr, argv...)
+	if err != nil {
+		return Reading{}, err
+	}
+
+	return read(out)
+}
+
 func ask(ctx context.Context, name string, cr *config.Credential) (Reading, error) {
 	k, ok := kinds[name]
 	if !ok {
@@ -144,9 +179,6 @@ func ask(ctx context.Context, name string, cr *config.Credential) (Reading, erro
 	if err != nil || base.Host == "" {
 		return Reading{}, fmt.Errorf("%s has no base URL to ask at", cr.Name)
 	}
-
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
 
 	res, err := upstream.Get(ctx, cr, base.Scheme+"://"+base.Host+k.path)
 	if err != nil {

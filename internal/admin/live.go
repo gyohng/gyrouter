@@ -36,7 +36,8 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		Cooling []route.Cooling          `json:"cooling"`
 		Busy    map[string]int           `json:"busy"`    // requests in flight, by credential
 		Learned map[string]quirk.Learned `json:"learned"` // by target
-	}{s.Version, started.UnixMilli(), cooling, busy, s.Proxy.Learned()})
+		Sandbox string                   `json:"sandbox"` // what auto means on this machine
+	}{s.Version, started.UnixMilli(), cooling, busy, s.Proxy.Learned(), s.Proxy.Local.Sandbox})
 }
 
 // instance is what runs here and how much it has kept: Settings reads it when it opens.
@@ -136,7 +137,12 @@ func (s *Server) upstreamModels(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
-	models, err := upstream.Models(ctx, cr)
+	list := upstream.Models
+	if cr.Method != "http" {
+		list = s.Proxy.Local.Models
+	}
+
+	models, err := list(ctx, cr)
 	if err != nil {
 		refuse(w, http.StatusBadGateway, err)
 		return

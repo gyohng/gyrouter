@@ -85,13 +85,13 @@ func run(log *slog.Logger) error {
 	router := route.New()
 	router.Changed = events.State
 
-	limits := &quota.Reader{}
-
 	local, err := processes(dir, cfg, log)
 	if err != nil {
 		return err
 	}
 	defer local.Stop()
+
+	limits := &quota.Reader{Local: local}
 
 	api := &proxy.Server{
 		Config: cfg, Router: router, Store: kept, Log: log, Local: local, Seen: limits.Seen,

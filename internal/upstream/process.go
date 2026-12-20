@@ -117,6 +117,19 @@ func (p *Local) Env(cr *config.Credential) []string {
 	return env
 }
 
+// Shell is a shell in a credential's home with its environment, for the operator: to sign
+// its CLI in, or to install one where every credential finds it. It is not confined.
+func (p *Local) Shell(cr *config.Credential) (*exec.Cmd, error) {
+	if err := os.MkdirAll(p.own(cr, "tmp"), 0o700); err != nil {
+		return nil, err
+	}
+
+	cmd := exec.Command(cmp.Or(os.Getenv("SHELL"), "/bin/sh"))
+	cmd.Dir, cmd.Env = p.Home(cr), append(p.Env(cr), "NPM_CONFIG_PREFIX="+p.shared())
+
+	return cmd, nil
+}
+
 // scratch makes an empty directory for one request to run in, and returns how to remove it.
 func (p *Local) scratch(cr *config.Credential) (dir string, remove func(), err error) {
 	for _, sub := range []string{"tmp", "scratch"} {
@@ -148,6 +161,33 @@ func (p *Local) command(
 	cmd.WaitDelay = 2 * time.Second
 
 	return cmd, nil
+}
+
+// Output runs a command the way a credential's requests are run, and returns what it
+// printed.
+func (p *Local) Output(ctx context.Context, cr *config.Credential, argv ...string) ([]byte, error) {
+	dir, remove, err := p.scratch(cr)
+	if err != nil {
+		return nil, err
+	}
+	defer remove()
+
+	cmd, err := p.command(ctx, cr, dir, argv)
+	if err != nil {
+		return nil, err
+	}
+
+	var said tail
+	cmd.Stderr = &said
+
+	out, err := cmd.Output()
+	reap(cmd)
+
+	if err != nil {
+		return nil, errors.New(said.failure(argv[0], err))
+	}
+
+	return out, nil
 }
 
 // reap kills what a finished command left running in its group.
