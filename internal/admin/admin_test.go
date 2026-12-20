@@ -272,6 +272,14 @@ func TestEntities(t *testing.T) {
 		t.Errorf("after the rename: %+v, %+v, key %v", renamed, fast, cfg.Keys[0].Models)
 	}
 
+	// A key saved without its value is given a new one.
+	d.ok("PUT", "/api/keys/"+key.ID, `{"name":"laptop","enabled":true}`, nil)
+	d.ok("GET", "/api/config", "", &cfg)
+
+	if again := cfg.Keys[0].Key; !strings.HasPrefix(again, "gy-") || again == key.Key {
+		t.Errorf("regenerated, the key is %q", again)
+	}
+
 	d.ok("DELETE", "/api/models/fast", "", nil)
 	d.ok("DELETE", "/api/models/glm/flash-2", "", nil)
 	d.ok("DELETE", "/api/keys/"+key.ID, "", nil)

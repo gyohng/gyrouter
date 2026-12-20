@@ -73,15 +73,19 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		id: func(v *config.Policy) *string { return &v.ID },
 	})
 
+	// A key saved without a value is given one: how it is made, and how it is regenerated.
+	value := func(v *config.Key) {
+		if v.Key == "" {
+			v.Key = "gy-" + config.NewSecret()
+		}
+	}
+
 	lists(s, mux, "keys", kind[config.Key]{
 		of: func(c *config.Config) *[]config.Key { return &c.Keys },
 		id: func(v *config.Key) *string { return &v.ID },
 
-		fresh: func(v *config.Key) {
-			if v.Key == "" {
-				v.Key = "gy-" + config.NewSecret()
-			}
-		},
+		fresh: value,
+		keep:  func(_, v *config.Key) { value(v) },
 	})
 
 	lists(s, mux, "trackers", kind[config.Tracker]{

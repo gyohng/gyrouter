@@ -50,7 +50,8 @@ type Log struct {
 type Credential struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
-	Method string `json:"method"` // http | cli | acp | tmux | script
+	Preset string `json:"preset,omitzero"` // what filled the form; a label, nothing reads it
+	Method string `json:"method"`          // http | cli | acp | tmux | script
 
 	APIs    []string `json:"apis,omitempty"` // chat | responses | messages | completions
 	BaseURL string   `json:"baseURL,omitzero"`

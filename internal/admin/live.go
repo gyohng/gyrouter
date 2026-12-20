@@ -19,16 +19,19 @@ import (
 	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
+var started = time.Now()
+
 // state is what the router knows that the config does not say.
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	cooling, busy := s.Router.State()
 
 	reply(w, http.StatusOK, struct {
 		Version string                   `json:"version"`
+		Started int64                    `json:"started"` // unix milliseconds
 		Cooling []route.Cooling          `json:"cooling"`
 		Busy    map[string]int           `json:"busy"`    // requests in flight, by credential
 		Learned map[string]quirk.Learned `json:"learned"` // by target
-	}{s.Version, cooling, busy, s.Proxy.Learned()})
+	}{s.Version, started.UnixMilli(), cooling, busy, s.Proxy.Learned()})
 }
 
 // reset ends a cooldown — a target's, or a credential's with all its targets — or forgets
