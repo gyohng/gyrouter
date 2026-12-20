@@ -1,6 +1,7 @@
 package upstream
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -17,6 +18,34 @@ import (
 )
 
 const hello = `{"model":"m","messages":[{"role":"user","content":"Say hello."}]}`
+
+// TestMain lets the test binary stand in for what gyrouter starts: an agent that speaks
+// the Agent Client Protocol on its stdio, a program at a terminal, and gyrouter itself
+// confining a command.
+func TestMain(m *testing.M) {
+	switch mode := os.Getenv("GY_FAKE"); {
+	case len(os.Args) > 1 && os.Args[1] == "confine":
+		fmt.Fprintln(os.Stderr, Confine(os.Args[2:]))
+		os.Exit(126)
+	case mode == "repl":
+		fakeREPL()
+	case mode != "":
+		fakeAgent(mode)
+	default:
+		os.Exit(m.Run())
+	}
+}
+
+// fakeREPL answers once a whole prompt has been typed at it.
+func fakeREPL() {
+	fmt.Print("ready> ")
+
+	for in := bufio.NewScanner(os.Stdin); in.Scan(); {
+		if strings.Contains(in.Text(), "</user>") {
+			fmt.Print("Hello from the terminal.\nready> ")
+		}
+	}
+}
 
 // show writes events one to a line, the way the tables below expect them.
 func show(events []dialect.Event) string {

@@ -1,0 +1,59 @@
+package upstream
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
+)
+
+// TestSandbox runs a script in each sandbox this machine has and looks at what it could
+// reach: its own home and the system, but neither gyrouter's data nor another account.
+func TestSandbox(t *testing.T) {
+	const look = `cat > /dev/null
+echo mine > "$HOME/kept" && echo "its home is writable"
+cat "$DATA/config.json" 2>/dev/null || echo "no config"
+cat "$DATA/cli/other/login" 2>/dev/null || echo "no other account"
+touch /usr/gy-probe 2>/dev/null || echo "the system is read-only"
+test -x /bin/sh && echo "the system is there"`
+
+	const want = "its home is writable\nno config\nno other account\n" +
+		"the system is read-only\nthe system is there\n"
+
+	for _, mode := range []string{"bwrap", "landlock"} {
+		t.Run(mode, func(t *testing.T) {
+			p := &Local{Dir: t.TempDir()}
+			cr := &config.Credential{ID: "c1", Method: "script", Sandbox: mode, Command: look}
+			cr.Env = "DATA=" + p.Dir
+
+			other := filepath.Join(p.Dir, "cli", "other")
+			if err := os.MkdirAll(other, 0o700); err != nil {
+				t.Fatal(err)
+			}
+
+			os.WriteFile(filepath.Join(other, "login"), []byte("a login\n"), 0o600)
+			os.WriteFile(filepath.Join(p.Dir, "config.json"), []byte("the config\n"), 0o600)
+			os.MkdirAll(p.Home(cr), 0o700)
+
+			probe, err := p.confined(cr, p.Home(cr), []string{"true"})
+			if err != nil || exec.Command(probe[0], probe[1:]...).Run() != nil {
+				t.Skip(mode + " does not work on this machine")
+			}
+
+			var said strings.Builder
+
+			a := Ask{Request: parse(t, hello), Told: &strings.Builder{}, Heard: &said}
+			if err := p.Run(t.Context(), cr, a, func(dialect.Event) {}); err != nil {
+				t.Fatal(err)
+			}
+
+			if said.String() != want {
+				t.Errorf("it said\n%s\nwant\n%s", said.String(), want)
+			}
+		})
+	}
+}

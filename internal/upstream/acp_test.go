@@ -11,17 +11,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/config"
 )
 
-// TestMain lets the test binary stand in for an agent: started with GY_AGENT set, it
-// speaks the Agent Client Protocol on its stdio instead of running the tests.
-func TestMain(m *testing.M) {
-	if mode := os.Getenv("GY_AGENT"); mode != "" {
-		fakeAgent(mode)
-		return
-	}
-
-	os.Exit(m.Run())
-}
-
+// fakeAgent speaks the Agent Client Protocol on its stdio.
 func fakeAgent(mode string) {
 	if mode == "dies" {
 		fmt.Fprintln(os.Stderr, "not signed in")
@@ -142,7 +132,7 @@ func TestACP(t *testing.T) {
 			t.Cleanup(p.Stop)
 
 			cr := &config.Credential{ID: "c1", Name: "Agent", Method: "acp", Command: os.Args[0]}
-			cr.Env = "GY_AGENT=" + c.mode
+			cr.Env = "GY_FAKE=" + c.mode
 
 			if c.fails != "" {
 				_, err := asked(t, p, cr, hello, "")
