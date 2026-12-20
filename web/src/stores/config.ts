@@ -94,6 +94,14 @@ export type Key = {
   note: string
 }
 
+// One tile on the Quota page: what a credential's account says of its own limits.
+export type Tracker = {
+  id: string
+  name: string
+  credential: string
+  kind: string
+}
+
 export type Settings = {
   publicURL: string
   requireKey: boolean
@@ -110,6 +118,7 @@ export const config = reactive({
   models: [] as Model[],
   policies: [] as Policy[],
   keys: [] as Key[],
+  trackers: [] as Tracker[],
 })
 
 // The server leaves out whatever is zero. These are the zeros, and what a new one starts as.
@@ -203,10 +212,22 @@ export async function loadConfig() {
   })
 }
 
-type Listed = { credentials: Credential; policies: Policy; keys: Key }
+// A password given with the settings becomes the new one.
+export async function saveSettings(settings: Settings, password?: string) {
+  await api('/settings', { ...settings, password }, 'PUT')
+  await loadConfig()
+}
 
-// save stores a credential, policy or key — a new one when it has no id yet — and answers
-// with its id.
+// importConfig puts a whole config, as exported, in place of this one.
+export async function importConfig(file: unknown) {
+  await api('/import', file)
+  await loadConfig()
+}
+
+type Listed = { credentials: Credential; policies: Policy; keys: Key; trackers: Tracker }
+
+// save stores a credential, policy, key or tracker — a new one when it has no id yet — and
+// answers with its id.
 export async function save<K extends keyof Listed>(kind: K, item: Listed[K]) {
   let id = item.id
 
@@ -260,6 +281,15 @@ export function folderOf(id: string) {
 
 export function credentialOf(id?: string) {
   return config.credentials.find(c => c.id === id)
+}
+
+// The log names keys and credentials by id, and either may be gone from the config by now.
+export function credentialName(id: string) {
+  return credentialOf(id)?.name ?? id
+}
+
+export function keyName(id: string) {
+  return config.keys.find(k => k.id === id)?.name ?? id
 }
 
 export function modelOf(id?: string) {

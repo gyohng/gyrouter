@@ -1,0 +1,143 @@
+import { reactive, shallowRef } from 'vue'
+import { api } from '@/api/http'
+import { fetchSums, type Sum } from '@/stores/analytics'
+import type { Step } from '@/stores/state'
+
+// One request as the log keeps it.
+export type Request = {
+  id: number
+  ts: number // unix ms at arrival
+  key: string // the key's id
+  model: string // the model asked for
+  served: string // the model that answered; another under a combo
+  credential: string
+  upstream: string
+  api: string
+  stream: boolean
+  status: number
+  error: string // the class of the failure; '' for none
+  attempts: number
+  trace: Step[]
+  ttft: number // ms
+  duration: number // ms
+  input: number // uncached
+  output: number
+  cacheRead: number
+  cacheWrite: number
+  reasoning: number
+  cost: number
+}
+
+// What a request carried, each way: from the client, to the upstream, and back.
+export type Bodies = { request: string; sent: string; received: string; response: string }
+
+type Outcome = 'ok' | 'failed' | 'fellback'
+
+// How far back the log looks, in minutes.
+export const WINDOWS = { '15m': 15, '1h': 60, '6h': 360, '24h': 1440 }
+
+// A window's trends are drawn in this many stretches.
+export const STRETCHES = 30
+
+const PAGE = 300 // rows, as many as the server hands out at a time
+
+const first: { window: keyof typeof WINDOWS; outcome: Outcome | '' } = { window: '1h', outcome: '' }
+
+export const log = reactive({
+  ...first,
+  key: '',
+  model: '',
+  credential: '',
+  text: '',
+
+  isOpen: false,
+  isPaused: false,
+  hasOlder: false,
+  from: 0, // where the sums start
+})
+
+export const rows = shallowRef<Request[]>([])
+
+// The window by key, model and class of error, in stretches.
+export const sums = shallowRef<Sum[]>([])
+
+function since() {
+  return Date.now() - WINDOWS[log.window] * 60_000
+}
+
+function picked(more: Record<string, number> = {}) {
+  const { key, model, credential, outcome, text } = log
+  const all = { from: since(), key, model, credential, outcome, text, ...more }
+  const set = Object.entries(all).filter(([, v]) => v)
+
+  return new URLSearchParams(set.map(([k, v]) => [k, String(v)]))
+}
+
+async function loadSums() {
+  const from = since()
+  const stretch = `${(WINDOWS[log.window] * 60) / STRETCHES}s`
+
+  sums.value = await fetchSums(from, Date.now(), 'key,model,error', stretch)
+  log.from = from
+}
+
+export async function loadLog() {
+  const [got] = await Promise.all([api<Request[]>(`/requests?${picked()}`), loadSums()])
+
+  rows.value = got
+  log.hasOlder = got.length === PAGE
+}
+
+export async function loadOlder() {
+  const before = rows.value.at(-1)!.id
+  const got = await api<Request[]>(`/requests?${picked({ before })}`)
+
+  rows.value = [...rows.value, ...got]
+  log.hasOlder = got.length === PAGE
+}
+
+// The bodies of a request, or none of them where nothing is kept.
+export function bodiesOf(id: number) {
+  return api<Partial<Bodies>>(`/requests/${id}`)
+}
+
+const OUTCOMES: Record<Outcome, (r: Request) => boolean> = {
+  ok: r => !r.error,
+  failed: r => r.error !== '' && r.error !== 'cancelled',
+  fellback: r => !r.error && r.attempts > 1,
+}
+
+// The filters as the server applies them, for a row that arrives by itself.
+function isPicked(r: Request) {
+  const said = `${r.model} ${r.served} ${r.upstream} ${JSON.stringify(r.trace)}`.toLowerCase()
+
+  if (log.key && r.key !== log.key) return false
+  if (log.credential && r.credential !== log.credential) return false
+  if (log.model && r.model !== log.model && r.served !== log.model) return false
+  if (log.outcome && !OUTCOMES[log.outcome](r)) return false
+  return said.includes(log.text.toLowerCase())
+}
+
+let refresh = 0
+
+// arrived is told of every request as it is logged.
+export function arrived(e: MessageEvent<string>) {
+  if (!log.isOpen || log.isPaused) return
+
+  const r = JSON.parse(e.data) as Request
+  if (isPicked(r)) rows.value = [r, ...rows.value]
+
+  // The sums follow a moment later, once for however many arrived together.
+  refresh ||= window.setTimeout(() => {
+    refresh = 0
+    void loadSums()
+  }, 1500)
+}
+
+// The glyph a request ends with: answered, answered after falling back, failed, or left by
+// its client.
+export function ending(r: Request) {
+  if (r.error === 'cancelled') return 'out'
+  if (r.error) return 'failed'
+  return r.attempts > 1 ? 'fell' : 'healthy'
+}

@@ -1,0 +1,56 @@
+import { reactive } from 'vue'
+import { api } from '@/api/http'
+
+// One figure of an account: an amount used of a limit, or, with no limit, an amount by
+// itself — a balance, or what was spent.
+export type Quota = {
+  name: string
+  amount: number
+  limit: number
+  unit: string // % | tokens | requests | a currency
+  resetAt?: number // unix ms
+}
+
+// What a tracker showed when it was last read.
+export type Reading = {
+  plan?: string
+  quotas: Quota[]
+  note?: string
+  error?: string // why there is nothing to show
+  at: number // unix ms
+}
+
+// Where a tracker reads from.
+export const KINDS = [
+  { value: 'headers', label: 'Rate-limit headers' },
+  { value: 'openrouter', label: 'OpenRouter key' },
+  { value: 'zai', label: 'Z.ai coding plan' },
+  { value: 'kimi', label: 'Kimi coding plan' },
+  { value: 'minimax', label: 'MiniMax coding plan' },
+  { value: 'deepseek', label: 'DeepSeek balance' },
+  { value: 'moonshot', label: 'Moonshot balance' },
+]
+
+// These ask an endpoint outside the vendor's documentation, which can change without notice.
+export const UNOFFICIAL = ['zai', 'kimi', 'minimax']
+
+const readings: Record<string, Reading> = {}, // by tracker
+  reading: Record<string, boolean> = {} // the trackers being read now
+
+export const quota = reactive({ readings, reading })
+
+// loadQuota shows what every tracker says; the server asks an upstream once a minute at most.
+export async function loadQuota() {
+  quota.readings = await api<Record<string, Reading>>('/quota')
+}
+
+// readAgain asks a tracker's upstream now.
+export async function readAgain(id: string) {
+  quota.reading[id] = true
+
+  try {
+    quota.readings[id] = await api<Reading>(`/quota/${id}`, {})
+  } finally {
+    quota.reading[id] = false
+  }
+}

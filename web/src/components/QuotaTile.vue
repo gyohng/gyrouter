@@ -1,0 +1,113 @@
+<template lang="pug">
+article.box.tile
+  header.lane
+    h3.ellipsis {{ tracker.name }}
+    span.chip(v-if="reading?.plan") {{ reading.plan }}
+    q-btn.icon.small.push(flat :icon="symOutlinedEdit" aria-label="Edit" @click="emit('edit')")
+    q-btn.icon.small(
+      flat
+      :icon="symOutlinedRefresh"
+      :loading="quota.reading[tracker.id]"
+      aria-label="Read again"
+      @click="attempt(() => readAgain(tracker.id))"
+    )
+
+  p.hint
+    | {{ credentialName(tracker.credential) }} ·
+    |
+    span.mono {{ tracker.kind }}
+    |
+    | · {{ read }}
+    template(v-if="UNOFFICIAL.includes(tracker.kind)")
+      |
+      | ·
+      |
+      q-icon(:name="symOutlinedWarning" size="14px")
+      |
+      | undocumented endpoint
+
+  p(v-if="reading?.error") {{ reading.error }}
+
+  .quota(v-for="q in reading?.quotas" :key="q.name")
+    span {{ q.name }}
+    span
+      b {{ figure(q) }}
+      | {{ rest(q) }}
+    .meter.big(v-if="q.limit" :class="level(q)")
+      i(:style="{ width: `${used(q)}%` }")
+
+  p.hint(v-if="reading?.note") {{ reading.note }}
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import {
+  symOutlinedEdit,
+  symOutlinedRefresh,
+  symOutlinedWarning,
+} from '@quasar/extras/material-symbols-outlined'
+import { attempt } from '@/attempt'
+import { clock, short, span, whole } from '@/format'
+import { credentialName, type Tracker } from '@/stores/config'
+import { quota, readAgain, UNOFFICIAL, type Quota } from '@/stores/quota'
+import { now } from '@/stores/state'
+
+// What one tracker last read of its account.
+const props = defineProps<{ tracker: Tracker }>()
+const emit = defineEmits<{ edit: [] }>()
+
+const reading = computed(() => quota.readings[props.tracker.id])
+
+const read = computed(() => {
+  if (!reading.value) return 'not read yet'
+  if (props.tracker.kind !== 'headers') return `read at ${clock(reading.value.at)}`
+
+  return reading.value.error ? 'nothing read' : `from the answer at ${clock(reading.value.at)}`
+})
+
+function used(q: Quota) {
+  return Math.round((q.amount / q.limit) * 100)
+}
+
+function amount(n: number, unit: string) {
+  if (unit === 'tokens' || unit === 'requests') return n < 10_000 ? whole(n) : short(n)
+  return n.toFixed(2)
+}
+
+function figure(q: Quota) {
+  return q.limit ? `${used(q)}%` : `${amount(q.amount, q.unit)} ${q.unit}`
+}
+
+// What follows the figure: the count behind a share, and when it starts over.
+function rest(q: Quota) {
+  const said: string[] = []
+  const left = (q.resetAt ?? 0) - now.value
+  const isCounted = q.limit && q.unit !== '%'
+
+  if (isCounted) said.push(`${amount(q.amount, q.unit)} of ${amount(q.limit, q.unit)}`)
+  if (q.limit && q.amount >= q.limit) said.push('spent')
+  if (left > 0) said.push(`resets in ${span(left)}`)
+
+  return said.map(s => ` · ${s}`).join('')
+}
+
+function level(q: Quota) {
+  if (used(q) >= 100) return 'full'
+  return used(q) >= 80 ? 'warn' : ''
+}
+</script>
+
+<style lang="sass" scoped>
+.quota
+  display: grid
+  grid-template-columns: minmax(0, 1fr) auto
+  gap: 6px 12px
+  font-size: 12px
+  line-height: 16px
+
+  b
+    font: 500 12px/16px var(--mono)
+
+.hint .q-icon
+  vertical-align: -2px
+</style>

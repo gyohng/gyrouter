@@ -1,0 +1,396 @@
+<template lang="pug">
+q-page.page
+  PageBar(title="Log")
+    .figs
+      span
+        b {{ whole(all.requests) }}
+        | requests
+      span
+        b {{ whole(all.errors) }}
+        | errors · {{ share(all.errors, all.requests) }}
+      span.gt-sm
+        b {{ short(all.input + all.cacheRead + all.cacheWrite) }}
+        | in
+      span.gt-sm
+        b {{ short(all.output) }}
+        | out
+      span
+        b ${{ all.cost.toFixed(2) }}
+        | cost
+    q-btn-toggle.seg(
+      v-model="log.window"
+      :options="windows"
+      unelevated
+      toggle-color="white"
+      toggle-text-color="dark"
+    )
+
+  .split(:class="isNarrow ? 'stacked' : 'wide'")
+    section.pane.col(aria-label="Requests")
+      .trends
+        SparkLine(title="Requests" :value="perMinute(all.requests)" unit="/min" :points="requests")
+        SparkLine(title="First byte" :value="secs(all.ttft, 2)" unit="mean" :points="firstByte")
+        SparkLine(title="Tokens" :value="perMinute(tokens(all))" unit="/min" :points="spent")
+
+      .tools
+        q-tabs(v-model="log.outcome" align="left" :breakpoint="0" dense)
+          q-tab(v-for="t in tabs" :key="t.name" :name="t.name")
+            span
+              | {{ t.label }}
+              span.count {{ whole(t.count) }}
+        .chips.push
+          FilterChip(v-model="log.key" label="Key" :options="keys")
+          FilterChip(v-model="log.model" label="Model" :options="models")
+          FilterChip(v-model="log.credential" label="Credential" :options="credentials")
+        .lane
+          q-input.search(v-model="log.text" placeholder="Search" debounce="300" outlined dense)
+            template(#prepend)
+              q-icon(:name="symOutlinedSearch")
+          q-btn.icon(
+            flat
+            :icon="log.isPaused ? symOutlinedPlayArrow : symOutlinedPause"
+            :aria-label="log.isPaused ? 'Resume live updates' : 'Pause live updates'"
+            @click="pause"
+          )
+
+      .grow(:class="{ scroll: !isPhone }")
+        q-infinite-scroll(
+          :disable="!log.hasOlder"
+          :offset="300"
+          :scroll-target="isPhone ? 'body' : undefined"
+          @load="older"
+        )
+          template(v-if="isCompact")
+            a.card(
+              v-for="r in rows"
+              :key="r.id"
+              :class="{ bad: ending(r) === 'failed' }"
+              @click="select(r.id)"
+            )
+              .lane
+                i.st(:class="ending(r)")
+                ModelName.grow(:id="r.model")
+                span.mono.dim {{ clock(r.ts) }}
+              .lane.hint
+                span.grow.ellipsis {{ keyName(r.key) }} · {{ where(r).credential }}{{ failure(r) && ` · ${failure(r)}` }}
+                span.n {{ secs(r.duration) }}
+                span.n {{ dollars(r.cost) }}
+
+          table.grid.dense.pick.log(v-else)
+            thead
+              tr
+                th(scope="col" style="width: 2.9%" aria-label="Outcome")
+                th(scope="col" style="width: 7.4%") Time
+                th(scope="col" style="width: 7.5%") Key
+                th(scope="col" style="width: 15%") Model
+                th(scope="col" style="width: 20.1%") Credential → upstream
+                th.spare(scope="col" style="width: 8.5%") API
+                th.r(scope="col" style="width: 5.5%") In
+                th.r.spare(scope="col" style="width: 6%") Cached
+                th.r(scope="col" style="width: 5.5%") Out
+                th.r.spare(scope="col" style="width: 5.8%") TTFB
+                th(scope="col" style="width: 9%") Duration
+                th.r(scope="col" style="width: 6.8%") Cost $
+            tbody
+              tr(
+                v-for="r in rows"
+                :key="r.id"
+                :class="{ sel: r.id === selected?.id, bad: ending(r) === 'failed' }"
+                @click="select(r.id)"
+              )
+                td
+                  i.st(:class="ending(r)")
+                td {{ clock(r.ts) }}
+                td {{ keyName(r.key) }}
+                td
+                  ModelName(:id="r.model")
+                td
+                  .via
+                    | {{ where(r).credential }}
+                    span(v-if="where(r).upstream") {{ where(r).upstream }}
+                    em(v-if="failure(r)") {{ failure(r) }}
+                td.spare {{ r.api }}
+                td.r {{ short(r.input) }}
+                td.r.spare {{ short(r.cacheRead) }}
+                td.r {{ short(r.output) }}
+                td.r.spare {{ secs(r.ttft, 2) }}
+                td
+                  .dur
+                    span
+                      i(:style="{ width: bar(r.ttft) }")
+                      b(
+                        v-if="r.duration - r.ttft >= 500"
+                        :style="{ width: bar(r.duration - r.ttft) }"
+                      )
+                    | {{ secs(r.duration) }}
+                td.r.cost {{ dollars(r.cost) }}
+
+        .empty(v-if="!rows.length") No request in the last {{ log.window }} is like that.
+
+    aside.pane.rail(v-if="!isNarrow" aria-label="Selected request")
+      RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
+      LogBreakdown(v-else)
+
+  q-dialog(:model-value="isNarrow && !!selected" :maximized="isPhone" @hide="select()")
+    .dialog.rail
+      RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Screen } from 'quasar'
+import {
+  symOutlinedPause,
+  symOutlinedPlayArrow,
+  symOutlinedSearch,
+} from '@quasar/extras/material-symbols-outlined'
+import FilterChip from '@/components/FilterChip.vue'
+import LogBreakdown from '@/components/LogBreakdown.vue'
+import ModelName from '@/components/ModelName.vue'
+import PageBar from '@/components/PageBar.vue'
+import RequestPane from '@/components/RequestPane.vue'
+import SparkLine from '@/components/SparkLine.vue'
+import { clock, dollars, secs, share, short, whole } from '@/format'
+import { tokens, total } from '@/stores/analytics'
+import { config, credentialName, keyName } from '@/stores/config'
+import * as logs from '@/stores/log'
+import type { Request } from '@/stores/log'
+
+const { log, rows, sums, ending } = logs
+
+const route = useRoute(),
+  router = useRouter()
+
+const windows = Object.keys(logs.WINDOWS).map(w => ({ label: w, value: w }))
+
+// A phone scrolls the page, cards stand in for a table too narrow to read, and the rail
+// comes once there is room beside the table.
+const isPhone = computed(() => Screen.width <= 760),
+  isCompact = computed(() => Screen.width <= 900),
+  isNarrow = computed(() => Screen.width <= 1200)
+
+const selected = computed(() => rows.value.find(r => String(r.id) === route.query.id))
+
+const all = computed(() => total(sums.value))
+
+const tabs = computed(() => {
+  const answered = sums.value.filter(s => !s.group[2])
+
+  return [
+    { name: '', label: 'All', count: all.value.requests },
+    { name: 'ok', label: 'OK', count: total(answered).requests },
+    { name: 'failed', label: 'Errors', count: all.value.errors },
+    { name: 'fellback', label: 'Fell back', count: all.value.fellBack },
+  ]
+})
+
+// The window stretch by stretch, each the sum of whatever fell into it.
+const stretches = computed(() => {
+  const size = (logs.WINDOWS[log.window] * 60_000) / logs.STRETCHES
+  const byStart = Map.groupBy(sums.value, s => s.t)
+  const at = (i: number) => total(byStart.get(log.from + i * size) ?? [])
+
+  return Array.from({ length: logs.STRETCHES }, (_, i) => at(i))
+})
+
+const requests = computed(() => stretches.value.map(s => s.requests)),
+  firstByte = computed(() => stretches.value.map(s => s.ttft)),
+  spent = computed(() => stretches.value.map(tokens))
+
+const keys = computed(() => config.keys.map(k => ({ value: k.id, label: k.name }))),
+  models = computed(() => config.models.map(m => ({ value: m.id, label: m.id }))),
+  credentials = computed(() => config.credentials.map(c => ({ value: c.id, label: c.name })))
+
+function perMinute(n: number) {
+  return short(Math.round(n / logs.WINDOWS[log.window])).replace('–', '0')
+}
+
+// Where a request ended: the credential that answered, or the last one tried.
+function where(r: Request) {
+  const last = r.trace.at(-1)
+
+  return {
+    credential: credentialName(r.credential || (last?.credential ?? '')),
+    upstream: r.upstream || last?.upstream,
+  }
+}
+
+function failure(r: Request) {
+  return ending(r) === 'failed' ? `${r.status} ${r.error}` : ''
+}
+
+// A second is a pixel wide: a glance tells a long request from a short one.
+function bar(ms: number) {
+  return `${Math.min(Math.max(Math.round(ms / 1000), 1), 38)}px`
+}
+
+function select(id?: number) {
+  void router.replace({ query: id ? { id } : {} })
+}
+
+function pause() {
+  log.isPaused = !log.isPaused
+  if (!log.isPaused) void logs.loadLog()
+}
+
+async function older(_: number, done: () => void) {
+  try {
+    await logs.loadOlder()
+  } finally {
+    done()
+  }
+}
+
+const picked = () => [log.window, log.outcome, log.key, log.model, log.credential, log.text]
+watch(picked, () => void logs.loadLog())
+
+onMounted(() => {
+  log.isOpen = true
+  void logs.loadLog()
+})
+
+onUnmounted(() => (log.isOpen = false))
+</script>
+
+<style lang="sass" scoped>
+.split.wide
+  grid-template-columns: minmax(0, 1fr) 380px
+
+.col
+  display: flex
+  flex-direction: column
+  overflow: hidden
+  container-type: inline-size
+
+.trends
+  flex: none
+  display: grid
+  grid-template-columns: repeat(3, minmax(0, 1fr))
+  border-bottom: 1px solid var(--line)
+
+.tools
+  flex: none
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 0 12px
+  min-height: 44px
+  padding: 0 12px 0 20px
+  border-bottom: 1px solid var(--line)
+
+.search
+  width: 200px
+
+.scroll th
+  position: sticky
+  top: 0
+  z-index: 1
+
+.log
+  font: 11.5px/1 var(--mono)
+  color: var(--ink-2)
+
+  th:first-child, td:first-child
+    padding-left: 12px
+
+  th:last-child, td:last-child
+    padding-right: 12px
+
+  .model
+    font-size: inherit
+
+  td.cost
+    color: var(--ink)
+
+  tr.bad td
+    background: var(--failed-wash)
+
+// a narrow table keeps what tells one request from another
+@container (max-width: 960px)
+  .spare
+    display: none
+
+// credential → upstream: the upstream's name is what gives way, never the credential or
+// the error
+.via
+  display: flex
+  align-items: baseline
+  font: 12px/16px var(--sans)
+  color: var(--ink)
+
+  span
+    min-width: 0
+    overflow: hidden
+    text-overflow: ellipsis
+    font: 11.5px/16px var(--mono)
+    color: var(--ink-2)
+
+    &::before
+      content: '→'
+      margin: 0 5px
+      color: var(--ink-4)
+
+  em
+    flex: none
+    margin-left: 10px
+    font: 11.5px/16px var(--mono)
+    color: var(--failed)
+
+.dur
+  display: flex
+  align-items: center
+  justify-content: space-between
+
+  > span
+    display: flex
+    gap: 2px
+
+  i, b
+    height: 4px
+    border-radius: 2px
+    background: var(--ink-4)
+
+  b
+    background: var(--series-1)
+
+.card
+  display: grid
+  gap: 6px
+  padding: 10px 16px
+  border-bottom: 1px solid var(--line)
+
+  &.bad
+    background: var(--failed-wash)
+
+  .n
+    width: 52px
+    text-align: right
+    font: 12px/16px var(--mono)
+    color: var(--ink-2)
+
+.rail
+  display: flex
+  flex-direction: column
+  background: var(--paper)
+
+@media (max-width: 760px)
+  .bar, .tools
+    flex-wrap: wrap
+    height: auto
+    padding-block: 6px
+
+  .figs
+    order: 1
+    flex-basis: 100%
+    padding-left: 12px
+
+  .trends
+    grid-template-columns: minmax(0, 1fr)
+
+  .tools > .lane
+    flex-basis: 100%
+
+  .search
+    flex: 1
+</style>

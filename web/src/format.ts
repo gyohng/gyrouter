@@ -32,6 +32,32 @@ export function short(n?: number) {
   return n ? compact.format(n).replace('K', 'k') : '–'
 }
 
+// 1284 → "1,284"
+export function whole(n: number) {
+  return Math.round(n).toLocaleString('en')
+}
+
+// 480 → "0.5s": a length of time in seconds, or a dash for none
+export function secs(ms: number, places = 1) {
+  return ms ? `${(ms / 1000).toFixed(places)}s` : '–'
+}
+
+// 0.0727 → "0.0727": a cost in dollars, or a dash for none
+export function dollars(usd: number, places = 4) {
+  return usd ? usd.toFixed(places) : '–'
+}
+
+// 17 of 1284 → "1.3%"
+export function share(part: number, all: number) {
+  return `${((part / (all || 1)) * 100).toFixed(1)}%`
+}
+
+// 14336 → "14.0 KiB"
+export function bytes(n: number) {
+  const unit = Math.min(Math.floor(Math.log2(n || 1) / 10), 3)
+  return `${(n / 1024 ** unit).toFixed(unit ? 1 : 0)} ${['B', 'KiB', 'MiB', 'GiB'][unit]}`
+}
+
 export function clock(time: string | number) {
   return new Date(time).toLocaleTimeString('en-GB')
 }

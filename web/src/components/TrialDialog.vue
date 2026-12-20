@@ -19,20 +19,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
           b {{ isOK ? 'Answered' : 'Failed' }}
           span.mono.dim {{ trial.status }} · {{ trial.ms }} ms
 
-        ol.trace
-          li(v-for="(s, i) in trial.trace" :key="i")
-            i.st(:class="s.class ? 'failed' : 'healthy'")
-            div
-              .lane
-                span {{ credentialOf(s.credential)?.name ?? s.credential }}
-                span.mono.dim → {{ s.upstream }}
-                span.chip(v-if="s.via") as {{ s.via }}
-                span.mono.dim.push {{ s.ms }} ms
-              p.hint(v-if="s.class") {{ s.class.replace('_', ' ') }} · {{ s.status || 'no answer' }}{{ s.wait ? ` · back ${s.wait}` : '' }}
-              p.hint(v-if="s.note") {{ s.note }}
-              .chips(v-if="s.learned")
-                span.dim learned
-                span.chip.mono(v-for="l in s.learned" :key="l") {{ l }}
+        TraceSteps(:steps="trial.trace")
 
         pre.code {{ trial.answer }}
 
@@ -43,7 +30,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { symOutlinedClose } from '@quasar/extras/material-symbols-outlined'
-import { credentialOf } from '@/stores/config'
+import TraceSteps from '@/components/TraceSteps.vue'
 import { test, type Trial } from '@/stores/state'
 
 // One small prompt to a model, or to a credential under an upstream model's name, and how
@@ -68,28 +55,6 @@ void run()
 </script>
 
 <style lang="sass" scoped>
-.trace
-  margin: 0
-  padding: 0
-  list-style: none
-
-  li
-    display: grid
-    grid-template-columns: 10px minmax(0, 1fr)
-    gap: 6px 10px
-    padding: 10px 0
-
-    + li
-      border-top: 1px solid var(--line)
-
-  .st
-    margin-top: 5px
-
-  li > div
-    display: grid
-    gap: 6px
-    min-width: 0
-
 .code
   max-height: 240px
   white-space: pre-wrap

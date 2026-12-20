@@ -1,0 +1,204 @@
+<template lang="pug">
+q-page.page
+  PageBar(title="Settings")
+    q-btn(color="dark" label="Save" :disable="!isChanged" @click="store")
+
+  .split.stacked
+    section.pane(aria-label="Settings")
+      section.sec
+        header
+          h2 Access
+        .set
+          span.name Password
+          q-btn(label="Change password" @click="isChanging = true")
+          span.hint One operator, one password. Changing it signs every other session out.
+        .set
+          span.name Require a key
+          q-toggle(v-model="form.requireKey" aria-label="Require a key" dense)
+          span.hint Off lets anyone who can reach the endpoint use every model.
+        .set
+          span.name Keep the admin UI private
+          q-toggle(v-model="form.privateAdmin" aria-label="Keep the admin UI private" dense)
+          span.hint On: this page and its API answer only this machine. Everyone else gets the proxy and nothing more.
+
+      section.sec
+        header
+          h2 Address
+        .set
+          span.name Public URL
+          q-input.mono(
+            v-model="form.publicURL"
+            aria-label="Public URL"
+            placeholder="https://llm.example.net"
+            outlined
+            dense
+          )
+          span.hint Shown on the Endpoint page and written into the snippets.
+
+      section.sec
+        header
+          h2 Log
+        .set
+          span.name Keep requests for
+          NumberInput.short(v-model="form.log.days" aria-label="Days" suffix="days")
+          span.hint One small row per call. It feeds the Log, Analytics and cost.
+        .set
+          span.name Keep bodies
+          q-toggle(v-model="form.log.bodies" aria-label="Keep bodies" dense)
+          span.hint The four payloads of a request, as the Log shows them. Authorization headers never reach them.
+        .set
+          span.name Bodies kept
+          NumberInput.short(v-model="form.log.bodyRows" aria-label="Requests" suffix="requests")
+          span.hint The newest requests keep theirs; older ones lose them first.
+
+      section.sec
+        header
+          h2 Config
+        .set
+          span.name Export
+          q-btn(:icon="symOutlinedDownload" label="Download the config" href="/api/export")
+          span.hint The file as it is, keys and tokens included. Keep it like a backup.
+        .set
+          span.name Import
+          q-btn(:icon="symOutlinedUpload" label="Choose a file" @click="file!.click()")
+          span.hint Replaces the whole config and keeps this instance's password.
+        input(ref="file" type="file" accept=".json,application/json" hidden @change="replace")
+
+    aside.pane(aria-label="This instance")
+      section.sec
+        header
+          h2 This instance
+        dl.kv
+          dt Version
+          dd {{ state.version }}
+          dt Started
+          dd {{ started }} · up {{ span(now - state.started) }}
+          template(v-if="here")
+            dt Built with
+            dd {{ here.go }}
+            dt Data directory
+            dd(:title="here.dir") {{ here.dir }}
+            dt config.json
+            dd {{ bytes(here.config) }}
+            dt gyrouter.db
+            dd {{ bytes(here.log) }} · {{ count(here.rows, 'row') }}
+
+  q-dialog(v-model="isChanging")
+    .dialog
+      q-form(@submit="change")
+        header
+          h1 Change password
+          q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
+        .body
+          label.field
+            span.label New password
+            q-input(
+              v-model="password"
+              type="password"
+              autocomplete="new-password"
+              outlined
+              dense
+              autofocus
+            )
+            span.hint Every other session is signed out. This one stays.
+        footer
+          q-btn(v-close-popup label="Cancel")
+          q-btn(type="submit" color="dark" label="Change" :disable="!password")
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref, useTemplateRef } from 'vue'
+import {
+  symOutlinedClose,
+  symOutlinedDownload,
+  symOutlinedUpload,
+} from '@quasar/extras/material-symbols-outlined'
+import NumberInput from '@/components/NumberInput.vue'
+import PageBar from '@/components/PageBar.vue'
+import { attempt, confirmed } from '@/attempt'
+import { bytes, count, span } from '@/format'
+import { clone, config, importConfig, saveSettings } from '@/stores/config'
+import { instance, now, state, type Instance } from '@/stores/state'
+
+const file = useTemplateRef('file')
+
+const form = reactive(clone(config.settings))
+
+const isChanging = ref(false),
+  password = ref(''),
+  here = ref<Instance>()
+
+const isChanged = computed(() => JSON.stringify(form) !== JSON.stringify(config.settings))
+
+const started = computed(() => {
+  const at = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const
+  return new Date(state.started).toLocaleString('en-GB', at)
+})
+
+async function store() {
+  await attempt(() => saveSettings(form), 'Settings saved')
+}
+
+async function change() {
+  const changed = () => saveSettings(config.settings, password.value)
+  if (!(await attempt(changed, 'Password changed'))) return
+
+  isChanging.value = false
+  password.value = ''
+}
+
+async function replace(e: Event) {
+  const input = e.target as HTMLInputElement
+  const chosen = input.files![0]!
+
+  input.value = '' // the same file can be chosen again
+
+  if (!(await confirmed(`Replace the whole config with ${chosen.name}?`, 'Replace'))) return
+
+  const imported = async () => importConfig(JSON.parse(await chosen.text()))
+  if (await attempt(imported, 'Config replaced')) Object.assign(form, clone(config.settings))
+}
+
+async function load() {
+  here.value = await instance()
+}
+
+void load()
+</script>
+
+<style lang="sass" scoped>
+.split
+  grid-template-columns: minmax(0, 1fr) 400px
+
+// the name and its line on the left, the control on the right
+.set
+  display: grid
+  grid-template-columns: minmax(0, 1fr) 320px
+  gap: 2px 32px
+  align-items: center
+
+  > .name
+    font-weight: 500
+
+    + *
+      grid-row: span 2
+      justify-self: start
+
+  > .q-field:not(.short)
+    justify-self: stretch
+
+  > .hint
+    grid-column: 1
+
+.short
+  width: 160px
+
+@media (max-width: 760px)
+  .set
+    grid-template-columns: minmax(0, 1fr)
+    gap: 6px
+
+    > .name + *
+      grid-row: auto
+      order: 1
+</style>

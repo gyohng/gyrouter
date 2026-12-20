@@ -14,7 +14,7 @@ q-layout(view="lHh LpR lFf")
         i.st(:class="state.live ? 'healthy' : 'out'")
         | {{ state.live ? 'Live' : 'Offline' }}
       a(href="/login" @click.prevent="leave")
-        q-icon(:name="symOutlinedLogout")
+        q-icon(:name="sym.symOutlinedLogout")
         | Sign out
 
   q-page-container
@@ -25,13 +25,7 @@ q-layout(view="lHh LpR lFf")
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Screen } from 'quasar'
-import {
-  symOutlinedAltRoute,
-  symOutlinedDeployedCode,
-  symOutlinedIdCard,
-  symOutlinedLan,
-  symOutlinedLogout,
-} from '@quasar/extras/material-symbols-outlined'
+import * as sym from '@quasar/extras/material-symbols-outlined'
 import GyroMark from '@/components/GyroMark.vue'
 import { shell, signOut } from '@/stores/session'
 import { state } from '@/stores/state'
@@ -39,10 +33,14 @@ import { state } from '@/stores/state'
 const router = useRouter()
 
 const pages = [
-  { to: '/', label: 'Endpoint', icon: symOutlinedLan },
-  { to: '/models', label: 'Models', icon: symOutlinedDeployedCode },
-  { to: '/credentials', label: 'Credentials', icon: symOutlinedIdCard },
-  { to: '/policies', label: 'Policies', icon: symOutlinedAltRoute },
+  { to: '/', label: 'Endpoint', icon: sym.symOutlinedLan },
+  { to: '/models', label: 'Models', icon: sym.symOutlinedDeployedCode },
+  { to: '/credentials', label: 'Credentials', icon: sym.symOutlinedIdCard },
+  { to: '/policies', label: 'Policies', icon: sym.symOutlinedAltRoute },
+  { to: '/log', label: 'Log', icon: sym.symOutlinedReceiptLong },
+  { to: '/analytics', label: 'Analytics', icon: sym.symOutlinedBarChart },
+  { to: '/quota', label: 'Quota', icon: sym.symOutlinedSpeed },
+  { to: '/settings', label: 'Settings', icon: sym.symOutlinedSettings },
 ]
 
 const isPhone = computed(() => Screen.width <= 760)

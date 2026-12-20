@@ -129,7 +129,7 @@ q-form(@submit="emit('save', form)")
       .field.span2(v-for="m in MEDIA" :key="m.field")
         span.label {{ m.label }}
         .chips
-          button.chip.lg(
+          button.chip.big(
             v-for="kind in m.kinds"
             :key="kind"
             type="button"

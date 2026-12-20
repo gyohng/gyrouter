@@ -72,6 +72,13 @@ export async function loadState() {
   Object.assign(state, await api('/state'))
 }
 
+// Where the instance runs and what it keeps, sizes in bytes.
+export type Instance = { go: string; dir: string; config: number; log: number; rows: number }
+
+export function instance() {
+  return api<Instance>('/instance')
+}
+
 // reset ends the cooldown of a target, "<credential>/<upstream model>", or of a credential
 // with every target on it.
 export function reset(cooldown: string) {
@@ -91,7 +98,7 @@ export function upstreamModels(credential: string) {
 }
 
 // A limit lifts on its own, so its target is cooling; anything else has failed.
-const LIMITS = ['quota', 'rate_limit', 'overloaded']
+export const LIMITS = ['quota', 'rate_limit', 'overloaded']
 
 function cooled(c: Cooling): Health {
   const kind = LIMITS.includes(c.class) ? 'cooling' : 'failed'

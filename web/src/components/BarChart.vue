@@ -1,0 +1,96 @@
+<template lang="pug">
+.chart
+  .yaxis
+    span 0
+    span(v-for="n in 4" :key="n") {{ say((top * n) / 4) }}
+  .plot
+    div(v-for="b in bars" :key="b.t")
+      template(v-for="(v, k) in b.values" :key="k")
+        i(v-if="v" :class="`s${k + 1}`" :style="{ height: `${(v / top) * 220}px` }")
+      q-tooltip.tip(anchor="top middle" self="bottom middle" :offset="[0, 6]")
+        b {{ b.title }}
+        div(v-for="(v, k) in b.values" :key="k")
+          i.key(:class="`s${k + 1}`")
+          | {{ series[k] }}
+          b {{ say(v) }}
+        div
+          span.dim Total
+          b {{ say(sum(b.values)) }}
+  .xaxis
+    span(v-for="b in bars" :key="b.t") {{ b.tick }}
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+
+export type Bar = { t: number; title: string; tick: string; values: number[] }
+
+// Bars over time, each stacked from the same series in the same order.
+const props = defineProps<{ bars: Bar[]; series: string[]; say: (n: number) => string }>()
+
+// The scale ends on a round figure that quarters well.
+const top = computed(() => {
+  const most = Math.max(...props.bars.map(b => sum(b.values))) || 1
+  const unit = 10 ** Math.floor(Math.log10(most))
+
+  return [1, 2, 4, 6, 8, 10].map(n => n * unit).find(n => n >= most)!
+})
+
+function sum(values: number[]) {
+  return values.reduce((a, b) => a + b, 0)
+}
+</script>
+
+<style lang="sass" scoped>
+.chart
+  display: grid
+  grid-template-columns: 44px minmax(0, 1fr)
+  gap: 6px 8px
+
+.yaxis
+  display: flex
+  flex-direction: column-reverse
+  justify-content: space-between
+  height: 237px
+  margin: -8px 0
+  font: 11px/16px var(--mono)
+  color: var(--ink-3)
+  text-align: right
+
+.plot
+  display: flex
+  align-items: flex-end
+  height: 221px
+  border-bottom: 1px solid var(--line-strong)
+  background: repeating-linear-gradient(to top, transparent 0 54px, var(--line) 54px 55px)
+
+  > div
+    flex: 1
+    display: flex
+    flex-direction: column-reverse
+    align-items: center
+    gap: 2px
+    height: 100%
+
+    > i
+      display: block
+      width: min(20px, 70%)
+
+      &:last-of-type
+        border-radius: 4px 4px 0 0
+
+    &:hover
+      background: rgba(27, 28, 30, 0.04)
+
+.xaxis
+  grid-column: 2
+  display: flex
+  font: 11px/16px var(--mono)
+  color: var(--ink-3)
+  text-align: center
+  white-space: nowrap
+
+  > span
+    flex: 1
+    width: 0
+</style>

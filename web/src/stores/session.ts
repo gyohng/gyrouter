@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import { api } from '@/api/http'
 import { hangUp, listen } from '@/api/events'
 import { config, loadConfig } from '@/stores/config'
+import { arrived } from '@/stores/log'
 import { loadState, state } from '@/stores/state'
 
 // The navigation, open or not, where it is a drawer.
@@ -11,7 +12,8 @@ export const shell = reactive({ drawer: false })
 // in, which is how a session is checked.
 export async function enter() {
   await loadConfig()
-  listen({ open: opened, lost: () => (state.live = false), state: () => void loadState() })
+  const lost = () => (state.live = false)
+  listen({ open: opened, lost, state: () => void loadState(), request: arrived })
 }
 
 function opened() {

@@ -1,0 +1,122 @@
+<template lang="pug">
+header.head
+  .grow
+    .lane
+      i.st(:class="ending(row)")
+      b {{ verdict }}
+      span.mono.dim.push {{ clock(row.ts) }}
+    .mono.dim.ellipsis {{ keyName(row.key) }} · {{ row.model }} · {{ row.api }}{{ row.stream ? ' · stream' : '' }}
+  q-btn.icon.small(flat :icon="symOutlinedClose" aria-label="Close" @click="emit('close')")
+
+section.sec
+  h2 Trace
+  TraceSteps(:steps="row.trace")
+
+section.sec
+  h2 Tokens and cost
+  .cols
+    dl.kv
+      dt Input
+      dd {{ whole(row.input) }}
+      dt Cache read
+      dd {{ whole(row.cacheRead) }}
+      dt Cache write
+      dd {{ whole(row.cacheWrite) }}
+      dt First byte
+      dd {{ secs(row.ttft, 2) }}
+    dl.kv
+      dt Output
+      dd {{ whole(row.output) }}
+      dt Reasoning
+      dd {{ whole(row.reasoning) }}
+      dt Cost
+      dd {{ row.cost ? `$${dollars(row.cost)}` : '–' }}
+      dt Duration
+      dd {{ secs(row.duration, 2) }}
+
+section.bodies
+  .lane
+    q-tabs.grow(v-model="tab" align="left" :breakpoint="0" dense)
+      q-tab(v-for="(label, name) in BODIES" :key="name" :name="name" :label="label")
+    q-btn.icon.small(
+      v-if="shown"
+      flat
+      :icon="symOutlinedContentCopy"
+      aria-label="Copy body"
+      @click="copy(shown, 'Body')"
+    )
+  pre.code.grow(v-if="shown") {{ shown }}
+  p.dim(v-else-if="bodies") {{ tab in bodies ? 'Nothing went this way.' : 'No bodies are kept of this request.' }}
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
+import TraceSteps from '@/components/TraceSteps.vue'
+import { copy } from '@/attempt'
+import { clock, dollars, secs, whole } from '@/format'
+import { keyName } from '@/stores/config'
+import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
+
+const BODIES = {
+  request: 'Received',
+  sent: 'Sent upstream',
+  received: 'Answered',
+  response: 'Returned',
+}
+
+// One request of the log: how it went, what it cost and what it carried.
+const props = defineProps<{ row: Request }>()
+const emit = defineEmits<{ close: [] }>()
+
+const tab = ref<keyof Bodies>('request'),
+  bodies = ref<Partial<Bodies>>()
+
+const verdict = computed(() => {
+  const { status, error, attempts } = props.row
+
+  if (error === 'cancelled') return 'The client left'
+  if (error) return `${status} ${error.replace('_', ' ')}`
+  return attempts > 1 ? `${status} after falling back` : `${status} answered`
+})
+
+const shown = computed(() => {
+  const text = bodies.value?.[tab.value]
+  if (!text) return ''
+
+  // What is JSON reads better spread out; a stream stays as it came.
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2)
+  } catch {
+    return text
+  }
+})
+
+async function load() {
+  bodies.value = await bodiesOf(props.row.id)
+}
+
+void load()
+</script>
+
+<style lang="sass" scoped>
+.sec
+  gap: 12px
+  padding: 16px 20px 20px
+
+.cols
+  gap: 24px
+
+.bodies
+  flex: 1
+  display: flex
+  flex-direction: column
+  gap: 10px
+  min-height: 280px
+  padding: 4px 20px 20px
+
+.code
+  white-space: pre-wrap
+  overflow-wrap: anywhere
+  overflow-y: auto
+</style>

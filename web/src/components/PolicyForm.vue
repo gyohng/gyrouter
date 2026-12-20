@@ -62,7 +62,7 @@ q-form(@submit="store")
       h2 Used by
       span.hint {{ count(users.length, 'model') }}
     .chips
-      router-link.chip.mono.lg(
+      router-link.chip.mono.big(
         v-for="m in users"
         :key="m.id"
         :to="{ path: '/models', query: { model: m.id } }"

@@ -2,6 +2,7 @@ type Handlers = {
   open: () => void
   lost: () => void
   state: () => void
+  request: (e: MessageEvent<string>) => void
 }
 
 let source: EventSource | undefined
@@ -13,6 +14,7 @@ export function listen(on: Handlers) {
   source.onopen = on.open
   source.onerror = on.lost
   source.addEventListener('state', on.state)
+  source.addEventListener('request', on.request)
 }
 
 export function hangUp() {
