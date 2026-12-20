@@ -1,0 +1,371 @@
+package dialect
+
+import (
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"strings"
+)
+
+// chatChunk is an answer, whole or one piece of a stream.
+type chatChunk struct {
+	ID      string         `json:"id"`
+	Object  string         `json:"object"`
+	Created int64          `json:"created"`
+	Model   string         `json:"model"`
+	Choices []chatChoice   `json:"choices"`
+	Usage   *chatCounts    `json:"usage,omitzero"`
+	Error   jsontext.Value `json:"error,omitzero"`
+}
+
+type chatChoice struct {
+	Index        int          `json:"index"`
+	Delta        *chatMessage `json:"delta,omitzero"`
+	Message      *chatMessage `json:"message,omitzero"`
+	FinishReason *string      `json:"finish_reason"`
+}
+
+// chatCounts is usage as chat reports it, cached tokens inside the prompt's.
+type chatCounts struct {
+	Prompt        int `json:"prompt_tokens"`
+	Completion    int `json:"completion_tokens"`
+	Total         int `json:"total_tokens"`
+	PromptDetails struct {
+		Cached int `json:"cached_tokens"`
+	} `json:"prompt_tokens_details"`
+	CompletionDetails struct {
+		Reasoning int `json:"reasoning_tokens"`
+	} `json:"completion_tokens_details"`
+}
+
+func chatCountsOf(u Usage) *chatCounts {
+	c := &chatCounts{Prompt: u.Input + u.CacheRead + u.CacheWrite, Completion: u.Output}
+	c.Total = c.Prompt + c.Completion
+	c.PromptDetails.Cached = u.CacheRead
+	c.CompletionDetails.Reasoning = u.Reasoning
+
+	return c
+}
+
+var chatStops = map[string]string{
+	"stop": "end", "length": "length", "tool_calls": "tool", "function_call": "tool",
+	"content_filter": "filter",
+}
+
+type chatReader struct {
+	started bool
+	calls   map[int]bool // the tool calls seen, by the index the upstream gives them
+	last    int          // the call a delta without an index belongs to
+}
+
+func (chatCodec) Reader() Reader { return &chatReader{calls: map[int]bool{}, last: -1} }
+
+func (rd *chatReader) Read(f Frame) []Event {
+	if f.Data == nil || string(f.Data) == "[DONE]" {
+		return nil
+	}
+
+	var chunk chatChunk
+	if json.Unmarshal(f.Data, &chunk) != nil {
+		return nil
+	}
+
+	var events []Event
+
+	if chunk.Error.Kind() == '{' || chunk.Error.Kind() == '"' {
+		return []Event{{Kind: "error", Err: ParseError(f.Data)}}
+	}
+
+	if !rd.started {
+		rd.started = true
+		events = append(events, Event{Kind: "start", ID: chunk.ID, Model: chunk.Model})
+	}
+
+	for _, c := range chunk.Choices {
+		if c.Index != 0 {
+			continue
+		}
+
+		if d := c.Delta; d != nil {
+			events = append(events, rd.delta(d)...)
+		}
+
+		if c.FinishReason != nil {
+			stop := cmp.Or(chatStops[*c.FinishReason], "end")
+			if len(rd.calls) > 0 && stop == "end" {
+				stop = "tool" // some say stop after calling a tool
+			}
+
+			events = append(events, Event{Kind: "stop", Stop: stop})
+		}
+	}
+
+	if g := lookChat(f, false); g.Usage != nil {
+		events = append(events, Event{Kind: "usage", Usage: g.Usage})
+	}
+
+	return events
+}
+
+func (rd *chatReader) delta(d *chatMessage) []Event {
+	var events []Event
+
+	if thought := cmp.Or(d.ReasoningContent, str(d.Reasoning)); thought != "" {
+		events = append(events, Event{Kind: "thinking", Text: thought})
+	}
+
+	for _, p := range d.ReasoningDetails {
+		if e, ok := p.event(); ok {
+			events = append(events, e)
+		}
+	}
+
+	if said := str(d.Content); said != "" {
+		events = append(events, Event{Kind: "text", Text: said})
+	}
+
+	for _, c := range d.ToolCalls {
+		switch {
+		case c.Index != nil:
+			rd.last = *c.Index
+		case c.ID != "" || rd.last < 0:
+			rd.last++ // no index: a new id is a new call
+		}
+
+		if !rd.calls[rd.last] {
+			rd.calls[rd.last] = true
+			events = append(events, Event{
+				Kind: "call", Index: rd.last, Call: &Call{ID: c.ID, Name: c.Function.Name},
+			})
+		}
+
+		if c.Function.Arguments != "" {
+			events = append(events, Event{Kind: "args", Index: rd.last, Text: c.Function.Arguments})
+		}
+	}
+
+	return events
+}
+
+// event is a proof an upstream sent in OpenRouter's form.
+func (p chatProof) event() (Event, bool) {
+	origin := Chat
+	for dialect, format := range proofFormats {
+		if p.Format == format {
+			origin = dialect
+		}
+	}
+
+	switch {
+	case p.Type == "reasoning.encrypted" && origin == Messages:
+		return Event{Kind: "redacted", Text: p.Data, Origin: origin}, true
+	case p.Type == "reasoning.encrypted":
+		return Event{Kind: "signature", Text: p.Data, Origin: origin}, true
+	case p.Signature != "":
+		return Event{Kind: "signature", Text: p.Signature, Origin: origin}, true
+	}
+
+	return Event{}, false
+}
+
+func (chatCodec) Decode(body []byte) ([]Event, error) {
+	var answer chatChunk
+	if err := json.Unmarshal(body, &answer); err != nil || len(answer.Choices) == 0 {
+		return nil, errors.New("the upstream's answer is not a chat completion")
+	}
+
+	c := answer.Choices[0]
+	if c.Message == nil {
+		return nil, errors.New("the upstream's answer has no message")
+	}
+
+	rd := &chatReader{started: true, calls: map[int]bool{}, last: -1}
+
+	events := []Event{{Kind: "start", ID: answer.ID, Model: answer.Model}}
+	events = append(events, rd.delta(c.Message)...)
+
+	stop := "end"
+	if c.FinishReason != nil {
+		stop = cmp.Or(chatStops[*c.FinishReason], "end")
+	}
+
+	if len(rd.calls) > 0 && stop == "end" {
+		stop = "tool"
+	}
+
+	events = append(events, Event{Kind: "stop", Stop: stop})
+
+	if g := LookBody(Chat, body); g.Usage != nil {
+		events = append(events, Event{Kind: "usage", Usage: g.Usage})
+	}
+
+	return events, nil
+}
+
+var chatFinish = map[string]string{
+	"end": "stop", "length": "length", "tool": "tool_calls", "filter": "content_filter",
+	"refusal": "content_filter",
+}
+
+type chatWriter struct {
+	chunk      chatChunk // the envelope every piece shares
+	wantsUsage bool
+	started    bool
+	thought    strings.Builder
+	proofs     int
+	usage      Usage
+}
+
+func (chatCodec) Writer(r *Request) Writer {
+	return &chatWriter{
+		chunk: chatChunk{
+			ID: newID("chatcmpl-"), Object: "chat.completion.chunk", Created: now().Unix(), Model: r.Model,
+		},
+		wantsUsage: r.WantsUsage,
+	}
+}
+
+func (w *chatWriter) piece(d chatMessage, finish *string) []byte {
+	var out []byte
+
+	if !w.started {
+		w.started = true
+		out = w.piece(chatMessage{Role: "assistant", Content: raw("")}, nil)
+	}
+
+	c := w.chunk
+	c.Choices = []chatChoice{{Delta: &d, FinishReason: finish}}
+
+	return append(out, sse("", raw(c))...)
+}
+
+func (w *chatWriter) Write(e Event) []byte {
+	switch e.Kind {
+	case "text":
+		return w.piece(chatMessage{Content: raw(e.Text)}, nil)
+
+	case "thinking":
+		w.thought.WriteString(e.Text)
+
+		return w.piece(chatMessage{ReasoningContent: e.Text}, nil)
+
+	case "signature", "redacted":
+		return w.piece(chatMessage{ReasoningDetails: []chatProof{w.proof(e)}}, nil)
+
+	case "call":
+		call := chatCall{Index: &e.Index, ID: e.Call.ID, Type: "function"}
+		call.Function.Name = e.Call.Name
+
+		return w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)
+
+	case "args":
+		call := chatCall{Index: &e.Index}
+		call.Function.Arguments = e.Text
+
+		return w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)
+
+	case "stop":
+		finish := chatFinish[e.Stop]
+
+		return w.piece(chatMessage{}, &finish)
+
+	case "usage":
+		w.usage.Add(*e.Usage)
+
+	case "error":
+		return StreamError(Chat, *e.Err)
+	}
+
+	return nil
+}
+
+// proof is a signature or redacted thinking in OpenRouter's form. It travels whole, with
+// the thinking it vouches for, so a client can hand it back as it got it.
+func (w *chatWriter) proof(e Event) chatProof {
+	p := chatProof{Type: "reasoning.text", Format: proofFormats[e.Origin], Index: w.proofs}
+
+	if e.Kind == "redacted" || e.Origin == Responses {
+		p.Type, p.Data = "reasoning.encrypted", e.Text
+	} else {
+		p.Text, p.Signature = w.thought.String(), e.Text
+	}
+
+	w.proofs++
+	w.thought.Reset()
+
+	return p
+}
+
+func (w *chatWriter) Close() []byte {
+	var out []byte
+
+	if w.wantsUsage {
+		c := w.chunk
+		c.Choices, c.Usage = []chatChoice{}, chatCountsOf(w.usage)
+		out = sse("", raw(c))
+	}
+
+	return append(out, sse("", []byte("[DONE]"))...)
+}
+
+func (chatCodec) Encode(r *Request, events []Event) []byte {
+	answer := chatChunk{
+		ID: newID("chatcmpl-"), Object: "chat.completion", Created: now().Unix(), Model: r.Model,
+	}
+
+	var (
+		m      = chatMessage{Role: "assistant"}
+		said   strings.Builder
+		usage  Usage
+		finish = "stop"
+		w      chatWriter // gathers the proofs as a stream would
+	)
+
+	for _, e := range events {
+		switch e.Kind {
+		case "text":
+			said.WriteString(e.Text)
+
+		case "thinking":
+			m.ReasoningContent += e.Text
+			w.thought.WriteString(e.Text)
+
+		case "signature", "redacted":
+			m.ReasoningDetails = append(m.ReasoningDetails, w.proof(e))
+
+		case "call":
+			call := chatCall{ID: e.Call.ID, Type: "function"}
+			call.Function.Name, call.Function.Arguments = e.Call.Name, string(e.Call.Args)
+			m.ToolCalls = append(m.ToolCalls, call)
+
+		case "args":
+			m.ToolCalls[len(m.ToolCalls)-1].Function.Arguments += e.Text
+
+		case "stop":
+			finish = chatFinish[e.Stop]
+
+		case "usage":
+			usage.Add(*e.Usage)
+		}
+	}
+
+	m.Content = raw(said.String())
+	if said.Len() == 0 && len(m.ToolCalls) > 0 {
+		m.Content = jsontext.Value("null")
+	}
+
+	answer.Choices = []chatChoice{{Message: &m, FinishReason: &finish}}
+	answer.Usage = chatCountsOf(usage)
+
+	return raw(answer)
+}
+
+// sse is one event as it goes over the wire.
+func sse(name string, data []byte) []byte {
+	if name == "" {
+		return []byte("data: " + string(data) + "\n\n")
+	}
+
+	return []byte("event: " + name + "\ndata: " + string(data) + "\n\n")
+}

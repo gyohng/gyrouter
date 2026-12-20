@@ -2,6 +2,7 @@ package dialect
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 
@@ -143,7 +144,7 @@ func lookMessages(f Frame) Glance {
 		_ = json.Unmarshal(f.Data, &ev)
 
 		g := Glance{Output: name == "message_delta"}
-		if u := cmpOr(ev.Usage, ev.Message.Usage); u != nil {
+		if u := cmp.Or(ev.Usage, ev.Message.Usage); u != nil {
 			g.Usage = u.usage()
 		}
 
@@ -230,14 +231,6 @@ func typeOf(data []byte) string {
 	_ = json.Unmarshal(data, &ev)
 
 	return ev.Type
-}
-
-func cmpOr[T any](a, b *T) *T {
-	if a != nil {
-		return a
-	}
-
-	return b
 }
 
 // chat and responses count cached tokens inside the input; messages reports them apart.

@@ -1,0 +1,54 @@
+{
+	"created_at": 1797536000,
+	"error": null,
+	"id": "resp_01",
+	"incomplete_details": null,
+	"metadata": {},
+	"model": "client-model",
+	"object": "response",
+	"output": [
+		{
+			"encrypted_content": "gAAAAABrKC19XUnjfDmmKF0EWi-87szGHWfpyQCK",
+			"id": "rs_083852d5b3c58492016b282d7dcb6487d2aee72c5404702b28",
+			"summary": [],
+			"type": "reasoning"
+		},
+		{
+			"content": [
+				{
+					"annotations": [],
+					"text": "Checking Paris weather now.",
+					"type": "output_text"
+				}
+			],
+			"id": "msg_03",
+			"role": "assistant",
+			"status": "completed",
+			"type": "message"
+		},
+		{
+			"arguments": "{\"city\":\"Paris\"}",
+			"call_id": "call_380d9c3dcdb54843ab156f7a8aef8264",
+			"id": "fc_04",
+			"name": "get_weather",
+			"status": "completed",
+			"type": "function_call"
+		}
+	],
+	"parallel_tool_calls": true,
+	"status": "completed",
+	"store": false,
+	"tool_choice": "auto",
+	"tools": [],
+	"usage": {
+		"input_tokens": 62,
+		"input_tokens_details": {
+			"cached_tokens": 0
+		},
+		"output_tokens": 53,
+		"output_tokens_details": {
+			"reasoning_tokens": 21
+		},
+		"total_tokens": 115
+	}
+}

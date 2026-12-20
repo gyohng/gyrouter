@@ -23,7 +23,8 @@ type Server struct {
 }
 
 // endpoint is one path of the API. Where kind and api are the same, the endpoint generates
-// text in one of the dialects; the others are only ever forwarded.
+// text and a credential of another dialect can serve it through translation; the others
+// are only ever forwarded.
 type endpoint struct {
 	path    string
 	kind    string // whose extra JSON applies
@@ -35,8 +36,8 @@ var endpoints = []endpoint{
 	{"/chat/completions", "chat", dialect.Chat, dialect.Chat},
 	{"/responses", "responses", dialect.Responses, dialect.Responses},
 	{"/messages", "messages", dialect.Messages, dialect.Messages},
-	{"/messages/count_tokens", "messages", dialect.Messages, dialect.Messages},
-	{"/completions", "completions", "completions", dialect.Chat},
+	{"/messages/count_tokens", "count_tokens", dialect.Messages, dialect.Messages},
+	{"/completions", "completions", dialect.Completions, dialect.Chat},
 	{"/embeddings", "embeddings", dialect.Chat, dialect.Chat},
 	{"/images/generations", "images", dialect.Chat, dialect.Chat},
 	{"/images/edits", "images", dialect.Chat, dialect.Chat},

@@ -1,0 +1,45 @@
+{
+	"id": "chatcmpl-01",
+	"object": "chat.completion",
+	"created": 1797536000,
+	"model": "client-model",
+	"choices": [
+		{
+			"index": 0,
+			"message": {
+				"role": "assistant",
+				"content": "Checking Paris weather now.",
+				"reasoning_details": [
+					{
+						"type": "reasoning.encrypted",
+						"data": "rs_083852d5b3c58492016b282d7dcb6487d2aee72c5404702b28:gAAAAABrKC19XUnjfDmmKF0EWi-87szGHWfpyQCK",
+						"format": "openai-responses-v1",
+						"index": 0
+					}
+				],
+				"tool_calls": [
+					{
+						"id": "call_380d9c3dcdb54843ab156f7a8aef8264",
+						"type": "function",
+						"function": {
+							"name": "get_weather",
+							"arguments": "{\"city\":\"Paris\"}"
+						}
+					}
+				]
+			},
+			"finish_reason": "tool_calls"
+		}
+	],
+	"usage": {
+		"prompt_tokens": 62,
+		"completion_tokens": 53,
+		"total_tokens": 115,
+		"prompt_tokens_details": {
+			"cached_tokens": 0
+		},
+		"completion_tokens_details": {
+			"reasoning_tokens": 21
+		}
+	}
+}

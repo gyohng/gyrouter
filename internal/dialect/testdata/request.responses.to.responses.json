@@ -1,0 +1,135 @@
+{
+	"model": "upstream-model",
+	"instructions": "You are terse.\n\nUse tools when asked.",
+	"input": [
+		{
+			"type": "message",
+			"role": "user",
+			"content": [
+				{
+					"type": "input_text",
+					"text": "Fix the typo in notes.txt, and what is the weather in Paris?"
+				},
+				{
+					"type": "input_image",
+					"image_url": "data:image/png;base64,iVBORw0KGgo="
+				},
+				{
+					"type": "input_file",
+					"file_data": "data:text/plain;base64,dGVoIGVuZA==",
+					"filename": "notes.txt"
+				}
+			]
+		},
+		{
+			"type": "reasoning",
+			"id": "rs_01",
+			"summary": [
+				{
+					"type": "summary_text",
+					"text": "Two tasks.\n\nPatch first."
+				}
+			],
+			"encrypted_content": "gAAAAABencrypted"
+		},
+		{
+			"type": "message",
+			"role": "assistant",
+			"content": [
+				{
+					"type": "output_text",
+					"text": "On it."
+				}
+			]
+		},
+		{
+			"type": "function_call",
+			"call_id": "call_patch",
+			"name": "apply_patch",
+			"arguments": "{\"input\":\"*** Begin Patch\\n*** Update File: notes.txt\\n-teh end\\n+the end\\n*** End Patch\"}"
+		},
+		{
+			"type": "function_call",
+			"call_id": "call_weather",
+			"name": "get_weather",
+			"arguments": "{\"city\":\"Paris\"}"
+		},
+		{
+			"type": "function_call_output",
+			"call_id": "call_patch",
+			"output": "Done"
+		},
+		{
+			"type": "function_call_output",
+			"call_id": "call_weather",
+			"output": "18°C, clear"
+		},
+		{
+			"type": "message",
+			"role": "user",
+			"content": [
+				{
+					"type": "input_text",
+					"text": "And tomorrow?"
+				}
+			]
+		}
+	],
+	"tools": [
+		{
+			"type": "function",
+			"name": "get_weather",
+			"description": "Current weather for a city",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"city": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"city"
+				]
+			},
+			"strict": true
+		},
+		{
+			"type": "function",
+			"name": "apply_patch",
+			"description": "Edit files with a patch.\n\nThe input follows this lark grammar:\nstart: begin_patch hunk+ end_patch",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"input": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"input"
+				]
+			}
+		}
+	],
+	"tool_choice": {
+		"type": "function",
+		"name": "get_weather"
+	},
+	"parallel_tool_calls": true,
+	"max_output_tokens": 2048,
+	"stream": true,
+	"store": false,
+	"text": {
+		"verbosity": "low",
+		"format": {
+			"type": "json_object"
+		}
+	},
+	"prompt_cache_key": "conv-42",
+	"include": [
+		"reasoning.encrypted_content"
+	],
+	"reasoning": {
+		"effort": "medium",
+		"summary": "auto"
+	}
+}

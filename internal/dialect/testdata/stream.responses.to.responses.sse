@@ -1,0 +1,69 @@
+event: response.created
+data: {"response":{"created_at":1797536000,"error":null,"id":"resp_01","incomplete_details":null,"metadata":{},"model":"client-model","object":"response","output":[],"parallel_tool_calls":true,"status":"in_progress","store":false,"tool_choice":"auto","tools":[],"usage":null},"sequence_number":0,"type":"response.created"}
+
+event: response.in_progress
+data: {"response":{"created_at":1797536000,"error":null,"id":"resp_01","incomplete_details":null,"metadata":{},"model":"client-model","object":"response","output":[],"parallel_tool_calls":true,"status":"in_progress","store":false,"tool_choice":"auto","tools":[],"usage":null},"sequence_number":1,"type":"response.in_progress"}
+
+event: response.output_item.added
+data: {"item":{"id":"rs_02","summary":[],"type":"reasoning"},"output_index":0,"sequence_number":2,"type":"response.output_item.added"}
+
+event: response.output_item.done
+data: {"item":{"encrypted_content":"gAAAAABrKC18vdf2f7VQERX7AhJ8iJgB0FoLCsUL","id":"rs_08487f6b78ff8183016b282d7aea8c87d28cacc5b0676d6663","summary":[],"type":"reasoning"},"output_index":0,"sequence_number":3,"type":"response.output_item.done"}
+
+event: response.output_item.added
+data: {"item":{"content":[],"id":"msg_03","role":"assistant","status":"in_progress","type":"message"},"output_index":1,"sequence_number":4,"type":"response.output_item.added"}
+
+event: response.content_part.added
+data: {"content_index":0,"item_id":"msg_03","output_index":1,"part":{"annotations":[],"text":"","type":"output_text"},"sequence_number":5,"type":"response.content_part.added"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":"Checking","item_id":"msg_03","output_index":1,"sequence_number":6,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" Paris","item_id":"msg_03","output_index":1,"sequence_number":7,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" weather","item_id":"msg_03","output_index":1,"sequence_number":8,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" now","item_id":"msg_03","output_index":1,"sequence_number":9,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":".","item_id":"msg_03","output_index":1,"sequence_number":10,"type":"response.output_text.delta"}
+
+event: response.output_text.done
+data: {"content_index":0,"item_id":"msg_03","output_index":1,"sequence_number":11,"text":"Checking Paris weather now.","type":"response.output_text.done"}
+
+event: response.content_part.done
+data: {"content_index":0,"item_id":"msg_03","output_index":1,"part":{"annotations":[],"text":"Checking Paris weather now.","type":"output_text"},"sequence_number":12,"type":"response.content_part.done"}
+
+event: response.output_item.done
+data: {"item":{"content":[{"annotations":[],"text":"Checking Paris weather now.","type":"output_text"}],"id":"msg_03","role":"assistant","status":"completed","type":"message"},"output_index":1,"sequence_number":13,"type":"response.output_item.done"}
+
+event: response.output_item.added
+data: {"item":{"arguments":"","call_id":"call_67ec5d13dd014c02b2af5123bc04d6b0","id":"fc_04","name":"get_weather","status":"in_progress","type":"function_call"},"output_index":2,"sequence_number":14,"type":"response.output_item.added"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"{\"","item_id":"fc_04","output_index":2,"sequence_number":15,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"city","item_id":"fc_04","output_index":2,"sequence_number":16,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"\":\"","item_id":"fc_04","output_index":2,"sequence_number":17,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"Paris","item_id":"fc_04","output_index":2,"sequence_number":18,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"\"}","item_id":"fc_04","output_index":2,"sequence_number":19,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.done
+data: {"arguments":"{\"city\":\"Paris\"}","item_id":"fc_04","output_index":2,"sequence_number":20,"type":"response.function_call_arguments.done"}
+
+event: response.output_item.done
+data: {"item":{"arguments":"{\"city\":\"Paris\"}","call_id":"call_67ec5d13dd014c02b2af5123bc04d6b0","id":"fc_04","name":"get_weather","status":"completed","type":"function_call"},"output_index":2,"sequence_number":21,"type":"response.output_item.done"}
+
+event: response.completed
+data: {"response":{"created_at":1797536000,"error":null,"id":"resp_01","incomplete_details":null,"metadata":{},"model":"client-model","object":"response","output":[{"encrypted_content":"gAAAAABrKC18vdf2f7VQERX7AhJ8iJgB0FoLCsUL","id":"rs_08487f6b78ff8183016b282d7aea8c87d28cacc5b0676d6663","summary":[],"type":"reasoning"},{"content":[{"annotations":[],"text":"Checking Paris weather now.","type":"output_text"}],"id":"msg_03","role":"assistant","status":"completed","type":"message"},{"arguments":"{\"city\":\"Paris\"}","call_id":"call_67ec5d13dd014c02b2af5123bc04d6b0","id":"fc_04","name":"get_weather","status":"completed","type":"function_call"}],"parallel_tool_calls":true,"status":"completed","store":false,"tool_choice":"auto","tools":[],"usage":{"input_tokens":62,"input_tokens_details":{"cached_tokens":0},"output_tokens":69,"output_tokens_details":{"reasoning_tokens":37},"total_tokens":131}},"sequence_number":22,"type":"response.completed"}
+

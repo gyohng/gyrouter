@@ -1,0 +1,58 @@
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":"I'm working out the relative"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":" speed: 430 div"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":"ided by 260 com"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":"es to about 1.65 "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":"hours, which is roughly"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":" 1 hour 39 "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":"minutes "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":"14 seconds. I"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":"'ll state that in one short s"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":"entence and"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":" then make the tool call."},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_content":"\n\n"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"reasoning_details":[{"type":"reasoning.text","text":"I'm working out the relative speed: 430 divided by 260 comes to about 1.65 hours, which is roughly 1 hour 39 minutes 14 seconds. I'll state that in one short sentence and then make the tool call.\n\n","signature":"CAQSlAYKEAgkGAI4AUIIdGhpbmtpbmcSDKSptgMC","format":"anthropic-claude-v1","index":0}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"content":"The"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"content":" trains meet after"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"content":" about 1 h"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"content":"our 39 minutes ("},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"content":"430 "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"content":"÷ 260 "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"content":"≈ 1.65 "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"content":"h)."},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"toolu_016UNuPJYJGSgofvpgbfsEMR","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"city\""}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":": \"Pari"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"s\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"id":"chatcmpl-01","object":"chat.completion.chunk","created":1797536000,"model":"client-model","choices":[],"usage":{"prompt_tokens":431,"completion_tokens":182,"total_tokens":613,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":92}}}
+
+data: [DONE]
+

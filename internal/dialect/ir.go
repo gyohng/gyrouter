@@ -1,0 +1,411 @@
+package dialect
+
+import (
+	"crypto/rand"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"hash/fnv"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/shallow"
+)
+
+// Request is a generation request in no dialect's terms. A client's body is parsed into
+// it, and it is rendered into the body an upstream of another dialect takes.
+type Request struct {
+	Model    string
+	System   []Block   // system, developer, instructions — in order
+	Messages []Message // user and assistant turns; system when it comes mid-conversation
+	Tools    []Tool
+	Choice   Choice
+	Parallel *bool // may the model call several tools at once
+
+	MaxTokens   int
+	Temperature *float64
+	TopP        *float64
+	TopK        *int
+	Stop        []string
+	Stream      bool
+	WantsUsage  bool // a chat client asked for the usage chunk
+	Format      *Format
+
+	CacheKey string // the client's own prompt_cache_key
+	User     string // chat and responses name the end user alike; it stays between them
+
+	From  string          // the dialect it was parsed from
+	Extra *shallow.Object // top-level fields with no name here; they go back only to From
+	Notes []string        // what was left behind on the way, for the request's trace
+}
+
+type Message struct {
+	Role   string // user | assistant | system
+	Blocks []Block
+}
+
+// Block is one piece of a turn. Tool results are blocks of a user turn, as in Anthropic's
+// format, the richest of the three.
+type Block struct {
+	Kind string // text image audio video file thinking redacted call result
+
+	Text   string // text, thinking; the opaque data of redacted
+	Media  *Media
+	Call   *Call
+	Result *Result
+
+	Signature string // the proof a vendor attaches to thinking
+	Origin    string // the dialect that issued the proof; it is only good there
+	Cache     string // "", "5m" or "1h": a cache breakpoint ends here
+}
+
+// Media is a link, or base64 data with its type.
+type Media struct {
+	URL  string
+	MIME string
+	Data string
+	Name string
+}
+
+type Call struct {
+	ID   string
+	Name string
+	Args jsontext.Value // a JSON object
+}
+
+type Result struct {
+	ID      string
+	Blocks  []Block
+	IsError bool
+}
+
+type Tool struct {
+	Name        string
+	Description string
+	Schema      jsontext.Value
+	Strict      *bool
+	Custom      bool // takes free text, not JSON; elsewhere it is a function of one string
+	Cache       string
+}
+
+// Choice is what the model may do about tools: "" for unsaid, auto, none, required, or
+// tool with a name.
+type Choice struct {
+	Mode string
+	Name string
+}
+
+// Format asks for JSON output, to a schema when there is one.
+type Format struct {
+	Name   string
+	Schema jsontext.Value
+	Strict *bool
+}
+
+// Event is one step of an answer, whichever dialect it arrived in.
+type Event struct {
+	Kind string // start text thinking signature redacted call args stop usage error
+
+	Text   string // text, thinking, args; the proof of signature; the data of redacted
+	Index  int    // which tool call, for call and args
+	Call   *Call  // call: its id and name
+	Origin string // signature, redacted: the dialect that issued it
+	Stop   string // stop: end length tool filter refusal
+	Usage  *Usage
+	Err    *Error
+
+	ID, Model string // start
+}
+
+// Options is what rendering depends on besides the request.
+type Options struct {
+	Model     string // the upstream's name for the model
+	Compat    config.Compat
+	MaxOutput int    // the model's output cap, 0 when unknown
+	Session   string // the conversation, for an endpoint that wants a cache key made of it
+}
+
+// Codec is one dialect, both ways: toward a client that speaks it and toward an upstream
+// that does.
+type Codec interface {
+	// Parse reads a client's body.
+	Parse(body []byte) (*Request, error)
+	// Render writes the body an upstream takes. It fails for what the dialect cannot carry.
+	Render(r *Request, o Options) ([]byte, error)
+	// Reader turns an upstream's stream into events.
+	Reader() Reader
+	// Decode turns an upstream's whole answer into events.
+	Decode(body []byte) ([]Event, error)
+	// Writer turns events into the stream a client reads.
+	Writer(r *Request) Writer
+	// Encode turns events into the whole answer a client reads.
+	Encode(r *Request, events []Event) []byte
+}
+
+type Reader interface {
+	Read(f Frame) []Event
+}
+
+type Writer interface {
+	Write(e Event) []byte
+	// Close ends the stream: closing events are due only once everything else is known.
+	Close() []byte
+}
+
+// For returns the codec of a dialect.
+func For(dialect string) Codec {
+	switch dialect {
+	case Messages:
+		return messagesCodec{}
+	case Responses:
+		return responsesCodec{}
+	case Completions:
+		return completionsCodec{}
+	}
+
+	return chatCodec{}
+}
+
+// Test seams: answers carry an id and a time of their own.
+var (
+	now   = time.Now
+	newID = func(prefix string) string { return prefix + strings.ToLower(rand.Text()[:24]) }
+)
+
+func text(s string) Block { return Block{Kind: "text", Text: s} }
+
+// settle gives every tool call a result. A call left open — the user interrupted, the
+// client dropped the turn — is refused by messages and confuses the rest, so the missing
+// result is written in as an error.
+func (r *Request) settle() {
+	for i := 0; i < len(r.Messages); i++ {
+		if r.Messages[i].Role != "assistant" {
+			continue
+		}
+
+		var next *Message
+		if i+1 < len(r.Messages) && r.Messages[i+1].Role == "user" {
+			next = &r.Messages[i+1]
+		}
+
+		var missing []Block
+
+		for _, b := range r.Messages[i].Blocks {
+			if b.Kind == "call" && !next.answers(b.Call.ID) {
+				missing = append(missing, Block{Kind: "result", Result: &Result{
+					ID: b.Call.ID, Blocks: []Block{text("no result was given")}, IsError: true,
+				}})
+			}
+		}
+
+		switch {
+		case len(missing) == 0:
+		case next == nil:
+			r.Messages = slices.Insert(r.Messages, i+1, Message{Role: "user", Blocks: missing})
+		default:
+			after := 0
+			for j, b := range next.Blocks {
+				if b.Kind == "result" {
+					after = j + 1
+				}
+			}
+
+			next.Blocks = slices.Insert(next.Blocks, after, missing...)
+		}
+	}
+}
+
+// errSeveral refuses a request for more than one answer, which only the pipe can carry.
+var errSeveral = errors.New(
+	"this model's upstream gives one answer, and the request asks for several")
+
+func several(r *Request) bool {
+	var n int
+
+	return json.Unmarshal(r.Extra.Get("n"), &n) == nil && n > 1
+}
+
+// Tokens estimates the size of a request for an upstream that cannot count it: four
+// characters a token, and a flat thousand for a picture or a file.
+func (r *Request) Tokens() int {
+	chars, media := 0, 0
+
+	var count func(blocks []Block)
+	count = func(blocks []Block) {
+		for _, b := range blocks {
+			chars += len(b.Text)
+
+			switch {
+			case b.Media != nil:
+				media++
+			case b.Call != nil:
+				chars += len(b.Call.Name) + len(b.Call.Args)
+			case b.Result != nil:
+				count(b.Result.Blocks)
+			}
+		}
+	}
+
+	count(r.System)
+
+	for _, m := range r.Messages {
+		count(m.Blocks)
+	}
+
+	for _, t := range r.Tools {
+		chars += len(t.Name) + len(t.Description) + len(t.Schema)
+	}
+
+	return chars/4 + media*1000
+}
+
+func (m *Message) answers(id string) bool {
+	return m != nil && slices.ContainsFunc(m.Blocks, func(b Block) bool {
+		return b.Kind == "result" && b.Result.ID == id
+	})
+}
+
+// schema is a tool's parameters, which every dialect wants spelled out.
+func (t Tool) schema() jsontext.Value {
+	switch {
+	case t.Custom:
+		return freeText
+	case t.Schema == nil:
+		return jsontext.Value(`{"type":"object","properties":{}}`)
+	}
+
+	return t.Schema
+}
+
+// freeText is the schema a tool that takes free text gets where tools take JSON.
+var freeText = jsontext.Value(
+	`{"type":"object","properties":{"input":{"type":"string"}},"required":["input"]}`)
+
+// cacheKey is the client's own prompt_cache_key, or one made of the session for an
+// endpoint known to take it.
+func cacheKey(r *Request, o Options) string {
+	if r.CacheKey != "" || !o.Compat.PromptCacheKey || o.Session == "" {
+		return r.CacheKey
+	}
+
+	return "gy-" + hashed(o.Session)
+}
+
+// plain joins the text of blocks, and reports whether they held anything else.
+func plain(blocks []Block) (string, bool) {
+	var b strings.Builder
+	only := true
+
+	for _, block := range blocks {
+		if block.Kind != "text" {
+			only = false
+			continue
+		}
+
+		if b.Len() > 0 && block.Text != "" {
+			b.WriteString("\n\n")
+		}
+
+		b.WriteString(block.Text)
+	}
+
+	return b.String(), only
+}
+
+// dataURL is how chat and responses carry inline media.
+func (m *Media) dataURL() string {
+	if m.Data == "" {
+		return m.URL
+	}
+
+	return "data:" + m.MIME + ";base64," + m.Data
+}
+
+// mediaFrom reads a link that may be a data URL.
+func mediaFrom(url string) *Media {
+	rest, ok := strings.CutPrefix(url, "data:")
+	if !ok {
+		return &Media{URL: url}
+	}
+
+	mime, data, _ := strings.Cut(rest, ";base64,")
+
+	return &Media{MIME: mime, Data: data}
+}
+
+// proof marks a thinking proof with the dialect that issued it when it travels through a
+// client of another: gy:<dialect>:<proof>. Sent back, it is recognised and returned only
+// to where it is good.
+func proof(signature, origin, through string) string {
+	if origin == through || signature == "" {
+		return signature
+	}
+
+	return "gy:" + origin + ":" + signature
+}
+
+func unproof(marked, through string) (signature, origin string) {
+	rest, ok := strings.CutPrefix(marked, "gy:")
+	if !ok {
+		return marked, through
+	}
+
+	origin, signature, _ = strings.Cut(rest, ":")
+
+	return signature, origin
+}
+
+// Tool call ids travel between vendors with different rules for them. One that does not
+// fit is replaced by a stand-in derived from it, the same wherever the id appears.
+
+// shortID is an id chat takes: at most 40 characters.
+func shortID(id string) string {
+	if len(id) <= 40 {
+		return id
+	}
+
+	return standIn(id)
+}
+
+// plainID is an id messages takes: up to 64 letters, digits, _ and -.
+func plainID(id string) string {
+	plain := !strings.ContainsFunc(id, func(c rune) bool {
+		return !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
+			c == '_' || c == '-')
+	})
+
+	if plain && id != "" && len(id) <= 64 {
+		return id
+	}
+
+	return standIn(id)
+}
+
+func standIn(id string) string { return "call_" + hashed(id) }
+
+func hashed(s string) string {
+	h := fnv.New64a()
+	h.Write([]byte(s))
+
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+// raw is v as JSON.
+func raw(v any) jsontext.Value {
+	out, _ := json.Marshal(v)
+
+	return out
+}
+
+// str reads a JSON string, or returns "" for anything else.
+func str(v jsontext.Value) string {
+	var s string
+	if v.Kind() == '"' {
+		_ = json.Unmarshal(v, &s)
+	}
+
+	return s
+}

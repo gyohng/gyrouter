@@ -1,0 +1,298 @@
+package dialect
+
+import (
+	"bytes"
+	"encoding/json/jsontext"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+)
+
+var update = flag.Bool("update", false, "rewrite the golden files from what the code does now")
+
+var dialects = []string{Chat, Responses, Messages}
+
+// steady gives answers ids and a time that are the same on every run.
+func steady(t *testing.T) {
+	id, clock := newID, now
+	t.Cleanup(func() { newID, now = id, clock })
+
+	n := 0
+	newID = func(prefix string) string {
+		n++
+		return fmt.Sprintf("%s%02d", prefix, n)
+	}
+	now = func() time.Time { return time.Unix(1797536000, 0) }
+}
+
+// golden compares got with a file under testdata, or writes the file under -update.
+func golden(t *testing.T, name string, got []byte) {
+	t.Helper()
+
+	path := "testdata/" + name
+	if *update {
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		return
+	}
+
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !bytes.Equal(got, want) {
+		t.Errorf("%s differs:\n got %s\nwant %s", name, got, want)
+	}
+}
+
+func fixture(t *testing.T, name string) []byte {
+	t.Helper()
+
+	data, err := os.ReadFile("testdata/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return data
+}
+
+// indented is JSON laid out for reading, its keys in the order they were written.
+func indented(t *testing.T, data []byte) []byte {
+	t.Helper()
+
+	v := jsontext.Value(bytes.Clone(data))
+	if err := v.Indent(); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, data)
+	}
+
+	return append(v, '\n')
+}
+
+// TestRender parses a client's request in each dialect and renders it for an upstream of
+// each dialect.
+func TestRender(t *testing.T) {
+	for _, from := range dialects {
+		for _, to := range dialects {
+			t.Run(from+" to "+to, func(t *testing.T) {
+				r, err := For(from).Parse(fixture(t, "request."+from+".json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				// Chat and responses carry audio, messages does not; the rest of the
+				// request is rendered without it.
+				if to == Messages {
+					for i := range r.Messages {
+						r.Messages[i].Blocks = withoutAudio(r.Messages[i].Blocks)
+					}
+				}
+
+				out, err := For(to).Render(r, Options{Model: "upstream-model", MaxOutput: 8192})
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				golden(t, "request."+from+".to."+to+".json", indented(t, out))
+			})
+		}
+	}
+}
+
+func withoutAudio(blocks []Block) []Block {
+	var kept []Block
+	for _, b := range blocks {
+		if b.Kind != "audio" {
+			kept = append(kept, b)
+		}
+	}
+
+	return kept
+}
+
+func TestRenderOptions(t *testing.T) {
+	r, err := For(Messages).Parse(fixture(t, "request.messages.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := For(Chat).Render(r, Options{Model: "upstream-model", Session: "session-42", Compat: config.Compat{
+		MaxTokens: "max_completion_tokens", NoStreamUsage: true, ReplayReasoning: true, CacheControl: true,
+		PromptCacheKey: true,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	golden(t, "request.messages.to.chat.options.json", indented(t, out))
+}
+
+func TestRenderRefuses(t *testing.T) {
+	tests := []struct {
+		name, from, to, body, want string
+	}{
+		{"audio into messages", Chat, Messages,
+			`{"messages":[{"role":"user","content":[{"type":"input_audio","input_audio":{"data":"UklGRg==","format":"wav"}}]}]}`,
+			"messages cannot carry audio"},
+		{"video into responses", Chat, Responses,
+			`{"messages":[{"role":"user","content":[{"type":"video_url","video_url":{"url":"https://example.com/a.mp4"}}]}]}`,
+			"responses cannot carry video"},
+		{"several answers", Chat, Messages, `{"n":2,"messages":[{"role":"user","content":"hi"}]}`,
+			errSeveral.Error()},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, err := For(tt.from).Parse([]byte(tt.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := For(tt.to).Render(r, Options{}); err == nil || err.Error() != tt.want {
+				t.Errorf("got %v, want %s", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseRefuses(t *testing.T) {
+	tests := []struct {
+		name, dialect, body string
+	}{
+		{"not an object", Chat, `[]`},
+		{"no messages", Chat, `{"model":"m"}`},
+		{"no messages", Messages, `{"model":"m","messages":"hi"}`},
+		{"a stored conversation", Responses, `{"previous_response_id":"resp_1","input":"and then?"}`},
+		{"a stored item", Responses, `{"input":[{"type":"item_reference","id":"rs_1"}]}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.dialect+" "+tt.name, func(t *testing.T) {
+			if _, err := For(tt.dialect).Parse([]byte(tt.body)); err == nil {
+				t.Error("parsed")
+			}
+		})
+	}
+}
+
+// read turns a recorded upstream stream into events.
+func read(t *testing.T, dialect string) []Event {
+	t.Helper()
+
+	scan := NewScanner(bytes.NewReader(fixture(t, "stream."+dialect+".sse")))
+	rd := For(dialect).Reader()
+
+	var events []Event
+
+	for {
+		f, err := scan.Next()
+		if err == io.EOF {
+			return events
+		}
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		events = append(events, rd.Read(f)...)
+	}
+}
+
+// TestStreams reads a stream recorded from a real upstream of each dialect and writes it
+// for a client of each dialect, as a stream and as one answer.
+func TestStreams(t *testing.T) {
+	r := &Request{Model: "client-model", WantsUsage: true}
+
+	for _, from := range dialects {
+		events := read(t, from)
+
+		for _, to := range dialects {
+			t.Run(from+" to "+to, func(t *testing.T) {
+				steady(t)
+
+				w := For(to).Writer(r)
+
+				var out []byte
+				for _, e := range events {
+					out = append(out, w.Write(e)...)
+				}
+
+				golden(t, "stream."+from+".to."+to+".sse", append(out, w.Close()...))
+			})
+
+			t.Run(from+" to "+to+" whole", func(t *testing.T) {
+				steady(t)
+
+				whole, err := For(from).Decode(fixture(t, "answer."+from+".json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				golden(t, "answer."+from+".to."+to+".json", indented(t, For(to).Encode(r, whole)))
+			})
+		}
+	}
+}
+
+// TestStreamAndWholeAgree checks that an answer says the same whether it streamed or not:
+// the events of a stream, encoded whole, are what a client reading the stream ends up with.
+func TestStreamAndWholeAgree(t *testing.T) {
+	for _, from := range dialects {
+		for _, to := range dialects {
+			t.Run(from+" to "+to, func(t *testing.T) {
+				steady(t)
+
+				events := read(t, from)
+				whole := For(to).Encode(&Request{Model: "client-model"}, events)
+
+				back, err := For(to).Decode(whole)
+				if err != nil {
+					t.Fatalf("%v\n%s", err, whole)
+				}
+
+				if got, want := gist(back), gist(events); got != want {
+					t.Errorf("got\n%s\nwant\n%s", got, want)
+				}
+			})
+		}
+	}
+}
+
+// gist is what an answer says, whatever pieces it arrived in.
+func gist(events []Event) string {
+	var (
+		said, thought, stop string
+		calls               []string
+		args                []jsontext.Value
+	)
+
+	for _, e := range events {
+		switch e.Kind {
+		case "text":
+			said += e.Text
+		case "thinking":
+			thought += e.Text
+		case "call":
+			calls = append(calls, e.Call.Name+" "+e.Call.ID)
+			args = append(args, nil)
+		case "args":
+			args[e.Index] = append(args[e.Index], e.Text...)
+		case "stop":
+			stop = e.Stop
+		}
+	}
+
+	for i := range calls {
+		args[i].Compact()
+		calls[i] += " " + string(args[i])
+	}
+
+	return fmt.Sprintf("said %q\nthought %q\ncalled %q\nstopped %s", said, thought, calls, stop)
+}

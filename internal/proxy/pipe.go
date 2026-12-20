@@ -81,7 +81,7 @@ func (c *call) pipeEvents(l route.Leaf, res *http.Response, quiet *watch) *route
 				continue
 			}
 
-			c.commit(l, res)
+			c.commit(l, res.StatusCode, res.Header.Get("Content-Type"))
 			c.w.Write(held)
 		}
 
@@ -129,7 +129,7 @@ func (c *call) pipeWhole(l route.Leaf, res *http.Response, quiet *watch) *route.
 		c.usage.Add(*g.Usage)
 	}
 
-	c.commit(l, res)
+	c.commit(l, res.StatusCode, res.Header.Get("Content-Type"))
 	c.w.Write(body)
 
 	return nil
@@ -138,7 +138,7 @@ func (c *call) pipeWhole(l route.Leaf, res *http.Response, quiet *watch) *route.
 // pipeBytes carries an answer gyrouter does not read: audio, or a stream of an endpoint
 // that is only forwarded.
 func (c *call) pipeBytes(l route.Leaf, res *http.Response, quiet *watch) *route.Failure {
-	c.commit(l, res)
+	c.commit(l, res.StatusCode, res.Header.Get("Content-Type"))
 
 	out := http.NewResponseController(c.w)
 	buf := make([]byte, 32<<10)

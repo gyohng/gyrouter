@@ -1,0 +1,136 @@
+{
+	"model": "upstream-model",
+	"messages": [
+		{
+			"role": "system",
+			"content": "You are terse.\n\nUse tools when asked."
+		},
+		{
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "What is in this picture, and what is the weather in Paris?"
+				},
+				{
+					"type": "image_url",
+					"image_url": {
+						"url": "data:image/png;base64,iVBORw0KGgo="
+					}
+				},
+				{
+					"type": "input_audio",
+					"input_audio": {
+						"data": "UklGRg==",
+						"format": "wav"
+					}
+				}
+			]
+		},
+		{
+			"role": "assistant",
+			"content": "Checking.",
+			"tool_calls": [
+				{
+					"id": "call_1",
+					"type": "function",
+					"function": {
+						"name": "get_weather",
+						"arguments": "{\"city\":\"Paris\"}"
+					}
+				},
+				{
+					"id": "call_4e28b5f6915df107",
+					"type": "function",
+					"function": {
+						"name": "get_time",
+						"arguments": "{}"
+					}
+				}
+			]
+		},
+		{
+			"role": "tool",
+			"content": "18°C, clear",
+			"tool_call_id": "call_1"
+		},
+		{
+			"role": "tool",
+			"content": "14:05",
+			"tool_call_id": "call_4e28b5f6915df107"
+		},
+		{
+			"role": "system",
+			"content": "The user has switched to French."
+		},
+		{
+			"role": "user",
+			"content": "Et demain ?"
+		}
+	],
+	"tools": [
+		{
+			"type": "function",
+			"function": {
+				"name": "get_weather",
+				"description": "Current weather for a city",
+				"parameters": {
+					"type": "object",
+					"properties": {
+						"city": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"city"
+					]
+				},
+				"strict": true
+			}
+		},
+		{
+			"type": "function",
+			"function": {
+				"name": "get_time",
+				"parameters": {
+					"type": "object",
+					"properties": {}
+				}
+			}
+		}
+	],
+	"tool_choice": {
+		"type": "function",
+		"function": {
+			"name": "get_weather"
+		}
+	},
+	"parallel_tool_calls": false,
+	"max_tokens": 512,
+	"temperature": 0.2,
+	"stop": [
+		"END"
+	],
+	"stream": true,
+	"stream_options": {
+		"include_usage": true
+	},
+	"response_format": {
+		"type": "json_schema",
+		"json_schema": {
+			"name": "reply",
+			"schema": {
+				"type": "object",
+				"properties": {
+					"answer": {
+						"type": "string"
+					}
+				}
+			},
+			"strict": true
+		}
+	},
+	"user": "u-1",
+	"prompt_cache_key": "conv-42",
+	"seed": 7
+}

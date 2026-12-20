@@ -1,0 +1,35 @@
+{
+  "model": "client-model",
+  "messages": [
+    {"role": "system", "content": "You are terse."},
+    {"role": "developer", "content": [{"type": "text", "text": "Use tools when asked.", "cache_control": {"type": "ephemeral"}}]},
+    {"role": "user", "content": [
+      {"type": "text", "text": "What is in this picture, and what is the weather in Paris?"},
+      {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}},
+      {"type": "input_audio", "input_audio": {"data": "UklGRg==", "format": "wav"}}
+    ]},
+    {"role": "assistant", "content": "Checking.", "reasoning_content": "The user wants two things.", "tool_calls": [
+      {"id": "call_1", "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"Paris\"}"}},
+      {"id": "functions.get_time:1 with an id far too long and too odd for some upstreams", "type": "function", "function": {"name": "get_time", "arguments": "{}"}}
+    ]},
+    {"role": "tool", "tool_call_id": "call_1", "content": "18°C, clear"},
+    {"role": "tool", "tool_call_id": "functions.get_time:1 with an id far too long and too odd for some upstreams", "content": [{"type": "text", "text": "14:05"}]},
+    {"role": "system", "content": "The user has switched to French."},
+    {"role": "user", "content": "Et demain ?"}
+  ],
+  "tools": [
+    {"type": "function", "function": {"name": "get_weather", "description": "Current weather for a city", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}, "strict": true}},
+    {"type": "function", "function": {"name": "get_time"}}
+  ],
+  "tool_choice": {"type": "function", "function": {"name": "get_weather"}},
+  "parallel_tool_calls": false,
+  "max_completion_tokens": 512,
+  "temperature": 0.2,
+  "stop": "END",
+  "stream": true,
+  "stream_options": {"include_usage": true},
+  "response_format": {"type": "json_schema", "json_schema": {"name": "reply", "schema": {"type": "object", "properties": {"answer": {"type": "string"}}}, "strict": true}},
+  "user": "u-1",
+  "prompt_cache_key": "conv-42",
+  "seed": 7
+}

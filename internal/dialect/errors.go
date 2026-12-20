@@ -40,17 +40,15 @@ func WriteError(w http.ResponseWriter, dialect string, status int, e Error) {
 func StreamError(dialect string, e Error) []byte {
 	switch dialect {
 	case Messages:
-		return []byte("event: error\ndata: " + string(envelope(dialect, e)) + "\n\n")
+		return sse("error", envelope(dialect, e))
 
 	case Responses:
-		data, _ := json.Marshal(struct {
+		return sse("error", raw(struct {
 			Type    string `json:"type"`
 			Code    string `json:"code"`
 			Message string `json:"message"`
-		}{"error", e.Type, e.Message})
-
-		return []byte("event: error\ndata: " + string(data) + "\n\n")
+		}{"error", e.Type, e.Message}))
 	}
 
-	return []byte("data: " + string(envelope(dialect, e)) + "\n\n")
+	return sse("", envelope(dialect, e))
 }

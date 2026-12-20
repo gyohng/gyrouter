@@ -1,0 +1,43 @@
+{
+  "model": "client-model",
+  "max_tokens": 1024,
+  "system": [
+    {"type": "text", "text": "You are terse."},
+    {"type": "text", "text": "Use tools when asked.", "cache_control": {"type": "ephemeral", "ttl": "1h"}}
+  ],
+  "messages": [
+    {"role": "user", "content": [
+      {"type": "text", "text": "What is in this picture and this paper, and what is the weather in Paris?"},
+      {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="}},
+      {"type": "document", "title": "paper.pdf", "source": {"type": "url", "url": "https://example.com/paper.pdf"}}
+    ]},
+    {"role": "assistant", "content": [
+      {"type": "thinking", "thinking": "The user wants three things.", "signature": "EpIBCkYIBhgCKkD"},
+      {"type": "redacted_thinking", "data": "EmwKAhgBEgy"},
+      {"type": "thinking", "thinking": "A thought another vendor had.", "signature": "gy:responses:rs_77:gAAAAAB"},
+      {"type": "text", "text": "Checking."},
+      {"type": "tool_use", "id": "toolu_01", "name": "get_weather", "input": {"city": "Paris"}},
+      {"type": "tool_use", "id": "toolu_02", "name": "get_time", "input": {}}
+    ]},
+    {"role": "user", "content": [
+      {"type": "tool_result", "tool_use_id": "toolu_01", "is_error": true, "content": [
+        {"type": "text", "text": "the service is down; here is the status page"},
+        {"type": "image", "source": {"type": "url", "url": "https://example.com/status.png"}}
+      ]},
+      {"type": "text", "text": "Never mind the time.", "cache_control": {"type": "ephemeral"}}
+    ]}
+  ],
+  "tools": [
+    {"name": "get_weather", "description": "Current weather for a city", "input_schema": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}},
+    {"name": "get_time", "input_schema": {"type": "object", "properties": {}}, "cache_control": {"type": "ephemeral"}},
+    {"type": "web_search_20250305", "name": "web_search", "max_uses": 3}
+  ],
+  "tool_choice": {"type": "any", "disable_parallel_tool_use": true},
+  "temperature": 0.2,
+  "top_k": 40,
+  "stop_sequences": ["END"],
+  "stream": true,
+  "metadata": {"user_id": "session-42"},
+  "thinking": {"type": "adaptive"},
+  "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": {"type": "object", "properties": {"answer": {"type": "string"}}}}}
+}

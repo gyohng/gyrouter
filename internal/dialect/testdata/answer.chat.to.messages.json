@@ -1,0 +1,33 @@
+{
+	"id": "msg_01",
+	"type": "message",
+	"role": "assistant",
+	"model": "client-model",
+	"content": [
+		{
+			"type": "thinking",
+			"thinking": "The user wants me to say one short sentence first, then call the tool. Let me do that.",
+			"signature": ""
+		},
+		{
+			"type": "text",
+			"text": "Let me check the current weather in Paris for you."
+		},
+		{
+			"type": "tool_use",
+			"id": "call_-6978476434637449025",
+			"name": "get_weather",
+			"input": {
+				"city": "Paris"
+			}
+		}
+	],
+	"stop_reason": "tool_use",
+	"stop_sequence": null,
+	"usage": {
+		"input_tokens": 174,
+		"cache_creation_input_tokens": 0,
+		"cache_read_input_tokens": 0,
+		"output_tokens": 44
+	}
+}

@@ -1,0 +1,38 @@
+{
+	"id": "chatcmpl-01",
+	"object": "chat.completion",
+	"created": 1797536000,
+	"model": "client-model",
+	"choices": [
+		{
+			"index": 0,
+			"message": {
+				"role": "assistant",
+				"content": "Let me check the current weather in Paris for you.",
+				"reasoning_content": "The user wants me to say one short sentence first, then call the tool. Let me do that.",
+				"tool_calls": [
+					{
+						"id": "call_-6978476434637449025",
+						"type": "function",
+						"function": {
+							"name": "get_weather",
+							"arguments": "{\"city\":\"Paris\"}"
+						}
+					}
+				]
+			},
+			"finish_reason": "tool_calls"
+		}
+	],
+	"usage": {
+		"prompt_tokens": 174,
+		"completion_tokens": 44,
+		"total_tokens": 218,
+		"prompt_tokens_details": {
+			"cached_tokens": 0
+		},
+		"completion_tokens_details": {
+			"reasoning_tokens": 21
+		}
+	}
+}

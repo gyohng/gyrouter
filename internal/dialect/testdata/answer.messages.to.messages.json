@@ -1,0 +1,33 @@
+{
+	"id": "msg_01",
+	"type": "message",
+	"role": "assistant",
+	"model": "client-model",
+	"content": [
+		{
+			"type": "thinking",
+			"thinking": "I'm combining the speeds to 260 km/h and dividing 430 by that, which comes to about 1 h 39 min. I'll give a short sentence and then make the tool call.\n\n",
+			"signature": "CAQSngYKEAgkGAI4AUIIdGhpbmtpbmcSDMy+RwSA"
+		},
+		{
+			"type": "text",
+			"text": "The trains meet after 430 ÷ 260 ≈ 1.65 hours, which is about 1 hour 39 minutes after departure."
+		},
+		{
+			"type": "tool_use",
+			"id": "toolu_01VskiAFvihkLUZTrtnHe5Yj",
+			"name": "get_weather",
+			"input": {
+				"city": "Paris"
+			}
+		}
+	],
+	"stop_reason": "tool_use",
+	"stop_sequence": null,
+	"usage": {
+		"input_tokens": 431,
+		"cache_creation_input_tokens": 0,
+		"cache_read_input_tokens": 0,
+		"output_tokens": 193
+	}
+}

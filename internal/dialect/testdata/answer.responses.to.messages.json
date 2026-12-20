@@ -1,0 +1,33 @@
+{
+	"id": "msg_01",
+	"type": "message",
+	"role": "assistant",
+	"model": "client-model",
+	"content": [
+		{
+			"type": "thinking",
+			"thinking": "",
+			"signature": "gy:responses:rs_083852d5b3c58492016b282d7dcb6487d2aee72c5404702b28:gAAAAABrKC19XUnjfDmmKF0EWi-87szGHWfpyQCK"
+		},
+		{
+			"type": "text",
+			"text": "Checking Paris weather now."
+		},
+		{
+			"type": "tool_use",
+			"id": "call_380d9c3dcdb54843ab156f7a8aef8264",
+			"name": "get_weather",
+			"input": {
+				"city": "Paris"
+			}
+		}
+	],
+	"stop_reason": "tool_use",
+	"stop_sequence": null,
+	"usage": {
+		"input_tokens": 62,
+		"cache_creation_input_tokens": 0,
+		"cache_read_input_tokens": 0,
+		"output_tokens": 53
+	}
+}

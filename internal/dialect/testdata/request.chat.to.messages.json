@@ -1,0 +1,129 @@
+{
+	"model": "upstream-model",
+	"max_tokens": 512,
+	"system": [
+		{
+			"type": "text",
+			"text": "You are terse."
+		},
+		{
+			"type": "text",
+			"text": "Use tools when asked.",
+			"cache_control": {
+				"type": "ephemeral"
+			}
+		}
+	],
+	"messages": [
+		{
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "What is in this picture, and what is the weather in Paris?"
+				},
+				{
+					"type": "image",
+					"source": {
+						"type": "base64",
+						"media_type": "image/png",
+						"data": "iVBORw0KGgo="
+					}
+				}
+			]
+		},
+		{
+			"role": "assistant",
+			"content": [
+				{
+					"type": "text",
+					"text": "Checking."
+				},
+				{
+					"type": "tool_use",
+					"id": "call_1",
+					"name": "get_weather",
+					"input": {
+						"city": "Paris"
+					}
+				},
+				{
+					"type": "tool_use",
+					"id": "call_4e28b5f6915df107",
+					"name": "get_time",
+					"input": {}
+				}
+			]
+		},
+		{
+			"role": "user",
+			"content": [
+				{
+					"type": "tool_result",
+					"tool_use_id": "call_1",
+					"content": "18°C, clear"
+				},
+				{
+					"type": "tool_result",
+					"tool_use_id": "call_4e28b5f6915df107",
+					"content": "14:05"
+				},
+				{
+					"type": "text",
+					"text": "The user has switched to French."
+				},
+				{
+					"type": "text",
+					"text": "Et demain ?"
+				}
+			]
+		}
+	],
+	"tools": [
+		{
+			"name": "get_weather",
+			"description": "Current weather for a city",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"city": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"city"
+				]
+			}
+		},
+		{
+			"name": "get_time",
+			"input_schema": {
+				"type": "object",
+				"properties": {}
+			}
+		}
+	],
+	"tool_choice": {
+		"type": "tool",
+		"name": "get_weather",
+		"disable_parallel_tool_use": true
+	},
+	"temperature": 0.2,
+	"stop_sequences": [
+		"END"
+	],
+	"stream": true,
+	"output_config": {
+		"format": {
+			"type": "json_schema",
+			"schema": {
+				"type": "object",
+				"properties": {
+					"answer": {
+						"type": "string"
+					}
+				}
+			}
+		}
+	}
+}

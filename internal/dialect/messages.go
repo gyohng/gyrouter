@@ -1,0 +1,384 @@
+package dialect
+
+import (
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/gyohng/gyrouter/internal/shallow"
+)
+
+// messagesCodec is Anthropic Messages.
+type messagesCodec struct{}
+
+type messagesBody struct {
+	Model         string            `json:"model"`
+	MaxTokens     int               `json:"max_tokens"`
+	System        jsontext.Value    `json:"system,omitzero"` // text or blocks
+	Messages      []messagesMessage `json:"messages"`
+	Tools         []messagesTool    `json:"tools,omitempty"`
+	ToolChoice    *messagesChoice   `json:"tool_choice,omitzero"`
+	Temperature   *float64          `json:"temperature,omitzero"`
+	TopP          *float64          `json:"top_p,omitzero"`
+	TopK          *int              `json:"top_k,omitzero"`
+	StopSequences []string          `json:"stop_sequences,omitempty"`
+	Stream        bool              `json:"stream,omitzero"`
+	OutputConfig  *messagesOutput   `json:"output_config,omitzero"`
+}
+
+type messagesMessage struct {
+	Role    string         `json:"role"`
+	Content jsontext.Value `json:"content"` // text or blocks
+}
+
+// messagesBlock is a content block of any type; each type uses its own few fields.
+type messagesBlock struct {
+	Type string `json:"type"`
+	Text string `json:"text,omitzero"`
+
+	Source *messagesSource `json:"source,omitzero"` // image, document
+	Title  string          `json:"title,omitzero"`
+
+	Thinking  string `json:"thinking,omitzero"`
+	Signature string `json:"signature,omitzero"`
+	Data      string `json:"data,omitzero"` // redacted_thinking
+
+	ID    string         `json:"id,omitzero"` // tool_use
+	Name  string         `json:"name,omitzero"`
+	Input jsontext.Value `json:"input,omitzero"`
+
+	ToolUseID string         `json:"tool_use_id,omitzero"` // tool_result
+	Content   jsontext.Value `json:"content,omitzero"`     // text or blocks
+	IsError   bool           `json:"is_error,omitzero"`
+
+	CacheControl *cacheControl `json:"cache_control,omitzero"`
+}
+
+type messagesSource struct {
+	Type      string `json:"type"` // base64 | url | text
+	MediaType string `json:"media_type,omitzero"`
+	Data      string `json:"data,omitzero"`
+	URL       string `json:"url,omitzero"`
+}
+
+type messagesTool struct {
+	Type         string         `json:"type,omitzero"`
+	Name         string         `json:"name"`
+	Description  string         `json:"description,omitzero"`
+	InputSchema  jsontext.Value `json:"input_schema"`
+	CacheControl *cacheControl  `json:"cache_control,omitzero"`
+}
+
+type messagesChoice struct {
+	Type            string `json:"type"` // auto | any | tool | none
+	Name            string `json:"name,omitzero"`
+	DisableParallel bool   `json:"disable_parallel_tool_use,omitzero"`
+}
+
+type messagesOutput struct {
+	Format *messagesFormat `json:"format,omitzero"`
+}
+
+type messagesFormat struct {
+	Type   string         `json:"type"`
+	Schema jsontext.Value `json:"schema,omitzero"`
+}
+
+func (messagesCodec) Parse(body []byte) (*Request, error) {
+	o, err := shallow.Parse(body)
+	if err != nil {
+		return nil, errors.New("the body has to be a JSON object")
+	}
+
+	r := &Request{From: Messages}
+
+	var (
+		messages []messagesMessage
+		tools    []messagesTool
+		choice   messagesChoice
+		output   messagesOutput
+		system   jsontext.Value
+	)
+
+	take(o, "model", &r.Model)
+
+	if !take(o, "messages", &messages) {
+		return nil, errors.New("messages has to be a list of messages")
+	}
+
+	take(o, "max_tokens", &r.MaxTokens)
+	take(o, "temperature", &r.Temperature)
+	take(o, "top_p", &r.TopP)
+	take(o, "top_k", &r.TopK)
+	take(o, "stop_sequences", &r.Stop)
+	take(o, "stream", &r.Stream)
+
+	if take(o, "system", &system) {
+		r.System = messagesBlocks(system, r)
+	}
+
+	// output_config also holds the effort, which is not this function's to read.
+	if json.Unmarshal(o.Get("output_config"), &output) == nil && output.Format != nil {
+		r.Format = &Format{Schema: output.Format.Schema}
+	}
+
+	if take(o, "tools", &tools) {
+		for _, t := range tools {
+			if t.Type != "" && t.Type != "custom" {
+				r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")
+				continue
+			}
+
+			r.Tools = append(r.Tools, Tool{
+				Name: t.Name, Description: t.Description, Schema: t.InputSchema, Cache: cacheOf(t.CacheControl),
+			})
+		}
+	}
+
+	if take(o, "tool_choice", &choice) {
+		modes := map[string]string{"auto": "auto", "any": "required", "tool": "tool", "none": "none"}
+		r.Choice = Choice{Mode: modes[choice.Type], Name: choice.Name}
+
+		if choice.DisableParallel {
+			r.Parallel = new(bool)
+		}
+	}
+
+	for _, m := range messages {
+		r.Messages = append(r.Messages, Message{Role: m.Role, Blocks: messagesBlocks(m.Content, r)})
+	}
+
+	r.Extra = o
+	r.settle()
+
+	return r, nil
+}
+
+// messagesBlocks reads content: a string, or a list of blocks.
+func messagesBlocks(content jsontext.Value, r *Request) []Block {
+	if s := str(content); s != "" {
+		return []Block{text(s)}
+	}
+
+	var wire []messagesBlock
+	_ = json.Unmarshal(content, &wire)
+
+	var blocks []Block
+
+	for _, w := range wire {
+		b := Block{Kind: w.Type, Text: w.Text, Cache: cacheOf(w.CacheControl)}
+
+		switch w.Type {
+		case "text":
+		case "image":
+			b.Media = w.Source.media()
+		case "document":
+			b.Kind, b.Media = "file", w.Source.media()
+			b.Media.Name = w.Title
+
+			if w.Source != nil && w.Source.Type == "text" {
+				b = Block{Kind: "text", Text: w.Source.Data, Cache: b.Cache}
+			}
+		case "thinking":
+			b.Text = w.Thinking
+			b.Signature, b.Origin = unproof(w.Signature, Messages)
+		case "redacted_thinking":
+			b.Kind, b.Text, b.Origin = "redacted", w.Data, Messages
+		case "tool_use":
+			b.Kind, b.Call = "call", &Call{ID: w.ID, Name: w.Name, Args: w.Input}
+		case "tool_result":
+			b.Kind = "result"
+			b.Result = &Result{ID: w.ToolUseID, Blocks: messagesBlocks(w.Content, r), IsError: w.IsError}
+		default:
+			r.Notes = append(r.Notes, "dropped a "+w.Type+" block, which only its own API has")
+			continue
+		}
+
+		blocks = append(blocks, b)
+	}
+
+	return blocks
+}
+
+func (s *messagesSource) media() *Media {
+	if s == nil {
+		return &Media{}
+	}
+
+	return &Media{URL: s.URL, MIME: s.MediaType, Data: s.Data}
+}
+
+func sourceOf(m *Media) *messagesSource {
+	if m.Data == "" {
+		return &messagesSource{Type: "url", URL: m.URL}
+	}
+
+	return &messagesSource{Type: "base64", MediaType: m.MIME, Data: m.Data}
+}
+
+func (messagesCodec) Render(r *Request, o Options) ([]byte, error) {
+	if several(r) {
+		return nil, errSeveral
+	}
+
+	body := messagesBody{
+		Model:         o.Model,
+		MaxTokens:     cmp.Or(r.MaxTokens, o.MaxOutput, 32000),
+		Temperature:   r.Temperature,
+		TopP:          r.TopP,
+		TopK:          r.TopK,
+		StopSequences: r.Stop,
+		Stream:        r.Stream,
+	}
+
+	system := r.System
+
+	if f := r.Format; f != nil && f.Schema != nil {
+		format := &messagesFormat{Type: "json_schema", Schema: f.Schema}
+		body.OutputConfig = &messagesOutput{Format: format}
+	} else if f != nil {
+		system = append(slices.Clip(system), text("Answer with one JSON object and nothing else."))
+	}
+
+	if blocks, err := messagesContent(system); err != nil {
+		return nil, err
+	} else if len(blocks) > 0 {
+		body.System = raw(blocks)
+	}
+
+	turns, err := messagesTurns(r.Messages)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, t := range turns {
+		body.Messages = append(body.Messages, messagesMessage{Role: t.role, Content: raw(t.blocks)})
+	}
+
+	for _, t := range r.Tools {
+		body.Tools = append(body.Tools, messagesTool{
+			Name: t.Name, Description: t.Description, InputSchema: t.schema(),
+			CacheControl: cacheMark(t.Cache),
+		})
+	}
+
+	modes := map[string]string{"auto": "auto", "required": "any", "tool": "tool", "none": "none"}
+	serial := r.Parallel != nil && !*r.Parallel
+
+	if r.Choice.Mode != "" || serial && len(r.Tools) > 0 {
+		body.ToolChoice = &messagesChoice{
+			Type: cmp.Or(modes[r.Choice.Mode], "auto"), Name: r.Choice.Name, DisableParallel: serial,
+		}
+	}
+
+	return withExtra(raw(body), r, Messages), nil
+}
+
+type messagesTurn struct {
+	role   string
+	blocks []messagesBlock
+}
+
+// messagesTurns lays a conversation out the way Messages insists on: turns alternating,
+// and a tool's result before anything else the user says.
+func messagesTurns(messages []Message) ([]messagesTurn, error) {
+	var turns []messagesTurn
+
+	for _, m := range messages {
+		role := m.Role
+		if role == "system" {
+			role = "user" // Messages has no system turn inside a conversation
+		}
+
+		blocks, err := messagesContent(m.Blocks)
+		if err != nil {
+			return nil, err
+		}
+
+		if n := len(turns); n > 0 && turns[n-1].role == role {
+			turns[n-1].blocks = append(turns[n-1].blocks, blocks...)
+		} else if len(blocks) > 0 {
+			turns = append(turns, messagesTurn{role, blocks})
+		}
+	}
+
+	for _, t := range turns {
+		slices.SortStableFunc(t.blocks, func(a, b messagesBlock) int {
+			return cmp.Compare(btoi(b.Type == "tool_result"), btoi(a.Type == "tool_result"))
+		})
+	}
+
+	return turns, nil
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+
+	return 0
+}
+
+// messagesContent is blocks as Messages writes them. Thinking goes only with a proof
+// Anthropic issued; without one it would be rejected.
+func messagesContent(blocks []Block) ([]messagesBlock, error) {
+	var out []messagesBlock
+
+	for _, b := range blocks {
+		w := messagesBlock{Type: b.Kind, CacheControl: cacheMark(b.Cache)}
+
+		switch b.Kind {
+		case "text":
+			if w.Text = b.Text; b.Text == "" {
+				continue
+			}
+
+		case "image":
+			w.Source = sourceOf(b.Media)
+
+		case "file":
+			w.Type, w.Source, w.Title = "document", sourceOf(b.Media), b.Media.Name
+
+		case "thinking":
+			if b.Origin != Messages || b.Signature == "" {
+				continue
+			}
+
+			w.Thinking, w.Signature = b.Text, b.Signature
+
+		case "redacted":
+			if b.Origin != Messages {
+				continue
+			}
+
+			w.Type, w.Data = "redacted_thinking", b.Text
+
+		case "call":
+			w.Type, w.ID, w.Name = "tool_use", plainID(b.Call.ID), b.Call.Name
+			w.Input = jsontext.Value(cmp.Or(string(b.Call.Args), "{}"))
+
+		case "result":
+			inner, err := messagesContent(b.Result.Blocks)
+			if err != nil {
+				return nil, err
+			}
+
+			w.Type, w.ToolUseID, w.IsError = "tool_result", plainID(b.Result.ID), b.Result.IsError
+			w.Content = raw(inner)
+
+			if said, only := plain(b.Result.Blocks); only {
+				w.Content = raw(said)
+			}
+
+		default:
+			return nil, fmt.Errorf("messages cannot carry %s", b.Kind)
+		}
+
+		out = append(out, w)
+	}
+
+	return out, nil
+}

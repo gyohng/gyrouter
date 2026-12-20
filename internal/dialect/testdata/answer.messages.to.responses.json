@@ -1,0 +1,59 @@
+{
+	"created_at": 1797536000,
+	"error": null,
+	"id": "resp_01",
+	"incomplete_details": null,
+	"metadata": {},
+	"model": "client-model",
+	"object": "response",
+	"output": [
+		{
+			"encrypted_content": "gy:messages:CAQSngYKEAgkGAI4AUIIdGhpbmtpbmcSDMy+RwSA",
+			"id": "rs_02",
+			"summary": [
+				{
+					"text": "I'm combining the speeds to 260 km/h and dividing 430 by that, which comes to about 1 h 39 min. I'll give a short sentence and then make the tool call.\n\n",
+					"type": "summary_text"
+				}
+			],
+			"type": "reasoning"
+		},
+		{
+			"content": [
+				{
+					"annotations": [],
+					"text": "The trains meet after 430 ÷ 260 ≈ 1.65 hours, which is about 1 hour 39 minutes after departure.",
+					"type": "output_text"
+				}
+			],
+			"id": "msg_03",
+			"role": "assistant",
+			"status": "completed",
+			"type": "message"
+		},
+		{
+			"arguments": "{\"city\":\"Paris\"}",
+			"call_id": "toolu_01VskiAFvihkLUZTrtnHe5Yj",
+			"id": "fc_04",
+			"name": "get_weather",
+			"status": "completed",
+			"type": "function_call"
+		}
+	],
+	"parallel_tool_calls": true,
+	"status": "completed",
+	"store": false,
+	"tool_choice": "auto",
+	"tools": [],
+	"usage": {
+		"input_tokens": 431,
+		"input_tokens_details": {
+			"cached_tokens": 0
+		},
+		"output_tokens": 193,
+		"output_tokens_details": {
+			"reasoning_tokens": 96
+		},
+		"total_tokens": 624
+	}
+}

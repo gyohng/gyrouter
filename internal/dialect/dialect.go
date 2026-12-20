@@ -1,5 +1,6 @@
 // Package dialect knows the three wire formats a request can arrive in and leave in:
-// OpenAI Chat Completions, OpenAI Responses and Anthropic Messages.
+// OpenAI Chat Completions, OpenAI Responses and Anthropic Messages. A fourth, the legacy
+// completions API, only arrives.
 package dialect
 
 import (
@@ -12,9 +13,10 @@ import (
 )
 
 const (
-	Chat      = "chat"
-	Responses = "responses"
-	Messages  = "messages"
+	Chat        = "chat"
+	Responses   = "responses"
+	Messages    = "messages"
+	Completions = "completions"
 )
 
 // Usage is token counts in one shape. Input never includes cached tokens.

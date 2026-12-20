@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -37,6 +38,9 @@ type call struct {
 	stream     bool            // the client asked for a stream
 	wantsUsage bool            // and for the usage chunk that closes a chat stream
 
+	session func() string                    // the conversation it belongs to, found once
+	request func() (*dialect.Request, error) // the body in no dialect's terms, read once
+
 	began     time.Time
 	trace     []Step
 	committed bool // the answer has started: it belongs to this client, whatever happens next
@@ -49,6 +53,7 @@ type Step struct {
 	Model      string      `json:"model"`
 	Credential string      `json:"credential"`
 	Upstream   string      `json:"upstream"`
+	Via        string      `json:"via,omitzero"`   // the dialect it was translated into
 	Class      route.Class `json:"class,omitzero"` // empty for the attempt that answered
 	Status     int         `json:"status,omitzero"`
 	Ms         int64       `json:"ms"`
@@ -76,9 +81,14 @@ func (s *Server) serve(ep endpoint) http.HandlerFunc {
 			return
 		}
 
+		c.session = sync.OnceValue(c.conversation)
+		c.request = sync.OnceValues(func() (*dialect.Request, error) {
+			return dialect.For(ep.api).Parse(c.body)
+		})
+
 		status := http.StatusOK
 
-		f := s.Router.Walk(r.Context(), c.cfg, m, sync.OnceValue(c.session), c.attempt)
+		f := s.Router.Walk(r.Context(), c.cfg, m, c.session, c.attempt)
 		if f != nil && !c.committed {
 			status = c.fail(f)
 		}
@@ -125,16 +135,12 @@ func (c *call) read() (string, error) {
 
 // attempt is one try at one target, with its line in the trace.
 func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
+	step := Step{Model: l.Model.ID, Credential: l.Credential.Name, Upstream: l.Target.Model}
 	began := time.Now()
-	f := c.send(ctx, l)
 
-	step := Step{
-		Model:      l.Model.ID,
-		Credential: l.Credential.Name,
-		Upstream:   l.Target.Model,
-		Ms:         time.Since(began).Milliseconds(),
-	}
+	f := c.send(ctx, l, &step)
 
+	step.Ms = time.Since(began).Milliseconds()
 	if f != nil {
 		step.Class, step.Status, step.Note = f.Class, f.Status, f.Message
 	}
@@ -144,16 +150,50 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	return f
 }
 
-func (c *call) send(ctx context.Context, l route.Leaf) *route.Failure {
-	cr := l.Credential
+// outgoing is what one attempt sends.
+type outgoing struct {
+	path        string
+	contentType string
+	body        []byte
+	header      http.Header // the client's, for the vendor headers that pass on
 
-	if cr.Method != "http" || !slices.Contains(cr.APIs, c.ep.api) {
-		return refusal("%s does not serve %s", cr.Name, c.ep.path)
+	via     string           // the dialect it was translated into; "" on the pipe
+	request *dialect.Request // what it was translated from
+}
+
+// send asks one target: in the client's own bytes when the credential speaks the client's
+// dialect, translated when it speaks another.
+func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failure {
+	cr := l.Credential
+	if cr.Method != "http" {
+		return refusal("%s is not reached over http", cr.Name)
 	}
 
-	body, contentType, err := c.outgoing(l)
+	var (
+		out outgoing
+		err error
+
+		compat    = cr.Compat.Over(l.Target.Compat)
+		generates = c.ep.kind == c.ep.api
+	)
+
+	switch {
+	case slices.Contains(cr.APIs, c.ep.api) && !(generates && compat.NoPipe):
+		out, err = c.piped(l, compat)
+	case generates:
+		out, err = c.translated(l, compat)
+	case c.ep.kind == "count_tokens":
+		return c.estimate(l)
+	default:
+		err = fmt.Errorf("%s does not serve %s", cr.Name, c.ep.path)
+	}
+
 	if err != nil {
 		return refusal("%v", err)
+	}
+
+	if out.request != nil {
+		step.Via, step.Note = out.via, strings.Join(out.request.Notes, "; ")
 	}
 
 	// A streamed attempt has to say something soon; an answer that comes whole says
@@ -169,7 +209,7 @@ func (c *call) send(ctx context.Context, l route.Leaf) *route.Failure {
 	quiet := newWatch(patience, cancel)
 	defer quiet.timer.Stop()
 
-	res, err := upstream.Post(ctx, cr, c.ep.path, contentType, body, c.r.Header)
+	res, err := upstream.Post(ctx, cr, out.path, out.contentType, out.body, out.header)
 	if err != nil {
 		return quiet.lost(err)
 	}
@@ -184,7 +224,9 @@ func (c *call) send(ctx context.Context, l route.Leaf) *route.Failure {
 	media, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 
 	switch {
-	case media == "text/event-stream" && c.ep.kind == c.ep.api:
+	case out.request != nil:
+		return c.relay(l, res, quiet, out, media == "text/event-stream")
+	case media == "text/event-stream" && generates:
 		return c.pipeEvents(l, res, quiet)
 	case media == "application/json":
 		return c.pipeWhole(l, res, quiet)
@@ -193,36 +235,44 @@ func (c *call) send(ctx context.Context, l route.Leaf) *route.Failure {
 	return c.pipeBytes(l, res, quiet)
 }
 
-// outgoing is the client's body made ready for a target: the model renamed, the extra
-// JSON of the credential and then of the target laid over it, everything else as it came.
-func (c *call) outgoing(l route.Leaf) (body []byte, contentType string, err error) {
-	if c.fields == nil {
-		body, err = formWithModel(c.body, c.boundary, l.Target.Model)
+// piped is the client's body made ready for a target: the model renamed, the extra JSON
+// of the credential and then of the target laid over it, everything else as it came.
+func (c *call) piped(l route.Leaf, compat config.Compat) (outgoing, error) {
+	out := outgoing{path: c.ep.path, contentType: "application/json", header: c.r.Header}
 
-		return body, c.r.Header.Get("Content-Type"), err
+	if c.fields == nil {
+		body, err := formWithModel(c.body, c.boundary, l.Target.Model)
+		out.body, out.contentType = body, c.r.Header.Get("Content-Type")
+
+		return out, err
 	}
 
 	o := c.fields.Clone()
 	o.SetValue("model", l.Target.Model)
 
-	compat := l.Credential.Compat.Over(l.Target.Compat)
 	if c.ep.kind == "chat" && c.stream && !compat.NoStreamUsage {
 		o.Merge([]byte(`{"stream_options":{"include_usage":true}}`))
 	}
 
-	for _, patch := range []jsontext.Value{l.Credential.Extra[c.ep.kind], l.Target.Extra[c.ep.kind]} {
+	extra(o, l, c.ep.kind)
+	out.body = o.Bytes()
+
+	return out, nil
+}
+
+// extra lays the extra JSON of the credential and then of the target over a body.
+func extra(o *shallow.Object, l route.Leaf, kind string) {
+	for _, patch := range []jsontext.Value{l.Credential.Extra[kind], l.Target.Extra[kind]} {
 		if patch != nil {
 			o.Merge(patch)
 		}
 	}
-
-	return o.Bytes(), "application/json", nil
 }
 
 // commit starts the answer. From here on no other target can take over.
-func (c *call) commit(l route.Leaf, res *http.Response) {
+func (c *call) commit(l route.Leaf, status int, contentType string) {
 	h := c.w.Header()
-	h.Set("Content-Type", res.Header.Get("Content-Type"))
+	h.Set("Content-Type", contentType)
 	h.Set("X-Gyrouter-Model", l.Model.ID)
 	h.Set("X-Gyrouter-Credential", l.Credential.Name)
 	h.Set("X-Gyrouter-Attempts", strconv.Itoa(len(c.trace)+1))
@@ -232,7 +282,7 @@ func (c *call) commit(l route.Leaf, res *http.Response) {
 		h.Set("X-Accel-Buffering", "no") // nginx, when one stands in front
 	}
 
-	c.w.WriteHeader(res.StatusCode)
+	c.w.WriteHeader(status)
 	c.committed, c.served = true, l
 }
 
@@ -284,10 +334,17 @@ func (c *call) record(model string, status int, f *route.Failure) {
 
 	if c.committed {
 		attrs = append(attrs, "served", c.served.Model.ID, "credential", c.served.Credential.Name,
-			"in", c.usage.Input, "out", c.usage.Output, "cached", c.usage.CacheRead)
+			"in", c.usage.Input, "out", c.usage.Output, "cached", c.usage.CacheRead,
+			"cost", cost(c.usage, c.served.Model.Meta.Price))
 	}
 
 	c.s.Log.Info("request", attrs...)
+}
+
+// cost is what an answer came to in USD: the four counts at the model's four prices.
+func cost(u dialect.Usage, p config.Price) float64 {
+	return (float64(u.Input)*p.Input + float64(u.Output)*p.Output +
+		float64(u.CacheRead)*p.CacheRead + float64(u.CacheWrite)*p.CacheWrite) / 1e6
 }
 
 func refusal(format string, args ...any) *route.Failure {

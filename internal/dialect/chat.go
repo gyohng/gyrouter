@@ -1,0 +1,561 @@
+package dialect
+
+import (
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/gyohng/gyrouter/internal/shallow"
+)
+
+// chatCodec is OpenAI Chat Completions.
+type chatCodec struct{}
+
+type chatMessage struct {
+	Role             string         `json:"role,omitzero"`
+	Content          jsontext.Value `json:"content,omitzero"` // text, parts, or null
+	ReasoningContent string         `json:"reasoning_content,omitzero"`
+	Reasoning        jsontext.Value `json:"reasoning,omitzero"` // text, where a vendor names it so
+	ReasoningDetails []chatProof    `json:"reasoning_details,omitempty"`
+	ToolCalls        []chatCall     `json:"tool_calls,omitempty"`
+	ToolCallID       string         `json:"tool_call_id,omitzero"`
+}
+
+type chatCall struct {
+	Index    *int   `json:"index,omitzero"` // in a stream
+	ID       string `json:"id,omitzero"`
+	Type     string `json:"type,omitzero"`
+	Function struct {
+		Name      string `json:"name,omitzero"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
+}
+
+// chatProof is OpenRouter's reasoning_details entry, the one way a chat message carries
+// the proof of its thinking.
+type chatProof struct {
+	Type      string `json:"type"` // reasoning.text | reasoning.encrypted
+	Text      string `json:"text,omitzero"`
+	Signature string `json:"signature,omitzero"`
+	Data      string `json:"data,omitzero"`
+	Format    string `json:"format,omitzero"`
+	Index     int    `json:"index"`
+}
+
+var proofFormats = map[string]string{
+	Messages: "anthropic-claude-v1", Responses: "openai-responses-v1",
+}
+
+type chatPart struct {
+	Type         string        `json:"type"`
+	Text         string        `json:"text,omitzero"`
+	ImageURL     *chatLink     `json:"image_url,omitzero"`
+	VideoURL     *chatLink     `json:"video_url,omitzero"`
+	InputAudio   *chatAudio    `json:"input_audio,omitzero"`
+	File         *chatFile     `json:"file,omitzero"`
+	CacheControl *cacheControl `json:"cache_control,omitzero"`
+}
+
+type chatLink struct {
+	URL string `json:"url"`
+}
+
+type chatAudio struct {
+	Data   string `json:"data"`
+	Format string `json:"format"`
+}
+
+type chatFile struct {
+	FileData string `json:"file_data,omitzero"`
+	Filename string `json:"filename,omitzero"`
+}
+
+type chatTool struct {
+	Type     string `json:"type"`
+	Function struct {
+		Name        string         `json:"name"`
+		Description string         `json:"description,omitzero"`
+		Parameters  jsontext.Value `json:"parameters,omitzero"`
+		Strict      *bool          `json:"strict,omitzero"`
+	} `json:"function"`
+}
+
+type chatFormat struct {
+	Type       string `json:"type"`
+	JSONSchema *struct {
+		Name   string         `json:"name"`
+		Schema jsontext.Value `json:"schema,omitzero"`
+		Strict *bool          `json:"strict,omitzero"`
+	} `json:"json_schema,omitzero"`
+}
+
+// cacheControl is Anthropic's breakpoint, which OpenRouter also takes inside chat content.
+type cacheControl struct {
+	Type string `json:"type"`
+	TTL  string `json:"ttl,omitzero"`
+}
+
+func cacheOf(c *cacheControl) string {
+	switch {
+	case c == nil:
+		return ""
+	case c.TTL == "1h":
+		return "1h"
+	}
+
+	return "5m"
+}
+
+func cacheMark(cache string) *cacheControl {
+	switch cache {
+	case "":
+		return nil
+	case "1h":
+		return &cacheControl{Type: "ephemeral", TTL: "1h"}
+	}
+
+	return &cacheControl{Type: "ephemeral"}
+}
+
+// take moves a field out of o into v, and reports whether it was there with a value.
+func take(o *shallow.Object, key string, v any) bool {
+	val := o.Get(key)
+	o.Delete(key)
+
+	return val != nil && val.Kind() != 'n' && json.Unmarshal(val, v) == nil
+}
+
+func (chatCodec) Parse(body []byte) (*Request, error) {
+	o, err := shallow.Parse(body)
+	if err != nil {
+		return nil, errors.New("the body has to be a JSON object")
+	}
+
+	r := &Request{From: Chat}
+
+	var (
+		messages     []chatMessage
+		tools        []chatTool
+		choice, stop jsontext.Value
+		format       chatFormat
+		options      struct {
+			IncludeUsage bool `json:"include_usage"`
+		}
+	)
+
+	take(o, "model", &r.Model)
+
+	if !take(o, "messages", &messages) {
+		return nil, errors.New("messages has to be a list of messages")
+	}
+
+	take(o, "max_tokens", &r.MaxTokens)
+	take(o, "max_completion_tokens", &r.MaxTokens)
+	take(o, "temperature", &r.Temperature)
+	take(o, "top_p", &r.TopP)
+	take(o, "stream", &r.Stream)
+	take(o, "user", &r.User)
+	take(o, "prompt_cache_key", &r.CacheKey)
+	take(o, "parallel_tool_calls", &r.Parallel)
+
+	if take(o, "stream_options", &options) {
+		r.WantsUsage = options.IncludeUsage
+	}
+
+	if take(o, "stop", &stop) {
+		r.Stop = oneOrMany(stop)
+	}
+
+	if take(o, "response_format", &format) && format.Type != "text" {
+		r.Format = &Format{}
+
+		if s := format.JSONSchema; s != nil {
+			r.Format = &Format{Name: s.Name, Schema: s.Schema, Strict: s.Strict}
+		}
+	}
+
+	if take(o, "tools", &tools) {
+		for _, t := range tools {
+			if t.Type != "function" {
+				r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")
+				continue
+			}
+
+			f := t.Function
+			r.Tools = append(r.Tools, Tool{
+				Name: f.Name, Description: f.Description, Schema: f.Parameters, Strict: f.Strict,
+			})
+		}
+	}
+
+	if take(o, "tool_choice", &choice) {
+		var named struct {
+			Function struct {
+				Name string `json:"name"`
+			} `json:"function"`
+		}
+
+		if json.Unmarshal(choice, &named) == nil && named.Function.Name != "" {
+			r.Choice = Choice{Mode: "tool", Name: named.Function.Name}
+		} else {
+			r.Choice = Choice{Mode: str(choice)}
+		}
+	}
+
+	for _, m := range messages {
+		switch m.Role {
+		case "system", "developer":
+			blocks := chatBlocks(m.Content)
+			if len(r.Messages) == 0 {
+				r.System = append(r.System, blocks...)
+			} else {
+				r.Messages = append(r.Messages, Message{Role: "system", Blocks: blocks})
+			}
+
+		case "assistant":
+			r.Messages = append(r.Messages, Message{Role: "assistant", Blocks: m.blocks()})
+
+		case "tool", "function":
+			result := Block{Kind: "result", Result: &Result{ID: m.ToolCallID, Blocks: chatBlocks(m.Content)}}
+
+			// Results that follow one another are one turn.
+			if n := len(r.Messages); n > 0 && r.Messages[n-1].isResults() {
+				r.Messages[n-1].Blocks = append(r.Messages[n-1].Blocks, result)
+			} else {
+				r.Messages = append(r.Messages, Message{Role: "user", Blocks: []Block{result}})
+			}
+
+		default:
+			r.Messages = append(r.Messages, Message{Role: "user", Blocks: chatBlocks(m.Content)})
+		}
+	}
+
+	r.Extra = o
+	r.settle()
+
+	return r, nil
+}
+
+func (m Message) isResults() bool {
+	return m.Role == "user" && len(m.Blocks) > 0 && m.Blocks[len(m.Blocks)-1].Kind == "result"
+}
+
+// oneOrMany reads a field that is a string or a list of them.
+func oneOrMany(v jsontext.Value) []string {
+	var many []string
+	if json.Unmarshal(v, &many) != nil {
+		many = []string{str(v)}
+	}
+
+	return many
+}
+
+// chatBlocks reads content: a string, or a list of parts.
+func chatBlocks(content jsontext.Value) []Block {
+	if s := str(content); s != "" {
+		return []Block{text(s)}
+	}
+
+	var parts []chatPart
+	_ = json.Unmarshal(content, &parts)
+
+	var blocks []Block
+
+	for _, p := range parts {
+		b := Block{Kind: "text", Text: p.Text, Cache: cacheOf(p.CacheControl)}
+
+		switch {
+		case p.ImageURL != nil:
+			b.Kind, b.Media = "image", mediaFrom(p.ImageURL.URL)
+		case p.VideoURL != nil:
+			b.Kind, b.Media = "video", mediaFrom(p.VideoURL.URL)
+		case p.InputAudio != nil:
+			b.Kind, b.Media = "audio", &Media{MIME: "audio/" + p.InputAudio.Format, Data: p.InputAudio.Data}
+		case p.File != nil:
+			b.Kind, b.Media = "file", mediaFrom(p.File.FileData)
+			b.Media.Name = p.File.Filename
+		case p.Type != "text" && p.Type != "":
+			continue
+		}
+
+		blocks = append(blocks, b)
+	}
+
+	return blocks
+}
+
+// blocks is an assistant message as thinking, then text, then tool calls.
+func (m chatMessage) blocks() []Block {
+	var blocks []Block
+
+	said := cmp.Or(m.ReasoningContent, str(m.Reasoning))
+
+	for _, p := range m.ReasoningDetails {
+		origin := Chat
+		for dialect, format := range proofFormats {
+			if p.Format == format {
+				origin = dialect
+			}
+		}
+
+		switch {
+		case p.Type == "reasoning.encrypted" && origin == Messages:
+			blocks = append(blocks, Block{Kind: "redacted", Text: p.Data, Origin: origin})
+		case p.Type == "reasoning.encrypted":
+			blocks = append(blocks, Block{Kind: "thinking", Text: said, Signature: p.Data, Origin: origin})
+			said = ""
+		case p.Type == "reasoning.text":
+			blocks = append(blocks, Block{
+				Kind: "thinking", Text: cmp.Or(p.Text, said), Signature: p.Signature, Origin: origin,
+			})
+			said = ""
+		}
+	}
+
+	if said != "" {
+		blocks = append(blocks, Block{Kind: "thinking", Text: said, Origin: Chat})
+	}
+
+	blocks = append(blocks, chatBlocks(m.Content)...)
+
+	for _, c := range m.ToolCalls {
+		args := jsontext.Value(c.Function.Arguments)
+		if !args.IsValid() || args.Kind() != '{' {
+			args = jsontext.Value("{}")
+		}
+
+		call := &Call{ID: c.ID, Name: c.Function.Name, Args: args}
+		blocks = append(blocks, Block{Kind: "call", Call: call})
+	}
+
+	return blocks
+}
+
+type chatBody struct {
+	Model               string         `json:"model"`
+	Messages            []chatMessage  `json:"messages"`
+	Tools               []chatTool     `json:"tools,omitempty"`
+	ToolChoice          any            `json:"tool_choice,omitzero"`
+	ParallelToolCalls   *bool          `json:"parallel_tool_calls,omitzero"`
+	MaxTokens           int            `json:"max_tokens,omitzero"`
+	MaxCompletionTokens int            `json:"max_completion_tokens,omitzero"`
+	Temperature         *float64       `json:"temperature,omitzero"`
+	TopP                *float64       `json:"top_p,omitzero"`
+	Stop                []string       `json:"stop,omitempty"`
+	Stream              bool           `json:"stream,omitzero"`
+	StreamOptions       *streamOptions `json:"stream_options,omitzero"`
+	ResponseFormat      *chatFormat    `json:"response_format,omitzero"`
+	User                string         `json:"user,omitzero"`
+	PromptCacheKey      string         `json:"prompt_cache_key,omitzero"`
+}
+
+type streamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
+}
+
+func (chatCodec) Render(r *Request, o Options) ([]byte, error) {
+	if several(r) {
+		return nil, errSeveral
+	}
+
+	body := chatBody{
+		Model:             o.Model,
+		ParallelToolCalls: r.Parallel,
+		Temperature:       r.Temperature,
+		TopP:              r.TopP,
+		Stop:              r.Stop,
+		Stream:            r.Stream,
+		User:              r.User,
+		PromptCacheKey:    cacheKey(r, o),
+	}
+
+	if o.Compat.MaxTokens == "max_completion_tokens" {
+		body.MaxCompletionTokens = r.MaxTokens
+	} else {
+		body.MaxTokens = r.MaxTokens
+	}
+
+	if r.Stream && !o.Compat.NoStreamUsage {
+		body.StreamOptions = &streamOptions{IncludeUsage: true}
+	}
+
+	if len(r.System) > 0 {
+		body.Messages = append(body.Messages, chatMessage{
+			Role: "system", Content: chatContent(r.System, o.Compat.CacheControl),
+		})
+	}
+
+	for _, m := range r.Messages {
+		body.Messages = append(body.Messages, chatTurn(m, o)...)
+	}
+
+	for _, t := range r.Tools {
+		tool := chatTool{Type: "function"}
+		tool.Function.Name, tool.Function.Description = t.Name, t.Description
+		tool.Function.Parameters, tool.Function.Strict = t.schema(), t.Strict
+
+		body.Tools = append(body.Tools, tool)
+	}
+
+	switch r.Choice.Mode {
+	case "":
+	case "tool":
+		named := fmt.Sprintf(`{"type":"function","function":{"name":%s}}`, raw(r.Choice.Name))
+		body.ToolChoice = jsontext.Value(named)
+	default:
+		body.ToolChoice = r.Choice.Mode
+	}
+
+	if f := r.Format; f != nil {
+		body.ResponseFormat = &chatFormat{Type: "json_object"}
+
+		if f.Schema != nil {
+			body.ResponseFormat.Type = "json_schema"
+			body.ResponseFormat.JSONSchema = &struct {
+				Name   string         `json:"name"`
+				Schema jsontext.Value `json:"schema,omitzero"`
+				Strict *bool          `json:"strict,omitzero"`
+			}{cmp.Or(f.Name, "answer"), f.Schema, f.Strict}
+		}
+	}
+
+	return withExtra(raw(body), r, Chat), nil
+}
+
+// withExtra lays the fields a request had beyond the known ones back over a body of the
+// dialect they came in.
+func withExtra(body jsontext.Value, r *Request, dialect string) []byte {
+	if r.From != dialect || r.Extra == nil || len(r.Extra.Keys()) == 0 {
+		return body
+	}
+
+	o, _ := shallow.Parse(body)
+	for _, key := range r.Extra.Keys() {
+		o.Set(key, r.Extra.Get(key))
+	}
+
+	return o.Bytes()
+}
+
+// chatTurn is one turn as chat messages: a user turn's tool results become tool messages,
+// and whatever else it holds follows them as the user's own.
+func chatTurn(m Message, o Options) []chatMessage {
+	if m.Role == "assistant" {
+		return []chatMessage{chatAssistant(m, o)}
+	}
+
+	var (
+		out  []chatMessage
+		rest []Block
+	)
+
+	for _, b := range m.Blocks {
+		if b.Kind != "result" {
+			rest = append(rest, b)
+			continue
+		}
+
+		said, only := plain(b.Result.Blocks)
+		out = append(out, chatMessage{Role: "tool", ToolCallID: shortID(b.Result.ID), Content: raw(said)})
+
+		// A tool message is text. What else a tool returned goes to the model as the user's.
+		if !only {
+			for _, inner := range b.Result.Blocks {
+				if inner.Kind != "text" {
+					rest = append(rest, inner)
+				}
+			}
+		}
+	}
+
+	if len(rest) > 0 {
+		out = append(out, chatMessage{Role: m.Role, Content: chatContent(rest, o.Compat.CacheControl)})
+	}
+
+	return out
+}
+
+func chatAssistant(m Message, o Options) chatMessage {
+	out := chatMessage{Role: "assistant"}
+
+	var said, thought []string
+
+	for _, b := range m.Blocks {
+		switch b.Kind {
+		case "text":
+			said = append(said, b.Text)
+		case "thinking":
+			thought = append(thought, b.Text)
+		case "call":
+			call := chatCall{ID: shortID(b.Call.ID), Type: "function"}
+			call.Function.Name, call.Function.Arguments = b.Call.Name, string(b.Call.Args)
+			out.ToolCalls = append(out.ToolCalls, call)
+		}
+	}
+
+	out.Content = raw(strings.Join(said, ""))
+	if len(said) == 0 {
+		out.Content = jsontext.Value("null")
+	}
+
+	if o.Compat.ReplayReasoning {
+		out.ReasoningContent = strings.Join(thought, "\n\n")
+	}
+
+	return out
+}
+
+// chatContent is blocks as a string when they are only text, and as parts otherwise.
+func chatContent(blocks []Block, cacheControl bool) jsontext.Value {
+	marked := false
+	for _, b := range blocks {
+		marked = marked || b.Cache != ""
+	}
+
+	if said, only := plain(blocks); only && !(marked && cacheControl) {
+		return raw(said)
+	}
+
+	var parts []chatPart
+
+	for _, b := range blocks {
+		p := chatPart{Type: "text", Text: b.Text}
+
+		switch b.Kind {
+		case "image":
+			p = chatPart{Type: "image_url", ImageURL: &chatLink{b.Media.dataURL()}}
+		case "video":
+			p = chatPart{Type: "video_url", VideoURL: &chatLink{b.Media.dataURL()}}
+		case "audio":
+			_, format, _ := strings.Cut(b.Media.MIME, "/")
+			p = chatPart{Type: "input_audio", InputAudio: &chatAudio{b.Media.Data, audioFormat(format)}}
+		case "file":
+			p = chatPart{Type: "file", File: &chatFile{b.Media.dataURL(), b.Media.Name}}
+		case "text":
+		default:
+			continue
+		}
+
+		if cacheControl {
+			p.CacheControl = cacheMark(b.Cache)
+		}
+
+		parts = append(parts, p)
+	}
+
+	return raw(parts)
+}
+
+func audioFormat(subtype string) string {
+	switch subtype {
+	case "mpeg":
+		return "mp3"
+	case "x-wav", "wave":
+		return "wav"
+	}
+
+	return subtype
+}

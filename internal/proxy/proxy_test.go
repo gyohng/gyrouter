@@ -800,7 +800,7 @@ func TestSession(t *testing.T) {
 			c.r.Header.Set(headers[i], headers[i+1])
 		}
 
-		return c.session()
+		return c.conversation()
 	}
 
 	if of(first) != of(later) || of(first) == of(other) {

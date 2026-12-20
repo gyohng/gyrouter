@@ -1,0 +1,459 @@
+package dialect
+
+import (
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/gyohng/gyrouter/internal/shallow"
+)
+
+// responsesCodec is OpenAI Responses.
+type responsesCodec struct{}
+
+type responsesBody struct {
+	Model             string          `json:"model"`
+	Instructions      string          `json:"instructions,omitzero"`
+	Input             []responsesItem `json:"input"`
+	Tools             []responsesTool `json:"tools,omitempty"`
+	ToolChoice        any             `json:"tool_choice,omitzero"`
+	ParallelToolCalls *bool           `json:"parallel_tool_calls,omitzero"`
+	MaxOutputTokens   int             `json:"max_output_tokens,omitzero"`
+	Temperature       *float64        `json:"temperature,omitzero"`
+	TopP              *float64        `json:"top_p,omitzero"`
+	Stream            bool            `json:"stream,omitzero"`
+	Store             bool            `json:"store"`
+	Text              *responsesText  `json:"text,omitzero"`
+	PromptCacheKey    string          `json:"prompt_cache_key,omitzero"`
+	User              string          `json:"user,omitzero"`
+}
+
+// responsesItem is an input or output item of any type; each type uses its own few fields.
+type responsesItem struct {
+	Type   string `json:"type,omitzero"` // message when there is a role and no type
+	ID     string `json:"id,omitzero"`
+	Status string `json:"status,omitzero"`
+
+	Role    string         `json:"role,omitzero"`
+	Content jsontext.Value `json:"content,omitzero"` // text or parts
+
+	CallID    string         `json:"call_id,omitzero"`
+	Name      string         `json:"name,omitzero"`
+	Arguments *string        `json:"arguments,omitzero"` // function_call
+	Input     *string        `json:"input,omitzero"`     // custom_tool_call
+	Output    jsontext.Value `json:"output,omitzero"`    // text or parts
+
+	Summary          *[]responsesPart `json:"summary,omitzero"` // reasoning
+	EncryptedContent string           `json:"encrypted_content,omitzero"`
+}
+
+type responsesPart struct {
+	Type       string     `json:"type"`
+	Text       string     `json:"text,omitzero"`
+	Refusal    string     `json:"refusal,omitzero"`
+	ImageURL   string     `json:"image_url,omitzero"`
+	FileData   string     `json:"file_data,omitzero"`
+	FileURL    string     `json:"file_url,omitzero"`
+	Filename   string     `json:"filename,omitzero"`
+	InputAudio *chatAudio `json:"input_audio,omitzero"`
+}
+
+type responsesTool struct {
+	Type        string         `json:"type"`
+	Name        string         `json:"name,omitzero"`
+	Description string         `json:"description,omitzero"`
+	Parameters  jsontext.Value `json:"parameters,omitzero"`
+	Strict      *bool          `json:"strict,omitzero"`
+	Format      *struct {
+		Syntax     string `json:"syntax"`
+		Definition string `json:"definition"`
+	} `json:"format,omitzero"` // of a custom tool's free text
+}
+
+type responsesText struct {
+	Format *responsesFormat `json:"format,omitzero"`
+}
+
+type responsesFormat struct {
+	Type   string         `json:"type"`
+	Name   string         `json:"name,omitzero"`
+	Schema jsontext.Value `json:"schema,omitzero"`
+	Strict *bool          `json:"strict,omitzero"`
+}
+
+func (responsesCodec) Parse(body []byte) (*Request, error) {
+	o, err := shallow.Parse(body)
+	if err != nil {
+		return nil, errors.New("the body has to be a JSON object")
+	}
+
+	if o.Text("previous_response_id") != "" {
+		return nil, errors.New("previous_response_id continues a conversation the upstream stored, " +
+			"and this model's upstream stores none: send the conversation itself")
+	}
+
+	r := &Request{From: Responses}
+
+	var (
+		input, choice jsontext.Value
+		instructions  string
+		tools         []responsesTool
+		format        responsesText
+	)
+
+	take(o, "model", &r.Model)
+	take(o, "max_output_tokens", &r.MaxTokens)
+	take(o, "temperature", &r.Temperature)
+	take(o, "top_p", &r.TopP)
+	take(o, "stream", &r.Stream)
+	take(o, "user", &r.User)
+	take(o, "prompt_cache_key", &r.CacheKey)
+	take(o, "parallel_tool_calls", &r.Parallel)
+
+	if take(o, "instructions", &instructions) {
+		r.System = []Block{text(instructions)}
+	}
+
+	// text also holds the verbosity, which stays where it is.
+	_ = json.Unmarshal(o.Get("text"), &format)
+
+	if f := format.Format; f != nil && f.Type != "text" {
+		r.Format = &Format{Name: f.Name, Schema: f.Schema, Strict: f.Strict}
+	}
+
+	if take(o, "tools", &tools) {
+		for _, t := range tools {
+			tool := Tool{Name: t.Name, Description: t.Description, Schema: t.Parameters, Strict: t.Strict}
+
+			switch t.Type {
+			case "function":
+			case "custom":
+				tool.Custom = true
+
+				if f := t.Format; f != nil && f.Definition != "" {
+					tool.Description += fmt.Sprintf("\n\nThe input follows this %s grammar:\n%s",
+						f.Syntax, f.Definition)
+				}
+			default:
+				r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")
+				continue
+			}
+
+			r.Tools = append(r.Tools, tool)
+		}
+	}
+
+	if take(o, "tool_choice", &choice) {
+		var named struct {
+			Name string `json:"name"`
+		}
+
+		if json.Unmarshal(choice, &named) == nil && named.Name != "" {
+			r.Choice = Choice{Mode: "tool", Name: named.Name}
+		} else {
+			r.Choice = Choice{Mode: cmp.Or(str(choice), "auto")}
+		}
+	}
+
+	take(o, "input", &input)
+
+	if s := str(input); s != "" {
+		r.Messages = []Message{{Role: "user", Blocks: []Block{text(s)}}}
+	} else if err := r.items(input); err != nil {
+		return nil, err
+	}
+
+	r.Extra = o
+	r.settle()
+
+	return r, nil
+}
+
+// items reads a Responses input list into turns. Calls, results and reasoning are items
+// of their own there; here they join the turn they belong to.
+func (r *Request) items(input jsontext.Value) error {
+	var items []responsesItem
+	if err := json.Unmarshal(input, &items); err != nil {
+		return errors.New("input has to be text or a list of items")
+	}
+
+	// turn returns the last turn if it has the role, or a new one.
+	turn := func(role string) *Message {
+		if n := len(r.Messages); n == 0 || r.Messages[n-1].Role != role {
+			r.Messages = append(r.Messages, Message{Role: role})
+		}
+
+		return &r.Messages[len(r.Messages)-1]
+	}
+
+	for _, it := range items {
+		switch cmp.Or(it.Type, "message") {
+		case "message":
+			blocks := responsesBlocks(it.Content)
+
+			switch {
+			case it.Role == "assistant":
+				m := turn("assistant")
+				m.Blocks = append(m.Blocks, blocks...)
+			case it.Role == "user":
+				r.Messages = append(r.Messages, Message{Role: "user", Blocks: blocks})
+			case len(r.Messages) == 0:
+				r.System = append(r.System, blocks...)
+			default:
+				r.Messages = append(r.Messages, Message{Role: "system", Blocks: blocks})
+			}
+
+		case "reasoning":
+			b := Block{Kind: "thinking"}
+
+			var parts []responsesPart
+			_ = json.Unmarshal(it.Content, &parts)
+
+			if it.Summary != nil {
+				parts = append(*it.Summary, parts...)
+			}
+
+			for i, p := range parts {
+				if i > 0 {
+					b.Text += "\n\n"
+				}
+
+				b.Text += p.Text
+			}
+
+			switch signature, origin := unproof(it.EncryptedContent, Responses); {
+			case origin == "redacted":
+				b = Block{Kind: "redacted", Text: signature, Origin: Messages}
+			case origin == Responses && signature != "":
+				b.Signature, b.Origin = it.ID+":"+signature, origin
+			default:
+				b.Signature, b.Origin = signature, origin
+			}
+
+			m := turn("assistant")
+			m.Blocks = append(m.Blocks, b)
+
+		case "function_call", "custom_tool_call":
+			args := jsontext.Value("{}")
+
+			if it.Input != nil {
+				args = raw(map[string]string{"input": *it.Input})
+			} else if it.Arguments != nil && jsontext.Value(*it.Arguments).IsValid() {
+				args = jsontext.Value(*it.Arguments)
+			}
+
+			m := turn("assistant")
+			call := &Call{ID: it.CallID, Name: it.Name, Args: args}
+			m.Blocks = append(m.Blocks, Block{Kind: "call", Call: call})
+
+		case "function_call_output", "custom_tool_call_output":
+			result := Block{Kind: "result"}
+			result.Result = &Result{ID: it.CallID, Blocks: responsesBlocks(it.Output)}
+
+			if n := len(r.Messages); n > 0 && r.Messages[n-1].isResults() {
+				r.Messages[n-1].Blocks = append(r.Messages[n-1].Blocks, result)
+			} else {
+				r.Messages = append(r.Messages, Message{Role: "user", Blocks: []Block{result}})
+			}
+
+		case "item_reference":
+			return errors.New("the request refers to items the upstream stored, " +
+				"and this model's upstream stores none: send the items themselves")
+
+		default:
+			r.Notes = append(r.Notes, "dropped a "+it.Type+" item, which only its own API has")
+		}
+	}
+
+	return nil
+}
+
+// responsesBlocks reads content: a string, or a list of parts.
+func responsesBlocks(content jsontext.Value) []Block {
+	if s := str(content); s != "" {
+		return []Block{text(s)}
+	}
+
+	var parts []responsesPart
+	_ = json.Unmarshal(content, &parts)
+
+	var blocks []Block
+
+	for _, p := range parts {
+		switch p.Type {
+		case "input_text", "output_text", "text", "summary_text":
+			blocks = append(blocks, text(p.Text))
+		case "refusal":
+			blocks = append(blocks, text(p.Refusal))
+		case "input_image":
+			blocks = append(blocks, Block{Kind: "image", Media: mediaFrom(p.ImageURL)})
+		case "input_file":
+			m := mediaFrom(cmp.Or(p.FileData, p.FileURL))
+			m.Name = p.Filename
+			blocks = append(blocks, Block{Kind: "file", Media: m})
+		case "input_audio":
+			if a := p.InputAudio; a != nil {
+				m := &Media{MIME: "audio/" + a.Format, Data: a.Data}
+				blocks = append(blocks, Block{Kind: "audio", Media: m})
+			}
+		}
+	}
+
+	return blocks
+}
+
+func (responsesCodec) Render(r *Request, o Options) ([]byte, error) {
+	if several(r) {
+		return nil, errSeveral
+	}
+
+	body := responsesBody{
+		Model:             o.Model,
+		ParallelToolCalls: r.Parallel,
+		MaxOutputTokens:   r.MaxTokens,
+		Temperature:       r.Temperature,
+		TopP:              r.TopP,
+		Stream:            r.Stream,
+		PromptCacheKey:    cacheKey(r, o),
+		User:              r.User,
+		Input:             []responsesItem{},
+	}
+
+	body.Instructions, _ = plain(r.System)
+
+	for _, t := range r.Tools {
+		body.Tools = append(body.Tools, responsesTool{
+			Type: "function", Name: t.Name, Description: t.Description,
+			Parameters: t.schema(), Strict: t.Strict,
+		})
+	}
+
+	switch r.Choice.Mode {
+	case "":
+	case "tool":
+		body.ToolChoice = jsontext.Value(fmt.Sprintf(`{"type":"function","name":%s}`, raw(r.Choice.Name)))
+	default:
+		body.ToolChoice = r.Choice.Mode
+	}
+
+	if f := r.Format; f != nil {
+		body.Text = &responsesText{Format: &responsesFormat{Type: "json_object"}}
+
+		if f.Schema != nil {
+			body.Text.Format = &responsesFormat{
+				Type: "json_schema", Name: cmp.Or(f.Name, "answer"), Schema: f.Schema, Strict: f.Strict,
+			}
+		}
+	}
+
+	for _, m := range r.Messages {
+		items, err := responsesItems(m)
+		if err != nil {
+			return nil, err
+		}
+
+		body.Input = append(body.Input, items...)
+	}
+
+	return withExtra(raw(body), r, Responses), nil
+}
+
+// responsesItems is one turn as input items: results first, then what was said, with
+// calls and reasoning as items of their own.
+func responsesItems(m Message) ([]responsesItem, error) {
+	var (
+		items []responsesItem
+		parts []responsesPart
+	)
+
+	kind := "input_text"
+	if m.Role == "assistant" {
+		kind = "output_text"
+	}
+
+	// said closes the message being gathered, so that items keep their order around it.
+	said := func() {
+		if len(parts) > 0 {
+			items = append(items, responsesItem{Type: "message", Role: m.Role, Content: raw(parts)})
+			parts = nil
+		}
+	}
+
+	for _, b := range m.Blocks {
+		switch b.Kind {
+		case "text":
+			parts = append(parts, responsesPart{Type: kind, Text: b.Text})
+
+		case "image":
+			parts = append(parts, responsesPart{Type: "input_image", ImageURL: b.Media.dataURL()})
+
+		case "file":
+			p := responsesPart{Type: "input_file", Filename: b.Media.Name, FileData: b.Media.dataURL()}
+			if b.Media.Data == "" {
+				p.FileData, p.FileURL = "", b.Media.URL
+			}
+
+			parts = append(parts, p)
+
+		case "audio":
+			_, format, _ := strings.Cut(b.Media.MIME, "/")
+			parts = append(parts, responsesPart{
+				Type: "input_audio", InputAudio: &chatAudio{b.Media.Data, audioFormat(format)},
+			})
+
+		case "thinking":
+			if b.Origin != Responses || b.Signature == "" {
+				continue
+			}
+
+			said()
+
+			id, encrypted, _ := strings.Cut(b.Signature, ":")
+			summary := []responsesPart{}
+
+			if b.Text != "" {
+				summary = append(summary, responsesPart{Type: "summary_text", Text: b.Text})
+			}
+
+			items = append(items, responsesItem{
+				Type: "reasoning", ID: id, Summary: &summary, EncryptedContent: encrypted,
+			})
+
+		case "redacted":
+
+		case "call":
+			said()
+
+			args := string(b.Call.Args)
+			items = append(items, responsesItem{
+				Type: "function_call", CallID: plainID(b.Call.ID), Name: b.Call.Name, Arguments: &args,
+			})
+
+		case "result":
+			out := responsesItem{Type: "function_call_output", CallID: plainID(b.Result.ID)}
+
+			if only, ok := plain(b.Result.Blocks); ok {
+				out.Output = raw(only)
+			} else {
+				inner, err := responsesItems(Message{Role: "user", Blocks: b.Result.Blocks})
+				if err != nil {
+					return nil, err
+				}
+
+				out.Output = inner[0].Content
+			}
+
+			items = append(items, out)
+
+		default:
+			return nil, fmt.Errorf("responses cannot carry %s", b.Kind)
+		}
+	}
+
+	said()
+
+	return items, nil
+}

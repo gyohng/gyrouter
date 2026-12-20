@@ -1,0 +1,58 @@
+{
+	"created_at": 1797536000,
+	"error": null,
+	"id": "resp_01",
+	"incomplete_details": null,
+	"metadata": {},
+	"model": "client-model",
+	"object": "response",
+	"output": [
+		{
+			"id": "rs_02",
+			"summary": [
+				{
+					"text": "The user wants me to say one short sentence first, then call the tool. Let me do that.",
+					"type": "summary_text"
+				}
+			],
+			"type": "reasoning"
+		},
+		{
+			"content": [
+				{
+					"annotations": [],
+					"text": "Let me check the current weather in Paris for you.",
+					"type": "output_text"
+				}
+			],
+			"id": "msg_03",
+			"role": "assistant",
+			"status": "completed",
+			"type": "message"
+		},
+		{
+			"arguments": "{\"city\":\"Paris\"}",
+			"call_id": "call_-6978476434637449025",
+			"id": "fc_04",
+			"name": "get_weather",
+			"status": "completed",
+			"type": "function_call"
+		}
+	],
+	"parallel_tool_calls": true,
+	"status": "completed",
+	"store": false,
+	"tool_choice": "auto",
+	"tools": [],
+	"usage": {
+		"input_tokens": 174,
+		"input_tokens_details": {
+			"cached_tokens": 0
+		},
+		"output_tokens": 44,
+		"output_tokens_details": {
+			"reasoning_tokens": 21
+		},
+		"total_tokens": 218
+	}
+}

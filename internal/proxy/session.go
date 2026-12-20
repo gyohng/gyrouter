@@ -9,9 +9,9 @@ import (
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
-// session names the conversation a request belongs to. The sticky strategy keeps a
-// conversation on one account, where its prompt cache is.
-func (c *call) session() string {
+// conversation names the conversation a request belongs to. The sticky strategy keeps it
+// on one account, where its prompt cache is.
+func (c *call) conversation() string {
 	if c.fields == nil {
 		return ""
 	}

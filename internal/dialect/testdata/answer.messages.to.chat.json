@@ -1,0 +1,47 @@
+{
+	"id": "chatcmpl-01",
+	"object": "chat.completion",
+	"created": 1797536000,
+	"model": "client-model",
+	"choices": [
+		{
+			"index": 0,
+			"message": {
+				"role": "assistant",
+				"content": "The trains meet after 430 ÷ 260 ≈ 1.65 hours, which is about 1 hour 39 minutes after departure.",
+				"reasoning_content": "I'm combining the speeds to 260 km/h and dividing 430 by that, which comes to about 1 h 39 min. I'll give a short sentence and then make the tool call.\n\n",
+				"reasoning_details": [
+					{
+						"type": "reasoning.text",
+						"text": "I'm combining the speeds to 260 km/h and dividing 430 by that, which comes to about 1 h 39 min. I'll give a short sentence and then make the tool call.\n\n",
+						"signature": "CAQSngYKEAgkGAI4AUIIdGhpbmtpbmcSDMy+RwSA",
+						"format": "anthropic-claude-v1",
+						"index": 0
+					}
+				],
+				"tool_calls": [
+					{
+						"id": "toolu_01VskiAFvihkLUZTrtnHe5Yj",
+						"type": "function",
+						"function": {
+							"name": "get_weather",
+							"arguments": "{\"city\":\"Paris\"}"
+						}
+					}
+				]
+			},
+			"finish_reason": "tool_calls"
+		}
+	],
+	"usage": {
+		"prompt_tokens": 431,
+		"completion_tokens": 193,
+		"total_tokens": 624,
+		"prompt_tokens_details": {
+			"cached_tokens": 0
+		},
+		"completion_tokens_details": {
+			"reasoning_tokens": 96
+		}
+	}
+}

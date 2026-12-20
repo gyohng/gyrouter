@@ -1,0 +1,132 @@
+{
+	"model": "upstream-model",
+	"max_tokens": 2048,
+	"system": [
+		{
+			"type": "text",
+			"text": "You are terse."
+		},
+		{
+			"type": "text",
+			"text": "Use tools when asked."
+		},
+		{
+			"type": "text",
+			"text": "Answer with one JSON object and nothing else."
+		}
+	],
+	"messages": [
+		{
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "Fix the typo in notes.txt, and what is the weather in Paris?"
+				},
+				{
+					"type": "image",
+					"source": {
+						"type": "base64",
+						"media_type": "image/png",
+						"data": "iVBORw0KGgo="
+					}
+				},
+				{
+					"type": "document",
+					"source": {
+						"type": "base64",
+						"media_type": "text/plain",
+						"data": "dGVoIGVuZA=="
+					},
+					"title": "notes.txt"
+				}
+			]
+		},
+		{
+			"role": "assistant",
+			"content": [
+				{
+					"type": "thinking",
+					"thinking": "A thought Claude had.",
+					"signature": "EpIBCkYIBhgCKkD"
+				},
+				{
+					"type": "text",
+					"text": "On it."
+				},
+				{
+					"type": "tool_use",
+					"id": "call_patch",
+					"name": "apply_patch",
+					"input": {
+						"input": "*** Begin Patch\n*** Update File: notes.txt\n-teh end\n+the end\n*** End Patch"
+					}
+				},
+				{
+					"type": "tool_use",
+					"id": "call_weather",
+					"name": "get_weather",
+					"input": {
+						"city": "Paris"
+					}
+				}
+			]
+		},
+		{
+			"role": "user",
+			"content": [
+				{
+					"type": "tool_result",
+					"tool_use_id": "call_patch",
+					"content": "Done"
+				},
+				{
+					"type": "tool_result",
+					"tool_use_id": "call_weather",
+					"content": "18°C, clear"
+				},
+				{
+					"type": "text",
+					"text": "And tomorrow?"
+				}
+			]
+		}
+	],
+	"tools": [
+		{
+			"name": "get_weather",
+			"description": "Current weather for a city",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"city": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"city"
+				]
+			}
+		},
+		{
+			"name": "apply_patch",
+			"description": "Edit files with a patch.\n\nThe input follows this lark grammar:\nstart: begin_patch hunk+ end_patch",
+			"input_schema": {
+				"type": "object",
+				"properties": {
+					"input": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"input"
+				]
+			}
+		}
+	],
+	"tool_choice": {
+		"type": "tool",
+		"name": "get_weather"
+	},
+	"stream": true
+}

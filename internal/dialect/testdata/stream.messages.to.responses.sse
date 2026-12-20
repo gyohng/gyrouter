@@ -1,0 +1,117 @@
+event: response.created
+data: {"response":{"created_at":1797536000,"error":null,"id":"resp_01","incomplete_details":null,"metadata":{},"model":"client-model","object":"response","output":[],"parallel_tool_calls":true,"status":"in_progress","store":false,"tool_choice":"auto","tools":[],"usage":null},"sequence_number":0,"type":"response.created"}
+
+event: response.in_progress
+data: {"response":{"created_at":1797536000,"error":null,"id":"resp_01","incomplete_details":null,"metadata":{},"model":"client-model","object":"response","output":[],"parallel_tool_calls":true,"status":"in_progress","store":false,"tool_choice":"auto","tools":[],"usage":null},"sequence_number":1,"type":"response.in_progress"}
+
+event: response.output_item.added
+data: {"item":{"id":"rs_02","summary":[],"type":"reasoning"},"output_index":0,"sequence_number":2,"type":"response.output_item.added"}
+
+event: response.reasoning_summary_part.added
+data: {"item_id":"rs_02","output_index":0,"part":{"text":"","type":"summary_text"},"sequence_number":3,"summary_index":0,"type":"response.reasoning_summary_part.added"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":"I'm working out the relative","item_id":"rs_02","output_index":0,"sequence_number":4,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":" speed: 430 div","item_id":"rs_02","output_index":0,"sequence_number":5,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":"ided by 260 com","item_id":"rs_02","output_index":0,"sequence_number":6,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":"es to about 1.65 ","item_id":"rs_02","output_index":0,"sequence_number":7,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":"hours, which is roughly","item_id":"rs_02","output_index":0,"sequence_number":8,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":" 1 hour 39 ","item_id":"rs_02","output_index":0,"sequence_number":9,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":"minutes ","item_id":"rs_02","output_index":0,"sequence_number":10,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":"14 seconds. I","item_id":"rs_02","output_index":0,"sequence_number":11,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":"'ll state that in one short s","item_id":"rs_02","output_index":0,"sequence_number":12,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":"entence and","item_id":"rs_02","output_index":0,"sequence_number":13,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":" then make the tool call.","item_id":"rs_02","output_index":0,"sequence_number":14,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.delta
+data: {"delta":"\n\n","item_id":"rs_02","output_index":0,"sequence_number":15,"summary_index":0,"type":"response.reasoning_summary_text.delta"}
+
+event: response.reasoning_summary_text.done
+data: {"item_id":"rs_02","output_index":0,"sequence_number":16,"summary_index":0,"text":"I'm working out the relative speed: 430 divided by 260 comes to about 1.65 hours, which is roughly 1 hour 39 minutes 14 seconds. I'll state that in one short sentence and then make the tool call.\n\n","type":"response.reasoning_summary_text.done"}
+
+event: response.reasoning_summary_part.done
+data: {"item_id":"rs_02","output_index":0,"part":{"text":"I'm working out the relative speed: 430 divided by 260 comes to about 1.65 hours, which is roughly 1 hour 39 minutes 14 seconds. I'll state that in one short sentence and then make the tool call.\n\n","type":"summary_text"},"sequence_number":17,"summary_index":0,"type":"response.reasoning_summary_part.done"}
+
+event: response.output_item.done
+data: {"item":{"encrypted_content":"gy:messages:CAQSlAYKEAgkGAI4AUIIdGhpbmtpbmcSDKSptgMC","id":"rs_02","summary":[{"text":"I'm working out the relative speed: 430 divided by 260 comes to about 1.65 hours, which is roughly 1 hour 39 minutes 14 seconds. I'll state that in one short sentence and then make the tool call.\n\n","type":"summary_text"}],"type":"reasoning"},"output_index":0,"sequence_number":18,"type":"response.output_item.done"}
+
+event: response.output_item.added
+data: {"item":{"content":[],"id":"msg_03","role":"assistant","status":"in_progress","type":"message"},"output_index":1,"sequence_number":19,"type":"response.output_item.added"}
+
+event: response.content_part.added
+data: {"content_index":0,"item_id":"msg_03","output_index":1,"part":{"annotations":[],"text":"","type":"output_text"},"sequence_number":20,"type":"response.content_part.added"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":"The","item_id":"msg_03","output_index":1,"sequence_number":21,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" trains meet after","item_id":"msg_03","output_index":1,"sequence_number":22,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" about 1 h","item_id":"msg_03","output_index":1,"sequence_number":23,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":"our 39 minutes (","item_id":"msg_03","output_index":1,"sequence_number":24,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":"430 ","item_id":"msg_03","output_index":1,"sequence_number":25,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":"÷ 260 ","item_id":"msg_03","output_index":1,"sequence_number":26,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":"≈ 1.65 ","item_id":"msg_03","output_index":1,"sequence_number":27,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":"h).","item_id":"msg_03","output_index":1,"sequence_number":28,"type":"response.output_text.delta"}
+
+event: response.output_text.done
+data: {"content_index":0,"item_id":"msg_03","output_index":1,"sequence_number":29,"text":"The trains meet after about 1 hour 39 minutes (430 ÷ 260 ≈ 1.65 h).","type":"response.output_text.done"}
+
+event: response.content_part.done
+data: {"content_index":0,"item_id":"msg_03","output_index":1,"part":{"annotations":[],"text":"The trains meet after about 1 hour 39 minutes (430 ÷ 260 ≈ 1.65 h).","type":"output_text"},"sequence_number":30,"type":"response.content_part.done"}
+
+event: response.output_item.done
+data: {"item":{"content":[{"annotations":[],"text":"The trains meet after about 1 hour 39 minutes (430 ÷ 260 ≈ 1.65 h).","type":"output_text"}],"id":"msg_03","role":"assistant","status":"completed","type":"message"},"output_index":1,"sequence_number":31,"type":"response.output_item.done"}
+
+event: response.output_item.added
+data: {"item":{"arguments":"","call_id":"toolu_016UNuPJYJGSgofvpgbfsEMR","id":"fc_04","name":"get_weather","status":"in_progress","type":"function_call"},"output_index":2,"sequence_number":32,"type":"response.output_item.added"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"{\"city\"","item_id":"fc_04","output_index":2,"sequence_number":33,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta":": \"Pari","item_id":"fc_04","output_index":2,"sequence_number":34,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"s\"}","item_id":"fc_04","output_index":2,"sequence_number":35,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.done
+data: {"arguments":"{\"city\": \"Paris\"}","item_id":"fc_04","output_index":2,"sequence_number":36,"type":"response.function_call_arguments.done"}
+
+event: response.output_item.done
+data: {"item":{"arguments":"{\"city\": \"Paris\"}","call_id":"toolu_016UNuPJYJGSgofvpgbfsEMR","id":"fc_04","name":"get_weather","status":"completed","type":"function_call"},"output_index":2,"sequence_number":37,"type":"response.output_item.done"}
+
+event: response.completed
+data: {"response":{"created_at":1797536000,"error":null,"id":"resp_01","incomplete_details":null,"metadata":{},"model":"client-model","object":"response","output":[{"encrypted_content":"gy:messages:CAQSlAYKEAgkGAI4AUIIdGhpbmtpbmcSDKSptgMC","id":"rs_02","summary":[{"text":"I'm working out the relative speed: 430 divided by 260 comes to about 1.65 hours, which is roughly 1 hour 39 minutes 14 seconds. I'll state that in one short sentence and then make the tool call.\n\n","type":"summary_text"}],"type":"reasoning"},{"content":[{"annotations":[],"text":"The trains meet after about 1 hour 39 minutes (430 ÷ 260 ≈ 1.65 h).","type":"output_text"}],"id":"msg_03","role":"assistant","status":"completed","type":"message"},{"arguments":"{\"city\": \"Paris\"}","call_id":"toolu_016UNuPJYJGSgofvpgbfsEMR","id":"fc_04","name":"get_weather","status":"completed","type":"function_call"}],"parallel_tool_calls":true,"status":"completed","store":false,"tool_choice":"auto","tools":[],"usage":{"input_tokens":431,"input_tokens_details":{"cached_tokens":0},"output_tokens":182,"output_tokens_details":{"reasoning_tokens":92},"total_tokens":613}},"sequence_number":38,"type":"response.completed"}
+

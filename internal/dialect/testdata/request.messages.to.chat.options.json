@@ -1,0 +1,148 @@
+{
+	"model": "upstream-model",
+	"messages": [
+		{
+			"role": "system",
+			"content": [
+				{
+					"type": "text",
+					"text": "You are terse."
+				},
+				{
+					"type": "text",
+					"text": "Use tools when asked.",
+					"cache_control": {
+						"type": "ephemeral",
+						"ttl": "1h"
+					}
+				}
+			]
+		},
+		{
+			"role": "user",
+			"content": [
+				{
+					"type": "text",
+					"text": "What is in this picture and this paper, and what is the weather in Paris?"
+				},
+				{
+					"type": "image_url",
+					"image_url": {
+						"url": "data:image/png;base64,iVBORw0KGgo="
+					}
+				},
+				{
+					"type": "file",
+					"file": {
+						"file_data": "https://example.com/paper.pdf",
+						"filename": "paper.pdf"
+					}
+				}
+			]
+		},
+		{
+			"role": "assistant",
+			"content": "Checking.",
+			"reasoning_content": "The user wants three things.\n\nA thought another vendor had.",
+			"tool_calls": [
+				{
+					"id": "toolu_01",
+					"type": "function",
+					"function": {
+						"name": "get_weather",
+						"arguments": "{\"city\": \"Paris\"}"
+					}
+				},
+				{
+					"id": "toolu_02",
+					"type": "function",
+					"function": {
+						"name": "get_time",
+						"arguments": "{}"
+					}
+				}
+			]
+		},
+		{
+			"role": "tool",
+			"content": "the service is down; here is the status page",
+			"tool_call_id": "toolu_01"
+		},
+		{
+			"role": "tool",
+			"content": "no result was given",
+			"tool_call_id": "toolu_02"
+		},
+		{
+			"role": "user",
+			"content": [
+				{
+					"type": "image_url",
+					"image_url": {
+						"url": "https://example.com/status.png"
+					}
+				},
+				{
+					"type": "text",
+					"text": "Never mind the time.",
+					"cache_control": {
+						"type": "ephemeral"
+					}
+				}
+			]
+		}
+	],
+	"tools": [
+		{
+			"type": "function",
+			"function": {
+				"name": "get_weather",
+				"description": "Current weather for a city",
+				"parameters": {
+					"type": "object",
+					"properties": {
+						"city": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"city"
+					]
+				}
+			}
+		},
+		{
+			"type": "function",
+			"function": {
+				"name": "get_time",
+				"parameters": {
+					"type": "object",
+					"properties": {}
+				}
+			}
+		}
+	],
+	"tool_choice": "required",
+	"parallel_tool_calls": false,
+	"max_completion_tokens": 1024,
+	"temperature": 0.2,
+	"stop": [
+		"END"
+	],
+	"stream": true,
+	"response_format": {
+		"type": "json_schema",
+		"json_schema": {
+			"name": "answer",
+			"schema": {
+				"type": "object",
+				"properties": {
+					"answer": {
+						"type": "string"
+					}
+				}
+			}
+		}
+	},
+	"prompt_cache_key": "gy-92b7576739262934"
+}
