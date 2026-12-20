@@ -1,4 +1,754 @@
+// Paper and ink, with colour kept for state; Quasar's own components dressed to match.
+
+:root
+  --ground: #f4f3ef
+  --paper: #fcfcfa
+  --white: #ffffff
+  --well: #eeede8
+  --line: #e3e1db
+  --line-strong: #cdcbc3
+
+  --ink: #1b1c1e
+  --ink-2: #45474c
+  --ink-3: #696b71
+  --ink-4: #9c9ea3
+
+  --accent: #1757ac
+  --accent-strong: #0f4a96
+  --accent-wash: #e8f1fd
+  --accent-line: #b6d5f8
+
+  --healthy: #1a7f4b
+  --cooling: #a85d00
+  --failed: #c4321f
+  --busy: #6d43c9
+  --signed-out: #696b71
+  --cooling-wash: #faeeda
+  --failed-wash: #fbeae6
+
+  --sans: #{$sans}
+  --mono: #{$mono}
+
+  --radius: 4px
+  --shadow: 0 0 0 1px rgba(27, 28, 30, 0.08), 0 16px 40px -12px rgba(27, 28, 30, 0.24)
+  --control: 32px
+  --row: 28px
+
 body
-  background: #f4f3ef
-  color: #1b1c1e
+  background: var(--ground)
+  color: var(--ink)
   font-feature-settings: 'tnum'
+
+h1, h2, h3, p, dl, dd
+  margin: 0
+
+a
+  color: inherit
+  text-decoration: none
+
+b
+  font-weight: 600
+
+\:focus-visible
+  outline: 2px solid var(--accent)
+  outline-offset: 1px
+
+// type
+
+h1
+  font: 600 14px/20px var(--sans)
+  letter-spacing: normal
+
+h2
+  font: 600 11px/16px var(--sans)
+  letter-spacing: 0.06em
+  text-transform: uppercase
+  color: var(--ink-3)
+
+h3
+  font: 600 13px/20px var(--sans)
+  letter-spacing: normal
+
+.mono
+  font-family: var(--mono)
+  font-size: 12px
+
+.dim
+  color: var(--ink-3)
+
+.hint
+  font-size: 12px
+  line-height: 16px
+  color: var(--ink-3)
+
+.wordmark
+  font: 600 14px/20px var(--mono)
+  letter-spacing: -0.02em
+
+.model
+  font-family: var(--mono)
+  font-size: 12px
+  color: var(--ink-3)
+
+  b
+    font-weight: 500
+    color: var(--ink)
+
+// layout
+
+.lane
+  display: flex
+  align-items: center
+  gap: 8px
+  min-width: 0
+
+  &.wide
+    flex-wrap: wrap
+    gap: 4px 20px
+    min-height: var(--control)
+
+.grow
+  flex: 1
+  min-width: 0
+
+.push
+  margin-left: auto
+
+.stack
+  display: grid
+  gap: 16px
+  align-content: start
+  min-width: 0
+
+.cols
+  display: grid
+  grid-template-columns: repeat(2, minmax(0, 1fr))
+  gap: 16px
+
+  &.c3
+    grid-template-columns: repeat(3, minmax(0, 1fr))
+
+  &.c4
+    grid-template-columns: repeat(4, minmax(0, 1fr))
+
+  > .q-toggle, > .q-checkbox
+    align-self: end
+    height: var(--control)
+
+.span2
+  grid-column: span 2
+
+// the mark
+
+.gyro
+  fill: none
+  stroke: currentColor
+  stroke-width: 1.5
+  stroke-linecap: round
+
+  .rotor
+    fill: var(--accent)
+    stroke: none
+
+// state: five meanings, five shapes
+
+.st
+  display: inline-block
+  flex: none
+  width: 10px
+  height: 10px
+  border-radius: 50%
+
+  &.healthy
+    background: var(--healthy)
+
+  &.cooling
+    border: 1.5px solid var(--cooling)
+    background: conic-gradient(var(--cooling) var(--left, 50%), transparent 0)
+
+  &.failed
+    $stroke: transparent 41%, var(--failed) 41% 59%, transparent 59%
+
+    border-radius: 0
+    background: linear-gradient(45deg, $stroke), linear-gradient(-45deg, $stroke)
+
+  &.busy
+    border: 2px solid var(--busy)
+    border-right-color: transparent
+    transform: rotate(45deg)
+
+  &.out
+    border: 1.5px solid var(--signed-out)
+
+.state
+  display: inline-flex
+  align-items: center
+  gap: 6px
+  white-space: nowrap
+
+// shell: a page is a bar over one or more panes divided by hairlines
+
+.page
+  display: flex
+  flex-direction: column
+  background: var(--paper)
+
+.bar
+  flex: none
+  display: flex
+  align-items: center
+  gap: 12px
+  height: 48px
+  padding: 0 20px
+  border-bottom: 1px solid var(--line)
+
+.crumb
+  display: flex
+  align-items: baseline
+  gap: 8px
+  margin-right: auto
+  white-space: nowrap
+
+.split
+  flex: 1
+  display: grid
+  grid-template-rows: minmax(0, 1fr)
+  min-height: 0
+
+.pane
+  min-width: 0
+  min-height: 0
+  overflow: auto
+
+  + .pane
+    border-left: 1px solid var(--line)
+
+.head
+  position: sticky
+  top: 0
+  z-index: 2
+  display: flex
+  align-items: center
+  gap: 8px
+  min-height: 44px
+  padding: 6px 12px 6px 20px
+  border-bottom: 1px solid var(--line)
+  background: var(--paper)
+
+  .model
+    font-size: 14px
+
+.sec
+  display: grid
+  gap: 16px
+  padding: 20px 20px 24px
+  border-bottom: 1px solid var(--line)
+
+  > header
+    display: flex
+    align-items: center
+    gap: 8px
+    min-height: 24px
+
+  &.shut
+    padding-block: 10px
+
+// the way back to the list, where only one pane fits
+.back
+  display: none
+
+.empty
+  display: grid
+  place-content: center
+  justify-items: center
+  gap: 12px
+  padding: 48px 20px
+  color: var(--ink-3)
+  text-align: center
+
+// fields: the label above, the hint below
+
+.field
+  display: grid
+  gap: 4px
+  min-width: 0
+  align-content: start
+
+  > .label
+    font: 500 12px/16px var(--sans)
+    color: var(--ink-2)
+
+  &.loose
+    gap: 8px
+
+  > .seg
+    justify-self: start
+
+.short
+  width: 120px
+
+// chips
+
+.count
+  margin-left: 4px
+  font: 11px/1 var(--mono)
+  color: var(--ink-3)
+
+.chip
+  display: inline-flex
+  align-items: center
+  gap: 4px
+  height: 20px
+  padding: 0 6px
+  border: 0
+  border-radius: 3px
+  background: var(--well)
+  font: 500 11px/1 var(--sans)
+  color: var(--ink-2)
+  white-space: nowrap
+
+  &.mono
+    font-family: var(--mono)
+
+  &.off
+    background: none
+    box-shadow: inset 0 0 0 1px var(--line-strong)
+
+  &.on
+    background: var(--accent-wash)
+    color: var(--accent-strong)
+    box-shadow: inset 0 0 0 1px var(--accent-line)
+
+  &.lg
+    height: 24px
+    padding: 0 8px
+    font-size: 12px
+
+button.chip
+  cursor: pointer
+
+.chips
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  gap: 6px
+
+// tables
+
+.grid
+  width: 100%
+  border-collapse: separate
+  border-spacing: 0
+  table-layout: fixed
+
+  th
+    height: 28px
+    padding: 0 8px
+    border-bottom: 1px solid var(--line)
+    background: var(--paper)
+    font: 500 11px/1 var(--sans)
+    text-align: left
+    color: var(--ink-3)
+    white-space: nowrap
+    overflow: hidden
+    text-overflow: ellipsis
+
+  td
+    height: 36px
+    padding: 0 8px
+    border-bottom: 1px solid var(--line)
+    white-space: nowrap
+    overflow: hidden
+    text-overflow: ellipsis
+
+  &.dense
+    th, td
+      padding: 0 6px
+
+    td
+      height: var(--row)
+
+  th:first-child, td:first-child
+    padding-left: 20px
+
+  th:last-child, td:last-child
+    padding-right: 20px
+
+  &.flush
+    th:first-child, td:first-child
+      padding-left: 0
+
+    th:last-child, td:last-child
+      padding-right: 0
+
+  .r
+    text-align: right
+
+  td.r, td.mono
+    font-family: var(--mono)
+    font-size: 12px
+
+  &.pick tbody tr
+    cursor: pointer
+
+  tbody tr:hover td
+    background: var(--ground)
+
+  tr.sel td, tbody tr.sel:hover td
+    background: var(--accent-wash)
+
+  tr.sel td:first-child
+    box-shadow: inset 2px 0 var(--accent)
+
+.dots
+  display: inline-flex
+  gap: 5px
+  vertical-align: middle
+
+// lists you pick from
+
+.tree
+  display: grid
+  gap: 1px
+  padding: 8px
+
+  a
+    display: flex
+    align-items: center
+    gap: 8px
+    height: 28px
+    padding: 0 8px
+    border-radius: var(--radius)
+    cursor: pointer
+
+    &:hover
+      background: var(--ground)
+
+    &[aria-current]
+      background: var(--well)
+      font-weight: 600
+
+  .count
+    margin-left: auto
+
+// code
+
+.code
+  margin: 0
+  padding: 10px 12px
+  border-radius: var(--radius)
+  background: var(--well)
+  font: 12px/20px var(--mono)
+  overflow-x: auto
+
+// boxes, notes, dialogs
+
+.box
+  border: 1px solid var(--line)
+  border-radius: 6px
+  background: var(--white)
+
+.tile
+  display: grid
+  gap: 14px
+  padding: 16px
+  align-content: start
+
+.note
+  display: flex
+  gap: 8px
+  padding: 8px 10px
+  border-radius: var(--radius)
+  background: var(--well)
+  font-size: 12px
+  line-height: 16px
+  color: var(--ink-2)
+
+  .q-icon
+    margin-top: 1px
+    font-size: 16px
+    color: var(--ink-3)
+
+.dialog
+  width: 560px
+  max-width: 100%
+  border-radius: 8px
+  background: var(--white)
+  box-shadow: var(--shadow)
+
+  &.wide
+    width: 720px
+    max-width: 720px
+
+  // Quasar wants a div at the top of a dialog, so a form sits one level in.
+  > header, > form > header
+    display: flex
+    align-items: center
+    gap: 8px
+    height: 48px
+    padding: 0 8px 0 20px
+    border-bottom: 1px solid var(--line)
+
+  > .body, > form > .body
+    display: grid
+    gap: 16px
+    padding: 20px
+
+  > footer, > form > footer
+    display: flex
+    align-items: center
+    justify-content: flex-end
+    gap: 8px
+    padding: 12px 20px
+    border-top: 1px solid var(--line)
+
+// Quasar, dressed
+
+.q-btn
+  flex: none
+  min-height: var(--control)
+  font-weight: 500
+  text-transform: none
+  white-space: nowrap
+  color: var(--ink)
+
+  .q-icon
+    font-size: 18px
+
+  .on-left
+    margin-right: 6px
+
+  .on-right
+    margin-left: 6px
+
+  &.small
+    min-height: 24px
+    padding: 0 8px
+    font-size: 12px
+
+    .q-icon
+      font-size: 14px
+
+  &.icon
+    width: var(--control)
+    padding: 0
+
+    &.small
+      width: 24px
+
+      .q-icon
+        font-size: 16px
+
+.q-btn--standard
+  background: var(--white)
+
+  &:before
+    border: 1px solid var(--line-strong)
+
+  &:hover:before
+    border-color: var(--ink-4)
+
+  &.bg-dark:before
+    border-color: var(--ink)
+
+.q-btn--flat
+  color: var(--ink-2)
+
+.q-field--outlined .q-field__control
+  padding: 0 10px
+  border-radius: var(--radius)
+  background: var(--white)
+
+  &:before
+    border-color: var(--line-strong)
+
+  &:hover:before
+    border-color: var(--ink-4)
+
+.q-field--dense
+  .q-field__control, .q-field__marginal
+    height: var(--control)
+
+  .q-field__marginal
+    font-size: 18px
+    color: var(--ink-3)
+
+  &.q-field--auto-height, &.q-textarea
+    .q-field__control, .q-field__native
+      height: auto
+      min-height: var(--control)
+
+  &.q-textarea .q-field__native
+    padding: 6px 0
+
+.q-field__native, .q-field__input
+  font: 13px/18px var(--sans)
+  color: var(--ink)
+
+  &::placeholder
+    color: var(--ink-4)
+
+// what is typed into a select: kept inside the control's height
+.q-field__input
+  min-height: 20px
+
+.q-field--disabled .q-field__control
+  background: var(--well)
+
+.q-field--outlined.q-field--readonly .q-field__control:before
+  border-style: solid
+
+.mono, .num
+  .q-field__native, .q-field__input
+    font: 12px/18px var(--mono)
+
+.num .q-field__native
+  text-align: right
+
+// a join: buttons that share the field's edge
+.q-field--dense .q-field__append
+  padding-left: 4px
+  gap: 0
+
+.q-menu
+  border-radius: 6px
+  box-shadow: var(--shadow)
+
+.q-item
+  min-height: 28px
+  padding: 4px 10px
+
+.q-checkbox__label, .q-radio__label, .q-toggle__label
+  padding-left: 8px !important
+
+.q-checkbox__bg
+  border-width: 1px
+  border-color: var(--line-strong)
+  border-radius: 3px
+
+.q-radio__inner--falsy .q-radio__bg
+  color: var(--line-strong)
+
+// a toggle: 28 by 16, the knob inside its track
+.q-toggle--dense
+  .q-toggle__inner
+    width: 28px
+    min-width: 28px
+    height: 16px
+    padding: 0
+
+  .q-toggle__track
+    height: 16px
+    border-radius: 8px
+    opacity: 1
+    background: var(--line-strong)
+
+  .q-toggle__inner--truthy .q-toggle__track
+    background: var(--accent)
+
+  .q-toggle__thumb
+    top: 2px
+    left: 2px
+    width: 12px
+    height: 12px
+
+    &:after
+      background: var(--white) !important
+      box-shadow: 0 1px 2px rgba(27, 28, 30, 0.3)
+
+    &:before
+      display: none
+
+  .q-toggle__inner--truthy .q-toggle__thumb
+    left: 14px
+
+// a segmented control: a well with a white tile on the choice
+.seg
+  gap: 2px
+  padding: 2px
+  border-radius: 6px
+  background: var(--well)
+  box-shadow: none
+
+  .q-btn
+    min-height: 24px
+    padding: 0 10px
+    border-radius: var(--radius) !important
+    font-size: 12px
+    color: var(--ink-2)
+
+    &[aria-pressed='true']
+      color: var(--ink)
+      box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(27, 28, 30, 0.08)
+
+.q-tabs--dense .q-tab
+  min-height: 32px
+  padding: 0
+
+  + .q-tab
+    margin-left: 20px
+
+.q-tab__label
+  font: 500 12px/1 var(--sans)
+
+.q-tab
+  color: var(--ink-3)
+  text-transform: none
+
+.q-tab--active
+  color: var(--ink)
+
+.q-tree__node-header
+  padding: 2px 4px
+
+.q-notification
+  border-radius: 6px
+  box-shadow: var(--shadow)
+
+@media (max-width: 760px)
+  .bar
+    padding: 0 8px
+
+  .split
+    display: block
+
+  .pane
+    overflow: visible
+
+    + .pane
+      border-left: 0
+
+  // one pane at a time: the list, or what was picked from it
+  .split.editing > .pane:not(:last-child), .split:not(.editing) > .pane:last-child
+    display: none
+
+  .back
+    display: inline-flex
+    margin: 4px 0 0 4px
+
+  // an editor's head: the name and Save on one line, the other actions beneath
+  .head
+    flex-wrap: wrap
+
+    > .lane
+      order: 1
+      flex-basis: 100%
+
+      + .q-btn
+        margin-left: auto
+
+  .cols, .cols.c3, .cols.c4
+    grid-template-columns: minmax(0, 1fr)
+
+  .span2
+    grid-column: auto
+
+  .q-btn, .q-field--dense .q-field__control, .q-field--dense .q-field__marginal
+    min-height: 44px
+
+  .q-btn.icon
+    width: 44px
+
+@media (min-width: 761px)
+  .page
+    height: 100vh

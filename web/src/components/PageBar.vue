@@ -1,0 +1,31 @@
+<template lang="pug">
+header.bar
+  q-btn.icon.menu(flat :icon="symOutlinedMenu" aria-label="Menu" @click="shell.drawer = true")
+  .crumb
+    span.wordmark gyrouter
+    span.dim /
+    h1 {{ title }}
+  slot
+</template>
+
+<script setup lang="ts">
+import { watchEffect } from 'vue'
+import { symOutlinedMenu } from '@quasar/extras/material-symbols-outlined'
+import { shell } from '@/stores/session'
+
+const props = defineProps<{ title: string }>()
+
+watchEffect(() => (document.title = `${props.title} · gyrouter`))
+</script>
+
+<style lang="sass" scoped>
+.menu
+  display: none
+
+@media (max-width: 760px)
+  .menu
+    display: inline-flex
+
+  .wordmark, .wordmark + .dim
+    display: none
+</style>

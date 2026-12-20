@@ -1,15 +1,211 @@
 <template lang="pug">
-q-page.column.flex-center(padding)
-  .wordmark gyrouter
-  .text-caption.text-grey-7 {{ origin }}
+q-page.page
+  PageBar(title="Endpoint")
+    span.mono.dim.ellipsis(v-if="state.started") {{ state.version }} · up {{ span(now - state.started) }}
+
+  .scroll.grow
+    section.sec
+      header
+        h2 Base URLs
+      .scroll
+        table.grid.flush
+          thead
+            tr
+              th(scope="col" style="width: 16%") Listener
+              th(scope="col" style="width: 44%") URL
+              th.gt-xs(scope="col" style="width: 34%") Reach
+              th(scope="col" style="width: 6%" aria-label="Copy")
+          tbody
+            tr(v-for="u in urls" :key="u.name")
+              td {{ u.name }}
+              td.mono {{ u.url }}
+              td.dim.gt-xs {{ u.reach }}
+              td.r
+                q-btn.icon.small(
+                  flat
+                  :icon="symOutlinedContentCopy"
+                  :aria-label="`Copy the ${u.name} URL`"
+                  @click="copy(u.url, 'URL')"
+                )
+      p.hint OpenAI-style clients take the URL with #[span.mono /v1] on the end; Anthropic-style clients take it bare.
+
+    section.sec
+      header
+        h2 Use it
+      .cols.use
+        label.field
+          span.label Key
+          q-select(
+            v-model="keyID"
+            :options="config.keys"
+            option-value="id"
+            option-label="name"
+            emit-value
+            map-options
+            options-dense
+            outlined
+            dense
+          )
+        label.field
+          span.label Model
+          q-select.mono(v-model="model" :options="models" options-dense outlined dense)
+      .lane
+        q-tabs.grow(v-model="client" align="left" :breakpoint="0" dense)
+          q-tab(v-for="c in clients" :key="c.name" :name="c.name" :label="c.name")
+        q-btn.small(
+          :icon="symOutlinedContentCopy"
+          label="Copy"
+          @click="copy(snippet(secret), 'Snippet')"
+        )
+      pre.code {{ snippet(masked(secret)) }}
+      p.hint Copy fills in the whole key. gyrouter never writes into another tool's config: you paste, it stays yours.
+
+    section.sec
+      header
+        h2 API keys
+        q-btn.push(:icon="symOutlinedAdd" label="New key" @click="edit()")
+      p.hint(v-if="!config.keys.length") {{ keyless }}
+      .scroll(v-else)
+        table.grid.flush.keys
+          thead
+            tr
+              th(scope="col" style="width: 14%") Name
+              th(scope="col" style="width: 26%") Key
+              th.gt-xs(scope="col" style="width: 26%") May use
+              th.gt-xs(scope="col" style="width: 22%") Note
+              th(scope="col" style="width: 7%") Enabled
+              th(scope="col" style="width: 5%" aria-label="Edit")
+          tbody
+            tr(v-for="k in config.keys" :key="k.id")
+              td
+                b {{ k.name }}
+              td
+                .lane
+                  span.mono {{ shown.has(k.id) ? k.key : masked(k.key) }}
+                  q-btn.icon.small(
+                    flat
+                    :icon="shown.has(k.id) ? symOutlinedVisibilityOff : symOutlinedVisibility"
+                    :aria-label="`Reveal the key of ${k.name}`"
+                    @click="reveal(k.id)"
+                  )
+                  q-btn.icon.small(
+                    flat
+                    :icon="symOutlinedContentCopy"
+                    :aria-label="`Copy the key of ${k.name}`"
+                    @click="copy(k.key, 'Key')"
+                  )
+              td.gt-xs
+                .lane
+                  | {{ access(k) }}
+                  span.chip.mono(v-for="p in k.models.slice(0, 3)" :key="p") {{ p }}
+              td.dim.gt-xs {{ k.note }}
+              td
+                q-toggle(
+                  :model-value="k.enabled"
+                  :aria-label="`${k.name} enabled`"
+                  dense
+                  @update:model-value="enable(k, $event)"
+                )
+              td.r
+                q-btn.icon.small(
+                  flat
+                  :icon="symOutlinedEdit"
+                  :aria-label="`Edit ${k.name}`"
+                  @click="edit(k)"
+                )
+
+  KeyDialog(v-if="editing" :item="editing" @done="editing = null")
 </template>
 
 <script setup lang="ts">
-const origin = location.origin
+import { computed, reactive, ref, watchEffect } from 'vue'
+import {
+  symOutlinedAdd,
+  symOutlinedContentCopy,
+  symOutlinedEdit,
+  symOutlinedVisibility,
+  symOutlinedVisibilityOff,
+} from '@quasar/extras/material-symbols-outlined'
+import KeyDialog from '@/components/KeyDialog.vue'
+import PageBar from '@/components/PageBar.vue'
+import { attempt, copy } from '@/attempt'
+import { masked, span } from '@/format'
+import { clients } from '@/snippets'
+import { config, newKey, save, type Key } from '@/stores/config'
+import { now, state } from '@/stores/state'
+
+const keyID = ref<string>(),
+  model = ref<string>(),
+  client = ref(clients[0]!.name)
+
+const shown = reactive(new Set<string>())
+const editing = ref<Key | null>(null)
+
+const urls = computed(() => {
+  const here = { name: 'This page', url: location.origin, reach: 'How this browser got here' }
+  const said = config.settings.publicURL.replace(/\/+$/, '')
+  if (!said || said === here.url) return [here]
+
+  return [here, { name: 'Public', url: said, reach: 'The public URL in the settings' }]
+})
+
+const models = computed(() => config.models.map(m => m.id))
+const base = computed(() => urls.value.at(-1)!.url)
+const secret = computed(() => config.keys.find(k => k.id === keyID.value)?.key ?? 'YOUR_KEY')
+
+// the snippet is written for a key and a model that exist: the first, until one is picked
+watchEffect(() => {
+  if (!config.keys.some(k => k.id === keyID.value)) keyID.value = config.keys[0]?.id
+  if (!config.models.some(m => m.id === model.value)) model.value = config.models[0]?.id
+})
+
+const keyless = computed(() => {
+  const answered = config.settings.requireKey ? 'no request is' : 'only this machine is'
+  return `No keys yet. Without one, ${answered} answered.`
+})
+
+function snippet(key: string) {
+  const chosen = clients.find(c => c.name === client.value)!
+  return chosen.snippet(base.value, key, model.value ?? 'MODEL')
+}
+
+function access(k: Key) {
+  const allowed = k.models.filter(p => !p.startsWith('!'))
+  if (!allowed.length) return k.models.length ? 'All models, but' : 'All models'
+
+  const folders = allowed.filter(p => p.endsWith('/*')).length
+  const count = (n: number, what: string) => (n ? `${n} ${what}${n > 1 ? 's' : ''}` : '')
+
+  return [count(folders, 'folder'), count(allowed.length - folders, 'model')]
+    .filter(Boolean)
+    .join(', ')
+}
+
+function reveal(id: string) {
+  if (!shown.delete(id)) shown.add(id)
+}
+
+function edit(item = newKey()) {
+  editing.value = item
+}
+
+async function enable(k: Key, enabled: boolean) {
+  await attempt(() => save('keys', { ...k, enabled }))
+}
 </script>
 
 <style lang="sass" scoped>
-.wordmark
-  font: 600 20px/28px $mono
-  letter-spacing: -0.02em
+.use
+  grid-template-columns: 200px 280px
+
+.keys
+  min-width: 860px
+
+@media (max-width: 760px)
+  .use
+    grid-template-columns: minmax(0, 1fr)
+
+  .keys
+    min-width: 0
+    table-layout: auto
 </style>

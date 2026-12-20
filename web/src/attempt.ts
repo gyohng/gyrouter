@@ -1,0 +1,29 @@
+import { Dialog, Notify } from 'quasar'
+
+// attempt runs what the user asked for and says how it went: the server's refusal in its
+// own words, or the given word that it is done. It answers whether it went through.
+export async function attempt(action: () => Promise<unknown>, done?: string) {
+  try {
+    await action()
+  } catch (e) {
+    Notify.create({ type: 'negative', message: (e as Error).message })
+    return false
+  }
+
+  if (done) Notify.create({ message: done })
+  return true
+}
+
+export async function copy(text: string, what: string) {
+  await attempt(() => navigator.clipboard.writeText(text), `${what} copied`)
+}
+
+// confirmed asks before something that cannot be taken back.
+export function confirmed(message: string, ok: string) {
+  return new Promise<boolean>(resolve => {
+    const asked = Dialog.create({ message, cancel: true, ok: { label: ok, color: 'dark' } })
+
+    asked.onOk(() => resolve(true))
+    asked.onDismiss(() => resolve(false))
+  })
+}

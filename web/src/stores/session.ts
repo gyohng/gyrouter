@@ -1,0 +1,36 @@
+import { reactive } from 'vue'
+import { api } from '@/api/http'
+import { hangUp, listen } from '@/api/events'
+import { config, loadConfig } from '@/stores/config'
+import { loadState, state } from '@/stores/state'
+
+// The navigation, open or not, where it is a drawer.
+export const shell = reactive({ drawer: false })
+
+// enter loads what every page shows and starts listening. It throws when nobody is signed
+// in, which is how a session is checked.
+export async function enter() {
+  await loadConfig()
+  listen({ open: opened, lost: () => (state.live = false), state: () => void loadState() })
+}
+
+function opened() {
+  // A connection that came back: what is on screen may be stale.
+  if (state.started) void loadConfig()
+
+  void loadState()
+  state.live = true
+}
+
+export async function signIn(password: string) {
+  await api('/login', { password })
+  await enter()
+}
+
+export async function signOut() {
+  hangUp()
+  await api('/logout', {})
+
+  config.loaded = false
+  state.started = 0
+}

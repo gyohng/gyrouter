@@ -1,0 +1,21 @@
+type Handlers = {
+  open: () => void
+  lost: () => void
+  state: () => void
+}
+
+let source: EventSource | undefined
+
+// listen opens the one live connection. The browser reconnects by itself, and says so
+// through open each time it does.
+export function listen(on: Handlers) {
+  source = new EventSource('/api/events')
+  source.onopen = on.open
+  source.onerror = on.lost
+  source.addEventListener('state', on.state)
+}
+
+export function hangUp() {
+  source?.close()
+  source = undefined
+}

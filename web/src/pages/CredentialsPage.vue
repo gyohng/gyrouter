@@ -1,0 +1,96 @@
+<template lang="pug">
+q-page.page
+  PageBar(title="Credentials")
+    span.dim.ellipsis {{ summary }}
+
+  .split(:class="{ editing }")
+    section.pane(aria-label="Credentials")
+      header.head
+        q-input.grow(v-model="find" placeholder="Find a credential" outlined dense)
+          template(#prepend)
+            q-icon(:name="symOutlinedSearch")
+        q-btn(:icon="symOutlinedAdd" label="New credential" @click="isPicking = true")
+
+      table.grid.pick
+        thead
+          tr
+            th(scope="col" style="width: 32%") Name
+            th.gt-xs(scope="col" style="width: 16%") Preset
+            th(scope="col" style="width: 24%") Points at
+            th(scope="col" style="width: 19%") State
+            th.r.gt-xs(scope="col" style="width: 9%") Used
+        tbody
+          tr(
+            v-for="c in shown"
+            :key="c.id"
+            :class="{ sel: c.id === editing?.id }"
+            @click="select(c.id)"
+          )
+            td
+              .lane
+                i.st(:class="credentialHealth(c.id).state")
+                | {{ c.name }}
+            td.dim.gt-xs {{ c.preset }}
+            td.mono {{ hostOf(c.baseURL) }}
+            td {{ credentialHealth(c.id).text }}
+            td.r.gt-xs {{ usersOf(c.id).length }}
+
+      .empty(v-if="!config.credentials.length")
+        span A credential is one way to reach one account: an endpoint and its key.
+        q-btn(:icon="symOutlinedAdd" label="New credential" @click="isPicking = true")
+
+    section.pane(aria-label="Credential")
+      q-btn.back(flat :icon="symOutlinedArrowBack" label="Credentials" @click="select()")
+      CredentialForm(v-if="editing" :key="key" :item="editing" @saved="select" @copy="start")
+
+  PresetGrid(v-if="isPicking" @pick="begin" @done="isPicking = false")
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import {
+  symOutlinedAdd,
+  symOutlinedArrowBack,
+  symOutlinedSearch,
+} from '@quasar/extras/material-symbols-outlined'
+import CredentialForm from '@/components/CredentialForm.vue'
+import PageBar from '@/components/PageBar.vue'
+import PresetGrid from '@/components/PresetGrid.vue'
+import { count } from '@/format'
+import { useSelection } from '@/selection'
+import { config, usersOf, type Credential } from '@/stores/config'
+import { credentialHealth } from '@/stores/state'
+
+const { editing, key, select, start } = useSelection(() => config.credentials, 'id')
+
+const find = ref(''),
+  isPicking = ref(false)
+
+const shown = computed(() => {
+  const q = find.value.toLowerCase()
+  return config.credentials.filter(c => c.name.toLowerCase().includes(q))
+})
+
+const summary = computed(() => {
+  const all = config.credentials
+  const well = all.filter(c => credentialHealth(c.id).state === 'healthy').length
+  const rest = all.length - well
+  const look = rest ? ` · ${rest} need a look` : ''
+
+  return `${count(all.length, 'credential')} · ${well} healthy${look}`
+})
+
+function hostOf(url: string) {
+  return url.replace(/^https?:\/\//, '').split('/')[0]
+}
+
+function begin(c: Credential) {
+  isPicking.value = false
+  start(c)
+}
+</script>
+
+<style lang="sass" scoped>
+.split
+  grid-template-columns: minmax(360px, 620px) minmax(0, 1fr)
+</style>

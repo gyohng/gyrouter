@@ -1,0 +1,119 @@
+<template lang="pug">
+.stack
+  .effort
+    div(v-for="l in LEVELS" :key="l")
+      button.chip.mono.lg(
+        type="button"
+        :class="l in efforts ? 'on' : 'off'"
+        :aria-pressed="l in efforts"
+        @click="toggle(l)"
+      ) {{ l }}
+      q-input.mono(
+        :model-value="efforts[l] ?? sent(l)"
+        :disable="!(l in efforts)"
+        :aria-label="`${l} sends`"
+        outlined
+        dense
+        @update:model-value="efforts[l] = String($event)"
+      )
+    div
+      span.label Default
+      q-select.mono(
+        :model-value="efforts.default ?? ''"
+        :options="defaults"
+        hide-dropdown-icon
+        emit-value
+        map-options
+        options-dense
+        outlined
+        dense
+        @update:model-value="setDefault"
+      )
+  p.hint {{ explained }}
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { Efforts } from '@/stores/config'
+
+const LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+
+// The levels a model takes and the literal each one sends upstream; `default` is what a
+// client that says nothing gets.
+const efforts = defineModel<Efforts>({ required: true })
+
+const listed = computed(() => LEVELS.slice(1).filter(l => l in efforts.value))
+
+const defaults = computed(() => [
+  { label: 'unset', value: '' },
+  ...LEVELS.filter(l => l in efforts.value).map(l => ({ label: l, value: l })),
+])
+
+const explained = computed(() => {
+  if (!listed.value.length) return 'No level is picked: whatever a client asks for passes as it is.'
+
+  const said = 'The default is for a client that names no level; unset leaves it to the upstream.'
+  const off = LEVELS.filter(l => !(l in efforts.value))
+  if (!off.length) return said
+
+  const goes = off.map(l => `${l} goes out as ${sent(l)}`).join(', ')
+  return `${said} A level that is off resolves to the nearest that is on: ${goes}.`
+})
+
+// taken is the level an unlisted one resolves to, the way the router picks it: the next
+// one up, but not onto the top while there is a lower — the top has to be asked for by name.
+function taken(want: string) {
+  const all = listed.value
+  if (!all.length) return want
+  if (want === 'none') return all[0]!
+
+  const at = LEVELS.indexOf(want)
+  const below = all.findLast(l => LEVELS.indexOf(l) < at)
+  const above = all.find(l => LEVELS.indexOf(l) > at)
+
+  return !above || (above === all.at(-1) && below) ? below! : above
+}
+
+function sent(l: string) {
+  const level = taken(l)
+  return efforts.value[level] ?? level
+}
+
+function toggle(l: string) {
+  if (l in efforts.value) delete efforts.value[l]
+  else efforts.value[l] = l
+
+  if (efforts.value.default === l) delete efforts.value.default
+}
+
+function setDefault(l: string) {
+  if (l) efforts.value.default = l
+  else delete efforts.value.default
+}
+</script>
+
+<style lang="sass" scoped>
+.effort
+  display: grid
+  grid-template-columns: repeat(8, minmax(0, 1fr))
+  gap: 8px
+
+  > div
+    display: grid
+    gap: 6px
+    justify-items: start
+
+  .label
+    font: 500 12px/24px var(--sans)
+    color: var(--ink-2)
+
+  .q-field
+    width: 100%
+
+  :deep(.q-field__control)
+    padding: 0 4px 0 8px
+
+@media (max-width: 760px)
+  .effort
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+</style>

@@ -1,0 +1,104 @@
+<template lang="pug">
+main.login
+  GyroMark.halo(:size="760" bare)
+
+  q-form.box.signin(@submit="enter")
+    .lane
+      GyroMark(:size="32")
+      span.wordmark gyrouter
+
+    label.field
+      span.label Password
+      q-input.mono(
+        v-model="password"
+        :type="isShown ? 'text' : 'password'"
+        :error="!!refusal"
+        :error-message="refusal"
+        autocomplete="current-password"
+        hide-bottom-space
+        outlined
+        dense
+        autofocus
+      )
+        template(#append)
+          q-btn.icon.small(
+            flat
+            :icon="isShown ? symOutlinedVisibilityOff : symOutlinedVisibility"
+            :aria-label="isShown ? 'Hide the password' : 'Show the password'"
+            @click="isShown = !isShown"
+          )
+
+    q-btn(type="submit" color="dark" label="Sign in" :loading="isBusy")
+    p.hint One operator, one password. The first one was printed to the server log when gyrouter first started.
+
+  footer.mono.dim {{ host }}
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import {
+  symOutlinedVisibility,
+  symOutlinedVisibilityOff,
+} from '@quasar/extras/material-symbols-outlined'
+import GyroMark from '@/components/GyroMark.vue'
+import { signIn } from '@/stores/session'
+
+const router = useRouter()
+
+const host = location.host
+const password = ref(''),
+  refusal = ref(''),
+  isShown = ref(false),
+  isBusy = ref(false)
+
+async function enter() {
+  isBusy.value = true
+
+  try {
+    await signIn(password.value)
+    await router.push('/')
+  } catch (e) {
+    refusal.value = (e as Error).message
+  } finally {
+    isBusy.value = false
+  }
+}
+
+document.title = 'Sign in · gyrouter'
+</script>
+
+<style lang="sass" scoped>
+.login
+  display: grid
+  place-items: center
+  min-height: 100vh
+  overflow: hidden
+
+  > *
+    grid-area: 1 / 1
+
+.halo
+  color: var(--line-strong)
+
+  :deep(*)
+    stroke-width: 1
+    vector-effect: non-scaling-stroke
+
+.signin
+  position: relative
+  display: grid
+  gap: 20px
+  width: 360px
+  max-width: calc(100vw - 32px)
+  padding: 32px
+  box-shadow: var(--shadow)
+
+.wordmark
+  font-size: 24px
+  line-height: 32px
+
+footer
+  align-self: end
+  padding: 24px
+</style>

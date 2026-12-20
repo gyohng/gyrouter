@@ -1,0 +1,287 @@
+import { reactive, toRaw } from 'vue'
+import { api } from '@/api/http'
+
+// The quirks of an endpoint. Every one left out is the ordinary behaviour.
+export type Compat = {
+  thinking?: string
+  maxTokens?: string
+  cacheTTL?: string
+  noDeveloper?: boolean
+  noStreamUsage?: boolean
+  replayReasoning?: boolean
+  noAutoCache?: boolean
+  cacheControl?: boolean
+  promptCacheKey?: boolean
+  noPipe?: boolean
+}
+
+// JSON merged into the outgoing body, by the kind of request.
+export type Extra = Record<string, Record<string, unknown>>
+
+// level → what to send upstream, and `default` for a client that says nothing
+export type Efforts = Record<string, string>
+
+export type Credential = {
+  id: string
+  name: string
+  preset: string
+  method: string
+
+  apis: string[] // preferred first
+  baseURL: string
+  auth: string
+  key: string
+  proxy: string
+
+  headers: string
+  extra: Extra
+  compat: Compat
+  limit: number
+}
+
+// A credential with an upstream model name, or another model.
+export type Target = {
+  credential?: string
+  model?: string
+  use?: string
+
+  extra: Extra
+  compat: Compat
+  efforts: Efforts
+}
+
+export type Meta = {
+  name: string
+  kind: string
+  context: number
+  maxOutput: number
+  input: string[]
+  output: string[]
+  reasoning: boolean
+  tools: boolean
+  price: { input: number; output: number; cacheRead: number; cacheWrite: number }
+  extra?: Record<string, unknown> // merged into the /v1/models entry
+}
+
+export type Model = {
+  id: string
+  policy: string
+  targets: Target[]
+  efforts: Efforts
+  meta: Meta
+  hidden: boolean
+  created: number
+}
+
+export type Policy = {
+  id: string
+  name: string
+  strategy: string
+  retries: number
+  backoff: string
+  probe: string
+  wait: string
+  firstByte: string
+  idle: string
+}
+
+export type Key = {
+  id: string
+  name: string
+  key: string
+  enabled: boolean
+  models: string[]
+  note: string
+}
+
+export type Settings = {
+  publicURL: string
+  requireKey: boolean
+  privateAdmin: boolean
+  log: { bodies: boolean; days: number; bodyRows: number }
+}
+
+export const DEFAULT_POLICY = 'default'
+
+export const config = reactive({
+  loaded: false,
+  settings: {} as Settings,
+  credentials: [] as Credential[],
+  models: [] as Model[],
+  policies: [] as Policy[],
+  keys: [] as Key[],
+})
+
+// The server leaves out whatever is zero. These are the zeros, and what a new one starts as.
+
+export function newCredential(): Credential {
+  return {
+    id: '',
+    name: '',
+    preset: '',
+    method: 'http',
+    apis: [],
+    baseURL: '',
+    auth: 'key',
+    key: '',
+    proxy: '',
+    headers: '',
+    extra: {},
+    compat: {},
+    limit: 0,
+  }
+}
+
+export function newTarget(): Target {
+  return { extra: {}, compat: {}, efforts: {} }
+}
+
+export function newModel(): Model {
+  const price = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+
+  return {
+    id: '',
+    policy: '',
+    targets: [],
+    efforts: {},
+    meta: {
+      name: '',
+      kind: '',
+      context: 0,
+      maxOutput: 0,
+      input: [],
+      output: [],
+      reasoning: false,
+      tools: false,
+      price,
+    },
+    hidden: false,
+    created: 0,
+  }
+}
+
+export function newPolicy(): Policy {
+  return {
+    id: '',
+    name: 'New policy',
+    strategy: 'failover',
+    retries: 1,
+    backoff: '2s',
+    probe: '5m',
+    wait: '0s',
+    firstByte: '2m',
+    idle: '5m',
+  }
+}
+
+export function newKey(): Key {
+  return { id: '', name: '', key: '', enabled: true, models: [], note: '' }
+}
+
+type Sent = {
+  credentials: Partial<Credential>[]
+  models: (Partial<Model> & { targets: Partial<Target>[] })[]
+  keys: Partial<Key>[]
+}
+
+export async function loadConfig() {
+  const sent = await api<Sent>('/config')
+
+  const models = sent.models.map(m => {
+    const blank = newModel()
+    const meta = { ...blank.meta, ...m.meta }
+    meta.price = { ...blank.meta.price, ...m.meta?.price }
+
+    return { ...blank, ...m, meta, targets: m.targets.map(t => ({ ...newTarget(), ...t })) }
+  })
+
+  Object.assign(config, sent, {
+    credentials: sent.credentials.map(c => ({ ...newCredential(), ...c })),
+    keys: sent.keys.map(k => ({ ...newKey(), ...k })),
+    models,
+    loaded: true,
+  })
+}
+
+type Listed = { credentials: Credential; policies: Policy; keys: Key }
+
+// save stores a credential, policy or key — a new one when it has no id yet — and answers
+// with its id.
+export async function save<K extends keyof Listed>(kind: K, item: Listed[K]) {
+  let id = item.id
+
+  if (id) await api(`/${kind}/${id}`, item, 'PUT')
+  else id = (await api<Listed[K]>(`/${kind}`, item)).id
+
+  await loadConfig()
+  return id
+}
+
+export async function remove(kind: keyof Listed, id: string) {
+  await api(`/${kind}/${id}`, undefined, 'DELETE')
+  await loadConfig()
+}
+
+function pathOf(id: string) {
+  return id.split('/').map(encodeURIComponent).join('/')
+}
+
+// A model's id is its name, so the id it had says which one to replace.
+export async function saveModel(model: Model, was?: string) {
+  if (was) await api(`/models/${pathOf(was)}`, model, 'PUT')
+  else await api('/models', model)
+
+  await loadConfig()
+}
+
+export async function removeModel(id: string) {
+  await api(`/models/${pathOf(id)}`, undefined, 'DELETE')
+  await loadConfig()
+}
+
+// addModels makes several models; a refusal leaves the ones before it made.
+export async function addModels(models: Model[]) {
+  try {
+    for (const m of models) await api('/models', m)
+  } finally {
+    await loadConfig()
+  }
+}
+
+// clone copies something out of the config, to be edited and saved or thrown away.
+export function clone<T>(v: T): T {
+  return structuredClone(toRaw(v))
+}
+
+// glm/glm-5.4 lives in glm; a model without a slash lives at the top, in ''.
+export function folderOf(id: string) {
+  return id.slice(0, Math.max(id.lastIndexOf('/'), 0))
+}
+
+export function credentialOf(id?: string) {
+  return config.credentials.find(c => c.id === id)
+}
+
+export function modelOf(id?: string) {
+  return config.models.find(m => m.id === id)
+}
+
+export function policyOf(m: Model) {
+  return config.policies.find(p => p.id === (m.policy || DEFAULT_POLICY))!
+}
+
+// The models with a target on the credential.
+export function usersOf(credential: string) {
+  return config.models.filter(m => m.targets.some(t => t.credential === credential))
+}
+
+// The kinds of request a credential can be sent, each with extra JSON of its own.
+export function kindsOf(c?: Credential) {
+  return [...(c?.apis ?? []), 'embeddings', 'images', 'audio']
+}
+
+// The quirks that are set, as they are written: "thinking: toggle", "replayReasoning".
+export function quirks(c: Compat) {
+  const set = Object.entries(c).filter(([, v]) => v)
+  return set.map(([k, v]) => (v === true ? k : `${k}: ${v}`))
+}

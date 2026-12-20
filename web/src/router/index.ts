@@ -1,9 +1,35 @@
 import { defineRouter } from '#q-app'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { config } from '@/stores/config'
+import { enter } from '@/stores/session'
 
 const routes: RouteRecordRaw[] = [
-  { path: '/', component: () => import('@/pages/EndpointPage.vue') },
+  { path: '/login', component: () => import('@/pages/LoginPage.vue') },
+  {
+    path: '/',
+    component: () => import('@/layouts/MainLayout.vue'),
+    children: [
+      { path: '', component: () => import('@/pages/EndpointPage.vue') },
+      { path: 'models', component: () => import('@/pages/ModelsPage.vue') },
+      { path: 'credentials', component: () => import('@/pages/CredentialsPage.vue') },
+      { path: 'policies', component: () => import('@/pages/PoliciesPage.vue') },
+    ],
+  },
   { path: '/:rest(.*)*', redirect: '/' },
 ]
 
-export default defineRouter(() => createRouter({ history: createWebHistory(), routes }))
+export default defineRouter(() => {
+  const router = createRouter({ history: createWebHistory(), routes })
+
+  router.beforeEach(async to => {
+    if (to.path === '/login' || config.loaded) return true
+
+    try {
+      await enter()
+    } catch {
+      return '/login'
+    }
+  })
+
+  return router
+})

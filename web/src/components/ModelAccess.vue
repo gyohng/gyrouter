@@ -1,0 +1,133 @@
+<template lang="pug">
+.field.loose
+  span.label Model access
+  q-btn-toggle.seg(
+    v-model="isLimited"
+    :options="choices"
+    unelevated
+    toggle-color="white"
+    toggle-text-color="dark"
+    @update:model-value="patterns = []"
+  )
+
+  template(v-if="isLimited")
+    q-tree.box.access(
+      :nodes="nodes"
+      :ticked="ticked"
+      node-key="key"
+      tick-strategy="strict"
+      no-connectors
+      dense
+      @update:ticked="tick"
+    )
+      template(#default-header="{ node }")
+        span.mono {{ node.label }}
+        span.count(v-if="node.children") {{ node.count }}
+        span.chip(v-if="node.isCombo") combo
+
+    label.field
+      span.label Stores
+      q-select.mono(
+        v-model="patterns"
+        multiple
+        use-chips
+        use-input
+        new-value-mode="add-unique"
+        hide-dropdown-icon
+        outlined
+        dense
+      )
+      span.hint A ticked folder is stored as #[span.mono folder/*], so models added to it later are included. Type a pattern of your own: #[span.mono *] stands for anything, a leading #[span.mono !] denies.
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { config } from '@/stores/config'
+
+type Node = {
+  key: string // the pattern a tick stores
+  label: string
+  count?: number
+  isCombo?: boolean
+  disabled: boolean // inside a ticked folder: allowed already
+  children?: Node[]
+}
+
+// The patterns a key may use; none allows every model.
+const patterns = defineModel<string[]>({ required: true })
+
+const choices = [
+  { label: 'All models', value: false },
+  { label: 'Only these', value: true },
+]
+
+const isLimited = ref(patterns.value.length > 0)
+
+const nodes = computed(() => nodesIn('', false))
+const all = computed(() => flat(nodes.value))
+const ticked = computed(() => all.value.filter(isTicked).map(n => n.key))
+
+function nodesIn(prefix: string, isCovered: boolean): Node[] {
+  const inside = config.models.filter(m => m.id.startsWith(prefix))
+  const tails = inside.map(m => m.id.slice(prefix.length))
+  const folders = new Set(tails.filter(t => t.includes('/')).map(t => t.split('/')[0]!))
+
+  const branches = [...folders].map(name => {
+    const key = `${prefix}${name}/*`
+    const within = isCovered || patterns.value.includes(key)
+
+    return {
+      key,
+      label: name,
+      count: tails.filter(t => t.startsWith(`${name}/`)).length,
+      disabled: isCovered,
+      children: nodesIn(`${prefix}${name}/`, within),
+    }
+  })
+
+  const leaves = inside.filter(m => !m.id.slice(prefix.length).includes('/'))
+
+  return [
+    ...branches,
+    ...leaves.map(m => ({
+      key: m.id,
+      label: m.id.slice(prefix.length),
+      isCombo: m.targets.some(t => t.use),
+      disabled: isCovered,
+    })),
+  ]
+}
+
+function flat(list: Node[]): Node[] {
+  return list.flatMap(n => [n, ...flat(n.children ?? [])])
+}
+
+function isTicked(n: Node) {
+  return n.disabled || patterns.value.includes(n.key)
+}
+
+// Ticks say which of the tree's own patterns are stored; whatever else was typed stays.
+function tick(keys: string[]) {
+  const own = new Set(all.value.map(n => n.key))
+  const typed = patterns.value.filter(p => !own.has(p))
+
+  const free = all.value.filter(n => !n.disabled && keys.includes(n.key)).map(n => n.key)
+  const folders = free.filter(k => k.endsWith('/*')).map(k => k.slice(0, -1))
+  const isInside = (k: string) => folders.some(f => k.startsWith(f) && k !== `${f}*`)
+
+  patterns.value = [...typed, ...free.filter(k => !isInside(k))]
+}
+</script>
+
+<style lang="sass" scoped>
+.access
+  padding: 6px 8px
+  max-height: 280px
+  overflow: auto
+
+  .count
+    margin-left: 8px
+
+  .chip
+    margin-left: 8px
+</style>

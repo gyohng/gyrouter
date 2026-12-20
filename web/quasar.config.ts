@@ -21,7 +21,7 @@ export default defineConfig(() => ({
   },
 
   framework: {
-    config: { dark: false, notify: { position: 'bottom-right', timeout: 3000 } },
+    config: { dark: false, ripple: false, notify: { position: 'bottom-right', timeout: 3000 } },
     iconSet: 'svg-material-symbols-outlined',
     plugins: ['Notify', 'Dialog'],
   },

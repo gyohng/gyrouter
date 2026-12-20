@@ -13,3 +13,4 @@ web/node_modules/
 web/.quasar/
 .DS_Store
 coverage.out
+.playwright-mcp/

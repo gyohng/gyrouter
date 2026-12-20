@@ -1,0 +1,253 @@
+<template lang="pug">
+.box
+  .target(v-for="(t, i) in targets" :key="i" @dragover.prevent @drop="move(dragged, i)")
+    .lane
+      q-icon.grip(
+        :name="symOutlinedDragIndicator"
+        draggable="true"
+        tabindex="0"
+        role="button"
+        aria-label="Move: drag it, or use the arrow keys"
+        @dragstart="dragged = i"
+        @keydown.up.prevent="move(i, i - 1)"
+        @keydown.down.prevent="move(i, i + 1)"
+      )
+      span.ord {{ i + 1 }}
+
+      template(v-if="t.use !== undefined")
+        q-select.mono.grow(
+          v-model="t.use"
+          :options="others"
+          aria-label="Model"
+          options-dense
+          outlined
+          dense
+        )
+        q-btn.icon.small(
+          flat
+          :icon="symOutlinedArrowForward"
+          :to="{ query: { model: t.use } }"
+          :aria-label="`Open ${t.use}`"
+        )
+
+      template(v-else)
+        q-select.grow(
+          v-model="t.credential"
+          :options="config.credentials"
+          option-value="id"
+          option-label="name"
+          aria-label="Credential"
+          emit-value
+          map-options
+          options-dense
+          outlined
+          dense
+        )
+        q-select.mono.grow(
+          :model-value="t.model"
+          :options="found"
+          aria-label="Upstream model"
+          placeholder="the upstream's name for it"
+          input-debounce="0"
+          use-input
+          fill-input
+          hide-selected
+          hide-dropdown-icon
+          options-dense
+          outlined
+          dense
+          @filter="(typed, done) => suggest(t, typed, done)"
+          @input-value="t.model = $event"
+          @update:model-value="t.model = $event"
+        )
+        q-btn.icon.small(
+          flat
+          :icon="open.has(t) ? symOutlinedKeyboardArrowUp : symOutlinedKeyboardArrowDown"
+          :aria-label="open.has(t) ? 'Hide extras' : 'Show extras'"
+          @click="toggle(t)"
+        )
+
+      q-btn.icon.small(
+        flat
+        :icon="symOutlinedClose"
+        aria-label="Remove target"
+        @click="targets.splice(i, 1)"
+      )
+
+    .why(v-if="health[i]")
+      i.st(:class="health[i].state")
+      span {{ health[i].text }}
+      q-btn.small.push(
+        v-if="health[i].cooling"
+        label="Reset"
+        @click="attempt(() => reset(health[i]!.cooling!.key))"
+      )
+
+    .more(v-if="open.has(t)")
+      .field
+        span.label Extra JSON
+        ExtraFields(v-model="t.extra" :kinds="kindsOf(credentialOf(t.credential))")
+        span.hint Merged after the credential's own. A value overrides the client's; null removes the field.
+
+      .field
+        span.label Quirk overrides
+        CompatFields(v-if="isSet(t.compat)" v-model="t.compat")
+        .lane(v-else)
+          span.hint.grow None: the credential's apply.
+          q-btn.small(label="Override" @click="shown.add(t.compat)")
+
+      .field
+        span.label Effort levels of its own
+        EffortMap(v-if="isSet(t.efforts)" v-model="t.efforts")
+        .lane(v-else)
+          span.hint.grow None: the model's apply.
+          q-btn.small(label="Set" @click="shown.add(t.efforts)")
+
+      .field(v-if="learnedBy(t).length")
+        span.label Learned from upstream errors
+        .lane(v-for="l in learnedBy(t)" :key="l.key")
+          span.dim {{ l.dialect }}
+          span.chip.mono(v-for="s in l.said" :key="s") {{ s }}
+          q-btn.small.push(label="Forget" @click="attempt(() => forget(l.key))")
+
+  .empty(v-if="!targets.length") No targets yet. A model needs one to answer.
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import {
+  symOutlinedArrowForward,
+  symOutlinedClose,
+  symOutlinedDragIndicator,
+  symOutlinedKeyboardArrowUp,
+  symOutlinedKeyboardArrowDown,
+} from '@quasar/extras/material-symbols-outlined'
+import CompatFields from '@/components/CompatFields.vue'
+import EffortMap from '@/components/EffortMap.vue'
+import ExtraFields from '@/components/ExtraFields.vue'
+import { attempt } from '@/attempt'
+import { config, credentialOf, kindsOf, modelOf, type Target } from '@/stores/config'
+import { forget, reset, state, targetHealth, upstreamModels, type Learned } from '@/stores/state'
+
+// A model's targets, in the order they are tried. `self` is the model being edited, which
+// cannot be a target of its own.
+const props = defineProps<{ self: string }>()
+const targets = defineModel<Target[]>({ required: true })
+
+const open = reactive(new Set<Target>()),
+  shown = reactive(new Set<object>())
+
+const dragged = ref(0),
+  found = ref<string[]>([])
+
+const others = computed(() => config.models.map(m => m.id).filter(id => id !== props.self))
+
+// What each credential's upstream says it has, asked once for as long as this list lives.
+const lists = new Map<string, string[]>()
+
+async function suggest(t: Target, typed: string, done: (apply: () => void) => void) {
+  const id = t.credential ?? ''
+
+  if (!lists.has(id)) {
+    const listed = await upstreamModels(id).catch(() => [])
+    const names = listed.map(l => l.id)
+
+    lists.set(id, names)
+  }
+
+  const q = typed.toLowerCase()
+  done(() => (found.value = lists.get(id)!.filter(m => m.toLowerCase().includes(q))))
+}
+
+function move(from: number, to: number) {
+  if (to < 0 || to >= targets.value.length) return
+
+  const [t] = targets.value.splice(from, 1)
+  targets.value.splice(to, 0, t!)
+}
+
+function toggle(t: Target) {
+  if (!open.delete(t)) open.add(t)
+}
+
+function isSet(o: object) {
+  return Object.keys(o).length > 0 || shown.has(o)
+}
+
+// Nothing is said of a target that is still being filled in.
+const health = computed(() =>
+  targets.value.map(t => {
+    const isWhole = t.use ? modelOf(t.use) : t.credential && t.model
+    return isWhole ? targetHealth(t) : undefined
+  })
+)
+
+function lessons(l: Learned) {
+  return [
+    l.thinking && `thinking: ${l.thinking}`,
+    l.maxTokens && `maxTokens: ${l.maxTokens}`,
+    l.noDeveloper && 'noDeveloper',
+    l.levels && `levels ${l.levels.join(' ')}`,
+    l.maxOutput && `cap ${l.maxOutput}`,
+    ...(l.drop ?? []).map(d => `drops ${d}`),
+  ].filter(Boolean)
+}
+
+// What the target has taught, one entry for each dialect it was spoken to in.
+function learnedBy(t: Target) {
+  const prefix = `${t.credential}/${t.model}/`
+  const own = Object.entries(state.learned).filter(([key]) => key.startsWith(prefix))
+
+  return own.map(([key, l]) => ({ key, dialect: key.slice(prefix.length), said: lessons(l) }))
+}
+</script>
+
+<style lang="sass" scoped>
+.target
+  + .target
+    border-top: 1px solid var(--line)
+
+  > .lane
+    padding: 8px 8px 0 4px
+
+  &:last-child .more
+    border-radius: 0 0 6px 6px
+
+.grip
+  font-size: 18px
+  color: var(--ink-4)
+  cursor: grab
+
+.ord
+  width: 14px
+  font: 11px/1 var(--mono)
+  color: var(--ink-3)
+  text-align: center
+
+.why
+  display: flex
+  align-items: center
+  gap: 6px
+  min-height: 24px
+  padding: 4px 8px 8px 52px
+  font-size: 12px
+  line-height: 16px
+  color: var(--ink-2)
+
+.more
+  display: grid
+  gap: 16px
+  padding: 14px 16px 16px 52px
+  border-top: 1px solid var(--line)
+  background: var(--paper)
+
+.empty
+  padding: 24px
+
+@media (max-width: 760px)
+  .target > .lane
+    flex-wrap: wrap
+
+  .why, .more
+    padding-left: 16px
+</style>

@@ -1,0 +1,149 @@
+import { reactive, ref } from 'vue'
+import { api } from '@/api/http'
+import { clock, span } from '@/format'
+import { credentialOf, modelOf, type Model, type Target } from '@/stores/config'
+
+// A target, or a whole credential, that the router is leaving alone.
+export type Cooling = {
+  key: string // "<credential>/<upstream model>", or a credential's id
+  class: string
+  message: string
+  fails: number
+  until: string // when it is next tried
+  reset?: string // when the upstream said its limit lifts
+}
+
+// What a target taught by refusing a request.
+export type Learned = {
+  thinking?: string
+  maxTokens?: string
+  noDeveloper?: boolean
+  drop?: string[]
+  levels?: string[]
+  maxOutput?: number
+}
+
+export type Step = {
+  model: string
+  credential: string
+  upstream: string
+  via?: string
+  learned?: string[]
+  class?: string
+  status?: number
+  wait?: string
+  ms: number
+  note?: string
+}
+
+export type Trial = { status: number; answer: string; trace: Step[]; ms: number }
+
+export type Listed = {
+  id: string
+  name?: string
+  context?: number
+  maxOutput?: number
+  efforts?: string[]
+}
+
+export type Health = {
+  state: 'healthy' | 'cooling' | 'failed' | 'busy'
+  text: string
+  cooling?: Cooling
+}
+
+const busy: Record<string, number> = {}, // requests in flight, by credential
+  learned: Record<string, Learned> = {} // by "<credential>/<upstream model>/<dialect>"
+
+export const state = reactive({
+  live: false,
+  version: '',
+  started: 0,
+  cooling: [] as Cooling[],
+  busy,
+  learned,
+})
+
+// The time, for whatever counts down.
+export const now = ref(Date.now())
+setInterval(() => (now.value = Date.now()), 1000)
+
+export async function loadState() {
+  Object.assign(state, await api('/state'))
+}
+
+// reset ends the cooldown of a target, "<credential>/<upstream model>", or of a credential
+// with every target on it.
+export function reset(cooldown: string) {
+  return api('/reset', { cooldown })
+}
+
+export function forget(learned: string) {
+  return api('/reset', { learned })
+}
+
+export function test(what: { model: string } | { credential: string; upstream: string }) {
+  return api<Trial>('/test', what)
+}
+
+export function upstreamModels(credential: string) {
+  return api<Listed[]>(`/credentials/${credential}/models`)
+}
+
+// A limit lifts on its own, so its target is cooling; anything else has failed.
+const LIMITS = ['quota', 'rate_limit', 'overloaded']
+
+function cooled(c: Cooling): Health {
+  const kind = LIMITS.includes(c.class) ? 'cooling' : 'failed'
+  const left = Date.parse(c.until) - now.value
+  const next = left > 0 ? `next try in ${span(left)}` : 'the next request tries it'
+  const lifts = c.reset ? ` · limit lifts ${clock(c.reset)}` : ''
+
+  return {
+    state: kind,
+    text: `${kind} · ${c.class.replace('_', ' ')} · ${next}${lifts}`,
+    cooling: c,
+  }
+}
+
+function working(credential: string): Health {
+  const n = state.busy[credential] ?? 0
+  const limit = credentialOf(credential)?.limit
+
+  if (limit && n >= limit) return { state: 'busy', text: `busy · ${n} of ${limit}` }
+  return { state: 'healthy', text: n ? `healthy · ${n} in flight` : 'healthy' }
+}
+
+export function credentialHealth(id: string): Health {
+  const own = state.cooling.find(c => c.key === id)
+  const cooling = own ?? state.cooling.find(c => c.key.startsWith(`${id}/`))
+
+  return cooling ? cooled(cooling) : working(id)
+}
+
+// The first that is the case decides the glyph of a group.
+const NOTABLE = ['failed', 'cooling', 'busy', 'healthy'] as const
+
+export function targetHealth(t: Target): Health {
+  if (t.use) return modelHealth(modelOf(t.use)!)
+
+  const key = `${t.credential}/${t.model}`
+  const cooling = state.cooling.find(c => c.key === t.credential || c.key === key)
+
+  return cooling ? cooled(cooling) : working(t.credential!)
+}
+
+// A model answers while one of its targets does.
+export function modelHealth(m: Model): Health {
+  const targets = m.targets.map(targetHealth)
+  const ready = targets.filter(h => h.state === 'healthy').length
+  const said = `${ready} of ${targets.length} targets ready`
+
+  if (ready) return { state: 'healthy', text: said }
+  return { state: targets[0]!.state, text: said }
+}
+
+export function folderHealth(models: Model[]) {
+  const states = models.flatMap(m => m.targets.map(t => targetHealth(t).state))
+  return NOTABLE.find(s => states.includes(s))
+}

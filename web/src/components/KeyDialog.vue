@@ -1,0 +1,87 @@
+<template lang="pug">
+q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done')")
+  .dialog
+    q-form(@submit="store")
+      header
+        h1 {{ form.id ? 'Edit key' : 'New key' }}
+        q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
+
+      .body
+        .cols
+          label.field
+            span.label Name
+            q-input(v-model="form.name" outlined dense autofocus)
+          label.field
+            span.label Note
+            q-input(v-model="form.note" outlined dense)
+
+        label.field(v-if="form.id")
+          span.label Key
+          q-input.mono(
+            :model-value="isShown ? form.key : masked(form.key)"
+            placeholder="a new one is made when you save"
+            readonly
+            outlined
+            dense
+          )
+            template(#append)
+              q-btn.icon.small(
+                flat
+                :icon="isShown ? symOutlinedVisibilityOff : symOutlinedVisibility"
+                aria-label="Reveal"
+                @click="isShown = !isShown"
+              )
+              q-btn.icon.small(
+                flat
+                :icon="symOutlinedContentCopy"
+                aria-label="Copy"
+                @click="copy(form.key, 'Key')"
+              )
+              q-btn.icon.small(
+                flat
+                :icon="symOutlinedRefresh"
+                aria-label="Regenerate"
+                @click="form.key = ''"
+              )
+          span.hint Regenerating cuts off every client still using the old key.
+
+        ModelAccess(v-model="form.models")
+        q-toggle(v-model="form.enabled" label="Enabled" dense)
+
+      footer
+        q-btn(v-if="form.id" flat text-color="negative" label="Delete" @click="drop")
+        q-space
+        q-btn(v-close-popup label="Cancel")
+        q-btn(type="submit" color="dark" label="Save")
+</template>
+
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { Screen } from 'quasar'
+import {
+  symOutlinedClose,
+  symOutlinedContentCopy,
+  symOutlinedRefresh,
+  symOutlinedVisibility,
+  symOutlinedVisibilityOff,
+} from '@quasar/extras/material-symbols-outlined'
+import ModelAccess from '@/components/ModelAccess.vue'
+import { attempt, copy } from '@/attempt'
+import { masked } from '@/format'
+import { clone, remove, save, type Key } from '@/stores/config'
+
+// The key to edit; one without an id is made.
+const props = defineProps<{ item: Key }>()
+const emit = defineEmits<{ done: [] }>()
+
+const form = reactive(clone(props.item))
+const isShown = ref(false)
+
+async function store() {
+  if (await attempt(() => save('keys', form))) emit('done')
+}
+
+async function drop() {
+  if (await attempt(() => remove('keys', form.id), `${form.name} deleted`)) emit('done')
+}
+</script>

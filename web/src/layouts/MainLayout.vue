@@ -1,0 +1,139 @@
+<template lang="pug">
+q-layout(view="lHh LpR lFf")
+  q-drawer(v-model="shell.drawer" show-if-above :breakpoint="760" :width="isPhone ? 288 : 72")
+    nav.nav(aria-label="Pages")
+      router-link.mark(to="/" aria-label="gyrouter")
+        GyroMark(:size="24")
+        span.wordmark gyrouter
+
+      router-link(v-for="p in pages" :key="p.to" :to="p.to")
+        q-icon(:name="p.icon")
+        | {{ p.label }}
+
+      .live
+        i.st(:class="state.live ? 'healthy' : 'out'")
+        | {{ state.live ? 'Live' : 'Offline' }}
+      a(href="/login" @click.prevent="leave")
+        q-icon(:name="symOutlinedLogout")
+        | Sign out
+
+  q-page-container
+    router-view
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { Screen } from 'quasar'
+import {
+  symOutlinedAltRoute,
+  symOutlinedDeployedCode,
+  symOutlinedIdCard,
+  symOutlinedLan,
+  symOutlinedLogout,
+} from '@quasar/extras/material-symbols-outlined'
+import GyroMark from '@/components/GyroMark.vue'
+import { shell, signOut } from '@/stores/session'
+import { state } from '@/stores/state'
+
+const router = useRouter()
+
+const pages = [
+  { to: '/', label: 'Endpoint', icon: symOutlinedLan },
+  { to: '/models', label: 'Models', icon: symOutlinedDeployedCode },
+  { to: '/credentials', label: 'Credentials', icon: symOutlinedIdCard },
+  { to: '/policies', label: 'Policies', icon: symOutlinedAltRoute },
+]
+
+const isPhone = computed(() => Screen.width <= 760)
+
+async function leave() {
+  await signOut()
+  await router.push('/login')
+}
+</script>
+
+<style lang="sass" scoped>
+.q-drawer-container :deep(.q-drawer)
+  background: var(--ground)
+  border-right: 1px solid var(--line)
+
+// a rail of labelled icons
+.nav
+  display: flex
+  flex-direction: column
+  align-items: center
+  gap: 2px
+  height: 100%
+  padding-bottom: 8px
+
+  a, .live
+    display: flex
+    flex-direction: column
+    align-items: center
+    gap: 3px
+    width: 64px
+    padding: 7px 0 6px
+    border-radius: 6px
+    color: var(--ink-3)
+    font: 500 11px/14px var(--sans)
+
+  a:hover
+    color: var(--ink)
+
+  a[aria-current]
+    background: var(--white)
+    box-shadow: 0 0 0 1px var(--line)
+    color: var(--ink)
+    font-weight: 600
+
+    .q-icon
+      color: var(--accent)
+
+  .q-icon
+    font-size: 20px
+
+  .mark, .mark[aria-current]
+    height: 48px
+    padding: 0
+    justify-content: center
+    margin-bottom: 6px
+    background: none
+    box-shadow: none
+    color: var(--ink)
+
+    .wordmark
+      display: none
+
+  .live
+    margin-top: auto
+    gap: 7px
+    padding-top: 10px
+
+// the same, as a drawer
+.q-drawer--mobile .nav
+  align-items: stretch
+  padding: 0 8px 12px
+
+  a, .live
+    flex-direction: row
+    gap: 14px
+    width: auto
+    height: 44px
+    padding: 0 12px
+    font: 500 14px/20px var(--sans)
+    color: var(--ink-2)
+
+  .mark
+    gap: 10px
+    height: 52px
+    justify-content: flex-start
+
+    .wordmark
+      display: inline
+
+  .live
+    gap: 12px
+    font-size: 12px
+    color: var(--ink-3)
+</style>

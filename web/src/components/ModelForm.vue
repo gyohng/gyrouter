@@ -1,0 +1,259 @@
+<template lang="pug">
+q-form(@submit="emit('save', form)")
+  header.head
+    ModelName(v-if="item.id" :id="item.id")
+    h3(v-else) New model
+    span.chip(v-if="isCombo") combo
+    span.chip(v-else-if="form.meta.kind") {{ form.meta.kind }}
+    span.dim(v-if="saved") {{ modelHealth(saved).text }}
+
+    .lane.push
+      q-btn(:icon="symOutlinedPlayArrow" label="Test" :disable="!saved" @click="isTesting = true")
+      q-btn.icon(
+        flat
+        :icon="symOutlinedFileCopy"
+        aria-label="Duplicate"
+        @click="emit('copy', { ...clone(form), id: '' })"
+      )
+      q-btn.icon(
+        v-if="saved"
+        flat
+        text-color="negative"
+        :icon="symOutlinedDelete"
+        aria-label="Delete"
+        @click="drop"
+      )
+    q-btn(type="submit" color="dark" label="Save")
+
+  section.sec
+    .cols.c4
+      label.field.span2
+        span.label Id
+        q-input.mono(
+          v-model="form.id"
+          placeholder="folder/name"
+          :autofocus="!item.id"
+          outlined
+          dense
+        )
+        span.hint The name clients ask for. A path files it in a folder.
+      label.field
+        span.label Display name
+        q-input(v-model="form.meta.name" outlined dense)
+      label.field
+        span.label Kind
+        q-select(
+          v-model="form.meta.kind"
+          :options="KINDS"
+          emit-value
+          map-options
+          options-dense
+          outlined
+          dense
+        )
+
+  section.sec
+    header
+      h2 Targets
+      span.hint Tried from the top: a credential, or another model. Drag to reorder.
+      q-btn.small.push(:icon="symOutlinedAdd" label="Add target")
+        q-menu(auto-close)
+          q-list
+            q-item(clickable @click="add({ credential: '', model: '' })")
+              q-item-section A credential
+            q-item(clickable @click="add({ use: '' })")
+              q-item-section Another model
+    TargetList(v-model="form.targets" :self="item.id")
+
+  section.sec(v-if="isCombo")
+    header
+      h2 Resolves to
+      span.hint What a request for #[span.mono {{ form.id }}] tries, in order.
+    table.grid.dense.flush
+      thead
+        tr
+          th(scope="col" style="width: 6%") #
+          th(scope="col" style="width: 46%") Credential → upstream
+          th(scope="col" style="width: 24%") Through
+          th(scope="col" style="width: 24%") State
+      tbody
+        tr(v-for="(l, i) in legs" :key="i")
+          td.mono.dim {{ i + 1 }}
+          td {{ credentialOf(l.target.credential)?.name }} #[span.mono.dim → {{ l.target.model }}]
+          td
+            ModelName(v-if="l.through" :id="l.through")
+          td
+            span.state
+              i.st(:class="targetHealth(l.target).state")
+              | {{ targetHealth(l.target).state }}
+
+  section.sec
+    header
+      h2 Policy
+    .lane
+      q-select.policy(
+        :model-value="form.policy || DEFAULT_POLICY"
+        :options="config.policies"
+        option-value="id"
+        option-label="name"
+        aria-label="Policy"
+        emit-value
+        map-options
+        options-dense
+        outlined
+        dense
+        @update:model-value="form.policy = $event === DEFAULT_POLICY ? '' : $event"
+      )
+      span.hint.grow {{ strategy }}
+
+  section.sec
+    header
+      h2 Effort
+      span.hint The levels this model takes, and the literal each one sends upstream.
+    EffortMap(v-model="form.efforts")
+
+  section.sec
+    header
+      h2 Metadata
+      span.hint What /v1/models reports. All of it optional.
+    .cols.c4
+      label.field
+        span.label Context, tokens
+        NumberInput(v-model="form.meta.context")
+      label.field
+        span.label Output cap
+        NumberInput(v-model="form.meta.maxOutput")
+      q-toggle(v-model="form.meta.reasoning" label="Reasoning" dense)
+      q-toggle(v-model="form.meta.tools" label="Tools" dense)
+
+      .field.span2(v-for="m in MEDIA" :key="m.field")
+        span.label {{ m.label }}
+        .chips
+          button.chip.lg(
+            v-for="kind in m.kinds"
+            :key="kind"
+            type="button"
+            :class="form.meta[m.field].includes(kind) ? 'on' : 'off'"
+            :aria-pressed="form.meta[m.field].includes(kind)"
+            @click="flip(form.meta[m.field], kind)"
+          ) {{ kind }}
+
+      label.field
+        span.label Input, $ per 1M
+        NumberInput(v-model="form.meta.price.input")
+      label.field
+        span.label Output
+        NumberInput(v-model="form.meta.price.output")
+      label.field
+        span.label Cache read
+        NumberInput(v-model="form.meta.price.cacheRead")
+      label.field
+        span.label Cache write
+        NumberInput(v-model="form.meta.price.cacheWrite")
+
+    q-checkbox(v-model="form.hidden" label="Hidden: routable, but absent from /v1/models" dense)
+
+  FoldSection(
+    title="Extra JSON"
+    hint="Merged into this model's entry in /v1/models."
+    :open="!!form.meta.extra"
+  )
+    JsonField(v-model="form.meta.extra")
+
+  TrialDialog(v-if="isTesting" :what="{ model: item.id }" @done="isTesting = false")
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import {
+  symOutlinedAdd,
+  symOutlinedDelete,
+  symOutlinedFileCopy,
+  symOutlinedPlayArrow,
+} from '@quasar/extras/material-symbols-outlined'
+import EffortMap from '@/components/EffortMap.vue'
+import FoldSection from '@/components/FoldSection.vue'
+import JsonField from '@/components/JsonField.vue'
+import ModelName from '@/components/ModelName.vue'
+import NumberInput from '@/components/NumberInput.vue'
+import TargetList from '@/components/TargetList.vue'
+import TrialDialog from '@/components/TrialDialog.vue'
+import { attempt, confirmed } from '@/attempt'
+import { strategies } from '@/strategies'
+import {
+  clone,
+  config,
+  credentialOf,
+  DEFAULT_POLICY,
+  modelOf,
+  newTarget,
+  removeModel,
+  type Model,
+  type Target,
+} from '@/stores/config'
+import { modelHealth, targetHealth } from '@/stores/state'
+
+type Leg = { target: Target; through: string }
+
+const KINDS = [
+  { label: 'chat', value: '' },
+  ...['embedding', 'image', 'speech', 'transcription'].map(k => ({ label: k, value: k })),
+]
+
+const MEDIA = [
+  { field: 'input', label: 'Takes', kinds: ['text', 'image', 'file', 'audio', 'video'] },
+  { field: 'output', label: 'Gives', kinds: ['text', 'image', 'audio'] },
+] as const
+
+// The model to edit; one without an id is made. The form is its own copy from then on, and
+// leaves the saving to the page: a renamed model is another thing in the list, and its form
+// is gone before it could say what it became.
+const props = defineProps<{ item: Model }>()
+const emit = defineEmits<{ save: [Model]; copy: [Model] }>()
+
+const form = reactive(clone(props.item))
+const isTesting = ref(false)
+
+const saved = computed(() => modelOf(props.item.id))
+const isCombo = computed(() => form.targets.some(t => t.use !== undefined))
+const legs = computed(() => reached(form.targets, ''))
+
+const strategy = computed(() => {
+  const policy = config.policies.find(p => p.id === (form.policy || DEFAULT_POLICY))
+  return strategies.find(s => s.id === policy?.strategy)?.says
+})
+
+// The credentials a list of targets comes down to, and the model each was reached through.
+function reached(targets: Target[], through: string, seen = new Set<string>()): Leg[] {
+  return targets.flatMap(t => {
+    if (t.use === undefined) return [{ target: t, through }]
+
+    const used = modelOf(t.use)
+    if (!used || seen.has(used.id)) return []
+
+    return reached(used.targets, used.id, new Set(seen).add(used.id))
+  })
+}
+
+function add(target: Partial<Target>) {
+  form.targets.push({ ...newTarget(), ...target })
+}
+
+function flip(list: string[], value: string) {
+  const at = list.indexOf(value)
+
+  if (at < 0) list.push(value)
+  else list.splice(at, 1)
+}
+
+async function drop() {
+  if (!(await confirmed(`Delete ${props.item.id}?`, 'Delete'))) return
+
+  await attempt(() => removeModel(props.item.id), `${props.item.id} deleted`)
+}
+</script>
+
+<style lang="sass" scoped>
+.policy
+  width: 200px
+</style>
