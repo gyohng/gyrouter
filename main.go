@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/proxy"
+	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/web"
 )
 
@@ -59,11 +61,15 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	pages := web.Pages()
+	api := &proxy.Server{Config: cfg, Router: route.New(), Log: log}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintln(w, "ok")
 	})
-	mux.Handle("/", web.Pages())
+	api.Routes(mux, pages)
+	mux.Handle("/", pages)
 
 	srv := &http.Server{
 		Addr:              envOr("LISTEN", ":8080"),

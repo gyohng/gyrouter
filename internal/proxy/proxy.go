@@ -1,0 +1,127 @@
+// Package proxy is the API clients call. It authenticates a request, finds its model, walks
+// the model's targets and carries the answer back.
+package proxy
+
+import (
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"strings"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/route"
+)
+
+// maxBody caps a request. Base64 images and audio are large.
+const maxBody = 64 << 20
+
+type Server struct {
+	Config *config.File
+	Router *route.Router
+	Log    *slog.Logger
+}
+
+// endpoint is one path of the API. Where kind and api are the same, the endpoint generates
+// text in one of the dialects; the others are only ever forwarded.
+type endpoint struct {
+	path    string
+	kind    string // whose extra JSON applies
+	api     string // what a credential has to list to be sent this as it is
+	dialect string // the shape of its errors, and of its stream when it has one
+}
+
+var endpoints = []endpoint{
+	{"/chat/completions", "chat", dialect.Chat, dialect.Chat},
+	{"/responses", "responses", dialect.Responses, dialect.Responses},
+	{"/messages", "messages", dialect.Messages, dialect.Messages},
+	{"/messages/count_tokens", "messages", dialect.Messages, dialect.Messages},
+	{"/completions", "completions", "completions", dialect.Chat},
+	{"/embeddings", "embeddings", dialect.Chat, dialect.Chat},
+	{"/images/generations", "images", dialect.Chat, dialect.Chat},
+	{"/images/edits", "images", dialect.Chat, dialect.Chat},
+	{"/audio/speech", "audio", dialect.Chat, dialect.Chat},
+	{"/audio/transcriptions", "audio", dialect.Chat, dialect.Chat},
+	{"/audio/translations", "audio", dialect.Chat, dialect.Chat},
+}
+
+// Routes registers the API on mux. Tools disagree about whether a base URL ends in /v1, so
+// every path is served with the prefix, without it, and with it twice. pages answers a
+// browser that opens /models, the one path the API shares with the admin UI.
+func (s *Server) Routes(mux *http.ServeMux, pages http.Handler) {
+	for _, prefix := range []string{"", "/v1", "/v1/v1"} {
+		for _, ep := range endpoints {
+			mux.HandleFunc("POST "+prefix+ep.path, s.serve(ep))
+		}
+
+		models := http.HandlerFunc(s.models)
+		if prefix == "" {
+			models = func(w http.ResponseWriter, r *http.Request) {
+				if strings.Contains(r.Header.Get("Accept"), "text/html") {
+					pages.ServeHTTP(w, r)
+					return
+				}
+
+				s.models(w, r)
+			}
+		}
+
+		mux.Handle("GET "+prefix+"/models", models)
+		mux.Handle("GET "+prefix+"/models/{id...}", models)
+	}
+}
+
+var anonymous = &config.Key{ID: "anonymous", Name: "anonymous", Enabled: true}
+
+// key finds the API key a request carries, or nil when it has no right to be here. Both
+// headers are read on every endpoint: Anthropic clients send the second.
+func key(r *http.Request, cfg *config.Config) *config.Key {
+	secret := r.Header.Get("x-api-key")
+	if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+		secret = bearer
+	}
+
+	if secret == "" {
+		if !cfg.Settings.RequireKey && local(r) {
+			return anonymous
+		}
+
+		return nil
+	}
+
+	k := cfg.Key(secret)
+	if k == nil || !k.Enabled {
+		return nil
+	}
+
+	return k
+}
+
+// local reports whether a request comes from this machine. One that a reverse proxy passed
+// on arrives from the proxy's address, which says nothing about where it began.
+func local(r *http.Request) bool {
+	if r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Forwarded") != "" {
+		return false
+	}
+
+	from, err := netip.ParseAddrPort(r.RemoteAddr)
+
+	return err == nil && from.Addr().Unmap().IsLoopback()
+}
+
+func refuse(w http.ResponseWriter, ep endpoint, status int, kind, code, message string) {
+	e := dialect.Error{Type: kind, Code: code, Message: message}
+	dialect.WriteError(w, ep.dialect, status, e)
+}
+
+func unauthorized(w http.ResponseWriter, ep endpoint) {
+	refuse(w, ep, http.StatusUnauthorized, "authentication_error", "invalid_api_key",
+		"missing or unknown API key")
+}
+
+// noModel answers for a model that does not exist and for one the key may not use alike,
+// so a key cannot probe the catalogue.
+func noModel(w http.ResponseWriter, ep endpoint, id string) {
+	refuse(w, ep, http.StatusNotFound, "not_found_error", "model_not_found",
+		"the model "+id+" does not exist")
+}

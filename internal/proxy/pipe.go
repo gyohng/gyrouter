@@ -1,0 +1,165 @@
+package proxy
+
+import (
+	"io"
+	"net/http"
+	"sync/atomic"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/route"
+)
+
+// watch cancels an attempt whose upstream has gone silent.
+type watch struct {
+	timer  *time.Timer
+	silent atomic.Bool
+}
+
+func newWatch(patience config.Duration, cancel func()) *watch {
+	w := &watch{}
+	w.timer = time.AfterFunc(time.Duration(patience), func() {
+		w.silent.Store(true)
+		cancel()
+	})
+
+	return w
+}
+
+// lost is the failure of an attempt whose connection gave out.
+func (w *watch) lost(err error) *route.Failure {
+	message := "could not reach the upstream: " + err.Error()
+	if w.silent.Load() {
+		message = "the upstream went silent"
+	}
+
+	return &route.Failure{
+		Class: route.Network,
+		Error: dialect.Error{Type: "api_error", Message: message},
+	}
+}
+
+// pipeEvents carries a stream to the client event by event, in the upstream's own bytes.
+// The opening events are held until one carries output: an upstream may answer 200, open
+// the stream and only then say that it is overloaded, and until something has been written
+// to the client another target can still take the request.
+func (c *call) pipeEvents(l route.Leaf, res *http.Response, quiet *watch) *route.Failure {
+	scan := dialect.NewScanner(res.Body)
+	out := http.NewResponseController(c.w)
+
+	var held []byte
+	ended := false
+
+	for {
+		frame, err := scan.Next()
+		if err != nil {
+			return c.cutOff(err, ended, quiet)
+		}
+
+		quiet.timer.Reset(time.Duration(l.Policy.Idle))
+
+		g := dialect.Look(c.ep.dialect, frame, c.committed)
+		ended = ended || g.End
+
+		if g.Usage != nil {
+			c.usage.Add(*g.Usage)
+		}
+
+		// The usage chunk gyrouter asked for, and the client did not.
+		if g.Bare && !c.wantsUsage {
+			continue
+		}
+
+		if !c.committed {
+			if g.Err != nil {
+				return route.Classify(res.StatusCode, res.Header, frame.Data, time.Now())
+			}
+
+			if !g.Output && !g.End {
+				held = append(held, frame.Raw...)
+				continue
+			}
+
+			c.commit(l, res)
+			c.w.Write(held)
+		}
+
+		c.w.Write(frame.Raw)
+
+		if !scan.Buffered() {
+			out.Flush()
+		}
+	}
+}
+
+// cutOff ends a stream that has no more events. One that stopped before its closing event
+// is an error and the client is told so: a tool call cut short must not look complete.
+func (c *call) cutOff(err error, ended bool, quiet *watch) *route.Failure {
+	if ended {
+		return nil
+	}
+
+	f := quiet.lost(err)
+	if err == io.EOF {
+		f.Message = "the upstream's answer stopped short"
+	}
+
+	if c.committed {
+		f.Final = true
+		c.w.Write(dialect.StreamError(c.ep.dialect, f.Error))
+	}
+
+	return f
+}
+
+// pipeWhole carries an answer that came in one piece.
+func (c *call) pipeWhole(l route.Leaf, res *http.Response, quiet *watch) *route.Failure {
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		return quiet.lost(err)
+	}
+
+	g := dialect.LookBody(c.ep.dialect, body)
+	if g.Err != nil {
+		return route.Classify(res.StatusCode, res.Header, body, time.Now())
+	}
+
+	if g.Usage != nil {
+		c.usage.Add(*g.Usage)
+	}
+
+	c.commit(l, res)
+	c.w.Write(body)
+
+	return nil
+}
+
+// pipeBytes carries an answer gyrouter does not read: audio, or a stream of an endpoint
+// that is only forwarded.
+func (c *call) pipeBytes(l route.Leaf, res *http.Response, quiet *watch) *route.Failure {
+	c.commit(l, res)
+
+	out := http.NewResponseController(c.w)
+	buf := make([]byte, 32<<10)
+
+	for {
+		n, err := res.Body.Read(buf)
+		if n > 0 {
+			quiet.timer.Reset(time.Duration(l.Policy.Idle))
+			c.w.Write(buf[:n])
+			out.Flush()
+		}
+
+		if err == io.EOF {
+			return nil
+		}
+
+		if err != nil {
+			f := quiet.lost(err)
+			f.Final = true
+
+			return f
+		}
+	}
+}
