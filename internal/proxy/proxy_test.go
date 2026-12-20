@@ -20,15 +20,18 @@ import (
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/shallow"
+	"github.com/gyohng/gyrouter/internal/store"
 )
 
 // world is a gyrouter in front of one fake upstream that plays every account: what it
 // answers depends on the key and model a request arrives with.
 type world struct {
-	t    *testing.T
-	api  *httptest.Server
-	up   *httptest.Server
-	file *config.File
+	t     *testing.T
+	api   *httptest.Server
+	up    *httptest.Server
+	file  *config.File
+	store *store.Store
+	s     *Server
 
 	mu    sync.Mutex
 	plays map[string][]http.HandlerFunc // by "<key>/<model>", call after call; the last repeats
@@ -88,10 +91,17 @@ func newWorld(t *testing.T, edit func(c *config.Config)) *world {
 	}
 
 	w.file = file
-	s := &Server{Config: file, Router: route.New(), Log: slog.New(slog.DiscardHandler)}
+
+	w.store, err = store.Open(t.TempDir(), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { w.store.Close() })
+
+	w.s = &Server{Config: file, Router: route.New(), Store: w.store, Log: slog.New(slog.DiscardHandler)}
 
 	mux := http.NewServeMux()
-	s.Routes(mux, http.NotFoundHandler())
+	w.s.Routes(mux, http.NotFoundHandler())
 
 	w.api = httptest.NewServer(mux)
 	t.Cleanup(w.api.Close)

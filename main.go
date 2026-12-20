@@ -19,6 +19,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
 	"github.com/gyohng/gyrouter/internal/route"
+	"github.com/gyohng/gyrouter/internal/store"
 	"github.com/gyohng/gyrouter/web"
 )
 
@@ -61,8 +62,16 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	kept, err := store.Open(dir, log)
+	if err != nil {
+		return err
+	}
+	defer kept.Close()
+
+	go sweep(kept, cfg, log)
+
 	pages := web.Pages()
-	api := &proxy.Server{Config: cfg, Router: route.New(), Log: log}
+	api := &proxy.Server{Config: cfg, Router: route.New(), Store: kept, Log: log}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -102,6 +111,17 @@ func run(log *slog.Logger) error {
 	}
 
 	return nil
+}
+
+// sweep clears out of the log, each hour, what the settings no longer keep.
+func sweep(kept *store.Store, cfg *config.File, log *slog.Logger) {
+	for ; ; time.Sleep(time.Hour) {
+		keep := cfg.Snapshot().Settings.Log
+
+		if err := kept.Sweep(keep.Days, keep.BodyRows); err != nil {
+			log.Error("the log was not swept", "err", err)
+		}
+	}
 }
 
 // lock takes the data directory for this process. A second instance on the same directory

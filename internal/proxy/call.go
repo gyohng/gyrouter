@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -21,6 +22,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/effort"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/shallow"
+	"github.com/gyohng/gyrouter/internal/store"
 	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
@@ -43,10 +45,43 @@ type call struct {
 	request func() (*dialect.Request, error) // the body in no dialect's terms, read once
 
 	began     time.Time
+	first     time.Time // when the answer started
 	trace     []Step
 	committed bool // the answer has started: it belongs to this client, whatever happens next
 	served    route.Leaf
 	usage     dialect.Usage
+
+	kept     *store.Bodies // the payloads, for the log; nil when it keeps none
+	received store.Clip    // what the last attempt's upstream answered
+	response store.Clip    // what the client was sent
+}
+
+// tap copies what a client is sent into the log.
+type tap struct {
+	http.ResponseWriter
+	kept *store.Clip
+}
+
+func (t tap) Write(p []byte) (int, error) {
+	t.kept.Write(p)
+
+	return t.ResponseWriter.Write(p)
+}
+
+func (t tap) Unwrap() http.ResponseWriter { return t.ResponseWriter }
+
+// textual reports whether a body of this type is one to keep in the log as it is.
+func textual(contentType string) bool {
+	media, _, _ := mime.ParseMediaType(contentType)
+
+	return media == "application/json" || strings.HasPrefix(media, "text/")
+}
+
+// note stands in the log for a body that is not text.
+func note(contentType string) []byte {
+	media, _, _ := mime.ParseMediaType(contentType)
+
+	return []byte("<" + media + ">")
 }
 
 // Step is one attempt in a request's trace.
@@ -58,6 +93,7 @@ type Step struct {
 	Learned    []string    `json:"learned,omitempty"`
 	Class      route.Class `json:"class,omitzero"` // empty for the attempt that answered
 	Status     int         `json:"status,omitzero"`
+	Wait       string      `json:"wait,omitzero"` // when the upstream said to come back
 	Ms         int64       `json:"ms"`
 	Note       string      `json:"note,omitzero"`
 }
@@ -81,6 +117,15 @@ func (s *Server) serve(ep endpoint) http.HandlerFunc {
 		if m == nil || !c.key.Allows(name) {
 			noModel(w, ep, name)
 			return
+		}
+
+		if c.cfg.Settings.Log.Bodies {
+			c.kept = &store.Bodies{Request: c.body}
+			c.w = tap{w, &c.response}
+
+			if c.fields == nil {
+				c.kept.Request = note(r.Header.Get("Content-Type"))
+			}
 		}
 
 		c.session = sync.OnceValue(c.conversation)
@@ -145,6 +190,10 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	step.Ms = time.Since(began).Milliseconds()
 	if f != nil {
 		step.Class, step.Status, step.Note = f.Class, f.Status, f.Message
+
+		if f.Wait > 0 {
+			step.Wait = f.Wait.Round(time.Second).String()
+		}
 	}
 
 	c.trace = append(c.trace, step)
@@ -193,7 +242,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 		return refusal("%s does not serve %s", cr.Name, c.ep.path)
 	}
 
-	about := subjectOf(l, to)
+	about := target(l, to)
 	know := c.s.known(about)
 
 	for {
@@ -254,11 +303,30 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 	quiet := newWatch(patience, cancel)
 	defer quiet.timer.Stop()
 
+	if c.kept != nil {
+		c.kept.Sent, c.received = out.body, store.Clip{}
+
+		if out.fields == nil {
+			c.kept.Sent = note(out.contentType)
+		}
+	}
+
 	res, err := upstream.Post(ctx, l.Credential, out.path, out.contentType, out.body, out.header)
 	if err != nil {
 		return quiet.lost(err)
 	}
 	defer res.Body.Close()
+
+	switch kind := res.Header.Get("Content-Type"); {
+	case c.kept == nil:
+	case textual(kind):
+		res.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.TeeReader(res.Body, &c.received), res.Body}
+	default:
+		c.received.Write(note(kind))
+	}
 
 	if res.StatusCode/100 != 2 {
 		said, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
@@ -343,7 +411,7 @@ func (c *call) commit(l route.Leaf, status int, contentType string) {
 	}
 
 	c.w.WriteHeader(status)
-	c.committed, c.served = true, l
+	c.committed, c.served, c.first = true, l, time.Now()
 }
 
 // fail tells the client that no target answered, and returns the status it was told. The
@@ -399,6 +467,38 @@ func (c *call) record(model string, status int, f *route.Failure) {
 	}
 
 	c.s.Log.Info("request", attrs...)
+
+	row := store.Request{
+		TS: c.began.UnixMilli(), Key: c.key.ID, Model: model, API: c.ep.kind, Stream: c.stream,
+		Status: status, Attempts: len(c.trace), Duration: time.Since(c.began).Milliseconds(),
+		Input: c.usage.Input, Output: c.usage.Output, CacheRead: c.usage.CacheRead,
+		CacheWrite: c.usage.CacheWrite, Reasoning: c.usage.Reasoning,
+	}
+
+	row.Trace, _ = json.Marshal(c.trace)
+
+	if f != nil {
+		row.Error = string(f.Class)
+	}
+
+	if c.committed {
+		row.Served, row.Credential = c.served.Model.ID, c.served.Credential.ID
+		row.Upstream = c.served.Target.Model
+		row.TTFT = c.first.Sub(c.began).Milliseconds()
+		row.Cost = cost(c.usage, c.served.Model.Meta.Price)
+	}
+
+	if c.kept != nil {
+		c.kept.Received, c.kept.Response = c.received.Bytes(), c.response.Bytes()
+
+		if kind := c.w.Header().Get("Content-Type"); !textual(kind) {
+			c.kept.Response = note(kind)
+		}
+
+		row.Bodies = c.kept
+	}
+
+	c.s.Store.Add(row)
 }
 
 // cost is what an answer came to in USD: the four counts at the model's four prices.

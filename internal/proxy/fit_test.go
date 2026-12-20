@@ -329,3 +329,18 @@ func TestReasoningTwin(t *testing.T) {
 		t.Errorf("client got %s", got.body)
 	}
 }
+
+// A lesson outlives the process that learned it.
+func TestLearnedIsKept(t *testing.T) {
+	w := newWorld(t, nil)
+	w.plays["a/m"] = []http.HandlerFunc{complains("Unknown parameter: 'zeta'."), w.hello("a")}
+
+	body := `{"model":"one","zeta":1,"messages":[]}`
+	w.post("/v1/chat/completions", body)
+
+	again := &Server{Config: w.file, Router: w.s.Router, Store: w.store, Log: w.s.Log}
+
+	if know := again.known("a/m/chat"); len(know.Drop) != 1 || know.Drop[0] != "zeta" {
+		t.Errorf("after a restart it knows %+v", know)
+	}
+}

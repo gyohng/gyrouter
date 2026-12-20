@@ -13,6 +13,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/dialect"
 	"github.com/gyohng/gyrouter/internal/quirk"
 	"github.com/gyohng/gyrouter/internal/route"
+	"github.com/gyohng/gyrouter/internal/store"
 )
 
 // maxBody caps a request. Base64 images and audio are large.
@@ -21,10 +22,11 @@ const maxBody = 64 << 20
 type Server struct {
 	Config *config.File
 	Router *route.Router
+	Store  *store.Store
 	Log    *slog.Logger
 
 	mu      sync.Mutex
-	learned map[subject]quirk.Learned
+	learned map[string]quirk.Learned // by target; read from the store when first asked
 }
 
 // endpoint is one path of the API. Where kind and api are the same, the endpoint generates

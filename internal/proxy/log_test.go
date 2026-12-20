@@ -1,0 +1,130 @@
+package proxy
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/store"
+)
+
+// logged waits for the log to hold n rows — the writer gets to them within a quarter of
+// a second — and returns them, the newest first.
+func (w *world) logged(n int) []store.Request {
+	w.t.Helper()
+
+	for range 200 {
+		rows, err := w.store.Requests(store.Query{})
+		if err != nil {
+			w.t.Fatal(err)
+		}
+
+		if len(rows) == n {
+			return rows
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	w.t.Fatalf("the log never held %d rows", n)
+
+	return nil
+}
+
+func TestLogged(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Models[0].Meta.Price = config.Price{Input: 2, Output: 10}
+	})
+
+	w.plays["a/m"] = []http.HandlerFunc{reply(429, `{"error":{"message":"Rate limit reached"}}`, "Retry-After", "45")}
+
+	w.post("/v1/chat/completions", ask)
+	w.post("/v1/chat/completions", `{"model":"one","messages":[],"stream":true}`)
+
+	w.plays["b/m"] = []http.HandlerFunc{reply(429, `{"error":{"message":"Rate limit reached"}}`)}
+	w.post("/v1/chat/completions", ask)
+
+	rows := w.logged(3)
+	failed, streamed, first := rows[0], rows[1], rows[2]
+
+	want := store.Request{
+		ID: 1, TS: first.TS, Key: "k1", Model: "one", Served: "one", Credential: "b", Upstream: "m",
+		API: "chat", Status: 200, Attempts: 2, Trace: first.Trace, TTFT: first.TTFT,
+		Duration: first.Duration, Input: 5, Output: 2, Cost: 0.00003,
+	}
+	if fmt.Sprint(first) != fmt.Sprint(want) {
+		t.Errorf("logged %+v\nwant   %+v", first, want)
+	}
+
+	if time.Since(time.UnixMilli(first.TS)) > time.Minute || first.TTFT > first.Duration {
+		t.Errorf("arrived %v, first byte after %d ms of %d", time.UnixMilli(first.TS), first.TTFT, first.Duration)
+	}
+
+	trace := string(first.Trace)
+	for _, part := range []string{
+		`"credential":"account a"`, `"class":"rate_limit"`, `"status":429`, `"wait":"45s"`,
+		`"note":"Rate limit reached"`, `"credential":"account b"`,
+	} {
+		if !strings.Contains(trace, part) {
+			t.Errorf("the trace lacks %s: %s", part, trace)
+		}
+	}
+
+	if !streamed.Stream || streamed.Attempts != 1 || streamed.Credential != "b" {
+		t.Errorf("the stream was logged as %+v", streamed)
+	}
+
+	if failed.Status != 429 || failed.Error != "rate_limit" || failed.Served != "" || failed.Cost != 0 {
+		t.Errorf("the failure was logged as %+v", failed)
+	}
+
+	kept, err := w.store.Bodies(1)
+	if err != nil || kept == nil {
+		t.Fatal(kept, err)
+	}
+
+	for what, got := range map[string][2]string{
+		"request":  {string(kept.Request), ask},
+		"sent":     {string(kept.Sent), `{"model":"m","messages":[{"role":"user","content":"hi"}]}`},
+		"received": {string(kept.Received), `"content":"from b"`},
+		"response": {string(kept.Response), `"content":"from b"`},
+	} {
+		if !strings.Contains(got[0], got[1]) {
+			t.Errorf("%s was kept as %s", what, got[0])
+		}
+	}
+
+	if kept, _ := w.store.Bodies(3); !strings.Contains(string(kept.Response), "Rate limit reached") {
+		t.Errorf("of the failure the client's answer was kept as %s", kept.Response)
+	}
+}
+
+func TestBodiesOff(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) { c.Settings.Log.Bodies = false })
+
+	w.post("/v1/chat/completions", ask)
+	w.logged(1)
+
+	if kept, err := w.store.Bodies(1); kept != nil || err != nil {
+		t.Errorf("kept %+v, %v", kept, err)
+	}
+}
+
+// What is not text is noted in the log, not kept.
+func TestFormLogged(t *testing.T) {
+	w := newWorld(t, nil)
+	w.plays["a/m"] = []http.HandlerFunc{reply(200, "ID3\x00\x00", "Content-Type", "audio/mpeg")}
+
+	body := "--x\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\none\r\n--x--\r\n"
+	w.post("/v1/audio/transcriptions", body, "Content-Type", "multipart/form-data; boundary=x")
+	w.logged(1)
+
+	kept, _ := w.store.Bodies(1)
+	if string(kept.Request) != "<multipart/form-data>" || string(kept.Sent) != "<multipart/form-data>" ||
+		string(kept.Received) != "<audio/mpeg>" || string(kept.Response) != "<audio/mpeg>" {
+		t.Errorf("kept %q %q %q %q", kept.Request, kept.Sent, kept.Received, kept.Response)
+	}
+}

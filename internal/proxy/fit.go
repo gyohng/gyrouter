@@ -122,30 +122,35 @@ func asSystem(messages jsontext.Value) jsontext.Value {
 	return append(out, ']')
 }
 
-// subject is what a lesson is about: a credential, the model it is asked for and the
+// target names what a lesson is about: a credential, the model it is asked for and the
 // dialect it is asked in.
-type subject struct{ credential, model, dialect string }
-
-func subjectOf(l route.Leaf, to string) subject {
-	return subject{l.Credential.ID, l.Target.Model, to}
+func target(l route.Leaf, to string) string {
+	return l.Credential.ID + "/" + l.Target.Model + "/" + to
 }
 
-func (s *Server) known(about subject) quirk.Learned {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.learned[about]
-}
-
-func (s *Server) learn(about subject, know quirk.Learned) {
-	know.NoThinking = false // that was for the request in hand
-
+func (s *Server) known(target string) quirk.Learned {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if s.learned == nil {
-		s.learned = map[subject]quirk.Learned{}
+		var err error
+		if s.learned, err = s.Store.Learned(); err != nil {
+			s.Log.Error("what was learned could not be read", "err", err)
+			s.learned = map[string]quirk.Learned{}
+		}
 	}
 
-	s.learned[about] = know
+	return s.learned[target]
+}
+
+func (s *Server) learn(target string, know quirk.Learned) {
+	know.NoThinking = false // that was for the request in hand
+
+	s.mu.Lock()
+	s.learned[target] = know
+	s.mu.Unlock()
+
+	if err := s.Store.Learn(target, know); err != nil {
+		s.Log.Error("what was learned could not be kept", "err", err)
+	}
 }
