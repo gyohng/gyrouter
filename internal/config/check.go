@@ -180,9 +180,13 @@ func (cr *Credential) check() error {
 
 // checkTuning validates what a credential and a target both carry.
 func checkTuning(extra map[string]jsontext.Value, compat Compat) error {
-	for kind := range extra {
+	for kind, fields := range extra {
 		if !slices.Contains(requestKinds, kind) {
 			return fmt.Errorf("extra JSON is kept per request kind, and %q is not one", kind)
+		}
+
+		if fields.Kind() != '{' {
+			return fmt.Errorf("the extra JSON for %s has to be an object", kind)
 		}
 	}
 
@@ -235,6 +239,10 @@ func (c *Config) checkModel(m *Model) error {
 
 	if !slices.Contains(modelKinds, m.Meta.Kind) {
 		return fmt.Errorf("does not know the kind %q", m.Meta.Kind)
+	}
+
+	if len(m.Targets) == 0 {
+		return errors.New("needs at least one target")
 	}
 
 	for i, t := range m.Targets {

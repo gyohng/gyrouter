@@ -1,0 +1,226 @@
+package route
+
+import (
+	"math"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/dialect"
+)
+
+// Class is what kind of failure an attempt ended in. It decides what cools down, for how
+// long, and which status the client sees if nothing else answers.
+type Class string
+
+const (
+	Quota      Class = "quota"
+	RateLimit  Class = "rate_limit"
+	Overloaded Class = "overloaded"
+	Auth       Class = "auth"
+	NotFound   Class = "not_found"
+	Server     Class = "server"
+	Network    Class = "network"
+	Request    Class = "request"
+	Cancelled  Class = "cancelled" // the client went away
+)
+
+// Failure is an attempt that gave no answer.
+type Failure struct {
+	Class  Class
+	Status int           // the upstream's; 0 when it never answered
+	Wait   time.Duration // when the upstream said to come back; 0 when it did not say
+	Final  bool          // part of an answer already reached the client: nobody else can take over
+
+	dialect.Error
+}
+
+// phrases is what an upstream's own error says that its status does not. Checked top to
+// bottom against the error's type, code and message, lower-cased, _ read as a space.
+var phrases = []struct {
+	class Class
+	says  []string
+}{
+	{Quota, []string{
+		"insufficient quota", "exceeded your current quota", "quota exceeded", "credit balance",
+		"insufficient credit", "insufficient balance", "balance has run out", "usage limit",
+		"weekly limit", "monthly limit", "余额", "额度",
+	}},
+	{RateLimit, []string{"rate limit", "too many requests", "resource exhausted", "限流"}},
+	{Overloaded, []string{"overloaded", "over capacity", "high demand", "server is busy"}},
+	{NotFound, []string{"model not found", "no such model", "unknown model"}},
+}
+
+// Classify turns an upstream's refusal into a Failure. A status of 200 is an error that
+// arrived inside a stream.
+func Classify(status int, h http.Header, body []byte, now time.Time) *Failure {
+	f := &Failure{Status: status, Error: *dialect.ParseError(body)}
+
+	f.Wait = stated(h, body, now)
+	f.Class = byStatus(status, f.Type)
+
+	text := strings.ToLower(strings.ReplaceAll(f.Text(), "_", " "))
+
+	for _, p := range phrases {
+		for _, s := range p.says {
+			if strings.Contains(text, s) {
+				f.Class = p.class
+				return f
+			}
+		}
+	}
+
+	return f
+}
+
+func byStatus(status int, kind string) Class {
+	switch {
+	case status == 402:
+		return Quota
+	case status == 429:
+		return RateLimit
+	case status == 529, status == 503:
+		return Overloaded
+	case status == 401, status == 403:
+		return Auth
+	case status == 404:
+		return NotFound
+	case status/100 == 4:
+		return Request
+	case status/100 != 2:
+		return Server
+	}
+
+	// Inside a stream there is no status, only the error's type.
+	switch {
+	case strings.Contains(kind, "invalid_request"):
+		return Request
+	case strings.Contains(kind, "authentication"), strings.Contains(kind, "permission"):
+		return Auth
+	case strings.Contains(kind, "not_found"):
+		return NotFound
+	}
+
+	return Server
+}
+
+var (
+	waitField = regexp.MustCompile(
+		`"(resets_at|resets_in_seconds|retry_after|retryDelay|quotaResetDelay)"\s*:\s*"?([^",}\s]+)`)
+	waitPhrase = regexp.MustCompile(
+		`(?i)(?:try again in|retry after|resets? in)\s+((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
+	waitPart = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*([a-z]+)`)
+)
+
+// stated is how long the upstream said to stay away, or 0 when it did not say.
+func stated(h http.Header, body []byte, now time.Time) time.Duration {
+	wait := fromHeaders(h, now)
+	if wait == 0 {
+		wait = fromBody(body, now)
+	}
+
+	if wait > 0 && wait < time.Second {
+		wait = time.Second
+	}
+
+	return max(wait, 0)
+}
+
+func fromHeaders(h http.Header, now time.Time) time.Duration {
+	if ms, err := strconv.ParseFloat(h.Get("retry-after-ms"), 64); err == nil {
+		return time.Duration(ms * float64(time.Millisecond))
+	}
+
+	if v := h.Get("retry-after"); v != "" {
+		if at, err := http.ParseTime(v); err == nil {
+			return at.Sub(now)
+		}
+
+		return seconds(v)
+	}
+
+	for _, name := range []string{"x-ratelimit-reset-requests", "x-ratelimit-reset-tokens"} {
+		if d, err := time.ParseDuration(h.Get(name)); err == nil {
+			return d
+		}
+	}
+
+	return 0
+}
+
+func fromBody(body []byte, now time.Time) time.Duration {
+	if m := waitField.FindSubmatch(body); m != nil {
+		name, v := string(m[1]), string(m[2])
+
+		switch name {
+		case "resets_at":
+			return until(v, now)
+		case "resets_in_seconds", "retry_after":
+			return seconds(v)
+		}
+
+		d, _ := time.ParseDuration(v)
+
+		return d
+	}
+
+	m := waitPhrase.FindSubmatch(body)
+	if m == nil {
+		return 0
+	}
+
+	var total time.Duration
+
+	for _, part := range waitPart.FindAllStringSubmatch(strings.ToLower(string(m[1])), -1) {
+		n, _ := strconv.ParseFloat(part[1], 64)
+		total += time.Duration(n * float64(unit(part[2])))
+	}
+
+	return total
+}
+
+// unit reads s, sec, seconds, m, min, minutes and the like.
+func unit(word string) time.Duration {
+	switch {
+	case strings.HasPrefix(word, "ms"), strings.HasPrefix(word, "milli"):
+		return time.Millisecond
+	case word[0] == 's':
+		return time.Second
+	case word[0] == 'm':
+		return time.Minute
+	case word[0] == 'h':
+		return time.Hour
+	case word[0] == 'd':
+		return 24 * time.Hour
+	}
+
+	return 0
+}
+
+func seconds(v string) time.Duration {
+	n, _ := strconv.ParseFloat(v, 64)
+
+	return time.Duration(n * float64(time.Second))
+}
+
+// until reads a moment given as a date or as a Unix time in seconds or milliseconds.
+func until(v string, now time.Time) time.Duration {
+	if at, err := time.Parse(time.RFC3339, v); err == nil {
+		return at.Sub(now)
+	}
+
+	n, err := strconv.ParseFloat(v, 64)
+	if err != nil {
+		return 0
+	}
+
+	if n > 1e12 {
+		n /= 1000
+	}
+
+	whole, frac := math.Modf(n)
+
+	return time.Unix(int64(whole), int64(frac*1e9)).Sub(now)
+}

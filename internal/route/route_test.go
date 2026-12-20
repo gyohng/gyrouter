@@ -1,0 +1,340 @@
+package route
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+)
+
+// fixture is three accounts, a few models over them, and a clock the test moves.
+type fixture struct {
+	t     *testing.T
+	r     *Router
+	cfg   *config.Config
+	clock time.Time
+
+	fails map[string]*Failure // by "<credential>/<upstream model>"; the rest answer
+}
+
+func newFixture(t *testing.T) *fixture {
+	file, err := config.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	target := func(spec string) config.Target {
+		if name, ok := strings.CutPrefix(spec, "use:"); ok {
+			return config.Target{Use: name}
+		}
+
+		credential, model, _ := strings.Cut(spec, "/")
+
+		return config.Target{Credential: credential, Model: model}
+	}
+
+	model := func(id, policy string, specs ...string) config.Model {
+		m := config.Model{ID: id, Policy: policy}
+		for _, spec := range specs {
+			m.Targets = append(m.Targets, target(spec))
+		}
+
+		return m
+	}
+
+	err = file.Update(func(c *config.Config) error {
+		for _, id := range []string{"a", "b", "c"} {
+			c.Credentials = append(c.Credentials, config.Credential{
+				ID: id, Name: id, Method: "http", APIs: []string{"chat"},
+				BaseURL: "http://upstream.test/v1", Auth: "key",
+			})
+		}
+
+		c.Credentials = append(c.Credentials, config.Credential{
+			ID: "narrow", Name: "narrow", Method: "http", APIs: []string{"chat"},
+			BaseURL: "http://upstream.test/v1", Auth: "key", Limit: 1,
+		})
+
+		base := c.Policies[0]
+		base.Retries = 0
+		c.Policies = nil
+
+		for _, id := range []string{"default", "round-robin", "sticky", "retrying", "patient"} {
+			p := base
+			p.ID, p.Name = id, id
+
+			switch id {
+			case "round-robin", "sticky":
+				p.Strategy = id
+			case "retrying":
+				p.Retries = 1
+			case "patient":
+				p.Backoff, p.Wait = config.Duration(30*time.Millisecond), config.Duration(time.Second)
+			}
+
+			c.Policies = append(c.Policies, p)
+		}
+
+		c.Models = []config.Model{
+			model("one", "", "a/m", "b/m"),
+			model("other", "", "a/other"),
+			model("two", "", "b/m", "c/m"),
+			model("combo", "", "use:one", "use:two"),
+			model("spread", "round-robin", "a/m", "b/m", "c/m"),
+			model("stuck", "sticky", "a/m", "b/m", "c/m"),
+			model("stubborn", "retrying", "a/m", "b/m"),
+			model("waits", "patient", "a/m"),
+			model("limited", "", "narrow/m", "b/m"),
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f := &fixture{
+		t:     t,
+		r:     New(),
+		cfg:   file.Snapshot(),
+		clock: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC),
+		fails: map[string]*Failure{},
+	}
+	f.r.now = func() time.Time { return f.clock }
+
+	return f
+}
+
+// ask walks the model and returns the targets attempted, in order, and how it ended.
+func (f *fixture) ask(model string) (string, *Failure) {
+	var trail []string
+
+	end := f.r.Walk(f.t.Context(), f.cfg, f.cfg.Model(model), func() string { return "" },
+		func(ctx context.Context, l Leaf) *Failure {
+			trail = append(trail, l.key())
+
+			return f.fails[l.key()]
+		})
+
+	return strings.Join(trail, " "), end
+}
+
+func (f *fixture) expect(model, trail string, class Class) *Failure {
+	f.t.Helper()
+
+	got, end := f.ask(model)
+
+	var ended Class
+	if end != nil {
+		ended = end.Class
+	}
+
+	if got != trail || ended != class {
+		f.t.Fatalf("%s: tried [%s] and ended %q; want [%s] and %q", model, got, ended, trail, class)
+	}
+
+	return end
+}
+
+func TestFailover(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: RateLimit}
+
+	f.expect("one", "a/m b/m", "")
+	f.expect("one", "b/m", "") // a is cooling down
+
+	f.clock = f.clock.Add(3 * time.Second)
+	f.expect("one", "a/m b/m", "") // its two seconds are over, and it fails the probe
+
+	f.clock = f.clock.Add(3 * time.Second)
+	f.expect("one", "b/m", "") // four seconds this time
+
+	f.clock = f.clock.Add(2 * time.Second)
+	delete(f.fails, "a/m")
+	f.expect("one", "a/m", "")
+}
+
+func TestRefusalCoolsNothing(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: Request, Status: 400}
+	f.fails["b/m"] = &Failure{Class: Server, Status: 500}
+
+	// The refusal is what the client can act on, though the server error came last.
+	if end := f.expect("one", "a/m b/m", Request); end.Status != 400 {
+		t.Errorf("status %d", end.Status)
+	}
+
+	f.expect("one", "a/m", Request) // a was not benched; b was
+}
+
+func TestAuthCoolsTheCredential(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: Auth, Status: 401}
+
+	f.expect("one", "a/m b/m", "")
+
+	end := f.expect("other", "", RateLimit) // another model of the same account
+	if end.Code != "all_targets_cooling" || end.Wait != 5*time.Minute {
+		t.Errorf("got %q, back in %v", end.Code, end.Wait)
+	}
+}
+
+func TestStatedWaitIsProbed(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: Quota, Wait: 72 * time.Hour}
+
+	f.expect("one", "a/m b/m", "")
+
+	f.clock = f.clock.Add(4 * time.Minute)
+	f.expect("one", "b/m", "")
+
+	f.clock = f.clock.Add(2 * time.Minute) // three days were stated; five minutes is the probe
+	f.expect("one", "a/m b/m", "")
+}
+
+func TestComboTriesATargetOnce(t *testing.T) {
+	f := newFixture(t)
+	for _, key := range []string{"a/m", "b/m", "c/m"} {
+		f.fails[key] = &Failure{Class: Overloaded}
+	}
+
+	f.expect("combo", "a/m b/m c/m", Overloaded)
+}
+
+func TestRoundRobin(t *testing.T) {
+	f := newFixture(t)
+	f.fails["b/m"] = &Failure{Class: Request}
+
+	f.expect("spread", "a/m", "")
+	f.expect("spread", "b/m c/m", "")
+	f.expect("spread", "c/m", "")
+	f.expect("spread", "a/m", "")
+}
+
+func TestSticky(t *testing.T) {
+	f := newFixture(t)
+
+	first := func(session string) string {
+		var got string
+
+		f.r.Walk(t.Context(), f.cfg, f.cfg.Model("stuck"), func() string { return session },
+			func(ctx context.Context, l Leaf) *Failure {
+				got = l.key()
+				return nil
+			})
+
+		return got
+	}
+
+	var seen []string
+
+	for _, session := range []string{"alpha", "beta", "gamma", "delta", "epsilon", "zeta"} {
+		if first(session) != first(session) {
+			t.Fatalf("session %q moved", session)
+		}
+
+		seen = append(seen, first(session))
+	}
+
+	slices.Sort(seen)
+	if len(slices.Compact(seen)) < 2 {
+		t.Errorf("six sessions all landed on %s", seen[0])
+	}
+}
+
+func TestRetries(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: Network}
+
+	f.expect("stubborn", "a/m a/m b/m", "")
+}
+
+func TestFinalFailureEndsTheWalk(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: Network, Final: true}
+
+	f.expect("stubborn", "a/m", Network)
+}
+
+func TestCancelled(t *testing.T) {
+	f := newFixture(t)
+
+	ctx, cancel := context.WithCancel(t.Context())
+
+	var tries int
+
+	end := f.r.Walk(ctx, f.cfg, f.cfg.Model("one"), func() string { return "" },
+		func(ctx context.Context, l Leaf) *Failure {
+			tries++
+			cancel()
+
+			return &Failure{Class: Network}
+		})
+
+	if tries != 1 || end.Class != Cancelled {
+		t.Errorf("%d tries, ended %s", tries, end.Class)
+	}
+
+	f.expect("one", "a/m", "") // a client that leaves benches nobody
+}
+
+func TestOneRequestProbes(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: RateLimit}
+	f.expect("one", "a/m b/m", "")
+
+	f.clock = f.clock.Add(3 * time.Second)
+	delete(f.fails, "a/m")
+
+	var during string
+
+	f.r.Walk(t.Context(), f.cfg, f.cfg.Model("one"), func() string { return "" },
+		func(ctx context.Context, l Leaf) *Failure {
+			during, _ = f.ask("one") // a second request, while this one probes a
+			return nil
+		})
+
+	if during != "b/m" {
+		t.Errorf("the second request tried [%s]", during)
+	}
+
+	f.expect("one", "a/m", "")
+}
+
+func TestLimit(t *testing.T) {
+	f := newFixture(t)
+
+	var during string
+
+	f.r.Walk(t.Context(), f.cfg, f.cfg.Model("limited"), func() string { return "" },
+		func(ctx context.Context, l Leaf) *Failure {
+			during, _ = f.ask("limited")
+			return nil
+		})
+
+	if during != "b/m" {
+		t.Errorf("the second request tried [%s]", during)
+	}
+
+	f.expect("limited", "narrow/m", "")
+}
+
+func TestWait(t *testing.T) {
+	f := newFixture(t)
+	f.r.now = time.Now
+
+	f.fails["a/m"] = &Failure{Class: Overloaded}
+	f.expect("waits", "a/m", Overloaded)
+
+	delete(f.fails, "a/m")
+
+	began := time.Now()
+	f.expect("waits", "a/m", "") // cooling for 30ms, and the policy waits up to a second
+
+	if waited := time.Since(began); waited < 20*time.Millisecond || waited > 500*time.Millisecond {
+		t.Errorf("waited %v", waited)
+	}
+}

@@ -1,0 +1,146 @@
+package route
+
+import (
+	"net/http"
+	"testing"
+	"time"
+)
+
+func TestClassify(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		name   string
+		status int
+		header map[string]string
+		body   string
+		class  Class
+		wait   time.Duration
+	}{
+		{name: "payment required", status: 402, class: Quota},
+		{name: "too many", status: 429, class: RateLimit},
+		{name: "anthropic overloaded", status: 529, class: Overloaded},
+		{name: "unavailable", status: 503, class: Overloaded},
+		{name: "bad key", status: 401, class: Auth},
+		{name: "forbidden", status: 403, class: Auth},
+		{name: "no such path", status: 404, class: NotFound},
+		{name: "bad gateway", status: 502, class: Server},
+		{name: "bad request", status: 400, body: `{"error":{"message":"messages is required"}}`,
+			class: Request},
+		{
+			name:   "a 429 that is really the quota",
+			status: 429,
+			body:   `{"error":{"type":"insufficient_quota","message":"You exceeded your current quota"}}`,
+			class:  Quota,
+		},
+		{
+			name:   "a 400 about the balance",
+			status: 400,
+			body:   `{"type":"error","error":{"message":"Your credit balance is too low"}}`,
+			class:  Quota,
+		},
+		{
+			name:   "a 400 that is a missing model",
+			status: 400,
+			body:   `{"error":{"code":"model_not_found","message":"The model does not exist"}}`,
+			class:  NotFound,
+		},
+		{
+			name:   "a 500 that is an overload",
+			status: 500,
+			body:   `{"error":{"message":"The server is busy, please retry"}}`,
+			class:  Overloaded,
+		},
+		{name: "kimi out of extra usage", status: 429, class: Quota,
+			body: `{"error":{"message":"Your organization's Extra Usage balance has run out.",` +
+				`"type":"rate_limit_error"}}`},
+		{name: "balance in Chinese", status: 400, body: `{"error":{"message":"账户余额不足"}}`,
+			class: Quota},
+		{
+			name:   "overloaded inside a stream",
+			status: 200,
+			body:   `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`,
+			class:  Overloaded,
+		},
+		{
+			name:   "a refusal inside a stream",
+			status: 200,
+			body:   `{"error":{"type":"invalid_request_error","message":"prompt is too long"}}`,
+			class:  Request,
+		},
+		{name: "anything else inside a stream", status: 200, body: `{"error":"boom"}`, class: Server},
+		{
+			name:   "the user's words are not the upstream's",
+			status: 400,
+			body:   `{"error":{"message":"bad schema"},"input":"explain the rate limit"}`,
+			class:  Request,
+		},
+
+		{name: "retry-after-ms", status: 429, header: map[string]string{"retry-after-ms": "2500"},
+			class: RateLimit, wait: 2500 * time.Millisecond},
+		{name: "retry-after seconds", status: 429, header: map[string]string{"retry-after": "20"},
+			class: RateLimit, wait: 20 * time.Second},
+		{
+			name:   "retry-after date",
+			status: 429,
+			header: map[string]string{"retry-after": "Sun, 20 Dec 2026 12:01:30 GMT"},
+			class:  RateLimit,
+			wait:   90 * time.Second,
+		},
+		{
+			name:   "reset header",
+			status: 429,
+			header: map[string]string{"x-ratelimit-reset-tokens": "1m30s"},
+			class:  RateLimit,
+			wait:   90 * time.Second,
+		},
+		{
+			name:   "resets_at",
+			status: 429,
+			body:   `{"error":{"type":"usage_limit_reached","resets_at":1798027200}}`,
+			class:  Quota,
+			wait:   3 * 24 * time.Hour,
+		},
+		{name: "resets_in_seconds", status: 429, body: `{"error":{"resets_in_seconds":7200}}`,
+			class: RateLimit, wait: 2 * time.Hour},
+		{
+			name:   "google's retryDelay",
+			status: 429,
+			body:   `[{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"retryDelay":"34s"}]}}]`,
+			class:  RateLimit,
+			wait:   34 * time.Second,
+		},
+		{
+			name:   "try again in",
+			status: 429,
+			body:   `{"error":{"message":"Rate limit reached. Please try again in 1m2.5s."}}`,
+			class:  RateLimit,
+			wait:   62500 * time.Millisecond,
+		},
+		{
+			name:   "resets in, spelled out",
+			status: 429,
+			body:   `{"error":{"message":"Weekly limit reached, resets in 3 hours 20 minutes"}}`,
+			class:  Quota,
+			wait:   200 * time.Minute,
+		},
+		{name: "under a second is a second", status: 429,
+			body: `{"error":{"message":"try again in 120ms"}}`, class: RateLimit, wait: time.Second},
+		{name: "a date already past", status: 429,
+			header: map[string]string{"retry-after": "Sun, 20 Dec 2026 11:00:00 GMT"}, class: RateLimit},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := http.Header{}
+			for k, v := range tt.header {
+				h.Set(k, v)
+			}
+
+			f := Classify(tt.status, h, []byte(tt.body), now)
+			if f.Class != tt.class || f.Wait != tt.wait {
+				t.Errorf("got %s, wait %v; want %s, wait %v", f.Class, f.Wait, tt.class, tt.wait)
+			}
+		})
+	}
+}

@@ -1,0 +1,325 @@
+// Package route decides which upstream a request goes to, and remembers which ones are
+// limited or down.
+package route
+
+import (
+	"context"
+	"fmt"
+	"hash/fnv"
+	"sync"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
+)
+
+// Leaf is a credential target as the walk reaches it.
+type Leaf struct {
+	Model      *config.Model // the model whose target it is
+	Target     *config.Target
+	Credential *config.Credential
+	Policy     *config.Policy
+}
+
+func (l Leaf) key() string { return l.Credential.ID + "/" + l.Target.Model }
+
+// Try makes one attempt at a leaf. Nil means the client has its answer.
+type Try func(ctx context.Context, l Leaf) *Failure
+
+type Router struct {
+	now func() time.Time
+
+	mu      sync.Mutex
+	cooling map[string]*cooldown // by "<credential>/<upstream model>", and by credential
+	busy    map[string]int       // requests in flight, by credential
+	turn    map[string]int       // where round-robin starts next, by model
+}
+
+type cooldown struct {
+	until   time.Time
+	fails   int
+	probing bool // a request is finding out whether it is over
+
+	class   Class
+	message string
+	reset   time.Time // when the upstream said the limit really lifts
+}
+
+func New() *Router {
+	return &Router{
+		now:     time.Now,
+		cooling: map[string]*cooldown{},
+		busy:    map[string]int{},
+		turn:    map[string]int{},
+	}
+}
+
+// Walk tries the model's targets in its policy's order until one answers. It returns nil
+// once one has, and otherwise the failure that says most; that failure's Wait is when a
+// target that was skipped comes back.
+func (r *Router) Walk(
+	ctx context.Context, cfg *config.Config, m *config.Model, session func() string, try Try,
+) *Failure {
+	w := &walk{r: r, cfg: cfg, session: session, try: try, tried: map[string]bool{}}
+	wait := time.Duration(cfg.Policy(m.Policy).Wait)
+
+	for pass := 0; ; pass++ {
+		w.soonest = time.Time{}
+		if w.model(ctx, m) {
+			return w.end
+		}
+
+		// What was skipped may be back soon enough to be worth waiting for, once.
+		back := w.soonest.Sub(r.now())
+		if pass > 0 || w.soonest.IsZero() || back > wait {
+			break
+		}
+
+		if !sleep(ctx, back) {
+			return &Failure{Class: Cancelled}
+		}
+	}
+
+	f := Failure{Class: RateLimit, Error: dialect.Error{
+		Type:    "rate_limit_error",
+		Code:    "all_targets_cooling",
+		Message: fmt.Sprintf("every upstream of %s is cooling down or busy", m.ID),
+	}}
+
+	if w.last != nil {
+		f = *w.last
+	}
+
+	if w.refusal != nil {
+		f = *w.refusal
+	}
+
+	f.Wait = 0
+	if !w.soonest.IsZero() {
+		f.Wait = max(w.soonest.Sub(r.now()), time.Second)
+	}
+
+	return &f
+}
+
+// walk is one request finding its upstream.
+type walk struct {
+	r       *Router
+	cfg     *config.Config
+	session func() string
+	try     Try
+
+	tried   map[string]bool // a target reachable through two branches is attempted once
+	refusal *Failure        // the first refusal of the request itself
+	last    *Failure
+	soonest time.Time // when the first target that was skipped comes back
+	end     *Failure  // what stopped the walk; nil for an answer
+}
+
+// model walks m's targets and reports whether the walk is over.
+func (w *walk) model(ctx context.Context, m *config.Model) bool {
+	policy := w.cfg.Policy(m.Policy)
+	n := len(m.Targets)
+	start := w.r.start(m, policy, w.session)
+
+	for i := range n {
+		t := &m.Targets[(start+i)%n]
+
+		if t.Use != "" {
+			if w.model(ctx, w.cfg.Model(t.Use)) {
+				return true
+			}
+
+			continue
+		}
+
+		l := Leaf{Model: m, Target: t, Credential: w.cfg.Credential(t.Credential), Policy: policy}
+		if !w.tried[l.key()] && w.attempt(ctx, l) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// attempt tries one leaf, again after a dropped connection or a server error — one of
+// those should not bench an account — and reports whether the walk is over.
+func (w *walk) attempt(ctx context.Context, l Leaf) bool {
+	free, until := w.r.take(l)
+	if !free {
+		if w.soonest.IsZero() || until.Before(w.soonest) {
+			w.soonest = until
+		}
+
+		return false
+	}
+
+	w.tried[l.key()] = true
+
+	var f *Failure
+
+	for n := 0; ; n++ {
+		f = w.try(ctx, l)
+
+		passing := f != nil && !f.Final && (f.Class == Server || f.Class == Network)
+		if !passing || n >= l.Policy.Retries || !sleep(ctx, 250*time.Millisecond<<n) {
+			break
+		}
+	}
+
+	if f != nil && ctx.Err() != nil {
+		f = &Failure{Class: Cancelled}
+	}
+
+	w.r.give(l, f)
+
+	if f == nil || f.Final || f.Class == Cancelled {
+		w.end = f
+		return true
+	}
+
+	if f.Class == Request && w.refusal == nil {
+		w.refusal = f
+	}
+
+	w.last = f
+
+	return false
+}
+
+// start is where the policy's strategy begins in m's target list.
+func (r *Router) start(m *config.Model, p *config.Policy, session func() string) int {
+	n := len(m.Targets)
+
+	switch p.Strategy {
+	case "round-robin":
+		r.mu.Lock()
+		defer r.mu.Unlock()
+
+		r.turn[m.ID]++
+
+		return (r.turn[m.ID] - 1) % n
+
+	case "sticky":
+		h := fnv.New32a()
+		h.Write([]byte(session()))
+
+		return int(h.Sum32() % uint32(n))
+	}
+
+	return 0
+}
+
+// take claims a leaf for one attempt. It is not free while its target or credential cools
+// down, while another request is probing either, or while the credential is at its limit;
+// until then says when to look again.
+func (r *Router) take(l Leaf) (free bool, until time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	now := r.now()
+	id := l.Credential.ID
+	cools := []*cooldown{r.cooling[l.key()], r.cooling[id]}
+
+	for _, c := range cools {
+		switch {
+		case c == nil:
+		case now.Before(c.until):
+			return false, c.until
+		case c.probing:
+			return false, now.Add(time.Second)
+		}
+	}
+
+	if limit := l.Credential.Limit; limit > 0 && r.busy[id] >= limit {
+		return false, now.Add(time.Second)
+	}
+
+	// A cooldown that has run out is not over until an attempt says so, and one request
+	// finds that out at a time.
+	for _, c := range cools {
+		if c != nil {
+			c.probing = true
+		}
+	}
+
+	r.busy[id]++
+
+	return true, time.Time{}
+}
+
+// give returns a leaf with how its attempt went.
+func (r *Router) give(l Leaf, f *Failure) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	id := l.Credential.ID
+
+	if r.busy[id]--; r.busy[id] <= 0 {
+		delete(r.busy, id)
+	}
+
+	if f == nil {
+		delete(r.cooling, l.key())
+		delete(r.cooling, id)
+
+		return
+	}
+
+	for _, key := range []string{l.key(), id} {
+		if c := r.cooling[key]; c != nil {
+			c.probing = false
+		}
+	}
+
+	if f.Class == Request || f.Class == Cancelled {
+		return
+	}
+
+	key := l.key()
+	if f.Class == Auth { // the key is wrong for every model
+		key = id
+	}
+
+	c := r.cooling[key]
+	if c == nil {
+		c = &cooldown{}
+		r.cooling[key] = c
+	}
+
+	c.fails++
+	c.class, c.message = f.Class, f.Message
+
+	probe := time.Duration(l.Policy.Probe)
+	wait := probe
+
+	switch f.Class {
+	case RateLimit, Overloaded, Server, Network:
+		wait = time.Duration(l.Policy.Backoff) << min(c.fails-1, 16)
+	}
+
+	now := r.now()
+	c.reset = time.Time{}
+
+	if f.Wait > 0 {
+		wait = f.Wait
+		c.reset = now.Add(f.Wait)
+	}
+
+	// However far off the upstream says its reset is, look again after the probe interval:
+	// resets happen early.
+	c.until = now.Add(min(wait, probe))
+}
+
+// sleep waits for d and reports whether ctx is still alive.
+func sleep(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+
+	select {
+	case <-t.C:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
