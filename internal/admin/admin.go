@@ -10,6 +10,7 @@ import (
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
+	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
 )
@@ -19,8 +20,10 @@ type Server struct {
 	Router  *route.Router
 	Store   *store.Store
 	Proxy   *proxy.Server
+	Quota   *quota.Reader
 	Log     *slog.Logger
 	Version string
+	Dir     string // where the config and the log are kept
 
 	Events *Events
 
@@ -43,6 +46,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"DELETE /api/models/{id...}": s.deleteModel,
 
 		"GET /api/state":                   s.state,
+		"GET /api/instance":                s.instance,
 		"POST /api/reset":                  s.reset,
 		"POST /api/test":                   s.test,
 		"GET /api/credentials/{id}/models": s.upstreamModels,
@@ -51,6 +55,9 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"GET /api/requests":      s.requests,
 		"GET /api/requests/{id}": s.bodies,
 		"GET /api/analytics":     s.analytics,
+
+		"GET /api/quota":       s.quota,
+		"POST /api/quota/{id}": s.readQuota,
 	} {
 		mux.Handle(pattern, s.session(h))
 	}

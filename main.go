@@ -19,6 +19,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/admin"
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
+	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
 	"github.com/gyohng/gyrouter/web"
@@ -80,10 +81,12 @@ func run(log *slog.Logger) error {
 	router := route.New()
 	router.Changed = events.State
 
-	api := &proxy.Server{Config: cfg, Router: router, Store: kept, Log: log}
+	limits := &quota.Reader{}
+
+	api := &proxy.Server{Config: cfg, Router: router, Store: kept, Log: log, Seen: limits.Seen}
 	ui := &admin.Server{
-		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events,
-		Log: log, Version: version,
+		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
+		Log: log, Version: version, Dir: dir,
 	}
 
 	pages := ui.Private(web.Pages())

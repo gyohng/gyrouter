@@ -111,6 +111,9 @@ func TestLog(t *testing.T) {
 			{Query{From: day, Key: "k2"}, "4 3"},
 			{Query{From: day, Model: "glm/flash"}, "2 1"},
 			{Query{From: day, Error: "rate_limit"}, "3"},
+			{Query{From: day, Outcome: "ok"}, "2 1"},
+			{Query{From: day, Outcome: "failed"}, "3"},
+			{Query{From: day, Outcome: "fellback"}, "1"},
 			{Query{From: day, Text: "moved"}, "1"},
 			{Query{From: day, Before: 3}, "2 1"},
 			{Query{From: day.Add(90 * time.Minute), To: day.Add(150 * time.Minute)}, "3"},
@@ -138,7 +141,7 @@ func TestLog(t *testing.T) {
 		}
 
 		want := []Sum{
-			{Group: []string{"k1", "fast"}, Requests: 2, Input: 40, Output: 60, CacheRead: 5,
+			{Group: []string{"k1", "fast"}, Requests: 2, FellBack: 1, Input: 40, Output: 60, CacheRead: 5,
 				Reasoning: 4, Cost: 0.75, TTFT: 200, Duration: 400},
 			{Group: []string{"k2", "claude/haiku"}, Requests: 1, Duration: 70},
 			{Group: []string{"k2", "fast"}, Requests: 1, Errors: 1, Duration: 50},
@@ -150,6 +153,14 @@ func TestLog(t *testing.T) {
 		hourly, err := s.Analytics(day, day.Add(24*time.Hour), nil, time.Hour)
 		if err != nil || len(hourly) != 3 || hourly[0].T != at(1) || hourly[0].Requests != 2 {
 			t.Errorf("by the hour: %+v, %v", hourly, err)
+		}
+
+		// A stretch begins where the window does.
+		late := day.Add(30 * time.Minute)
+
+		shifted, err := s.Analytics(late, day.Add(24*time.Hour), nil, time.Hour)
+		if err != nil || shifted[0].T != late.UnixMilli() {
+			t.Errorf("by the hour, from half past: %+v, %v", shifted, err)
 		}
 
 		if _, err := s.Analytics(day, day, []string{"trace; DROP TABLE requests"}, 0); err == nil {

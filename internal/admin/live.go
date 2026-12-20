@@ -7,6 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,6 +18,7 @@ import (
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/quirk"
+	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
 	"github.com/gyohng/gyrouter/internal/upstream"
@@ -32,6 +37,33 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		Busy    map[string]int           `json:"busy"`    // requests in flight, by credential
 		Learned map[string]quirk.Learned `json:"learned"` // by target
 	}{s.Version, started.UnixMilli(), cooling, busy, s.Proxy.Learned()})
+}
+
+// instance is what runs here and how much it has kept: Settings reads it when it opens.
+func (s *Server) instance(w http.ResponseWriter, r *http.Request) {
+	size := func(name string) int64 {
+		info, err := os.Stat(filepath.Join(s.Dir, name))
+		if err != nil {
+			return 0
+		}
+
+		return info.Size()
+	}
+
+	dir, _ := filepath.Abs(s.Dir)
+	rows, _ := s.Store.Count()
+
+	reply(w, http.StatusOK, struct {
+		Go     string `json:"go"`
+		Dir    string `json:"dir"`
+		Config int64  `json:"config"` // bytes
+		Log    int64  `json:"log"`    // bytes
+		Rows   int    `json:"rows"`
+	}{
+		Go:  fmt.Sprintf("%s %s/%s", runtime.Version(), runtime.GOOS, runtime.GOARCH),
+		Dir: dir, Config: size("config.json"),
+		Log: size("gyrouter.db") + size("gyrouter.db-wal"), Rows: rows,
+	})
 }
 
 // reset ends a cooldown — a target's, or a credential's with all its targets — or forgets
@@ -130,7 +162,7 @@ func (s *Server) requests(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.Store.Requests(store.Query{
 		From: when(r, "from"), To: when(r, "to"), Before: before,
 		Key: q.Get("key"), Model: q.Get("model"), Credential: q.Get("credential"),
-		Error: q.Get("error"), Text: q.Get("text"),
+		Error: q.Get("error"), Outcome: q.Get("outcome"), Text: q.Get("text"),
 	})
 	if err != nil {
 		refuse(w, http.StatusInternalServerError, err)
@@ -140,7 +172,8 @@ func (s *Server) requests(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, rows)
 }
 
-// bodies answers with the four payloads kept of one request, as text.
+// bodies answers with the four payloads kept of one request, as text, or with none of them:
+// most rows have nothing kept once bodies are off or trimmed, and that is no error.
 func (s *Server) bodies(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 
@@ -150,7 +183,7 @@ func (s *Server) bodies(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		refuse(w, http.StatusInternalServerError, err)
 	case b == nil:
-		refuse(w, http.StatusNotFound, errors.New("no bodies are kept of this request"))
+		reply(w, http.StatusOK, struct{}{})
 	default:
 		reply(w, http.StatusOK, map[string]string{
 			"request": string(b.Request), "sent": string(b.Sent),
@@ -185,6 +218,42 @@ func (s *Server) analytics(w http.ResponseWriter, r *http.Request) {
 	}
 
 	reply(w, http.StatusOK, sums)
+}
+
+// quota answers with what every tracker shows, by tracker.
+func (s *Server) quota(w http.ResponseWriter, r *http.Request) {
+	cfg := s.Config.Snapshot()
+	shown := make([]quota.Reading, len(cfg.Trackers))
+
+	var wg sync.WaitGroup
+
+	for i, t := range cfg.Trackers {
+		wg.Go(func() { shown[i] = s.Quota.Read(r.Context(), t, cfg.Credential(t.Credential)) })
+	}
+
+	wg.Wait()
+
+	byTracker := map[string]quota.Reading{}
+	for i, t := range cfg.Trackers {
+		byTracker[t.ID] = shown[i]
+	}
+
+	reply(w, http.StatusOK, byTracker)
+}
+
+// readQuota reads one tracker anew.
+func (s *Server) readQuota(w http.ResponseWriter, r *http.Request) {
+	cfg, id := s.Config.Snapshot(), r.PathValue("id")
+
+	i := slices.IndexFunc(cfg.Trackers, func(t config.Tracker) bool { return t.ID == id })
+	if i < 0 {
+		refuse(w, http.StatusNotFound, errMissing)
+		return
+	}
+
+	t := cfg.Trackers[i]
+
+	reply(w, http.StatusOK, s.Quota.Again(r.Context(), t, cfg.Credential(t.Credential)))
 }
 
 // Events is what the open pages are told as it happens. The zero value is ready.

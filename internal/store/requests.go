@@ -51,14 +51,24 @@ func (r *Request) fields() []any {
 	}
 }
 
-// Query picks rows of the log: a window of time, narrowed to one key, model, credential
-// or class of error, or to the rows that mention a text.
+// Query picks rows of the log: a window of time, narrowed to one key, model, credential,
+// class of error or outcome, or to the rows that mention a text.
 type Query struct {
 	From, To time.Time // To may be zero: up to now
 
 	Key, Model, Credential, Error, Text string
 
+	Outcome string // one of outcomes
+
 	Before int64 // rows older than this id; 0 for the newest
+}
+
+// outcomes are the ways a request ends that the log can be narrowed to. One that fell back
+// was answered, but not at the first attempt; a client that went away is no failure.
+var outcomes = map[string]string{
+	"ok":       "error = ''",
+	"failed":   "error NOT IN ('', 'cancelled')",
+	"fellback": "error = '' AND attempts > 1",
 }
 
 // Requests returns up to 300 rows, the newest first.
@@ -83,6 +93,10 @@ func (s *Store) Requests(q Query) ([]Request, error) {
 		if v != "" {
 			add(col+" = ?", v)
 		}
+	}
+
+	if cond, ok := outcomes[q.Outcome]; ok {
+		add(cond)
 	}
 
 	if q.Model != "" {
@@ -115,13 +129,19 @@ func (s *Store) Requests(q Query) ([]Request, error) {
 	return out, rows.Err()
 }
 
+// Count is how many requests the log holds.
+func (s *Store) Count() (n int, err error) {
+	return n, s.r.QueryRow(`SELECT COUNT(*) FROM requests`).Scan(&n)
+}
+
 // Sum is the traffic of one group in one stretch of time.
 type Sum struct {
 	Group []string `json:"group"` // one value for each column grouped by
 	T     int64    `json:"t"`     // where the stretch starts, unix ms; 0 when time is not cut up
 
 	Requests   int     `json:"requests"`
-	Errors     int     `json:"errors"` // a client that went away is not one
+	Errors     int     `json:"errors"`   // a client that went away is not one
+	FellBack   int     `json:"fellBack"` // answered, but not at the first attempt
 	Input      int     `json:"input"`
 	Output     int     `json:"output"`
 	CacheRead  int     `json:"cacheRead"`
@@ -144,15 +164,17 @@ func (s *Store) Analytics(from, to time.Time, by []string, bucket time.Duration)
 		}
 	}
 
+	// Stretches are counted from the start of the window, so whoever asks decides where a
+	// day begins.
 	t := "0"
 	if ms := bucket.Milliseconds(); ms > 0 {
-		t = fmt.Sprintf("ts / %d * %d", ms, ms)
+		t = fmt.Sprintf("(ts - %[1]d) / %[2]d * %[2]d + %[1]d", from.UnixMilli(), ms)
 	}
 
 	cols := strings.Join(append([]string{"t"}, by...), ", ")
 
-	rows, err := s.r.Query(`SELECT `+t+` AS `+cols+`, COUNT(*),
-			SUM(error NOT IN ('', 'cancelled')), SUM(input), SUM(output), SUM(cache_read),
+	rows, err := s.r.Query(`SELECT `+t+` AS `+cols+`, COUNT(*), SUM(`+outcomes["failed"]+`),
+			SUM(`+outcomes["fellback"]+`), SUM(input), SUM(output), SUM(cache_read),
 			SUM(cache_write), SUM(reasoning), SUM(cost), COALESCE(AVG(NULLIF(ttft, 0)), 0),
 			AVG(duration)
 		FROM requests WHERE ts >= ? AND ts < ?
@@ -172,7 +194,7 @@ func (s *Store) Analytics(from, to time.Time, by []string, bucket time.Duration)
 			into = append(into, &sum.Group[i])
 		}
 
-		into = append(into, &sum.Requests, &sum.Errors, &sum.Input, &sum.Output,
+		into = append(into, &sum.Requests, &sum.Errors, &sum.FellBack, &sum.Input, &sum.Output,
 			&sum.CacheRead, &sum.CacheWrite, &sum.Reasoning, &sum.Cost, &sum.TTFT, &sum.Duration)
 
 		if err := rows.Scan(into...); err != nil {

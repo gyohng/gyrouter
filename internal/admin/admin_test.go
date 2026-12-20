@@ -15,6 +15,7 @@ import (
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
+	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
 	"github.com/gyohng/gyrouter/internal/upstream"
@@ -45,7 +46,12 @@ func newDesk(t *testing.T) *desk {
 			io.WriteString(w, `{"data":[{"id":"good","display_name":"Good","max_input_tokens":1000,`+
 				`"max_tokens":100,"capabilities":{"effort":{"supported":true,"low":{"supported":true},`+
 				`"high":{"supported":true},"max":{"supported":false}}}},{"id":"bad"}]}`)
+		case r.URL.Path == "/api/monitor/usage/quota/limit":
+			io.WriteString(w, `{"success":true,"data":{"level":"pro","limits":[{"type":"TOKENS_LIMIT",`+
+				`"unit":3,"number":5,"percentage":12,"nextResetTime":1798000000000}]}}`)
 		case strings.Contains(string(body), `"model":"good"`):
+			w.Header().Set("x-ratelimit-limit-requests", "100")
+			w.Header().Set("x-ratelimit-remaining-requests", "99")
 			io.WriteString(w, `{"choices":[{"message":{"content":"hello"}}],`+
 				`"usage":{"prompt_tokens":5,"completion_tokens":2}}`)
 		default:
@@ -55,7 +61,9 @@ func newDesk(t *testing.T) *desk {
 	}))
 	t.Cleanup(d.up.Close)
 
-	cfg, err := config.Open(t.TempDir())
+	dir := t.TempDir()
+
+	cfg, err := config.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,8 +83,13 @@ func newDesk(t *testing.T) *desk {
 	router := route.New()
 	router.Changed = events.State
 
-	api := &proxy.Server{Config: cfg, Router: router, Store: kept, Log: quiet}
-	d.s = &Server{Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Log: quiet, Version: "test"}
+	limits := &quota.Reader{}
+
+	api := &proxy.Server{Config: cfg, Router: router, Store: kept, Log: quiet, Seen: limits.Seen}
+	d.s = &Server{
+		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
+		Log: quiet, Version: "test", Dir: dir,
+	}
 
 	mux := http.NewServeMux()
 	d.s.Routes(mux)
@@ -448,5 +461,56 @@ func TestLive(t *testing.T) {
 
 	if status, said := d.call("GET", "/api/analytics?by=trace", "", nil); status != 400 {
 		t.Errorf("sums by something that is no column: %d %s", status, said)
+	}
+
+	var instance struct {
+		Go     string `json:"go"`
+		Config int    `json:"config"`
+		Rows   int    `json:"rows"`
+	}
+
+	d.ok("GET", "/api/instance", "", &instance)
+
+	if !strings.HasPrefix(instance.Go, "go") || instance.Config == 0 || instance.Rows != 3 {
+		t.Errorf("the instance: %+v", instance)
+	}
+}
+
+func TestQuota(t *testing.T) {
+	d := newDesk(t)
+	a := d.account("first")
+
+	var (
+		plan, passing config.Tracker
+		shown         map[string]quota.Reading
+		read          quota.Reading
+	)
+
+	tracker := `{"name":%q,"credential":%q,"kind":%q}`
+
+	d.ok("POST", "/api/trackers", fmt.Sprintf(tracker, "Plan", a, "zai"), &plan)
+	d.ok("POST", "/api/trackers", fmt.Sprintf(tracker, "Limits", a, "headers"), &passing)
+	d.ok("GET", "/api/quota", "", &shown)
+
+	asked := shown[plan.ID]
+	if asked.Plan != "pro" || len(asked.Quotas) != 1 || asked.Quotas[0].Name != "5 hours" ||
+		asked.Quotas[0].Amount != 12 || asked.Quotas[0].ResetAt != 1798000000000 {
+		t.Errorf("what the upstream was asked: %+v", asked)
+	}
+
+	if shown[passing.ID].Error == "" {
+		t.Errorf("limits before any answer: %+v", shown[passing.ID])
+	}
+
+	d.ok("POST", "/api/test", fmt.Sprintf(`{"credential":%q,"upstream":"good"}`, a), nil)
+	d.ok("POST", "/api/quota/"+passing.ID, "", &read)
+
+	want := quota.Quota{Name: "Requests", Amount: 1, Limit: 100, Unit: "requests"}
+	if len(read.Quotas) != 1 || read.Quotas[0] != want {
+		t.Errorf("limits an answer carried: %+v", read)
+	}
+
+	if status, _ := d.call("POST", "/api/quota/nothing", "", nil); status != 404 {
+		t.Errorf("reading a tracker that is not there: %d", status)
 	}
 }
