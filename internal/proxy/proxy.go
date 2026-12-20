@@ -14,6 +14,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/quirk"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
+	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
 // maxBody caps a request. Base64 images and audio are large.
@@ -24,6 +25,8 @@ type Server struct {
 	Router *route.Router
 	Store  *store.Store
 	Log    *slog.Logger
+
+	Local *upstream.Local // runs the credentials that are processes
 
 	// Seen, when set, is shown the headers of every answer a credential gives.
 	Seen func(credential string, h http.Header)

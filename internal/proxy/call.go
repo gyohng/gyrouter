@@ -267,7 +267,7 @@ type outgoing struct {
 func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failure {
 	cr := l.Credential
 	if cr.Method != "http" {
-		return refusal("%s is not reached over http", cr.Name)
+		return c.asked(ctx, l, step)
 	}
 
 	var (

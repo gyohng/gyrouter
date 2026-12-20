@@ -22,6 +22,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
+	"github.com/gyohng/gyrouter/internal/upstream"
 	"github.com/gyohng/gyrouter/web"
 )
 
@@ -36,6 +37,9 @@ func main() {
 			return
 		case "healthcheck":
 			os.Exit(healthcheck())
+		case "confine": // gyrouter as its own helper: see upstream.Confine
+			fmt.Fprintln(os.Stderr, upstream.Confine(os.Args[2:]))
+			os.Exit(126)
 		}
 	}
 
@@ -83,7 +87,15 @@ func run(log *slog.Logger) error {
 
 	limits := &quota.Reader{}
 
-	api := &proxy.Server{Config: cfg, Router: router, Store: kept, Log: log, Seen: limits.Seen}
+	local, err := processes(dir, cfg, log)
+	if err != nil {
+		return err
+	}
+	defer local.Stop()
+
+	api := &proxy.Server{
+		Config: cfg, Router: router, Store: kept, Log: log, Local: local, Seen: limits.Seen,
+	}
 	ui := &admin.Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
 		Log: log, Version: version, Dir: dir,
@@ -132,6 +144,36 @@ func run(log *slog.Logger) error {
 	}
 
 	return nil
+}
+
+// processes is what runs the credentials that are a CLI, an agent or a script, with the
+// sandbox this machine has.
+func processes(dir string, cfg *config.File, log *slog.Logger) (*upstream.Local, error) {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	local := &upstream.Local{Dir: dir, Log: log}
+
+	local.Homes = func() []string {
+		var homes []string
+		for _, cr := range cfg.Snapshot().Credentials {
+			if cr.Dir != "" {
+				homes = append(homes, cr.Dir)
+			}
+		}
+
+		return homes
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	local.Check(ctx)
+	log.Info("sandbox", "auto", local.Sandbox)
+
+	return local, nil
 }
 
 // sweep clears out of the log, each hour, what the settings no longer keep.
