@@ -79,6 +79,10 @@ func TestNested(t *testing.T) {
 		t.Errorf("the image's own PATH, then the image and the command: %s", got)
 	}
 
+	if bin, err := exec.LookPath("docker"); err == nil && !strings.HasPrefix(got, bin+" run ") {
+		t.Errorf("docker is not this machine's own, as tmux would need: %s", got)
+	}
+
 	cr.Method = "tmux"
 	if got := strings.Join(p.nested(cr, home, nil), " "); !strings.Contains(got, " -t ") {
 		t.Errorf("a program tmux shows has no terminal: %s", got)

@@ -85,7 +85,7 @@ func (p *Local) confined(cr *config.Credential, dir string, argv []string) ([]st
 		// A mount covers what was mounted beneath it before, so the outer ones go first.
 		slices.SortFunc(mounts, func(a, b []string) int { return strings.Compare(a[1], b[1]) })
 
-		wrap := []string{"bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"}
+		wrap := []string{onHost("bwrap"), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"}
 		wrap = append(wrap, "--tmpfs", "/tmp")
 
 		for _, m := range mounts {
@@ -134,11 +134,21 @@ func (p *Local) hidden(home string) []string {
 	return out
 }
 
+// onHost is a sandbox's program as this machine has it: tmux starts it with the PATH the
+// credential gives its own program.
+func onHost(name string) string {
+	if bin, err := exec.LookPath(name); err == nil {
+		return bin
+	}
+
+	return name
+}
+
 // nested runs the command in a container of its own. The Docker daemon has to see the
 // home at the path gyrouter does.
 func (p *Local) nested(cr *config.Credential, dir string, argv []string) []string {
 	home := p.Home(cr)
-	wrap := []string{"docker", "run", "--rm", "-i", "-v", home + ":" + home, "-w", dir}
+	wrap := []string{onHost("docker"), "run", "--rm", "-i", "-v", home + ":" + home, "-w", dir}
 	if cr.Method == "tmux" {
 		wrap = append(wrap, "-t") // what tmux shows is a terminal
 	}
