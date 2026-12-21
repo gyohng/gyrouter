@@ -14,6 +14,11 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/unicode"
+	"golang.org/x/text/transform"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/effort"
@@ -503,9 +508,18 @@ func (m *Media) Words() (string, bool) {
 		return "", false
 	}
 
-	s, err := base64.StdEncoding.DecodeString(m.Data)
+	b, err := base64.StdEncoding.DecodeString(m.Data)
+	if err != nil {
+		return "", false
+	}
 
-	return string(s), err == nil
+	// Excel saves its CSV in Windows-1252, or in UTF-16 behind a byte order mark.
+	if !utf8.Valid(b) {
+		read := unicode.BOMOverride(charmap.Windows1252.NewDecoder())
+		b, _, err = transform.Bytes(read, b)
+	}
+
+	return string(b), err == nil
 }
 
 // titled is a text file's words headed by its name, as it is given where files are not.

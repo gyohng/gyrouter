@@ -2,6 +2,7 @@ package dialect
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"flag"
@@ -276,6 +277,18 @@ func TestUploadedFile(t *testing.T) {
 		out, err := For(dialect).Render(r, Options{Model: "m"})
 		if err != nil || !strings.Contains(string(out), `"file_id":"file-1"`) {
 			t.Errorf("%s: an uploaded image is lost: %s %v", dialect, out, err)
+		}
+	}
+}
+
+func TestWordsOfExcel(t *testing.T) {
+	for name, data := range map[string]string{
+		"UTF-8": "caf\u00e9", "Windows-1252": "caf\xe9",
+		"UTF-16": "\xff\xfec\x00a\x00f\x00\xe9\x00",
+	} {
+		m := &Media{MIME: "text/csv", Data: base64.StdEncoding.EncodeToString([]byte(data))}
+		if got, ok := m.Words(); !ok || got != "café" {
+			t.Errorf("%s was read as %q", name, got)
 		}
 	}
 }

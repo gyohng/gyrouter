@@ -42,7 +42,7 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	isStuck := in.Level == "none" && ch.On
 
 	if !t.Translated && !t.Mute && isOwn && !isStuck && (t.Format == "" || t.Format == own) {
-		in.replace(o, ch)
+		in.replace(o, ch, efforts)
 		unspell(o, t.Dialect)
 
 		return
@@ -110,7 +110,7 @@ func (in Intent) format(dialect string) string {
 
 // replace changes the level inside the client's own spelling, where the model takes
 // another than the one asked for.
-func (in Intent) replace(o *shallow.Object, ch Choice) {
+func (in Intent) replace(o *shallow.Object, ch Choice, efforts map[string]string) {
 	switch in.Field {
 	case "output_config.effort", "reasoning_effort", "reasoning.effort":
 		if ch.Literal != in.Wrote && ch.Literal != "" {
@@ -137,18 +137,30 @@ func (in Intent) replace(o *shallow.Object, ch Choice) {
 		}
 
 	case "input":
-		if ch.Literal != in.Wrote && ch.Literal != "" {
-			o.Set("input", updated(o.Get("input"), ch.Literal))
+		o.Set("input", updated(o.Get("input"), efforts, ch.Literal))
+
+		// What the conversation began at is still at the top, and has to be a level too.
+		reasoning, err := shallow.Parse(o.Get("reasoning"))
+		if err != nil || level(reasoning.Text("effort")) == "" {
+			return
+		}
+
+		wrote := reasoning.Text("effort")
+		if _, literal := Pick(efforts, level(wrote)); literal != wrote {
+			set(o, "reasoning.effort", literal)
 		}
 	}
 }
 
-// updated is the input with the level of its last configuration update changed.
-func updated(input jsontext.Value, literal string) jsontext.Value {
+// updated is the input with its configuration updates at levels the model takes: the last,
+// which is the request's own, at literal, and those before it each at its own.
+func updated(input jsontext.Value, efforts map[string]string, literal string) jsontext.Value {
 	var items []jsontext.Value
 	if json.Unmarshal(input, &items) != nil {
 		return input
 	}
+
+	changed := false
 
 	for i, item := range slices.Backward(items) {
 		it, err := shallow.Parse(item)
@@ -161,15 +173,26 @@ func updated(input jsontext.Value, literal string) jsontext.Value {
 			continue
 		}
 
-		set(it, "reasoning.effort", literal)
-		items[i] = it.Bytes()
+		wrote := reasoning.Text("effort")
+		if literal == "" {
+			_, literal = Pick(efforts, level(wrote))
+		}
 
-		out, _ := json.Marshal(items)
+		if literal != wrote {
+			set(it, "reasoning.effort", literal)
+			items[i], changed = it.Bytes(), true
+		}
 
-		return out
+		literal = ""
 	}
 
-	return input
+	if !changed {
+		return input
+	}
+
+	out, _ := json.Marshal(items)
+
+	return out
 }
 
 // set writes one field of the body, by its dotted path, leaving its neighbours alone.

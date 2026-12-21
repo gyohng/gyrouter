@@ -203,6 +203,16 @@ func TestApply(t *testing.T) {
 				`{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
 		},
 		{
+			name: "and so are the levels it was at before",
+			body: `{"reasoning":{"effort":"xhigh"},"input":[` +
+				`{"type":"configuration_update","reasoning":{"effort":"xhigh"}},` +
+				`{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
+			efforts: some, target: Target{Dialect: "responses"},
+			want: `{"reasoning":{"effort":"high"},"input":[` +
+				`{"type":"configuration_update","reasoning":{"effort":"high"}},` +
+				`{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
+		},
+		{
 			name: "the Responses API takes no reasoning_effort, whoever sends it",
 			body: `{"reasoning_effort":"high"}`, efforts: some, target: Target{Dialect: "responses"},
 			want: `{"reasoning":{"effort":"high"}}`,
