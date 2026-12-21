@@ -41,6 +41,7 @@ type call struct {
 	boundary   string          // of a multipart form
 	stream     bool            // the client asked for a stream
 	wantsUsage bool            // and for the usage chunk that closes a chat stream
+	level      string          // the effort the model's name carried, as in glm-5(high)
 
 	session func() string                    // the conversation it belongs to, found once
 	request func() (*dialect.Request, error) // the body in no dialect's terms, read once
@@ -115,6 +116,10 @@ func (s *Server) serve(ep endpoint) http.HandlerFunc {
 		}
 
 		m := c.cfg.Model(name)
+		if base, level := effort.Named(name); m == nil && c.cfg.Model(base) != nil {
+			name, c.level, m = base, level, c.cfg.Model(base)
+		}
+
 		if m == nil || !c.key.Allows(name) {
 			noModel(w, ep, name)
 			return
@@ -137,7 +142,12 @@ func (c *call) run(m *config.Model) {
 
 	c.session = sync.OnceValue(c.conversation)
 	c.request = sync.OnceValues(func() (*dialect.Request, error) {
-		return dialect.For(c.ep.api).Parse(c.body)
+		req, err := dialect.For(c.ep.api).Parse(c.body)
+		if err == nil {
+			req.Effort = c.intent(req.Effort)
+		}
+
+		return req, err
 	})
 
 	status := http.StatusOK
@@ -451,7 +461,7 @@ func (c *call) piped(l route.Leaf, t terms) (outgoing, error) {
 		o.Merge([]byte(`{"stream_options":{"include_usage":true}}`))
 	}
 
-	t.fit(o, l, effort.Read(c.fields), effort.Target{})
+	t.fit(o, l, c.intent(effort.Read(c.fields)), effort.Target{})
 	out.body, out.fields = o.Bytes(), o
 
 	return out, nil
@@ -574,6 +584,15 @@ func (c *call) record(model string, status int, f *route.Failure) {
 func cost(u dialect.Usage, p config.Price) float64 {
 	return (float64(u.Input)*p.Input + float64(u.Output)*p.Output +
 		float64(u.CacheRead)*p.CacheRead + float64(u.CacheWrite)*p.CacheWrite) / 1e6
+}
+
+// intent is what the client asked of thinking: in its body, else in the model's name.
+func (c *call) intent(read effort.Intent) effort.Intent {
+	if read == (effort.Intent{}) && c.level != "" {
+		return effort.Intent{Level: c.level}
+	}
+
+	return read
 }
 
 // untaken is the first kind of media in a generation request that a model taking only input

@@ -41,6 +41,19 @@ func level(name string) string {
 	return name
 }
 
+// Named splits a model name that carries a level, as in glm-5(high), for the clients that
+// have nowhere else to say one. level is "" when the name carries none.
+func Named(model string) (string, string) {
+	base, inner, opened := strings.Cut(model, "(")
+	inner, closed := strings.CutSuffix(inner, ")")
+
+	if lvl := level(inner); opened && closed && lvl != "" {
+		return base, lvl
+	}
+
+	return model, ""
+}
+
 // nearest is the level whose budget is closest to n on a log scale.
 func nearest(n int) string {
 	best, gap := "minimal", math.Inf(1)

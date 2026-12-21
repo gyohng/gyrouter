@@ -564,6 +564,33 @@ func TestTakes(t *testing.T) {
 	}
 }
 
+func TestEffortInName(t *testing.T) {
+	w := newWorld(t, nil)
+
+	tests := []struct {
+		body   string
+		status int
+		says   string // in the body the client got
+		sent   string // in the body the upstream got
+	}{
+		{`{"model":"one(high)"}`, 200, "", `"model":"m","reasoning_effort":"high"`},
+		{`{"model":"one(high)","reasoning_effort":"low"}`, 200, "", `"reasoning_effort":"low"`},
+		{`{"model":"nope(high)"}`, 404, "nope(high)", ""},
+	}
+
+	for _, tt := range tests {
+		got := w.post("/v1/chat/completions", tt.body)
+		if got.status != tt.status || !strings.Contains(got.body, tt.says) {
+			t.Errorf("%s: client got %d %s, want %d with %s",
+				tt.body, got.status, got.body, tt.status, tt.says)
+		}
+
+		if tt.sent != "" && !strings.Contains(w.last().body, tt.sent) {
+			t.Errorf("%s: upstream got %s, want %s in it", tt.body, w.last().body, tt.sent)
+		}
+	}
+}
+
 func TestKeys(t *testing.T) {
 	w := newWorld(t, nil)
 

@@ -57,6 +57,22 @@ func TestRead(t *testing.T) {
 	}
 }
 
+func TestNamed(t *testing.T) {
+	tests := []struct{ model, name, level string }{
+		{"glm/glm-5(high)", "glm/glm-5", "high"},
+		{"glm/glm-5(Off)", "glm/glm-5", "none"},
+		{"glm/glm-5", "glm/glm-5", ""},
+		{"glm/glm-5(fast)", "glm/glm-5(fast)", ""},
+		{"glm/glm-5(high", "glm/glm-5(high", ""},
+	}
+
+	for _, tt := range tests {
+		if name, level := Named(tt.model); name != tt.name || level != tt.level {
+			t.Errorf("Named(%q) = %q, %q; want %q, %q", tt.model, name, level, tt.name, tt.level)
+		}
+	}
+}
+
 func TestPick(t *testing.T) {
 	some := map[string]string{"low": "low", "high": "high", "max": "max", "default": "high"}
 
