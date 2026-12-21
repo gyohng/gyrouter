@@ -29,6 +29,7 @@ Endpoint page.
 | `GYROUTER_PASSWORD` | — | admin password on first start; otherwise one is generated and logged once |
 | `ACME_DOMAINS` | — | comma-separated; serves `:443` with Let's Encrypt certificates, `:80` redirects |
 | `ACME_EMAIL` | — | account contact |
+| `ACME_DIRECTORY` | Let's Encrypt | another CA's directory, such as Let's Encrypt's staging one |
 
 Everything else is set in the UI. Tailscale, Funnel included, is switched on from the
 Endpoint page.

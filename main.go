@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
 
 	"github.com/gyohng/gyrouter/internal/admin"
@@ -213,6 +214,7 @@ func listeners(mux http.Handler, domains []string, cache string) []*http.Server 
 			HostPolicy: autocert.HostWhitelist(domains...),
 			Cache:      autocert.DirCache(cache),
 			Email:      os.Getenv("ACME_EMAIL"),
+			Client:     &acme.Client{DirectoryURL: os.Getenv("ACME_DIRECTORY")}, // "" is Let's Encrypt
 		}
 
 		servers[0].Addr = envOr("LISTEN", "127.0.0.1:8080")
