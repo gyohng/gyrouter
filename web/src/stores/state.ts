@@ -156,7 +156,7 @@ const REASONS: Record<string, string> = {
   network: 'Unreachable',
 }
 
-function cooled(c: Cooling): Health {
+export function cooled(c: Cooling): Health {
   const left = Date.parse(c.until) - now.value
   const next = left > 0 ? `next try in ${span(left)}` : 'the next request tries it'
   const until = c.reset ? ` until ${clock(c.reset)}` : ''

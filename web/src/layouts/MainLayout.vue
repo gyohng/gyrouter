@@ -13,6 +13,7 @@ q-layout(view="lHh LpR lFf")
       a.jump(title="⌘K" @click="isJumping = true")
         q-icon(:name="sym.symOutlinedSearch")
         | Jump
+      CoolingMenu
       .live
         i.st(:class="state.live ? 'healthy' : 'out'")
         | {{ state.live ? 'Live' : 'Offline' }}
@@ -31,6 +32,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import * as sym from '@quasar/extras/material-symbols-outlined'
+import CoolingMenu from '@/components/CoolingMenu.vue'
 import GyroMark from '@/components/GyroMark.vue'
 import JumpDialog from '@/components/JumpDialog.vue'
 import { shell, signOut } from '@/stores/session'
@@ -147,6 +149,8 @@ async function leave() {
 
   .jump
     margin-top: auto
+
+  .jump, .cooling
     cursor: pointer
 
   .live
