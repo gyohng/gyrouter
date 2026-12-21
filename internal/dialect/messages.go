@@ -383,7 +383,7 @@ func messagesTurns(messages []Message) ([]messagesTurn, error) {
 			role = "user" // Messages has no system turn inside a conversation
 		}
 
-		blocks, err := messagesContent(m.Blocks)
+		blocks, err := messagesContent(m.Spoken())
 		if err != nil {
 			return nil, err
 		}

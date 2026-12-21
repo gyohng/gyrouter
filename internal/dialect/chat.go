@@ -17,6 +17,7 @@ type chatCodec struct{}
 
 type chatMessage struct {
 	Role             string         `json:"role,omitzero"`
+	Name             string         `json:"name,omitzero"`
 	Content          jsontext.Value `json:"content,omitzero"` // text, parts, or null
 	Refusal          string         `json:"refusal,omitzero"`
 	ReasoningContent string         `json:"reasoning_content,omitzero"`
@@ -263,11 +264,11 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 			if len(r.Messages) == 0 {
 				r.System = append(r.System, blocks...)
 			} else {
-				r.Messages = append(r.Messages, Message{Role: "system", Blocks: blocks})
+				r.Messages = append(r.Messages, Message{Role: "system", Name: m.Name, Blocks: blocks})
 			}
 
 		case "assistant":
-			r.Messages = append(r.Messages, Message{Role: "assistant", Blocks: m.blocks()})
+			r.Messages = append(r.Messages, Message{Role: "assistant", Name: m.Name, Blocks: m.blocks()})
 
 		case "tool", "function":
 			result := Block{Kind: "result", Result: &Result{ID: m.ToolCallID, Blocks: chatBlocks(m.Content)}}
@@ -280,7 +281,8 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 			}
 
 		default:
-			r.Messages = append(r.Messages, Message{Role: "user", Blocks: chatBlocks(m.Content)})
+			said := chatBlocks(m.Content)
+			r.Messages = append(r.Messages, Message{Role: "user", Name: m.Name, Blocks: said})
 		}
 	}
 
@@ -551,14 +553,15 @@ func chatTurn(m Message, o Options) []chatMessage {
 	}
 
 	if len(rest) > 0 {
-		out = append(out, chatMessage{Role: m.Role, Content: chatContent(rest, o.Compat.CacheControl)})
+		said := chatContent(rest, o.Compat.CacheControl)
+		out = append(out, chatMessage{Role: m.Role, Name: m.Name, Content: said})
 	}
 
 	return out
 }
 
 func chatAssistant(m Message, o Options) chatMessage {
-	out := chatMessage{Role: "assistant"}
+	out := chatMessage{Role: "assistant", Name: m.Name}
 
 	var (
 		said, thought []string

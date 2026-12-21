@@ -388,6 +388,32 @@ func TestBareImageLink(t *testing.T) {
 	}
 }
 
+func TestSpeakers(t *testing.T) {
+	r, err := For(Chat).Parse([]byte(`{"messages":[{"role":"user","name":"Ada","content":"Tea?"},` +
+		`{"role":"assistant","name":"host","content":"Who else?"},` +
+		`{"role":"user","name":"Bob","content":"Me."}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for to, want := range map[string][]string{
+		Chat:      {`"name":"Ada","content":"Tea?"`, `"name":"host"`, `"name":"Bob","content":"Me."`},
+		Messages:  {`"text":"Ada: Tea?"`, `"text":"Who else?"`, `"text":"Bob: Me."`},
+		Responses: {`"text":"Ada: Tea?"`, `"text":"Who else?"`, `"text":"Bob: Me."`},
+	} {
+		sent, err := For(to).Render(r, Options{Model: "m"})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, w := range want {
+			if !strings.Contains(string(sent), w) {
+				t.Errorf("%s has no %s: %s", to, w, sent)
+			}
+		}
+	}
+}
+
 func TestCompacted(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"messages":[{"role":"assistant","content":[` +
 		`{"type":"compaction","content":"A recipe app.","signature":"x"}]},` +

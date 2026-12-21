@@ -56,7 +56,26 @@ type Request struct {
 
 type Message struct {
 	Role   string // user | assistant | system
+	Name   string // of who speaks, where several do; only chat has it
 	Blocks []Block
+}
+
+// Spoken is the turn for a dialect with no names: a user's words begin with theirs.
+func (m Message) Spoken() []Block {
+	if m.Name == "" || m.Role != "user" {
+		return m.Blocks
+	}
+
+	blocks := slices.Clone(m.Blocks)
+
+	i := slices.IndexFunc(blocks, func(b Block) bool { return b.Kind == "text" })
+	if i < 0 {
+		return append(blocks, text(m.Name+":"))
+	}
+
+	blocks[i].Text = m.Name + ": " + blocks[i].Text
+
+	return blocks
 }
 
 // Block is one piece of a turn. Tool results are blocks of a user turn, as in Anthropic's
@@ -356,8 +375,9 @@ func (r *Request) WithoutThinking() *Request {
 	bare.Messages = make([]Message, len(r.Messages))
 
 	for i, m := range r.Messages {
-		bare.Messages[i] = Message{Role: m.Role, Blocks: slices.DeleteFunc(slices.Clone(m.Blocks),
-			func(b Block) bool { return b.Kind == "thinking" || b.Kind == "redacted" })}
+		m.Blocks = slices.DeleteFunc(slices.Clone(m.Blocks),
+			func(b Block) bool { return b.Kind == "thinking" || b.Kind == "redacted" })
+		bare.Messages[i] = m
 	}
 
 	return &bare

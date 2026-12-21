@@ -183,7 +183,7 @@ func plain(m dialect.Message) bool {
 func said(r *dialect.Request, m dialect.Message) string {
 	var parts []string
 
-	for _, b := range m.Blocks {
+	for _, b := range m.Spoken() {
 		switch b.Kind {
 		case "text":
 			parts = append(parts, b.Text)

@@ -487,7 +487,7 @@ func responsesItems(m Message) ([]responsesItem, error) {
 		}
 	}
 
-	for _, b := range m.Blocks {
+	for _, b := range m.Spoken() {
 		switch b.Kind {
 		case "text":
 			parts = append(parts, responsesPart{Type: kind, Text: b.Text})
