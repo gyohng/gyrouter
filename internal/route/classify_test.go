@@ -24,6 +24,12 @@ func TestClassify(t *testing.T) {
 		{name: "bad key", status: 401, class: Auth},
 		{name: "forbidden", status: 403, class: Auth},
 		{name: "no such path", status: 404, class: NotFound},
+		{name: "a flagged prompt", status: 403, class: Request, body: `{"error":{"code":403,` +
+			`"message":"Flagged","metadata":{"reasons":["violence"],"flagged_input":"…"}}}`},
+		{name: "a refused prompt", status: 403, class: Request, body: `{"error":{"code":403,` +
+			`"message":"Refused","metadata":{"error_type":"content_policy_violation"}}}`},
+		{name: "a missing image", status: 404, class: Request, body: `{"error":{"code":404,` +
+			`"message":"No image","metadata":{"error_type":"image_not_found"}}}`},
 		{name: "bad gateway", status: 502, class: Server},
 		{name: "bad request", status: 400, body: `{"error":{"message":"messages is required"}}`,
 			class: Request},

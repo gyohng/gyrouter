@@ -85,6 +85,7 @@ func listed(body []byte) ([]Listed, error) {
 		Name        string `json:"name"`
 		DisplayName string `json:"display_name"`
 		Type        string `json:"type"` // Together, LM Studio
+		Kind        string `json:"kind"` // another gyrouter
 
 		ContextLength int `json:"context_length"`   // OpenRouter, Kimi
 		MaxInput      int `json:"max_input_tokens"` // Anthropic
@@ -116,7 +117,7 @@ func listed(body []byte) ([]Listed, error) {
 			Context:   cmp.Or(e.ContextLength, e.MaxInput, e.MaxModelLen),
 			MaxOutput: cmp.Or(e.MaxTokens, e.TopProvider.MaxCompletion),
 			Efforts:   e.ThinkEfforts.Valid,
-			Kind:      kindOf(e.ID, e.Type),
+			Kind:      kindOf(e.ID, cmp.Or(e.Kind, e.Type)),
 		}
 
 		for _, level := range effort.Levels {
@@ -144,8 +145,8 @@ func kindOf(id, said string) string {
 	switch {
 	case strings.HasPrefix(said, "embedding"), strings.Contains(strings.ToLower(id), "embed"):
 		return "embedding"
-	case said == "image":
-		return "image"
+	case said == "image", said == "speech", said == "transcription":
+		return said
 	}
 
 	return ""

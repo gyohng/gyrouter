@@ -57,6 +57,11 @@ var phrases = []struct {
 	{NotFound, []string{"model not found", "no such model", "unknown model"}},
 }
 
+// itself is an error about this one request whatever its status: OpenRouter answers 403 to
+// a prompt that moderation flagged and 404 to an image it cannot fetch.
+var itself = regexp.MustCompile(
+	`"flagged_input"\s*:|"error_type"\s*:\s*"(content_policy_violation|refusal|image_not_found)"`)
+
 // Classify turns an upstream's refusal into a Failure. A status of 200 is an error that
 // arrived inside a stream.
 func Classify(status int, h http.Header, body []byte, now time.Time) *Failure {
@@ -65,6 +70,9 @@ func Classify(status int, h http.Header, body []byte, now time.Time) *Failure {
 	f.Class = byStatus(status, f.Type)
 	if c, ok := says(f.Text()); ok {
 		f.Class = c
+	}
+	if itself.Match(body) {
+		f.Class = Request
 	}
 
 	// A quota is spent until it is renewed. Retry-After says only when to ask again; when
