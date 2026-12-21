@@ -114,12 +114,17 @@ func TestACPEdited(t *testing.T) {
 	cr := &config.Credential{ID: "c1", Name: "Agent", Method: "acp", Command: os.Args[0],
 		Env: "GY_FAKE=say"}
 
-	for _, env := range []string{cr.Env, cr.Env + "\nACCOUNT=other"} {
-		cr.Env = env
+	edits := []func(){
+		func() {},
+		func() { cr.Env += "\nACCOUNT=other" },
+		func() { cr.Image = "newer" },
+	}
+	for i, edit := range edits {
+		edit()
 
 		got, err := asked(t, p, cr, hello, "")
 		if err != nil || !strings.Contains(got, "Hello from s1") {
-			t.Errorf("with %q: %q, %v; want a fresh agent", env, got, err)
+			t.Errorf("after edit %d: %q, %v; want a fresh agent", i, got, err)
 		}
 	}
 }

@@ -141,7 +141,7 @@ func (p *Local) nested(cr *config.Credential, dir string, argv []string) []strin
 	wrap := []string{"docker", "run", "--rm", "-i", "-v", home + ":" + home, "-w", dir}
 
 	for _, kv := range p.Env(cr) {
-		if !strings.HasPrefix(kv, "PATH=") { // the image has its own
+		if kv != "PATH="+p.path() { // the image has its own, unless the credential sets one
 			wrap = append(wrap, "-e", kv)
 		}
 	}

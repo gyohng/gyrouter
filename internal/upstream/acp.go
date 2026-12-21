@@ -342,7 +342,7 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 
 // launch is what an agent is started from.
 func launch(cr *config.Credential) string {
-	return fmt.Sprint(cr.Command, cr.Env, cr.Dir, cr.Driver, cr.Sandbox)
+	return fmt.Sprint(cr.Command, cr.Env, cr.Dir, cr.Driver, cr.Sandbox, cr.Image)
 }
 
 // hold and release count the requests an agent is serving: it rests only when there are

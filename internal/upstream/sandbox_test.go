@@ -78,4 +78,10 @@ func TestNested(t *testing.T) {
 	if strings.Contains(got, "-e PATH=") || !strings.HasSuffix(got, " cli:1 claude -p") {
 		t.Errorf("the image's own PATH, then the image and the command: %s", got)
 	}
+
+	cr.Env += "\nPATH={dir}/bin:/usr/bin"
+	got = strings.Join(p.nested(cr, home, []string{"claude"}), " ")
+	if strings.Count(got, "-e PATH=") != 1 || !strings.Contains(got, "-e PATH="+home+"/bin:/usr/bin ") {
+		t.Errorf("a PATH the credential sets goes in: %s", got)
+	}
 }

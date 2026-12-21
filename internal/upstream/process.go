@@ -99,14 +99,19 @@ func (p *Local) own(cr *config.Credential, sub string) string {
 // shared is where the operator installs what every credential runs.
 func (p *Local) shared() string { return filepath.Join(p.Dir, "npm") }
 
+// path is the PATH of a credential's process that sets none of its own: the shared tools
+// first, then gyrouter's.
+func (p *Local) path() string {
+	return filepath.Join(p.shared(), "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
+}
+
 // Env is the environment of a credential's process, built from nothing: a vendor's key
 // in gyrouter's own environment must never stand in for a login.
 func (p *Local) Env(cr *config.Credential) []string {
 	home := p.Home(cr)
-	path := filepath.Join(p.shared(), "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
 
 	env := []string{
-		"HOME=" + home, "PATH=" + path, "TERM=xterm-256color",
+		"HOME=" + home, "PATH=" + p.path(), "TERM=xterm-256color",
 		"LANG=" + cmp.Or(os.Getenv("LANG"), "C.UTF-8"), "TMPDIR=" + p.own(cr, "tmp"),
 	}
 
