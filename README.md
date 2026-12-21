@@ -30,6 +30,8 @@ Endpoint page.
 | `ACME_DOMAINS` | — | comma-separated; serves `:443` with Let's Encrypt certificates, `:80` redirects |
 | `ACME_EMAIL` | — | account contact |
 | `ACME_DIRECTORY` | Let's Encrypt | another CA's directory, such as Let's Encrypt's staging one |
+| `TS_AUTHKEY` | — | joins the tailnet with this key, with no link to open: for a headless server |
+| `TS_CONTROL_URL` | Tailscale | another control server, such as Headscale |
 
 Everything else is set in the UI. Tailscale, Funnel included, is switched on from the
 Endpoint page.
