@@ -159,8 +159,38 @@ func (c *call) pipeWhole(l route.Leaf, res *http.Response, quiet *watch) *route.
 	return nil
 }
 
-// pipeBytes carries an answer gyrouter does not read: audio, or a stream of an endpoint
-// that is only forwarded.
+// pipeForwarded carries the stream of an endpoint that is only forwarded, images or
+// transcriptions, reading no more of it than the usage its last event reports.
+func (c *call) pipeForwarded(l route.Leaf, res *http.Response, quiet *watch) *route.Failure {
+	c.commit(l, res.StatusCode, res.Header.Get("Content-Type"))
+
+	scan := dialect.NewScanner(res.Body)
+	out := http.NewResponseController(c.w)
+
+	for {
+		frame, err := scan.Next()
+		if err == io.EOF {
+			return nil
+		}
+
+		if err != nil {
+			f := quiet.lost(err)
+			f.Final = true
+
+			return f
+		}
+
+		quiet.timer.Reset(time.Duration(l.Policy.Idle))
+		c.w.Write(frame.Raw)
+		out.Flush()
+
+		if g := dialect.LookBody(c.ep.dialect, frame.Data); g.Usage != nil {
+			c.usage.Add(*g.Usage)
+		}
+	}
+}
+
+// pipeBytes carries an answer gyrouter does not read, as audio.
 func (c *call) pipeBytes(l route.Leaf, res *http.Response, quiet *watch) *route.Failure {
 	c.commit(l, res.StatusCode, res.Header.Get("Content-Type"))
 

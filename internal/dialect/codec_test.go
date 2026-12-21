@@ -280,6 +280,22 @@ func TestUploadedFile(t *testing.T) {
 	}
 }
 
+func TestUntitledFile(t *testing.T) {
+	r, err := For(Messages).Parse([]byte(`{"messages":[{"role":"user","content":[{"type":` +
+		`"document","source":{"type":"base64","media_type":"application/pdf",` +
+		`"data":"JVBERi0="}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dialect := range []string{Chat, Responses} {
+		body, err := For(dialect).Render(r, Options{Model: "m"})
+		if err != nil || !strings.Contains(string(body), `"filename":"document.pdf"`) {
+			t.Errorf("%s: a PDF went out with no name: %s %v", dialect, body, err)
+		}
+	}
+}
+
 func TestSmallCap(t *testing.T) {
 	for asked, want := range map[string]string{
 		`1`: `"max_output_tokens":16`, `100`: `"max_output_tokens":100`,

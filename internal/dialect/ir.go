@@ -514,6 +514,19 @@ func (m *Media) titled() (string, bool) {
 	return strings.TrimPrefix(m.Name+"\n\n"+s, "\n\n"), ok
 }
 
+// filename is the name OpenAI is given a file's data under, as it takes none without.
+func (m *Media) filename() string {
+	if m.Name != "" || m.Data == "" {
+		return m.Name
+	}
+
+	if _, ok := m.Words(); ok {
+		return "document.txt"
+	}
+
+	return "document.pdf"
+}
+
 // fileMedia is an OpenAI file part: its data, as a data URL or bare base64 as the reference
 // has it, of the type its name tells, or failing that its bytes; or its upload.
 func fileMedia(data, name, id string) *Media {

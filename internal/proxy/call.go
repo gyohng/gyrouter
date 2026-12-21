@@ -476,6 +476,8 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 		return c.pipeEvents(l, res, quiet)
 	case media == "application/json":
 		return c.pipeWhole(l, res, quiet)
+	case media == "text/event-stream":
+		return c.pipeForwarded(l, res, quiet)
 	}
 
 	return c.pipeBytes(l, res, quiet)

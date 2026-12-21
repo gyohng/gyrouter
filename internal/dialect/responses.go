@@ -422,7 +422,9 @@ func responsesItems(m Message) ([]responsesItem, error) {
 			})
 
 		case "file":
-			p := responsesPart{Type: "input_file", Filename: b.Media.Name, FileData: b.Media.dataURL()}
+			p := responsesPart{
+				Type: "input_file", Filename: b.Media.filename(), FileData: b.Media.dataURL(),
+			}
 			if b.Media.Data == "" {
 				p.FileData, p.FileURL, p.FileID = "", b.Media.URL, b.Media.FileID
 			}

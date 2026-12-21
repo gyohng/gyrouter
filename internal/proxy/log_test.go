@@ -151,3 +151,28 @@ func TestUsageOfTheAnswerOnly(t *testing.T) {
 		t.Errorf("logged %s with %d in, %d cached", row.Credential, row.Input, row.CacheRead)
 	}
 }
+
+func TestImageUsage(t *testing.T) {
+	const usage = `"usage":{"input_tokens":50,"output_tokens":40,"total_tokens":90}`
+
+	stream := []string{
+		sse("image_generation.partial_image", `{"b64_json":"AA"}`),
+		sse("image_generation.completed", `{"b64_json":"AAAA",`+usage+`}`),
+	}
+
+	w := newWorld(t, nil)
+	w.plays["a/m"] = []http.HandlerFunc{reply(200, `{"data":[],`+usage+`}`), events(stream...)}
+
+	w.post("/v1/images/generations", `{"model":"one","prompt":"a cat"}`)
+	got := w.post("/v1/images/generations", `{"model":"one","prompt":"a cat","stream":true}`)
+
+	if want := strings.Join(stream, ""); got.body != want {
+		t.Errorf("client got %q\nwant       %q", got.body, want)
+	}
+
+	for _, row := range w.logged(2) {
+		if row.Input != 50 || row.Output != 40 {
+			t.Errorf("logged %d in, %d out", row.Input, row.Output)
+		}
+	}
+}

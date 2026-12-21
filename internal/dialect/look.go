@@ -219,6 +219,11 @@ func LookBody(dialect string, body []byte) Glance {
 		g.ID = answer.ID
 	default:
 		u = new(chatUsage)
+
+		// Images and transcriptions count in the names of Responses.
+		if o, err := shallow.Parse(answer.Usage); err == nil && o.Has("input_tokens") {
+			u = new(responsesUsage)
+		}
 	}
 
 	if answer.Usage.Kind() == '{' && json.Unmarshal(answer.Usage, u) == nil {
