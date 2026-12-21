@@ -7,6 +7,7 @@ import (
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/quirk"
 )
 
 func TestEffort(t *testing.T) {
@@ -118,6 +119,12 @@ func TestEffort(t *testing.T) {
 			body: `{"model":"one","reasoning_effort":"high","max_tokens":1000,` + hi + `}`,
 			want: strings.Replace(messages, "%s", "8000", 1) +
 				`,"thinking":{"type":"enabled","budget_tokens":7999}}`,
+		},
+		{
+			name: "from legacy completions to chat",
+			edit: both(only(dialect.Chat), efforts(some)), path: "/completions",
+			body: `{"model":"one","prompt":"hi","reasoning_effort":"medium"}`,
+			want: `{"model":"m",` + hi + `,"reasoning_effort":"high"}`,
 		},
 		{
 			name: "from messages to chat",
@@ -362,5 +369,25 @@ func TestLearnedIsKept(t *testing.T) {
 
 	if know := again.known("a/m/chat"); len(know.Drop) != 1 || know.Drop[0] != "zeta" {
 		t.Errorf("after a restart it knows %+v", know)
+	}
+}
+
+func TestBudgetUnderALearnedCap(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Models[0].Efforts = map[string]string{"low": "low", "high": "high", "max": "max"}
+	})
+
+	if err := w.store.Learn("a/m/messages", quirk.Learned{MaxOutput: 8192}); err != nil {
+		t.Fatal(err)
+	}
+
+	w.plays["a/m"] = []http.HandlerFunc{w.hello("a")}
+	w.post("/v1/messages", `{"model":"one","max_tokens":10000,`+
+		`"thinking":{"type":"enabled","budget_tokens":8000},"messages":[{"role":"user","content":"hi"}]}`)
+
+	// The budget moves to high's, and stays under the cap the upstream taught.
+	sent := w.last().body
+	if !strings.Contains(sent, `"max_tokens":8192`) || !strings.Contains(sent, `"budget_tokens":8191`) {
+		t.Errorf("upstream got %s", sent)
 	}
 }

@@ -84,6 +84,14 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 		how.MaxOutput = most
 	}
 
+	// The cap first: a thinking budget is fitted under it.
+	for _, name := range []string{"max_tokens", "max_completion_tokens", "max_output_tokens"} {
+		var n int
+		if most > 0 && json.Unmarshal(o.Get(name), &n) == nil && n > most {
+			o.SetValue(name, most)
+		}
+	}
+
 	effort.Apply(o, in, t.efforts, how)
 
 	if t.to == dialect.Chat {
@@ -101,13 +109,6 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 
 	for _, name := range t.know.Drop {
 		o.Delete(name)
-	}
-
-	for _, name := range []string{"max_tokens", "max_completion_tokens", "max_output_tokens"} {
-		var n int
-		if most > 0 && json.Unmarshal(o.Get(name), &n) == nil && n > most {
-			o.SetValue(name, most)
-		}
 	}
 
 	extra(o, l, t.to)
