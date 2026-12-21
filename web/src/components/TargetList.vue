@@ -168,12 +168,20 @@ const others = computed(() => config.models.map(m => m.id).filter(id => id !== p
 
 // What each credential's upstream says it has, asked once for as long as this list lives.
 const lists = new Map<string, Listed[]>()
+const early = new Set<Target>() // named before their list came
 
 async function suggest(t: Target, typed: string, done: (apply: () => void) => void) {
   const id = t.credential ?? ''
 
   if (!lists.has(id)) {
     lists.set(id, await upstreamModels(id).catch(() => []))
+
+    for (const e of early) {
+      if (e.credential !== id) continue
+
+      early.delete(e)
+      if (!isSet(e.efforts)) e.efforts = family(e)
+    }
   }
 
   const q = typed.toLowerCase()
@@ -181,20 +189,23 @@ async function suggest(t: Target, typed: string, done: (apply: () => void) => vo
   done(() => (found.value = names.filter(m => m.toLowerCase().includes(q))))
 }
 
-// A family of models, one for each level, has only the levels it was listed with: naming
-// it sets them, in place of another family's but not of the operator's own.
+// The levels a target's model was listed with, if it is a family of one model for each.
+function family(t: Target): Efforts {
+  const l = lists.get(t.credential ?? '')?.find(l => l.id === t.model)
+  return l?.id.includes('{effort}') ? Object.fromEntries((l.efforts ?? []).map(e => [e, e])) : {}
+}
+
+// Naming a family sets its levels, in place of those of the family before it but not of the
+// operator's own.
 function pick(t: Target, model: string) {
   if (model === t.model) return
 
-  const listed = lists.get(t.credential ?? '') ?? []
-  const levels = (l?: Listed): Efforts =>
-    l?.id.includes('{effort}') ? Object.fromEntries((l.efforts ?? []).map(e => [e, e])) : {}
-
   const said = (e: Efforts) => Object.entries(e).sort().join()
-  const isOwn = isSet(t.efforts) && !listed.some(l => said(levels(l)) === said(t.efforts))
+  const isOwn = isSet(t.efforts) && said(t.efforts) !== said(family(t))
 
   t.model = model
-  if (!isOwn) t.efforts = levels(listed.find(l => l.id === model))
+  if (!isOwn) t.efforts = family(t)
+  if (!lists.has(t.credential ?? '')) early.add(t)
 }
 
 // A target keeps its row, and the editors in it, when the rows are reordered.
