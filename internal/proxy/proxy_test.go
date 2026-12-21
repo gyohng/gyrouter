@@ -589,6 +589,13 @@ func TestTakes(t *testing.T) {
 	if strings.Contains(sent, "file_data") || !strings.Contains(sent, "a,b") {
 		t.Errorf("upstream got %s", sent)
 	}
+
+	w.post("/v1/responses", `{"model":"blind","input":[{"role":"user","content":[{"type":`+
+		`"input_file","file_data":"data:text/csv;base64,YSxiCg==","filename":"t.csv"}]}]}`)
+	sent = w.last().body
+	if strings.Contains(sent, "input_file") || !strings.Contains(sent, "a,b") {
+		t.Errorf("upstream got %s", sent)
+	}
 }
 
 func TestEffortInName(t *testing.T) {

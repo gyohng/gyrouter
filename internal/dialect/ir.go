@@ -312,6 +312,38 @@ func (r *Request) WithoutThinking() *Request {
 	return &bare
 }
 
+// Worded is the request with each text file written out as its words, for a model that
+// takes no files.
+func (r *Request) Worded() *Request {
+	worded := *r
+	worded.Messages = make([]Message, len(r.Messages))
+
+	for i, m := range r.Messages {
+		m.Blocks = wordedBlocks(m.Blocks)
+		worded.Messages[i] = m
+	}
+
+	return &worded
+}
+
+func wordedBlocks(blocks []Block) []Block {
+	out := slices.Clone(blocks)
+
+	for i, b := range out {
+		if b.Result != nil {
+			res := *b.Result
+			res.Blocks = wordedBlocks(res.Blocks)
+			out[i].Result = &res
+		}
+
+		if s, ok := b.Media.titled(); ok && b.Kind == "file" {
+			out[i] = Block{Kind: "text", Text: s, Cache: b.Cache}
+		}
+	}
+
+	return out
+}
+
 // Unthought reports whether the model's last turn called tools with none of Anthropic's
 // own thinking before them. Anthropic takes such a turn back with its thinking, or does
 // not think at all.
@@ -462,13 +494,20 @@ func mediaFrom(url string) *Media {
 
 // Words is a file's contents where its type says they are text.
 func (m *Media) Words() (string, bool) {
-	if !strings.HasPrefix(m.MIME, "text/") && m.MIME != "application/json" || m.Data == "" {
+	if m == nil || !strings.HasPrefix(m.MIME, "text/") && m.MIME != "application/json" ||
+		m.Data == "" {
 		return "", false
 	}
 
 	s, err := base64.StdEncoding.DecodeString(m.Data)
 
 	return string(s), err == nil
+}
+
+// titled is a text file's words headed by its name, as it is given where files are not.
+func (m *Media) titled() (string, bool) {
+	s, ok := m.Words()
+	return strings.TrimPrefix(m.Name+"\n\n"+s, "\n\n"), ok
 }
 
 // fileMedia is an OpenAI file part: its data, as a data URL or bare base64 as the reference

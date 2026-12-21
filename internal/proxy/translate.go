@@ -28,6 +28,10 @@ func (c *call) translated(l route.Leaf, t terms) (outgoing, error) {
 		req = req.WithoutThinking()
 	}
 
+	if _, worded := c.untaken(l.Model.Meta.Input); worded {
+		req = req.Worded()
+	}
+
 	body, err := dialect.For(t.to).Render(req, dialect.Options{
 		Model: l.Target.Model, Compat: t.compat, MaxOutput: l.Model.Meta.MaxOutput, Session: c.session(),
 	})
