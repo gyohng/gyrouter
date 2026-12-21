@@ -377,6 +377,11 @@ func (messagesCodec) Encode(r *Request, events []Event) []byte {
 				b.Input = jsontext.Value("{}")
 			}
 
+			// A call the output cap cut short has no input to give, and would void the answer.
+			if b.Type == "tool_use" && !b.Input.IsValid() {
+				continue
+			}
+
 			answer.Content = append(answer.Content, b)
 		}
 	}

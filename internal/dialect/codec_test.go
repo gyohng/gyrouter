@@ -377,4 +377,13 @@ func TestCallEdges(t *testing.T) {
 	if got := string(For(Chat).Encode(r, bare)); !strings.Contains(got, `"arguments":"{}"`) {
 		t.Errorf("a call with no arguments, whole: %s", got)
 	}
+
+	cut := []Event{{Kind: "text", Text: "Let me look."},
+		{Kind: "call", Index: 0, Call: &Call{ID: "c0", Name: "weather"}},
+		{Kind: "args", Index: 0, Text: `{"city":"Par`}, {Kind: "stop", Stop: "length"}}
+
+	got := string(For(Messages).Encode(r, cut))
+	if !strings.Contains(got, `"stop_reason":"max_tokens"`) || strings.Contains(got, "tool_use") {
+		t.Errorf("a call cut short by the cap, whole: %s", got)
+	}
 }
