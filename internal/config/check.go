@@ -177,6 +177,10 @@ func (cr *Credential) check() error {
 			return fmt.Errorf("does not know the sandbox %q", cr.Sandbox)
 		}
 
+		if cr.Sandbox == "docker" && cr.Image == "" {
+			return errors.New("needs an image to run its container from")
+		}
+
 	default:
 		return fmt.Errorf("does not know the access method %q", cr.Method)
 	}

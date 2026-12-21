@@ -57,3 +57,25 @@ test -x /bin/sh && echo "the system is there"`
 		})
 	}
 }
+
+func TestNested(t *testing.T) {
+	p := &Local{Dir: t.TempDir()}
+	cr := &config.Credential{ID: "c1", Sandbox: "docker", Image: "cli:1", Env: "TOKEN_FILE=t"}
+	home := p.Home(cr)
+
+	got := strings.Join(p.nested(cr, home, []string{"claude", "-p"}), " ")
+
+	for _, want := range []string{
+		"docker run --rm -i -v " + home + ":" + home + " -w " + home + " ",
+		" -e HOME=" + home + " ",
+		" -e TOKEN_FILE=t ",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s\nlacks %q", got, want)
+		}
+	}
+
+	if strings.Contains(got, "-e PATH=") || !strings.HasSuffix(got, " cli:1 claude -p") {
+		t.Errorf("the image's own PATH, then the image and the command: %s", got)
+	}
+}

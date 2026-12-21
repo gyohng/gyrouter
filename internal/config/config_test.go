@@ -91,6 +91,9 @@ func TestCheck(t *testing.T) {
 		{"cli without driver", func(c *Config) {
 			c.Credentials[0] = Credential{ID: "c1", Method: "cli", Command: "claude"}
 		}, "driver"},
+		{"docker without image", func(c *Config) {
+			c.Credentials[0] = Credential{ID: "c1", Method: "script", Command: "x", Sandbox: "docker"}
+		}, "image"},
 		{"dangling credential", func(c *Config) {
 			c.Models[0].Targets[0].Credential = "gone"
 		}, "does not exist"},
