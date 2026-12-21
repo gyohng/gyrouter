@@ -70,7 +70,8 @@ type Media struct {
 	MIME   string
 	Data   string
 	Name   string
-	FileID string // a file uploaded to OpenAI, which only OpenAI's APIs can open
+	FileID string // a file uploaded to a vendor, which only its own APIs can open
+	Vendor string // whose upload it is: OpenAI or Anthropic
 }
 
 type Call struct {
@@ -400,8 +401,10 @@ func plain(blocks []Block) (string, bool) {
 }
 
 // dataURL is how chat and responses carry inline media.
-// uploaded reports whether r refers to a file uploaded to OpenAI.
-func (r *Request) uploaded() bool {
+// attached is every block of r that carries media, those inside tool results among them.
+func (r *Request) attached() []Block {
+	var all []Block
+
 	for _, m := range r.Messages {
 		for _, b := range m.Blocks {
 			blocks := []Block{b}
@@ -410,14 +413,26 @@ func (r *Request) uploaded() bool {
 			}
 
 			for _, b := range blocks {
-				if b.Media != nil && b.Media.FileID != "" {
-					return true
+				if b.Media != nil {
+					all = append(all, b)
 				}
 			}
 		}
 	}
 
-	return false
+	return all
+}
+
+// foreign refuses a request that refers to a file uploaded to another vendor than the one
+// a dialect is spoken to.
+func (r *Request) foreign(vendor string) error {
+	for _, b := range r.attached() {
+		if m := b.Media; m.FileID != "" && m.Vendor != vendor {
+			return fmt.Errorf("a file uploaded to %s by its file_id opens only there", m.Vendor)
+		}
+	}
+
+	return nil
 }
 
 func (m *Media) dataURL() string {

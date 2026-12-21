@@ -158,6 +158,17 @@ func TestRenderRefuses(t *testing.T) {
 		{"an OpenAI upload into messages", Chat, Messages,
 			`{"messages":[{"role":"user","content":[{"type":"file","file":{"file_id":"file-1"}}]}]}`,
 			"a file uploaded to OpenAI by its file_id opens only there"},
+		{"an Anthropic upload into chat", Messages, Chat,
+			`{"messages":[{"role":"user","content":[` +
+				`{"type":"document","source":{"type":"file","file_id":"file_a"}}]}]}`,
+			"a file uploaded to Anthropic by its file_id opens only there"},
+		{"an uploaded image into chat", Responses, Chat,
+			`{"input":[{"role":"user","content":[{"type":"input_image","file_id":"file-1"}]}]}`,
+			"chat takes an image as a link or as data, not by its file_id"},
+		{"a linked file into chat", Responses, Chat,
+			`{"input":[{"role":"user","content":[` +
+				`{"type":"input_file","file_url":"https://a.b/c.pdf"}]}]}`,
+			"chat takes a file as data or by its file_id, not as a link"},
 	}
 
 	for _, tt := range tests {
@@ -248,6 +259,23 @@ func TestUploadedFile(t *testing.T) {
 		body, err := For(dialect).Render(r, Options{Model: "m"})
 		if err != nil || !strings.Contains(string(body), `"file_id":"file-1"`) {
 			t.Errorf("%s: the upload is lost: %s %v", dialect, body, err)
+		}
+	}
+
+	for dialect, body := range map[string]string{
+		Responses: `{"input":[{"role":"user","content":[` +
+			`{"type":"input_image","file_id":"file-1"}]}]}`,
+		Messages: `{"messages":[{"role":"user","content":[` +
+			`{"type":"image","source":{"type":"file","file_id":"file-1"}}]}]}`,
+	} {
+		r, err := For(dialect).Parse([]byte(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		out, err := For(dialect).Render(r, Options{Model: "m"})
+		if err != nil || !strings.Contains(string(out), `"file_id":"file-1"`) {
+			t.Errorf("%s: an uploaded image is lost: %s %v", dialect, out, err)
 		}
 	}
 }

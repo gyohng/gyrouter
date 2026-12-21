@@ -304,7 +304,9 @@ func chatBlocks(content jsontext.Value) []Block {
 			b.Kind, b.Media = "audio", &Media{MIME: "audio/" + p.InputAudio.Format, Data: p.InputAudio.Data}
 		case p.File != nil:
 			b.Kind, b.Media = "file", mediaFrom(p.File.FileData)
-			b.Media.Name, b.Media.FileID = p.File.Filename, p.File.FileID
+			if b.Media.Name, b.Media.FileID = p.File.Filename, p.File.FileID; b.Media.FileID != "" {
+				b.Media.Vendor = "OpenAI"
+			}
 		case p.Type != "text" && p.Type != "":
 			continue
 		}
@@ -394,6 +396,20 @@ type streamOptions struct {
 func (chatCodec) Render(r *Request, o Options) ([]byte, error) {
 	if r.Several() {
 		return nil, errSeveral
+	}
+
+	if err := r.foreign("OpenAI"); err != nil {
+		return nil, err
+	}
+
+	// Chat takes an upload only as a file, and a file only as data or an upload.
+	for _, b := range r.attached() {
+		switch m := b.Media; {
+		case b.Kind == "image" && m.FileID != "":
+			return nil, errors.New("chat takes an image as a link or as data, not by its file_id")
+		case b.Kind == "file" && m.FileID == "" && m.Data == "":
+			return nil, errors.New("chat takes a file as data or by its file_id, not as a link")
+		}
 	}
 
 	body := chatBody{

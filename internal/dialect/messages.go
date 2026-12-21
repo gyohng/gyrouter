@@ -59,10 +59,11 @@ type messagesBlock struct {
 }
 
 type messagesSource struct {
-	Type      string `json:"type"` // base64 | url | text
+	Type      string `json:"type"` // base64 | url | text | file
 	MediaType string `json:"media_type,omitzero"`
 	Data      string `json:"data,omitzero"`
 	URL       string `json:"url,omitzero"`
+	FileID    string `json:"file_id,omitzero"`
 }
 
 type messagesTool struct {
@@ -210,10 +211,19 @@ func (s *messagesSource) media() *Media {
 		return &Media{}
 	}
 
-	return &Media{URL: s.URL, MIME: s.MediaType, Data: s.Data}
+	m := &Media{URL: s.URL, MIME: s.MediaType, Data: s.Data, FileID: s.FileID}
+	if m.FileID != "" {
+		m.Vendor = "Anthropic"
+	}
+
+	return m
 }
 
 func sourceOf(m *Media) *messagesSource {
+	if m.FileID != "" {
+		return &messagesSource{Type: "file", FileID: m.FileID}
+	}
+
 	if m.Data == "" {
 		return &messagesSource{Type: "url", URL: m.URL}
 	}
@@ -226,8 +236,8 @@ func (messagesCodec) Render(r *Request, o Options) ([]byte, error) {
 		return nil, errSeveral
 	}
 
-	if r.uploaded() {
-		return nil, errors.New("a file uploaded to OpenAI by its file_id opens only there")
+	if err := r.foreign("Anthropic"); err != nil {
+		return nil, err
 	}
 
 	body := messagesBody{

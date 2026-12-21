@@ -296,10 +296,17 @@ func responsesBlocks(content jsontext.Value) []Block {
 		case "refusal":
 			blocks = append(blocks, text(p.Refusal))
 		case "input_image":
-			blocks = append(blocks, Block{Kind: "image", Media: mediaFrom(p.ImageURL)})
+			m := mediaFrom(p.ImageURL)
+			if m.FileID = p.FileID; m.FileID != "" {
+				m.Vendor = "OpenAI"
+			}
+
+			blocks = append(blocks, Block{Kind: "image", Media: m})
 		case "input_file":
 			m := mediaFrom(cmp.Or(p.FileData, p.FileURL))
-			m.Name, m.FileID = p.Filename, p.FileID
+			if m.Name, m.FileID = p.Filename, p.FileID; m.FileID != "" {
+				m.Vendor = "OpenAI"
+			}
 			blocks = append(blocks, Block{Kind: "file", Media: m})
 		case "input_audio":
 			if a := p.InputAudio; a != nil {
@@ -319,6 +326,10 @@ func (responsesCodec) Render(r *Request, o Options) ([]byte, error) {
 
 	if len(r.Stop) > 0 {
 		return nil, errors.New("the Responses API takes no stop sequences")
+	}
+
+	if err := r.foreign("OpenAI"); err != nil {
+		return nil, err
 	}
 
 	body := responsesBody{
@@ -399,7 +410,9 @@ func responsesItems(m Message) ([]responsesItem, error) {
 			parts = append(parts, responsesPart{Type: kind, Text: b.Text})
 
 		case "image":
-			parts = append(parts, responsesPart{Type: "input_image", ImageURL: b.Media.dataURL()})
+			parts = append(parts, responsesPart{
+				Type: "input_image", ImageURL: b.Media.dataURL(), FileID: b.Media.FileID,
+			})
 
 		case "file":
 			p := responsesPart{Type: "input_file", Filename: b.Media.Name, FileData: b.Media.dataURL()}

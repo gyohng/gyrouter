@@ -34,7 +34,7 @@
 				{
 					"type": "file",
 					"file": {
-						"file_data": "https://example.com/paper.pdf",
+						"file_data": "data:application/pdf;base64,JVBERi0=",
 						"filename": "paper.pdf"
 					}
 				}

@@ -9,7 +9,7 @@
     {"role": "user", "content": [
       {"type": "text", "text": "What is in this picture and this paper, and what is the weather in Paris?"},
       {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="}},
-      {"type": "document", "title": "paper.pdf", "source": {"type": "url", "url": "https://example.com/paper.pdf"}}
+      {"type": "document", "title": "paper.pdf", "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBERi0="}}
     ]},
     {"role": "assistant", "content": [
       {"type": "thinking", "thinking": "The user wants three things.", "signature": "EpIBCkYIBhgCKkD"},

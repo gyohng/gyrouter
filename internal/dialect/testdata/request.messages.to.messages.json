@@ -34,8 +34,9 @@
 				{
 					"type": "document",
 					"source": {
-						"type": "url",
-						"url": "https://example.com/paper.pdf"
+						"type": "base64",
+						"media_type": "application/pdf",
+						"data": "JVBERi0="
 					},
 					"title": "paper.pdf"
 				}
