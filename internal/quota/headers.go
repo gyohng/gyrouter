@@ -1,6 +1,8 @@
 package quota
 
 import (
+	"cmp"
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -39,9 +41,18 @@ func limits(last seen) Reading {
 		stated[what][part] = v[0]
 	}
 
+	// Cerebras states each limit per minute, hour and day: shortest first.
+	order := slices.Sorted(maps.Keys(stated))
+	slices.SortStableFunc(order, func(a, b string) int {
+		a, ap := per(a)
+		b, bp := per(b)
+
+		return cmp.Or(strings.Compare(a, b), cmp.Compare(periods[ap], periods[bp]))
+	})
+
 	r := Reading{At: last.at.UnixMilli()}
 
-	for _, what := range slices.Sorted(maps.Keys(stated)) {
+	for _, what := range order {
 		s := stated[what]
 
 		limit, err := strconv.ParseFloat(s["limit"], 64)
@@ -56,14 +67,32 @@ func limits(last seen) Reading {
 			unit = "tokens"
 		}
 
-		// input-tokens reads Input tokens; and some state more left than their limit.
-		name := strings.ToUpper(what[:1]) + strings.ReplaceAll(what[1:], "-", " ")
+		// input-tokens reads Input tokens, tokens-day Tokens per day; and some state more
+		// left than their limit.
+		base, period := per(what)
+		name := strings.ToUpper(base[:1]) + strings.ReplaceAll(base[1:], "-", " ")
+		if period != "" {
+			name = fmt.Sprintf("%s per %s", name, period)
+		}
+
 		used := max(limit-left, 0)
 
 		r.Quotas = append(r.Quotas, Quota{name, used, limit, unit, resetAt(s["reset"], last.at)})
 	}
 
 	return r
+}
+
+var periods = map[string]time.Duration{"minute": time.Minute, "hour": time.Hour, "day": 24 * time.Hour}
+
+// per splits the window off what a limit counts: tokens-day is tokens per day.
+func per(what string) (base, period string) {
+	i := strings.LastIndex(what, "-")
+	if i < 0 || periods[what[i+1:]] == 0 {
+		return what, ""
+	}
+
+	return what[:i], what[i+1:]
 }
 
 // resetAt reads when a limit resets: a time, a length of time like 6m0s, or seconds.

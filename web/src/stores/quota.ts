@@ -33,6 +33,7 @@ const KINDS: Kind[] = [
   { value: 'minimax', label: 'MiniMax coding plan' },
   { value: 'deepseek', label: 'DeepSeek balance' },
   { value: 'moonshot', label: 'Moonshot balance' },
+  { value: 'abliteration', label: 'abliteration.ai credits' },
   { value: 'grok', label: 'Grok subscription' },
   { value: 'claude', label: 'Claude Code limits', driver: 'claude' },
   { value: 'agy', label: 'Antigravity usage', driver: 'agy' },

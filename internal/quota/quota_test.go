@@ -95,9 +95,21 @@ func TestKinds(t *testing.T) {
 		},
 		{
 			"an account that says nothing", "grok",
-			`{"config":{"onDemandCap":{"val":0},"onDemandUsed":{},"prepaidBalance":{"val":0}}}`,
+			`{"config":{"onDemandCap":{"val":0},"onDemandUsed":{}}}`,
 			"The account says nothing of what it has used",
 		},
+		{
+			"a prepaid balance spent", "grok",
+			`{"config":{"prepaidBalance":{"val":0}}}`,
+			"Prepaid 0/0 USD @0",
+		},
+		{"no balance stated", "moonshot", `{"code":0,"data":{}}`, ""},
+		{
+			"credits bought and spent", "abliteration",
+			`{"data":{"total_credits":50.0,"total_usage":0.25}}`,
+			"Balance 49.75/0 USD @0",
+		},
+		{"no credits stated", "abliteration", `{"data":{}}`, ""},
 	}
 
 	for _, tt := range tests {
@@ -160,12 +172,15 @@ func TestHeaders(t *testing.T) {
 			"Input tokens 10000/400000 tokens @1797789660000",
 		},
 		{
-			"a window in the name, the reset in seconds",
+			"windows in the name, shortest first, a reset in seconds",
 			map[string]string{
 				"x-ratelimit-limit-requests-day": "14400", "x-ratelimit-remaining-requests-day": "14000",
-				"x-ratelimit-reset-requests-day": "3600.5",
+				"x-ratelimit-reset-requests-day":    "3600.5",
+				"x-ratelimit-limit-requests-minute": "30", "x-ratelimit-remaining-requests-minute": "29",
+				"x-ratelimit-limit-tokens-hour": "9000", "x-ratelimit-remaining-tokens-hour": "8000",
 			},
-			"Requests day 400/14400 requests @1797793200500",
+			"Requests per minute 1/30 requests @0; Requests per day 400/14400 requests @1797793200500; " +
+				"Tokens per hour 1000/9000 tokens @0",
 		},
 	}
 

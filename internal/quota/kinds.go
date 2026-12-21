@@ -135,7 +135,7 @@ func deepseek(body []byte) (Reading, error) {
 func moonshot(body []byte) (Reading, error) {
 	var got struct {
 		Data struct {
-			Available float64 `json:"available_balance"`
+			Available *float64 `json:"available_balance"`
 		} `json:"data"`
 	}
 
@@ -143,9 +143,35 @@ func moonshot(body []byte) (Reading, error) {
 		return Reading{}, err
 	}
 
-	balance := Quota{Name: "Balance", Amount: got.Data.Available, Unit: "USD"}
+	var r Reading
 
-	return Reading{Quotas: []Quota{balance}}, nil
+	if got.Data.Available != nil {
+		r.Quotas = []Quota{{Name: "Balance", Amount: *got.Data.Available, Unit: "USD"}}
+	}
+
+	return r, nil
+}
+
+// credits reads what was bought and what was spent of it.
+func credits(body []byte) (Reading, error) {
+	var got struct {
+		Data struct {
+			Total *float64 `json:"total_credits"`
+			Used  float64  `json:"total_usage"`
+		} `json:"data"`
+	}
+
+	if err := parse(body, &got); err != nil {
+		return Reading{}, err
+	}
+
+	var r Reading
+
+	if d := got.Data; d.Total != nil {
+		r.Quotas = []Quota{{Name: "Balance", Amount: max(*d.Total-d.Used, 0), Unit: "USD"}}
+	}
+
+	return r, nil
 }
 
 var kimiUnits = map[string]string{"m": "minute", "h": "hour", "d": "day", "w": "week"}
@@ -246,7 +272,7 @@ func grok(body []byte) (Reading, error) {
 
 			Cap     cents     `json:"onDemandCap"`
 			Spent   cents     `json:"onDemandUsed"`
-			Prepaid cents     `json:"prepaidBalance"`
+			Prepaid *cents    `json:"prepaidBalance"`
 			Ends    time.Time `json:"billingPeriodEnd"`
 		} `json:"config"`
 	}
@@ -280,7 +306,7 @@ func grok(body []byte) (Reading, error) {
 		r.Quotas = append(r.Quotas, spent)
 	}
 
-	if c.Prepaid.Val > 0 {
+	if c.Prepaid != nil {
 		r.Quotas = append(r.Quotas, Quota{Name: "Prepaid", Amount: c.Prepaid.dollars(), Unit: "USD"})
 	}
 

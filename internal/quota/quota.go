@@ -44,13 +44,14 @@ type kind struct {
 }
 
 var kinds = map[string]kind{
-	"openrouter": {"/api/v1/key", openrouter},
-	"zai":        {"/api/monitor/usage/quota/limit", zai},
-	"deepseek":   {"/user/balance", deepseek},
-	"moonshot":   {"/v1/users/me/balance", moonshot},
-	"kimi":       {"/coding/v1/usages", kimi},
-	"minimax":    {"/v1/api/openplatform/coding_plan/remains", minimax},
-	"grok":       {"/v1/billing?format=credits", grok},
+	"openrouter":   {"/api/v1/key", openrouter},
+	"zai":          {"/api/monitor/usage/quota/limit", zai},
+	"deepseek":     {"/user/balance", deepseek},
+	"moonshot":     {"/v1/users/me/balance", moonshot},
+	"kimi":         {"/coding/v1/usages", kimi},
+	"minimax":      {"/v1/api/openplatform/coding_plan/remains", minimax},
+	"grok":         {"/v1/billing?format=credits", grok},
+	"abliteration": {"/v1/credits", credits},
 }
 
 // fresh is how long a reading is good for: opening the page twice asks an upstream once.
