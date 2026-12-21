@@ -426,6 +426,18 @@ func TestWalk(t *testing.T) {
 			}},
 		},
 		{
+			name: "a failure a stream reports once it began cools the target",
+			plays: map[string][]http.HandlerFunc{
+				"a/m": {events(responsesStream[0], responsesStream[1], sse("response.failed",
+					`{"type":"response.failed","response":{"error":{"message":"boom"}}}`)), nil},
+			},
+			steps: []step{
+				{path: "/v1/responses", body: `{"model":"one","stream":true}`, status: 200,
+					says: "boom", hits: "a/m"},
+				{path: "/v1/responses", body: `{"model":"one"}`, status: 200, hits: "b/m"},
+			},
+		},
+		{
 			name: "a stream that ends before it says anything",
 			plays: map[string][]http.HandlerFunc{
 				"a/m": {events(chatStream[0])},

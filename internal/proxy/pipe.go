@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"cmp"
 	"io"
 	"net/http"
 	"sync/atomic"
@@ -48,13 +49,16 @@ func (c *call) pipeEvents(l route.Leaf, res *http.Response, quiet *watch) *route
 	scan := dialect.NewScanner(res.Body)
 	out := http.NewResponseController(c.w)
 
-	var held []byte
-	ended := false
+	var (
+		held   []byte
+		ended  bool
+		failed *route.Failure // reported by the upstream once the answer was the client's
+	)
 
 	for {
 		frame, err := scan.Next()
 		if err != nil {
-			return c.cutOff(err, ended, quiet)
+			return cmp.Or(c.cutOff(err, ended, quiet), failed)
 		}
 
 		quiet.timer.Reset(time.Duration(l.Policy.Idle))
@@ -87,6 +91,9 @@ func (c *call) pipeEvents(l route.Leaf, res *http.Response, quiet *watch) *route
 
 			c.commit(l, res.StatusCode, res.Header.Get("Content-Type"))
 			c.w.Write(held)
+		} else if g.Err != nil && failed == nil {
+			failed = route.Classify(http.StatusOK, res.Header, frame.Data, time.Now())
+			failed.Final = true
 		}
 
 		c.w.Write(frame.Raw)
