@@ -35,6 +35,14 @@ type chatCall struct {
 		Arguments string `json:"arguments"`
 	} `json:"function,omitzero"`
 	Custom *chatCustom `json:"custom,omitzero"`
+	Extra  chatExtra   `json:"extra_content,omitzero"`
+}
+
+// chatExtra is where Gemini puts the proof of a call.
+type chatExtra struct {
+	Google struct {
+		Signature string `json:"thought_signature,omitzero"`
+	} `json:"google,omitzero"`
 }
 
 // chatCustom is a call of a tool that takes free text.
@@ -365,6 +373,10 @@ func (m chatMessage) blocks() []Block {
 			call.Name, call.Args = c.Custom.Name, raw(map[string]string{"input": c.Custom.Input})
 		}
 
+		if s := c.Extra.Google.Signature; s != "" {
+			blocks = append(blocks, Block{Kind: "thinking", Signature: s, Origin: Google})
+		}
+
 		blocks = append(blocks, Block{Kind: "call", Call: call})
 	}
 
@@ -532,7 +544,10 @@ func chatTurn(m Message, o Options) []chatMessage {
 func chatAssistant(m Message, o Options) chatMessage {
 	out := chatMessage{Role: "assistant"}
 
-	var said, thought []string
+	var (
+		said, thought []string
+		sign          chatExtra // the proof of the call to come
+	)
 
 	for _, b := range m.Blocks {
 		switch b.Kind {
@@ -542,8 +557,13 @@ func chatAssistant(m Message, o Options) chatMessage {
 			if b.Text != "" {
 				thought = append(thought, b.Text)
 			}
+
+			if b.Origin == Google {
+				sign.Google.Signature = b.Signature
+			}
 		case "call":
-			call := chatCall{ID: shortID(b.Call.ID), Type: "function"}
+			call := chatCall{ID: shortID(b.Call.ID), Type: "function", Extra: sign}
+			sign = chatExtra{}
 			call.Function.Name, call.Function.Arguments = b.Call.Name, string(b.Call.Args)
 			out.ToolCalls = append(out.ToolCalls, call)
 		}

@@ -532,6 +532,93 @@ func TestStreamAndWholeAgree(t *testing.T) {
 	}
 }
 
+// TestCallProof checks that Gemini gets the proof of its tool call back from a client of any
+// dialect: it refuses the call without it.
+func TestCallProof(t *testing.T) {
+	const (
+		calls = `"tool_calls":[{"index":0,"id":"c1","type":"function",` +
+			`"function":{"name":"look","arguments":"{}"},` +
+			`"extra_content":{"google":{"thought_signature":"SIG=="}}},{"index":1,"id":"c2",` +
+			`"type":"function","function":{"name":"look","arguments":"{}"}}]`
+		answer = `{"choices":[{"index":0,"message":{"role":"assistant",` + calls + `},` +
+			`"finish_reason":"tool_calls"}]}`
+		chunk = `{"choices":[{"index":0,"delta":{` + calls + `},"finish_reason":"tool_calls"}]}`
+	)
+
+	events, err := For(Chat).Decode([]byte(answer))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, client := range dialects {
+		t.Run(client, func(t *testing.T) {
+			var whole struct {
+				Choices []struct {
+					Message jsontext.Value `json:"message"`
+				} `json:"choices"`
+				Content jsontext.Value `json:"content"`
+				Output  jsontext.Value `json:"output"`
+			}
+
+			body := For(client).Encode(&Request{Model: "m"}, events)
+			if err := json.Unmarshal(body, &whole); err != nil {
+				t.Fatal(err)
+			}
+
+			var next string
+
+			switch client {
+			case Chat:
+				next = fmt.Sprintf(`{"messages":[{"role":"user","content":"hi"},%s]}`, whole.Choices[0].Message)
+			case Messages:
+				next = fmt.Sprintf(`{"messages":[{"role":"user","content":"hi"},`+
+					`{"role":"assistant","content":%s}]}`, whole.Content)
+			case Responses:
+				next = fmt.Sprintf(`{"input":%s}`, whole.Output)
+			}
+
+			r, err := For(client).Parse([]byte(next))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			sent, err := For(Chat).Render(r, Options{Model: "m"})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var back struct {
+				Messages []chatMessage `json:"messages"`
+			}
+			if err := json.Unmarshal(sent, &back); err != nil {
+				t.Fatal(err)
+			}
+
+			var made []chatCall
+			for _, m := range back.Messages {
+				made = append(made, m.ToolCalls...)
+			}
+
+			if len(made) != 2 || made[0].Extra.Google.Signature != "SIG==" ||
+				made[1].Extra.Google.Signature != "" {
+				t.Errorf("Gemini gets %s", sent)
+			}
+
+			// A stream says the same.
+			var stream []byte
+
+			w := For(client).Writer(&Request{Model: "m"})
+			for _, e := range For(Chat).Reader().Read(Frame{Data: []byte(chunk)}) {
+				stream = append(stream, w.Write(e)...)
+			}
+
+			if !strings.Contains(string(stream), "SIG==") {
+				t.Errorf("streamed without the proof: %s", stream)
+			}
+		})
+	}
+}
+
 // gist is what an answer says, whatever pieces it arrived in.
 func gist(events []Event) string {
 	var (

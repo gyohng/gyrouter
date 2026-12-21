@@ -105,6 +105,10 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 		if t.compat.NoDeveloper {
 			o.Set("messages", asSystem(o.Get("messages")))
 		}
+
+		if t.know.Signed {
+			dialect.Sign(o)
+		}
 	}
 
 	for _, name := range t.know.Drop {

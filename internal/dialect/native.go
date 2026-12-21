@@ -90,3 +90,38 @@ func nativeFile(part jsontext.Value) *Media {
 
 	return nil
 }
+
+// Sign gives the calls in a chat body that another model made the stand-in Google documents
+// for them, as Gemini takes no call back without a proof. Of calls made together only the
+// first has one.
+func Sign(o *shallow.Object) {
+	var messages []jsontext.Value
+	_ = json.Unmarshal(o.Get("messages"), &messages)
+
+	for i, m := range messages {
+		message, err := shallow.Parse(m)
+		if err != nil {
+			continue
+		}
+
+		var calls []jsontext.Value
+		if json.Unmarshal(message.Get("tool_calls"), &calls) != nil || len(calls) == 0 {
+			continue
+		}
+
+		first, err := shallow.Parse(calls[0])
+		if err != nil || first.Has("extra_content") {
+			continue
+		}
+
+		var extra chatExtra
+		extra.Google.Signature = "skip_thought_signature_validator"
+		first.SetValue("extra_content", extra)
+
+		calls[0] = first.Bytes()
+		message.Set("tool_calls", raw(calls))
+		messages[i] = message.Bytes()
+	}
+
+	o.Set("messages", raw(messages))
+}

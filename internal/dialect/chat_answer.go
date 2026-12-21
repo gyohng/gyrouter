@@ -151,6 +151,11 @@ func (rd *chatReader) delta(d *chatMessage) []Event {
 
 		if !rd.calls[rd.last] {
 			rd.calls[rd.last] = true
+
+			if s := c.Extra.Google.Signature; s != "" {
+				said = append(said, Event{Kind: "signature", Text: s, Origin: Google})
+			}
+
 			said = append(said, Event{
 				Kind: "call", Index: rd.last, Call: &Call{ID: c.ID, Name: c.Function.Name},
 			})
@@ -191,6 +196,10 @@ func (rd *chatReader) release() []Event {
 	var events []Event
 
 	for _, e := range rd.held {
+		if e.Kind == "signature" {
+			events = append(events, e)
+		}
+
 		if e.Kind != "call" {
 			continue
 		}
@@ -281,6 +290,7 @@ type chatWriter struct {
 	started    bool
 	thought    strings.Builder
 	proofs     int
+	sign       chatExtra // Google's proof of the call to come
 	usage      Usage
 	bare       int // the call told no arguments yet, or -1
 
@@ -341,20 +351,27 @@ func (w *chatWriter) Write(e Event) []byte {
 		return w.piece(d, nil)
 
 	case "signature", "redacted":
+		if e.Origin == Google {
+			w.sign.Google.Signature = e.Text
+			return nil
+		}
+
 		return w.piece(chatMessage{ReasoningDetails: []chatProof{w.proof(e)}}, nil)
 
 	case "call":
 		out := append(w.unbare(), w.release()...)
 
 		if w.custom[e.Call.Name] {
-			w.held = &chatCall{Index: &e.Index, ID: e.Call.ID, Type: "custom"}
+			w.held = &chatCall{Index: &e.Index, ID: e.Call.ID, Type: "custom", Extra: w.sign}
 			w.held.Custom = &chatCustom{Name: e.Call.Name}
+			w.sign = chatExtra{}
 
 			return out
 		}
 
-		call := chatCall{Index: &e.Index, ID: e.Call.ID, Type: "function"}
+		call := chatCall{Index: &e.Index, ID: e.Call.ID, Type: "function", Extra: w.sign}
 		call.Function.Name = e.Call.Name
+		w.sign = chatExtra{}
 		w.bare = e.Index
 
 		return append(out, w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)...)
@@ -471,11 +488,17 @@ func (chatCodec) Encode(r *Request, events []Event) []byte {
 			w.thought.WriteString(e.Text)
 
 		case "signature", "redacted":
+			if e.Origin == Google {
+				w.sign.Google.Signature = e.Text
+				continue
+			}
+
 			m.ReasoningDetails = append(m.ReasoningDetails, w.proof(e))
 
 		case "call":
-			call := chatCall{ID: e.Call.ID, Type: "function"}
+			call := chatCall{ID: e.Call.ID, Type: "function", Extra: w.sign}
 			call.Function.Name, call.Function.Arguments = e.Call.Name, string(e.Call.Args)
+			w.sign = chatExtra{}
 			m.ToolCalls = append(m.ToolCalls, call)
 
 		case "args":

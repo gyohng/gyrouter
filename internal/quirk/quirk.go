@@ -19,6 +19,7 @@ type Learned struct {
 	Thinking    string   `json:"thinking,omitzero"`  // the spelling of effort it takes
 	MaxTokens   string   `json:"maxTokens,omitzero"` // the name it takes the output cap under
 	NoDeveloper bool     `json:"noDeveloper,omitzero"`
+	Signed      bool     `json:"signed,omitzero"`    // takes a tool call only with a proof
 	Drop        []string `json:"drop,omitempty"`     // top-level parameters it will not take
 	Levels      []string `json:"levels,omitempty"`   // the effort levels it has
 	MaxOutput   int      `json:"maxOutput,omitzero"` // the most it will write
@@ -172,6 +173,16 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 	},
 
 	func(l *Learned, said string, _ *shallow.Object) string {
+		if !noSignature.MatchString(said) || l.Signed {
+			return ""
+		}
+
+		l.Signed = true
+
+		return "signed: other models' tool calls get a stand-in signature"
+	},
+
+	func(l *Learned, said string, _ *shallow.Object) string {
 		if !badSignature.MatchString(said) || l.NoThinking {
 			return ""
 		}
@@ -216,6 +227,7 @@ var (
 	wantsBudget = regexp.MustCompile(
 		`(adaptive|output_config)\W.*(unknown|unrecognized|not supported|not permitted|` +
 			`unexpected|does not match)|should be 'enabled' or 'disabled'`)
+	noSignature  = regexp.MustCompile(`missing an? \W*thought_?signature`)
 	badSignature = regexp.MustCompile(
 		`signature.*(invalid|not valid|does not match|could not be verified)|invalid\W+signature`)
 

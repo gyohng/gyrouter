@@ -286,6 +286,17 @@ func TestLearns(t *testing.T) {
 				`"cache_control":{"type":"ephemeral"}}]}]}`,
 			forgets: true,
 		},
+		{
+			name: "a proof of the calls another model made, which Gemini wants",
+			path: "/chat/completions",
+			body: `{"model":"one","messages":[{"role":"user","content":"hi"},{"role":"assistant",` +
+				`"tool_calls":[{"id":"1"},{"id":"2"}]},{"role":"tool","tool_call_id":"1"}]}`,
+			complaint: "Function call is missing a thought_signature in functionCall parts.",
+			fixed: `{"model":"m","messages":[{"role":"user","content":"hi"},{"role":"assistant",` +
+				`"tool_calls":[{"id":"1","extra_content":{"google":` +
+				`{"thought_signature":"skip_thought_signature_validator"}}},{"id":"2"}]},` +
+				`{"role":"tool","tool_call_id":"1"}]}`,
+		},
 	}
 
 	for _, tt := range tests {

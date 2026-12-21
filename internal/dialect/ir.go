@@ -69,7 +69,7 @@ type Block struct {
 	Result *Result
 
 	Signature string // the proof a vendor attaches to thinking
-	Origin    string // the dialect that issued the proof; it is only good there
+	Origin    string // the dialect that issued the proof, or Google; it is only good there
 	Cache     string // "", "5m" or "1h": a cache breakpoint ends here
 }
 
@@ -135,7 +135,7 @@ type Event struct {
 	Text   string // text, thinking, args; the proof of signature; the data of redacted
 	Index  int    // which tool call, for call and args
 	Call   *Call  // call: its id and name
-	Origin string // signature, redacted: the dialect that issued it
+	Origin string // signature, redacted: the dialect that issued it, or Google
 	Stop   string // stop: end length tool filter refusal
 	Usage  *Usage
 	Err    *Error
@@ -567,6 +567,11 @@ func fileMedia(data, name, id string) *Media {
 
 	return m
 }
+
+// Google is the origin of the proof Gemini gives with a tool call over chat. It takes the
+// call back only with it. Between the two it travels as the proof of the thinking before
+// the call, which clients of every dialect hand back.
+const Google = "google"
 
 // proof marks a thinking proof with the dialect that issued it when it travels through a
 // client of another: gy:<dialect>:<proof>. Sent back, it is recognised and returned only
