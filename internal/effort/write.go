@@ -35,12 +35,16 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	}
 
 	// On the pipe a client's own spelling stays as it wrote it, the level apart, where the
-	// dialect has that spelling at all.
+	// dialect has that spelling at all; spellings beside it that the dialect lacks go. A
+	// switch turned off stays only on a model that can stop thinking.
 	own := in.format(t.Dialect)
 	isOwn := own != "" && slices.Contains(formats[t.Dialect], own)
+	isStuck := in.Level == "none" && ch.On
 
-	if !t.Translated && isOwn && (t.Format == "" || t.Format == own) {
+	if !t.Translated && isOwn && !isStuck && (t.Format == "" || t.Format == own) {
 		in.replace(o, ch)
+		unspell(o, t.Dialect)
+
 		return
 	}
 
@@ -172,6 +176,30 @@ func set(o *shallow.Object, field string, v any) {
 	}
 
 	o.Merge(patch)
+}
+
+// alien are the spellings of thinking a dialect has no place for.
+var alien = map[string][]string{
+	"chat": {"output_config.effort"},
+	"responses": {
+		"reasoning_effort", "thinking", "enable_thinking", "thinking_budget",
+		"output_config.effort", "chat_template_kwargs.enable_thinking",
+	},
+	"messages": {
+		"reasoning_effort", "reasoning", "enable_thinking", "thinking_budget",
+		"chat_template_kwargs.enable_thinking",
+	},
+}
+
+// unspell removes the spellings of thinking a dialect has no place for.
+func unspell(o *shallow.Object, dialect string) {
+	for _, field := range alien[dialect] {
+		if key, inner, ok := strings.Cut(field, "."); ok {
+			without(o, key, inner)
+		} else {
+			o.Delete(field)
+		}
+	}
 }
 
 // strip removes every spelling of thinking from a body, and nothing beside them.

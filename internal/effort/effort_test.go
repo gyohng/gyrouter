@@ -166,6 +166,18 @@ func TestApply(t *testing.T) {
 			want:   `{"model":"m","reasoning":{"effort":"high"}}`,
 		},
 		{
+			name: "a spelling the dialect lacks goes from beside one it has",
+			body: `{"model":"m","reasoning":{"effort":"high"},"enable_thinking":true}`, efforts: some,
+			target: Target{Dialect: "responses"},
+			want:   `{"model":"m","reasoning":{"effort":"high"}}`,
+		},
+		{
+			name: "off, for a model that cannot stop thinking",
+			body: `{"model":"m","enable_thinking":false}`, efforts: some,
+			target: Target{Dialect: "chat", Format: "qwen"},
+			want:   `{"model":"m","enable_thinking":true,"thinking_budget":4096}`,
+		},
+		{
 			name: "a level changed mid-conversation is the model's on the pipe too",
 			body: `{"input":[{"role":"user","content":"hi"},` +
 				`{"type":"configuration_update","reasoning":{"effort":"xhigh"}}]}`,
