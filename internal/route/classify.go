@@ -1,6 +1,7 @@
 package route
 
 import (
+	"cmp"
 	"math"
 	"net/http"
 	"regexp"
@@ -156,13 +157,21 @@ func fromHeaders(h http.Header, now time.Time) time.Duration {
 		return seconds(v)
 	}
 
-	for _, name := range []string{"x-ratelimit-reset-requests", "x-ratelimit-reset-tokens"} {
-		if d, err := time.ParseDuration(h.Get(name)); err == nil {
-			return d
+	// The reset of the limit that ran out, the later if both did; else the first given.
+	var given, out time.Duration
+	for _, limit := range []string{"requests", "tokens"} {
+		d, err := time.ParseDuration(h.Get("x-ratelimit-reset-" + limit))
+
+		switch {
+		case err != nil:
+		case h.Get("x-ratelimit-remaining-"+limit) == "0":
+			out = max(out, d)
+		case given == 0:
+			given = d
 		}
 	}
 
-	return 0
+	return cmp.Or(out, given)
 }
 
 func fromBody(body []byte, now time.Time) time.Duration {

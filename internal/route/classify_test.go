@@ -98,6 +98,16 @@ func TestClassify(t *testing.T) {
 			wait:   90 * time.Second,
 		},
 		{
+			name:   "the reset of the limit that ran out",
+			status: 429,
+			header: map[string]string{
+				"x-ratelimit-reset-requests": "2s", "x-ratelimit-remaining-requests": "40",
+				"x-ratelimit-reset-tokens": "1m30s", "x-ratelimit-remaining-tokens": "0",
+			},
+			class: RateLimit,
+			wait:  90 * time.Second,
+		},
+		{
 			name:   "resets_at",
 			status: 429,
 			body:   `{"error":{"type":"usage_limit_reached","resets_at":1798027200}}`,
