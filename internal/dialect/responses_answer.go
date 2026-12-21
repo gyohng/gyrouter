@@ -404,7 +404,7 @@ func (w *responsesWriter) end() []byte {
 
 	case w.item["type"] == "function_call":
 		args := cmp.Or(said, "{}")
-		if !jsontext.Value(args).IsValid() {
+		if !jsontext.Value(args).IsValid() || said == "" && w.stop == "length" {
 			status = "incomplete" // cut short by the output cap
 		}
 

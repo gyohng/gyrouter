@@ -93,6 +93,12 @@ type chatTool struct {
 	Custom *struct {
 		Name        string `json:"name"`
 		Description string `json:"description,omitzero"`
+		Format      struct {
+			Grammar struct {
+				Syntax     string `json:"syntax"`
+				Definition string `json:"definition"`
+			} `json:"grammar"`
+		} `json:"format,omitzero"`
 	} `json:"custom,omitzero"` // a tool that takes free text
 }
 
@@ -199,8 +205,9 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 				r.Tools = append(r.Tools, Tool{Name: f.Name, Description: f.Description,
 					Schema: f.Parameters, Strict: f.Strict})
 			case t.Type == "custom" && c != nil:
-				r.Tools = append(r.Tools, Tool{Name: c.Name, Description: c.Description,
-					Custom: true})
+				g := c.Format.Grammar
+				r.Tools = append(r.Tools, Tool{Name: c.Name, Custom: true,
+					Description: grammar(c.Description, g.Syntax, g.Definition)})
 			default:
 				r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")
 			}

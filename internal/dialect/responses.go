@@ -136,9 +136,8 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 			case "custom":
 				tool.Custom = true
 
-				if f := t.Format; f != nil && f.Definition != "" {
-					tool.Description += fmt.Sprintf("\n\nThe input follows this %s grammar:\n%s",
-						f.Syntax, f.Definition)
+				if f := t.Format; f != nil {
+					tool.Description = grammar(tool.Description, f.Syntax, f.Definition)
 				}
 			default:
 				r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")

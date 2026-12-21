@@ -197,13 +197,15 @@ func TestChatCustomTool(t *testing.T) {
 		`{"role":"assistant","tool_calls":[{"id":"c1","type":"custom",` +
 		`"custom":{"name":"apply_patch","input":"*** a"}}]},` +
 		`{"role":"tool","tool_call_id":"c1","content":"done"}],` +
-		`"tools":[{"type":"custom","custom":{"name":"apply_patch"}}],` +
+		`"tools":[{"type":"custom","custom":{"name":"apply_patch","format":{"type":"grammar",` +
+		`"grammar":{"syntax":"lark","definition":"start: /.+/"}}}}],` +
 		`"tool_choice":{"type":"custom","custom":{"name":"apply_patch"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	if len(r.Tools) != 1 || !r.Tools[0].Custom || r.Choice.Name != "apply_patch" ||
+		!strings.Contains(r.Tools[0].Description, "lark grammar:\nstart: /.+/") ||
 		string(r.Messages[1].Blocks[0].Call.Args) != `{"input":"*** a"}` {
 		t.Errorf("read %+v, choice %+v, call %s", r.Tools, r.Choice,
 			r.Messages[1].Blocks[0].Call.Args)
@@ -469,6 +471,13 @@ func TestCallEdges(t *testing.T) {
 	if err := json.Unmarshal(For(Responses).Encode(r, cut), &answer); err != nil ||
 		len(answer.Output) != 2 || answer.Output[1].Status != "incomplete" {
 		t.Errorf("a call cut short by the cap reads as complete: %+v %v", answer, err)
+	}
+
+	unsaid := []Event{{Kind: "call", Index: 0, Call: &Call{ID: "c0", Name: "weather"}},
+		{Kind: "stop", Stop: "length"}}
+	if err := json.Unmarshal(For(Responses).Encode(r, unsaid), &answer); err != nil ||
+		len(answer.Output) != 1 || answer.Output[0].Status != "incomplete" {
+		t.Errorf("a call the cap left without arguments reads as complete: %+v %v", answer, err)
 	}
 
 	got := string(For(Messages).Encode(r, cut))

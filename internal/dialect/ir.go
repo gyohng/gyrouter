@@ -344,6 +344,16 @@ func (t Tool) Parameters() jsontext.Value {
 var freeText = jsontext.Value(
 	`{"type":"object","properties":{"input":{"type":"string"}},"required":["input"]}`)
 
+// grammar is a free-text tool's description with the grammar its input follows.
+func grammar(description, syntax, definition string) string {
+	if definition == "" {
+		return description
+	}
+
+	return fmt.Sprintf("%s\n\nThe input follows this %s grammar:\n%s",
+		description, syntax, definition)
+}
+
 // freeInput is the text a free-text tool was given, read from the arguments freeText asks.
 func freeInput(args string) string {
 	var a struct {
