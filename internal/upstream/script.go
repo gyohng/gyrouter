@@ -9,6 +9,7 @@ import (
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
 // script runs the credential's command once for one answer. The command reads the request
@@ -20,6 +21,12 @@ func (p *Local) script(
 	body, err := dialect.For(dialect.Chat).Render(a.Request, dialect.Options{Model: a.Model})
 	if err != nil {
 		return err
+	}
+
+	if a.Effort != "" {
+		o, _ := shallow.Parse(body)
+		o.SetValue("reasoning_effort", a.Effort)
+		body = o.Bytes()
 	}
 
 	dir, remove, err := p.scratch(cr)

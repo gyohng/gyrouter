@@ -473,6 +473,8 @@ func TestScript(t *testing.T) {
 			"start\ntext \"Hello\\n\"\ntext \"there\\n\"\nstop end\n", ""},
 		{"it is handed the request", `grep -o '"model":"[^"]*"'`,
 			"start\ntext \"\\\"model\\\":\\\"m-1\\\"\\n\"\nstop end\n", ""},
+		{"and the effort to answer with", `grep -o '"reasoning_effort":"[^"]*"'`,
+			"start\ntext \"\\\"reasoning_effort\\\":\\\"high\\\"\\n\"\nstop end\n", ""},
 		{"data lines are a chat stream", stream,
 			"start\ntext \"Hi\"\nstop end\nusage in=3 out=1 read=0 write=0 thought=0\n", ""},
 		{"a failure is told in its own words", `echo "quota exceeded" >&2; exit 2`, "", "quota exceeded"},
@@ -483,7 +485,7 @@ func TestScript(t *testing.T) {
 			p := &Local{Dir: t.TempDir()}
 			cr := &config.Credential{ID: "c1", Method: "script", Command: c.command}
 
-			got, err := asked(t, p, cr, hello, "")
+			got, err := asked(t, p, cr, hello, "high")
 
 			switch {
 			case c.fails != "" && (err == nil || !strings.Contains(err.Error(), c.fails)):
