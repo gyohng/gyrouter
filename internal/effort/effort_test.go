@@ -172,6 +172,12 @@ func TestApply(t *testing.T) {
 			want:   `{"model":"m","reasoning":{"effort":"high"}}`,
 		},
 		{
+			name:    "and from inside the object it keeps",
+			body:    `{"model":"m","reasoning":{"effort":"high","enabled":true,"max_tokens":9000}}`,
+			efforts: some, target: Target{Dialect: "responses"},
+			want: `{"model":"m","reasoning":{"effort":"high"}}`,
+		},
+		{
 			name: "off, for a model that cannot stop thinking",
 			body: `{"model":"m","enable_thinking":false}`, efforts: some,
 			target: Target{Dialect: "chat", Format: "qwen"},

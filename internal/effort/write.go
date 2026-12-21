@@ -183,7 +183,8 @@ var alien = map[string][]string{
 	"chat": {"output_config.effort"},
 	"responses": {
 		"reasoning_effort", "thinking", "enable_thinking", "thinking_budget",
-		"output_config.effort", "chat_template_kwargs.enable_thinking",
+		"reasoning.enabled", "reasoning.max_tokens", "output_config.effort",
+		"chat_template_kwargs.enable_thinking",
 	},
 	"messages": {
 		"reasoning_effort", "reasoning", "enable_thinking", "thinking_budget",
