@@ -52,6 +52,7 @@ func TestClassify(t *testing.T) {
 			class:  Overloaded,
 		},
 		{name: "kimi out of extra usage", status: 429, class: Quota,
+			header: map[string]string{"retry-after": "30"}, // when to ask again, not when it lifts
 			body: `{"error":{"message":"Your organization's Extra Usage balance has run out.",` +
 				`"type":"rate_limit_error"}}`},
 		{name: "grok build out of balance", status: 429, class: Quota,

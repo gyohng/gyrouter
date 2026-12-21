@@ -159,7 +159,8 @@ const REASONS: Record<string, string> = {
 export function cooled(c: Cooling): Health {
   const left = Date.parse(c.until) - now.value
   const next = left > 0 ? `next try in ${span(left)}` : 'the next request tries it'
-  const until = c.reset ? ` until ${clock(c.reset)}` : ''
+  const lifts = c.reset && Date.parse(c.reset) > now.value ? c.reset : ''
+  const until = lifts ? ` until ${clock(lifts)}` : ''
 
   return {
     state: LIMITS.includes(c.class) ? 'cooling' : 'failed',

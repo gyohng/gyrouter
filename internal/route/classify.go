@@ -59,21 +59,35 @@ var phrases = []struct {
 func Classify(status int, h http.Header, body []byte, now time.Time) *Failure {
 	f := &Failure{Status: status, Error: *dialect.ParseError(body)}
 
-	f.Wait = stated(h, body, now)
 	f.Class = byStatus(status, f.Type)
+	if c, ok := says(f.Text()); ok {
+		f.Class = c
+	}
 
-	text := strings.ToLower(strings.ReplaceAll(f.Text(), "_", " "))
+	// A quota is spent until it is renewed. Retry-After says only when to ask again; when
+	// the quota comes back, only the answer itself can say.
+	if f.Class == Quota {
+		h = nil
+	}
+
+	f.Wait = stated(h, body, now)
+
+	return f
+}
+
+// says finds the class an error's own words name.
+func says(text string) (Class, bool) {
+	text = strings.ToLower(strings.ReplaceAll(text, "_", " "))
 
 	for _, p := range phrases {
 		for _, s := range p.says {
 			if strings.Contains(text, s) {
-				f.Class = p.class
-				return f
+				return p.class, true
 			}
 		}
 	}
 
-	return f
+	return "", false
 }
 
 func byStatus(status int, kind string) Class {
