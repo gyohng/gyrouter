@@ -36,6 +36,7 @@ func fakeAgent(mode string) {
 		var p struct {
 			Session string `json:"sessionId"`
 			Model   string `json:"modelId"`
+			Config  string `json:"configId"`
 			Value   string `json:"value"`
 		}
 		_ = json.Unmarshal(m.Params, &p)
@@ -72,7 +73,21 @@ func fakeAgent(mode string) {
 				continue
 			}
 
+			if p.Config == "effort" {
+				models[p.Session] += " thinking " + p.Value
+				answer(`{}`)
+
+				continue
+			}
+
 			models[p.Session] = p.Model + p.Value
+
+			if mode == "options" {
+				answer(`{"configOptions":[{"id":"model"},{"id":"effort","category":"thought_level",` +
+					`"options":[{"value":"low"},{"value":"high"},{"value":"default"}]}]}`)
+				continue
+			}
+
 			answer(`{}`)
 
 		case "session/prompt":
@@ -126,6 +141,34 @@ func TestACPEdited(t *testing.T) {
 		if err != nil || !strings.Contains(got, "Hello from s1") {
 			t.Errorf("after edit %d: %q, %v; want a fresh agent", i, got, err)
 		}
+	}
+}
+
+func TestACPEffort(t *testing.T) {
+	p := &Local{Dir: t.TempDir()}
+	t.Cleanup(p.Stop)
+
+	for _, c := range []struct{ mode, asked, want string }{
+		{"options", "", "model m-1."},
+		{"options", "high", "model m-1 thinking high."},
+		{"options", "minimal", "model m-1 thinking low."},
+		{"say", "high", "model m-1."}, // it has no such option
+	} {
+		cr := &config.Credential{ID: "c1", Name: "Agent", Method: "acp", Command: os.Args[0]}
+		cr.Env = "GY_FAKE=" + c.mode
+
+		got, err := asked(t, p, cr, hello, c.asked)
+		if err != nil || !strings.Contains(got, `"`+c.want+`"`) {
+			t.Errorf("%s asked for %q: got %s %v", c.mode, c.asked, got, err)
+		}
+	}
+
+	pinned := opened{}
+	_ = json.Unmarshal([]byte(`{"configOptions":[{"id":"effort","category":"thought_level",`+
+		`"options":[{"value":"high"}]}]}`), &pinned)
+
+	if _, value := pinned.effort("gemini-helium-low", "high"); value != "" {
+		t.Errorf("a model of a level is set to %s", value)
 	}
 }
 

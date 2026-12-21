@@ -17,6 +17,7 @@ import (
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/effort"
 )
 
 // idle is how long an agent nobody asks is kept running. Stopping it also sheds the
@@ -62,7 +63,8 @@ type rpcError struct {
 }
 
 // opened is what an agent says of a session it has opened: its id, and the models it can
-// be set to, which agents offer in one of two ways.
+// be set to, which agents offer in one of two ways. Setting one answers with the options
+// again, as they are for that model.
 type opened struct {
 	ID     string `json:"sessionId"`
 	Models struct {
@@ -72,12 +74,39 @@ type opened struct {
 		} `json:"availableModels"`
 	} `json:"models"`
 	Options []struct {
-		ID      string `json:"id"`
-		Options []struct {
+		ID       string `json:"id"`
+		Category string `json:"category"`
+		Options  []struct {
 			Value string `json:"value"`
 			Name  string `json:"name"`
 		} `json:"options"`
 	} `json:"configOptions"`
+}
+
+// effort is the option an agent has for how much to think, and the value of it nearest to
+// what was asked; "" when there is nothing to set. A model whose name ends in a level keeps
+// that one.
+func (o opened) effort(model, asked string) (id, value string) {
+	if _, level := leveled(model); level != "" || asked == "" {
+		return "", ""
+	}
+
+	for _, option := range o.Options {
+		if option.Category != "thought_level" {
+			continue
+		}
+
+		offered := map[string]string{}
+		for _, v := range option.Options {
+			offered[v.Value] = v.Value
+		}
+
+		_, value := effort.Pick(offered, asked)
+
+		return option.ID, offered[value]
+	}
+
+	return "", ""
 }
 
 // update is what an agent says while it answers.
@@ -130,8 +159,15 @@ func (p *Local) acp(
 		method = "session/set_config_option"
 	}
 
-	if err := g.call(ctx, method, choose, nil); err != nil {
+	if err := g.call(ctx, method, choose, &session); err != nil {
 		return fmt.Errorf("%s does not take the model %s: %w", cr.Name, a.Model, err)
+	}
+
+	if id, value := session.effort(a.Model, a.Effort); value != "" {
+		choose = map[string]any{"sessionId": session.ID, "configId": id, "value": value}
+		if err := g.call(ctx, "session/set_config_option", choose, nil); err != nil {
+			return fmt.Errorf("%s does not take the effort %s: %w", cr.Name, value, err)
+		}
 	}
 
 	var (
