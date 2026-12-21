@@ -151,6 +151,32 @@ func (s *Server) upstreamModels(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, models)
 }
 
+// beginSignIn starts the sign-in of a credential and answers with the code and the page to
+// take it to. How it ended comes as an event.
+func (s *Server) beginSignIn(w http.ResponseWriter, r *http.Request) {
+	cr := s.Config.Snapshot().Credential(r.PathValue("id"))
+
+	switch {
+	case cr == nil:
+		refuse(w, http.StatusNotFound, errMissing)
+		return
+	case cr.Auth != "oauth":
+		refuse(w, http.StatusBadRequest, fmt.Errorf("%s has a key and does not sign in", cr.Name))
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+
+	device, err := s.Tokens.SignIn(ctx, cr)
+	if err != nil {
+		refuse(w, http.StatusBadGateway, err)
+		return
+	}
+
+	reply(w, http.StatusOK, device)
+}
+
 // when reads a time given in unix milliseconds; the zero time when it is not there.
 func when(r *http.Request, name string) time.Time {
 	ms, err := strconv.ParseInt(r.URL.Query().Get(name), 10, 64)
@@ -291,6 +317,12 @@ func (e *Events) Request(r store.Request) {
 // State tells that a cooldown began or ended, or something was learned or forgotten: the
 // page asks for the state again.
 func (e *Events) State() { e.publish("state", "{}") }
+
+// SignIn tells how the sign-in of a credential ended; without a failure it went well.
+func (e *Events) SignIn(credential, failure string) {
+	data, _ := json.Marshal(map[string]string{"credential": credential, "error": failure})
+	e.publish("signin", string(data))
+}
 
 func (e *Events) publish(event, data string) {
 	frame := "event: " + event + "\ndata: " + data + "\n\n"

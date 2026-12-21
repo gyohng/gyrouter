@@ -359,7 +359,20 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 		}
 	}
 
-	res, err := upstream.Post(ctx, l.Credential, out.path, out.contentType, out.body, out.header)
+	ask := func(cr *config.Credential) (*http.Response, error) {
+		return upstream.Post(ctx, cr, l.Target.Model, out.path, out.contentType, out.body, out.header)
+	}
+
+	res, err := ask(l.Credential)
+
+	// A token can be withdrawn before its time: a new one is asked for, once.
+	if err == nil && res.StatusCode == http.StatusUnauthorized && l.Credential.Auth == "oauth" {
+		if renewed, lost := c.s.Tokens.Renew(ctx, l.Credential); lost == nil {
+			res.Body.Close()
+			res, err = ask(renewed)
+		}
+	}
+
 	if err != nil {
 		return quiet.lost(err)
 	}

@@ -93,12 +93,16 @@ func run(log *slog.Logger) error {
 
 	limits := &quota.Reader{Local: local}
 
+	tokens := &upstream.Tokens{Config: cfg, Log: log, Ended: events.SignIn}
+	go tokens.Keep(context.Background())
+
 	api := &proxy.Server{
-		Config: cfg, Router: router, Store: kept, Log: log, Local: local, Seen: limits.Seen,
+		Config: cfg, Router: router, Store: kept, Log: log, Local: local, Tokens: tokens,
+		Seen: limits.Seen,
 	}
 	ui := &admin.Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
-		Log: log, Version: version, Dir: dir,
+		Tokens: tokens, Log: log, Version: version, Dir: dir,
 	}
 
 	pages := ui.Private(web.Pages())

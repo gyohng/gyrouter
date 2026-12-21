@@ -26,7 +26,8 @@ type Server struct {
 	Store  *store.Store
 	Log    *slog.Logger
 
-	Local *upstream.Local // runs the credentials that are processes
+	Local  *upstream.Local  // runs the credentials that are processes
+	Tokens *upstream.Tokens // renews what a signed-in credential holds
 
 	// Seen, when set, is shown the headers of every answer a credential gives.
 	Seen func(credential string, h http.Header)

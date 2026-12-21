@@ -13,6 +13,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
+	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
 type Server struct {
@@ -21,6 +22,7 @@ type Server struct {
 	Store   *store.Store
 	Proxy   *proxy.Server
 	Quota   *quota.Reader
+	Tokens  *upstream.Tokens
 	Log     *slog.Logger
 	Version string
 	Dir     string // where the config and the log are kept
@@ -51,6 +53,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"POST /api/test":                     s.test,
 		"GET /api/credentials/{id}/models":   s.upstreamModels,
 		"GET /api/credentials/{id}/terminal": s.terminal,
+		"POST /api/credentials/{id}/signin":  s.beginSignIn,
 		"GET /api/events":                    s.Events.serve,
 
 		"GET /api/requests":      s.requests,

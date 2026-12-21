@@ -41,7 +41,7 @@ func Models(ctx context.Context, cr *config.Credential) ([]Listed, error) {
 		return nil, err
 	}
 
-	res, err := send(req, cr)
+	res, err := send(req, cr, "")
 	if err != nil {
 		return nil, err
 	}

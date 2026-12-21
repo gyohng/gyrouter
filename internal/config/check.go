@@ -127,8 +127,13 @@ func (cr *Credential) check() error {
 			}
 		}
 
-		u, err := url.Parse(cr.BaseURL)
-		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		isAddress := func(s string) bool {
+			u, err := url.Parse(s)
+
+			return err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https")
+		}
+
+		if !isAddress(cr.BaseURL) {
 			return errors.New("the base URL has to be an http or https address")
 		}
 
@@ -136,8 +141,9 @@ func (cr *Credential) check() error {
 			return errors.New("auth has to be key or oauth")
 		}
 
-		if cr.Auth == "oauth" && cr.OAuth == nil {
-			return errors.New("oauth needs its endpoints")
+		if o := cr.OAuth; cr.Auth == "oauth" &&
+			(o == nil || !isAddress(o.DeviceURL) || !isAddress(o.TokenURL) || o.ClientID == "") {
+			return errors.New("signing in needs a device URL, a token URL and a client id")
 		}
 
 	case "cli", "acp", "tmux", "script":

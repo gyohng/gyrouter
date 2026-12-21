@@ -50,6 +50,11 @@ func newDesk(t *testing.T) *desk {
 			io.WriteString(w, `{"data":[{"id":"good","display_name":"Good","max_input_tokens":1000,`+
 				`"max_tokens":100,"capabilities":{"effort":{"supported":true,"low":{"supported":true},`+
 				`"high":{"supported":true},"max":{"supported":false}}}},{"id":"bad"}]}`)
+		case r.URL.Path == "/device":
+			io.WriteString(w, `{"device_code":"dev-1","user_code":"WDJB-MJHT","interval":0.01,`+
+				`"expires_in":60,"verification_uri":"https://example.com/device"}`)
+		case r.URL.Path == "/token":
+			io.WriteString(w, `{"access_token":"a1","refresh_token":"r1","expires_in":3600}`)
 		case r.URL.Path == "/api/monitor/usage/quota/limit":
 			io.WriteString(w, `{"success":true,"data":{"level":"pro","limits":[{"type":"TOKENS_LIMIT",`+
 				`"unit":3,"number":5,"percentage":12,"nextResetTime":1798000000000}]}}`)
@@ -92,12 +97,15 @@ func newDesk(t *testing.T) *desk {
 
 	limits := &quota.Reader{Local: local}
 
+	tokens := &upstream.Tokens{Config: cfg, Log: quiet, Ended: events.SignIn}
+
 	api := &proxy.Server{
-		Config: cfg, Router: router, Store: kept, Log: quiet, Local: local, Seen: limits.Seen,
+		Config: cfg, Router: router, Store: kept, Log: quiet, Local: local, Tokens: tokens,
+		Seen: limits.Seen,
 	}
 	d.s = &Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
-		Log: quiet, Version: "test", Dir: dir,
+		Tokens: tokens, Log: quiet, Version: "test", Dir: dir,
 	}
 
 	mux := http.NewServeMux()
@@ -614,5 +622,80 @@ func TestProcesses(t *testing.T) {
 		}
 
 		shown += string(data)
+	}
+}
+
+// A credential signs in with a code taken to a browser; the tokens it gets stay the
+// server's own.
+func TestSignIn(t *testing.T) {
+	d := newDesk(t)
+
+	var (
+		cr     config.Credential
+		device upstream.Device
+		cfg    config.Config
+	)
+
+	d.ok("POST", "/api/credentials", fmt.Sprintf(`{"name":"Signs in","method":"http",
+		"apis":["responses"],"baseURL":%q,"auth":"oauth","oauth":{"deviceURL":%q,"tokenURL":%q,
+		"clientID":"gy"}}`, d.up.URL+"/v1", d.up.URL+"/device", d.up.URL+"/token"), &cr)
+
+	req, _ := http.NewRequest("GET", d.url+"/api/events", nil)
+
+	stream, err := d.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Body.Close()
+
+	d.ok("POST", "/api/credentials/"+cr.ID+"/signin", "", &device)
+
+	if device.Code != "WDJB-MJHT" || device.URL != "https://example.com/device" ||
+		time.Until(time.UnixMilli(device.Expires)) < 50*time.Second {
+		t.Errorf("shown %+v", device)
+	}
+
+	want := fmt.Sprintf(`data: {"credential":%q,"error":""}`, cr.ID)
+
+	for lines := bufio.NewScanner(stream.Body); ; {
+		if !lines.Scan() {
+			t.Fatal("the pages were not told how the sign-in ended")
+		}
+
+		if strings.HasPrefix(lines.Text(), "data: ") {
+			if lines.Text() != want {
+				t.Errorf("told %s, want %s", lines.Text(), want)
+			}
+
+			break
+		}
+	}
+
+	held := d.s.Config.Snapshot().Credential(cr.ID).OAuth
+	if held.Access != "a1" || held.Refresh != "r1" || time.Until(held.Expires) < 59*time.Minute {
+		t.Errorf("holds %+v", held)
+	}
+
+	// The page sees until when, and nothing else; what it saves leaves the tokens be.
+	d.ok("GET", "/api/config", "", &cfg)
+
+	i := len(cfg.Credentials) - 1
+	if shown := cfg.Credentials[i].OAuth; shown.Access != "" || shown.Refresh != "" ||
+		!shown.Expires.Equal(held.Expires) {
+		t.Errorf("the page is shown %+v", shown)
+	}
+
+	cfg.Credentials[i].Name = "Renamed"
+	edited, _ := json.Marshal(cfg.Credentials[i])
+	d.ok("PUT", "/api/credentials/"+cr.ID, string(edited), nil)
+
+	if kept := d.s.Config.Snapshot().Credential(cr.ID); kept.Name != "Renamed" ||
+		kept.OAuth.Access != "a1" || kept.OAuth.Refresh != "r1" {
+		t.Errorf("after a save it holds %+v", kept.OAuth)
+	}
+
+	status, said := d.call("POST", "/api/credentials/"+d.account("keyed")+"/signin", "", nil)
+	if status != 400 || said != "keyed has a key and does not sign in" {
+		t.Errorf("signing in a credential with a key: %d %s", status, said)
 	}
 }

@@ -12,10 +12,11 @@ import (
 	"github.com/gyohng/gyrouter/internal/config"
 )
 
-// Post sends one request to an http credential's endpoint. Of the client's own headers
-// only the API's version and beta switches travel on; everything else is the credential's.
+// Post sends one request to an http credential's endpoint, about one of its models. Of the
+// client's own headers only the API's version and beta switches travel on; everything else
+// is the credential's.
 func Post(
-	ctx context.Context, cr *config.Credential, path, contentType string, body []byte,
+	ctx context.Context, cr *config.Credential, model, path, contentType string, body []byte,
 	client http.Header,
 ) (*http.Response, error) {
 	anthropic := strings.HasPrefix(path, "/messages")
@@ -38,25 +39,25 @@ func Post(
 		}
 	}
 
-	return send(req, cr)
+	return send(req, cr, model)
 }
 
 // Get asks a credential's host for something beside its API, such as what is left of a
-// quota. The address is whole, and the key travels as a bearer token.
+// quota. The address is whole, and the key or token travels as a bearer token.
 func Get(ctx context.Context, cr *config.Credential, address string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	req.Header.Set("Authorization", "Bearer "+cr.Key)
+	req.Header.Set("Authorization", "Bearer "+secret(cr))
 	req.Header.Set("Accept", "application/json")
 
-	return send(req, cr)
+	return send(req, cr, "")
 }
 
-// newRequest is a request to a credential's endpoint, carrying its key the way OpenAI or
-// Anthropic takes one.
+// newRequest is a request to a credential's endpoint, carrying its key or token the way
+// OpenAI or Anthropic takes one.
 func newRequest(
 	ctx context.Context, cr *config.Credential, method, path string, body []byte, anthropic bool,
 ) (*http.Request, error) {
@@ -67,24 +68,31 @@ func newRequest(
 		return nil, err
 	}
 
-	auth, key := "Authorization", "Bearer "+cr.Key
+	token := secret(cr)
+
+	auth, key := "Authorization", "Bearer "+token
 	if anthropic {
-		auth, key = "x-api-key", cr.Key
+		auth, key = "x-api-key", token
 		req.Header.Set("anthropic-version", "2023-06-01")
 	}
 
-	if cr.Key != "" {
+	if token != "" {
 		req.Header.Set(auth, key)
 	}
 
 	return req, nil
 }
 
-// send gives the credential's own headers the last word and sends the request.
-func send(req *http.Request, cr *config.Credential) (*http.Response, error) {
+// send gives the credential's own headers the last word and sends the request. A header
+// that names the model goes only on a request that is about one.
+func send(req *http.Request, cr *config.Credential, model string) (*http.Response, error) {
+	filled := strings.NewReplacer("{key}", secret(cr), "{model}", model)
+
 	headers, _ := config.Pairs(cr.Headers, ":")
 	for _, h := range headers {
-		req.Header.Set(h[0], strings.ReplaceAll(h[1], "{key}", cr.Key))
+		if model != "" || !strings.Contains(h[1], "{model}") {
+			req.Header.Set(h[0], filled.Replace(h[1]))
+		}
 	}
 
 	t, err := transport(cr.Proxy)

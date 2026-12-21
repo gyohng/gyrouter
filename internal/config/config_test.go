@@ -79,6 +79,10 @@ func TestCheck(t *testing.T) {
 		}, "used twice"},
 		{"unknown method", func(c *Config) { c.Credentials[0].Method = "smoke" }, "access method"},
 		{"bad base URL", func(c *Config) { c.Credentials[0].BaseURL = "api.z.ai" }, "base URL"},
+		{"sign-in without a token URL", func(c *Config) {
+			c.Credentials[0].Auth = "oauth"
+			c.Credentials[0].OAuth = &OAuth{DeviceURL: "https://auth.x.ai/device", ClientID: "gy"}
+		}, "a token URL"},
 		{"bad header", func(c *Config) { c.Credentials[0].Headers = "X-Title gyrouter" }, "headers"},
 		{"bad extra kind", func(c *Config) {
 			c.Credentials[0].Extra = map[string]jsontext.Value{"chatty": jsontext.Value(`{}`)}

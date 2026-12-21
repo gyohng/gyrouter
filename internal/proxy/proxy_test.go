@@ -21,6 +21,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/shallow"
 	"github.com/gyohng/gyrouter/internal/store"
+	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
 // world is a gyrouter in front of one fake upstream that plays every account: what it
@@ -682,7 +683,8 @@ func TestExtra(t *testing.T) {
 
 func TestHeaders(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) {
-		c.Credentials[0].Headers = "api-key: {key}\nAuthorization: Token {key}\n\nX-Team:  blue \n"
+		c.Credentials[0].Headers = "api-key: {key}\nAuthorization: Token {key}\n\nX-Team:  blue \n" +
+			"X-Model: {model}"
 	})
 
 	w.post("/v1/chat/completions", ask, "X-Team", "red", "User-Agent", "client/1")
@@ -690,10 +692,60 @@ func TestHeaders(t *testing.T) {
 	got := w.last().header
 	for name, want := range map[string]string{
 		"Api-Key": "a", "Authorization": "Token a", "X-Team": "blue", "User-Agent": "Go-http-client/1.1",
+		"X-Model": "m",
 	} {
 		if got.Get(name) != want {
 			t.Errorf("upstream got %s: %q, want %q", name, got.Get(name), want)
 		}
+	}
+}
+
+// A credential that signed in sends its token, and asks for a new one when the upstream
+// will not have it.
+func TestSignedIn(t *testing.T) {
+	tests := []struct {
+		name   string
+		renews string // what the authorization server says to a renewal
+		hits   string
+		holds  string
+	}{
+		{
+			"a token withdrawn early is renewed", `{"access_token":"fresh"}`,
+			"stale/m fresh/m", "fresh",
+		},
+		{
+			"a sign-in that is over moves on", `{"error":"invalid_grant"}`,
+			"stale/m b/m", "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			office := httptest.NewServer(reply(200, tt.renews))
+			t.Cleanup(office.Close)
+
+			w := newWorld(t, func(c *config.Config) {
+				c.Credentials[0].Auth = "oauth"
+				c.Credentials[0].OAuth = &config.OAuth{
+					DeviceURL: office.URL, TokenURL: office.URL, ClientID: "gy",
+					Access: "stale", Refresh: "r0",
+				}
+			})
+			w.s.Tokens = &upstream.Tokens{Config: w.file}
+			w.plays["stale/m"] = []http.HandlerFunc{reply(401, `{"error":{"message":"expired"}}`)}
+
+			if a := w.post("/v1/chat/completions", ask); a.status != 200 {
+				t.Errorf("answered %d %s", a.status, a.body)
+			}
+
+			if hits := w.hits(); hits != tt.hits {
+				t.Errorf("the upstream heard from %s, want %s", hits, tt.hits)
+			}
+
+			if holds := w.file.Snapshot().Credential("a").OAuth.Access; holds != tt.holds {
+				t.Errorf("holds the token %q, want %q", holds, tt.holds)
+			}
+		})
 	}
 }
 
