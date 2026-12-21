@@ -446,6 +446,17 @@ func TestLeastBusy(t *testing.T) {
 	}
 }
 
+func TestLoad(t *testing.T) {
+	f := newFixture(t)
+	f.r.busy["c"] = 1
+	f.r.cooling["b/m"] = &cooldown{until: f.clock.Add(time.Minute)}
+
+	// two is b, idle but cooling, and c, busy: it can be tried only on c.
+	if n := f.r.load(f.cfg, &config.Target{Use: "two"}); n != 1 {
+		t.Errorf("two counts %d in flight", n)
+	}
+}
+
 func TestSharedLimit(t *testing.T) {
 	f := newFixture(t)
 	f.fails["plan/m"] = &Failure{Class: Quota}

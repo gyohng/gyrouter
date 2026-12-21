@@ -273,7 +273,7 @@ func (r *Router) order(
 }
 
 // load is the requests in flight where a target leads: its credential's, or the least of
-// the targets of the model it uses. The caller holds mu.
+// the targets of the model it uses that can be tried now. The caller holds mu.
 func (r *Router) load(cfg *config.Config, t *config.Target) int {
 	if t.Use == "" {
 		return r.busy[t.Credential]
@@ -283,10 +283,29 @@ func (r *Router) load(cfg *config.Config, t *config.Target) int {
 	least := math.MaxInt
 
 	for i := range used.Targets {
-		least = min(least, r.load(cfg, &used.Targets[i]))
+		u := &used.Targets[i]
+		if u.Parked || r.isCooling(u) {
+			continue
+		}
+
+		least = min(least, r.load(cfg, u))
 	}
 
 	return least
+}
+
+// isCooling reports whether a target, or its whole credential, is being left alone. The
+// caller holds mu.
+func (r *Router) isCooling(t *config.Target) bool {
+	now := r.now()
+
+	for _, key := range []string{t.Credential + "/" + t.Model, t.Credential} {
+		if c := r.cooling[key]; c != nil && now.Before(c.until) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // claim is one attempt on a leaf: when it began, and the cooldowns it is the probe of.
