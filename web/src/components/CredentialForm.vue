@@ -46,7 +46,7 @@ q-form(@submit="store")
     .cols.connection
       label.field
         span.label Name
-        q-input(v-model="form.name" :autofocus="!item.id" outlined dense)
+        q-input(v-model="form.name" :autofocus="!item.id && !form.preset" outlined dense)
       .field
         span.label Dialects
         .lane.wide
@@ -92,6 +92,7 @@ q-form(@submit="store")
         span.label Key
         q-input.mono(
           v-model="form.key"
+          :autofocus="!item.id && !!form.preset"
           :type="isShown ? 'text' : 'password'"
           placeholder="none, for a server that asks for none"
           autocomplete="off"
@@ -221,13 +222,14 @@ const HEADERS = 'One Name: value per line, sent on every request. {key} and {mod
   SIGN_IN = 'Where the account is signed in to, by a code taken to a browser. A preset fills these.'
 
 // The credential to edit; one without an id is made. The form is its own copy from then on.
-const props = defineProps<{ item: Credential }>()
+// importing: the credential was just made, and its models are the next thing to pick.
+const props = defineProps<{ item: Credential; importing?: boolean }>()
 const emit = defineEmits<{ saved: [id: string]; copy: [Credential] }>()
 
 const form = reactive(clone(props.item))
 
 const isShown = ref(false),
-  isImporting = ref(false),
+  isImporting = ref(props.importing),
   isAtTerminal = ref(false),
   isSigningIn = ref(false),
   trial = ref<{ credential: string; upstream: string } | null>(null)

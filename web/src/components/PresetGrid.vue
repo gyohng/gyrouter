@@ -1,12 +1,20 @@
 <template lang="pug">
-q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done')")
+//- no-refocus: the form it opens takes the focus, not the button that opened this
+q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="emit('done')")
   .dialog.wide
     header
       h1 New credential
       q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
 
     .body
-      q-input(v-model="find" placeholder="Find a preset" outlined dense autofocus)
+      q-input(
+        v-model="find"
+        placeholder="Find a preset"
+        outlined
+        dense
+        autofocus
+        @keyup.enter="pickFirst"
+      )
         template(#prepend)
           q-icon(:name="symOutlinedSearch")
 
@@ -47,6 +55,12 @@ const shown = computed(() => {
 
   return some.filter(g => g.presets.length)
 })
+
+// Enter takes the first that is left: "deep", Enter, and the form is open.
+function pickFirst() {
+  const p = shown.value[0]?.presets[0]
+  if (p) emit('pick', fresh(p))
+}
 </script>
 
 <style lang="sass" scoped>

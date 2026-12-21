@@ -41,7 +41,14 @@ q-page.page
 
     section.pane(aria-label="Credential")
       q-btn.back(flat :icon="symOutlinedArrowBack" label="Credentials" @click="select()")
-      CredentialForm(v-if="editing" :key="key" :item="editing" @saved="select" @copy="start")
+      CredentialForm(
+        v-if="editing"
+        :key="key"
+        :item="editing"
+        :importing="!!made && editing.id === made"
+        @saved="saved"
+        @copy="start"
+      )
 
   PresetGrid(v-if="isPicking" @pick="begin" @done="isPicking = false")
 </template>
@@ -64,7 +71,8 @@ import { credentialHealth } from '@/stores/state'
 const { editing, key, select, start } = useSelection(() => config.credentials, 'id')
 
 const find = ref(''),
-  isPicking = ref(false)
+  isPicking = ref(false),
+  made = ref('') // an API credential just saved for the first time
 
 const shown = computed(() => {
   const q = find.value.toLowerCase()
@@ -82,6 +90,11 @@ const summary = computed(() => {
 
 function hostOf(url: string) {
   return url.replace(/^https?:\/\//, '').split('/')[0]
+}
+
+function saved(id: string) {
+  if (!editing.value?.id && editing.value?.method === 'http') made.value = id
+  select(id)
 }
 
 function begin(c: Credential) {
