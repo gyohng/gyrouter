@@ -65,7 +65,30 @@ q-form(@submit="store")
         q-input.mono(v-model="form.baseURL" placeholder="https://" outlined dense)
         span.hint Used as typed: gyrouter adds #[span.mono {{ path }}] and nothing else.
 
-      label.field.span2
+      .field
+        span.label Signs in with
+        q-btn-toggle.seg(
+          v-model="form.auth"
+          :options="AUTHS"
+          unelevated
+          toggle-color="white"
+          toggle-text-color="dark"
+          @update:model-value="settle"
+        )
+      .field(v-if="form.auth === 'oauth'")
+        span.label Account
+        .lane
+          span.state
+            i.st(:class="isSignedIn ? 'healthy' : 'out'")
+            | {{ isSignedIn ? 'Signed in' : 'Signed out' }}
+          q-btn.push(
+            :icon="symOutlinedLogin"
+            label="Sign in"
+            :disable="!item.id"
+            @click="isSigningIn = true"
+          )
+        span.hint(v-if="!item.id") Save it first, then sign in.
+      label.field(v-else)
         span.label Key
         q-input.mono(
           v-model="form.key"
@@ -100,6 +123,28 @@ q-form(@submit="store")
 
   //- What shapes an HTTP request means nothing to a process.
   template(v-if="!isProcess")
+    FoldSection(
+      v-if="form.auth === 'oauth' && form.oauth"
+      title="Sign-in"
+      :hint="SIGN_IN"
+      :open="!form.oauth.deviceURL"
+    )
+      .cols
+        label.field.span2
+          span.label Device URL
+          q-input.mono(v-model="form.oauth.deviceURL" placeholder="https://" outlined dense)
+        label.field.span2
+          span.label Token URL
+          q-input.mono(v-model="form.oauth.tokenURL" placeholder="https://" outlined dense)
+        label.field
+          span.label Client ID
+          q-input.mono(v-model="form.oauth.clientID" outlined dense)
+        label.field
+          span.label Scope
+          q-input.mono(v-model="form.oauth.scope" placeholder="none" outlined dense)
+      template(#said)
+        span.chip.mono {{ form.oauth.deviceURL.split('/')[2] }}
+
     FoldSection(title="Headers" :hint="HEADERS" :open="!!form.headers")
       q-input.mono(
         v-model="form.headers"
@@ -126,6 +171,12 @@ q-form(@submit="store")
   TerminalPane(v-if="isAtTerminal" :credential="item.id" @done="isAtTerminal = false")
 
   TrialDialog(v-if="trial" :what="trial" @done="trial = null")
+  SignInDialog(
+    v-if="isSigningIn"
+    :credential="item.id"
+    :name="item.name"
+    @done="isSigningIn = false"
+  )
   ImportDialog(v-if="isImporting" :from="item.id" @done="isImporting = false")
 </template>
 
@@ -137,6 +188,7 @@ import {
   symOutlinedDelete,
   symOutlinedDownload,
   symOutlinedFileCopy,
+  symOutlinedLogin,
   symOutlinedPlayArrow,
   symOutlinedTerminal,
   symOutlinedVisibility,
@@ -148,6 +200,7 @@ import FoldSection from '@/components/FoldSection.vue'
 import ImportDialog from '@/components/ImportDialog.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import ProcessFields from '@/components/ProcessFields.vue'
+import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { clone, kindsOf, quirks, remove, save, usersOf, type Credential } from '@/stores/config'
@@ -157,10 +210,15 @@ import { credentialHealth } from '@/stores/state'
 const TerminalPane = defineAsyncComponent(() => import('@/components/TerminalPane.vue'))
 
 const APIS = ['chat', 'responses', 'messages', 'completions']
+const AUTHS = [
+  { label: 'A key', value: 'key' },
+  { label: 'An account', value: 'oauth' },
+]
 const PATHS: Record<string, string> = { chat: '/chat/completions' }
 
-const HEADERS = 'One Name: value per line, sent on every request. {key} stands for the key.',
-  EXTRA = "Merged into the outgoing body. A value overrides the client's; null removes the field."
+const HEADERS = 'One Name: value per line, sent on every request. {key} and {model} are filled in.',
+  EXTRA = "Merged into the outgoing body. A value overrides the client's; null removes the field.",
+  SIGN_IN = 'Where the account is signed in to, by a code taken to a browser. A preset fills these.'
 
 // The credential to edit; one without an id is made. The form is its own copy from then on.
 const props = defineProps<{ item: Credential }>()
@@ -171,9 +229,11 @@ const form = reactive(clone(props.item))
 const isShown = ref(false),
   isImporting = ref(false),
   isAtTerminal = ref(false),
+  isSigningIn = ref(false),
   trial = ref<{ credential: string; upstream: string } | null>(null)
 
 const isProcess = computed(() => form.method !== 'http')
+const isSignedIn = computed(() => !!props.item.oauth?.expires)
 const health = computed(() => credentialHealth(props.item.id))
 const path = computed(() => PATHS[form.apis[0] ?? 'chat'] ?? `/${form.apis[0]}`)
 const headers = computed(() => form.headers.split('\n').filter(h => h.trim()))
@@ -185,6 +245,11 @@ async function store() {
 
   const done = async () => (id = await save('credentials', form))
   if (await attempt(done, `${form.name} saved`)) emit('saved', id)
+}
+
+// A credential that signs in needs somewhere to sign in at.
+function settle(auth: string) {
+  if (auth === 'oauth') form.oauth ??= { deviceURL: '', tokenURL: '', clientID: '' }
 }
 
 // A credential is tried under one of its upstream's names for a model: the one a model here

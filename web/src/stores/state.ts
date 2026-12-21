@@ -47,7 +47,7 @@ export type Listed = {
 }
 
 export type Health = {
-  state: 'healthy' | 'cooling' | 'failed' | 'busy'
+  state: 'healthy' | 'cooling' | 'failed' | 'busy' | 'out'
   text: string
   cooling?: Cooling
 }
@@ -123,6 +123,9 @@ function working(credential: string): Health {
 }
 
 export function credentialHealth(id: string): Health {
+  const c = credentialOf(id)
+  if (c?.auth === 'oauth' && !c.oauth?.expires) return { state: 'out', text: 'signed out' }
+
   const own = state.cooling.find(c => c.key === id)
   const cooling = own ?? state.cooling.find(c => c.key.startsWith(`${id}/`))
 

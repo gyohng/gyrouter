@@ -21,6 +21,16 @@ export type Extra = Record<string, Record<string, unknown>>
 // level → what to send upstream, and `default` for a client that says nothing
 export type Efforts = Record<string, string>
 
+// Where a credential that signs in does so: an RFC 8628 device flow. The tokens stay on the
+// server; the page only learns until when they last.
+export type OAuth = {
+  deviceURL: string
+  tokenURL: string
+  clientID: string
+  scope?: string
+  expires?: string // while signed in
+}
+
 export type Credential = {
   id: string
   name: string
@@ -29,8 +39,9 @@ export type Credential = {
 
   apis: string[] // preferred first
   baseURL: string
-  auth: string
+  auth: string // key | oauth
   key: string
+  oauth?: OAuth
   proxy: string
 
   command: string

@@ -33,6 +33,7 @@ const KINDS: Kind[] = [
   { value: 'minimax', label: 'MiniMax coding plan' },
   { value: 'deepseek', label: 'DeepSeek balance' },
   { value: 'moonshot', label: 'Moonshot balance' },
+  { value: 'grok', label: 'Grok subscription' },
   { value: 'claude', label: 'Claude Code limits', driver: 'claude' },
   { value: 'agy', label: 'Antigravity usage', driver: 'agy' },
   { value: 'script', label: 'Script' },
@@ -49,7 +50,7 @@ export function kindsFor(c?: Credential) {
 export const PASSING = ['headers', 'claude']
 
 // These ask an endpoint outside the vendor's documentation, which can change without notice.
-export const UNOFFICIAL = ['zai', 'kimi', 'minimax']
+export const UNOFFICIAL = ['zai', 'kimi', 'minimax', 'grok']
 
 const readings: Record<string, Reading> = {}, // by tracker
   reading: Record<string, boolean> = {} // the trackers being read now

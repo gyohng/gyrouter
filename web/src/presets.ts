@@ -9,6 +9,8 @@ export type Preset = {
   baseURL?: string
   compat?: Compat
   extra?: Extra
+  headers?: string
+  oauth?: Credential['oauth'] // an account signed in to, in place of a key
   method?: string // a process: cli | acp | tmux | script
   driver?: string
   command?: string
@@ -21,6 +23,18 @@ const chat = ['chat'],
 const effort = { thinking: 'effort' },
   toggle = { thinking: 'toggle', replayReasoning: true },
   template = { thinking: 'template' }
+
+// A SuperGrok or X Premium account, signed in to and asked the way Grok Build does.
+const grok = {
+  deviceURL: 'https://auth.x.ai/oauth2/device/code',
+  tokenURL: 'https://auth.x.ai/oauth2/token',
+  clientID: 'b1a00492-073a-47ea-816f-4c329264a828',
+  scope: 'openid profile email offline_access grok-cli:access api:access',
+}
+
+const GROK_HEADERS = `X-XAI-Token-Auth: xai-grok-cli
+x-grok-client-version: 1.0.98
+x-grok-model-override: {model}`
 
 export const groups: { title: string; presets: Preset[] }[] = [
   {
@@ -125,6 +139,15 @@ export const groups: { title: string; presets: Preset[] }[] = [
         baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai',
         compat: effort,
       },
+      {
+        name: 'Grok',
+        says: 'responses · sign in',
+        apis: ['responses'],
+        baseURL: 'https://cli-chat-proxy.grok.com/v1',
+        compat: effort,
+        headers: GROK_HEADERS,
+        oauth: grok,
+      },
     ],
   },
   {
@@ -190,6 +213,8 @@ export function fresh(p: Preset): Credential {
     method: p.method ?? 'http',
     apis: [...(p.apis ?? [])],
     baseURL: p.baseURL ?? '',
+    ...(p.oauth && { auth: 'oauth', oauth: { ...p.oauth } }),
+    headers: p.headers ?? '',
     driver: p.driver ?? '',
     command: p.command ?? '',
     ready: p.ready ?? '',
