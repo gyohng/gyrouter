@@ -64,7 +64,7 @@ import CredentialForm from '@/components/CredentialForm.vue'
 import PageBar from '@/components/PageBar.vue'
 import PresetGrid from '@/components/PresetGrid.vue'
 import { count } from '@/format'
-import { useSelection } from '@/selection'
+import { useAskedNew, useSelection } from '@/selection'
 import { config, usersOf, type Credential } from '@/stores/config'
 import { credentialHealth } from '@/stores/state'
 
@@ -73,6 +73,8 @@ const { editing, key, select, start } = useSelection(() => config.credentials, '
 const find = ref(''),
   isPicking = ref(false),
   made = ref('') // an API credential just saved for the first time
+
+useAskedNew(() => (isPicking.value = true))
 
 const shown = computed(() => {
   const q = find.value.toLowerCase()

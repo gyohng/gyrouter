@@ -10,6 +10,9 @@ q-layout(view="lHh LpR lFf")
         q-icon(:name="p.icon")
         | {{ p.label }}
 
+      a.jump(title="⌘K" @click="isJumping = true")
+        q-icon(:name="sym.symOutlinedSearch")
+        | Jump
       .live
         i.st(:class="state.live ? 'healthy' : 'out'")
         | {{ state.live ? 'Live' : 'Offline' }}
@@ -19,14 +22,17 @@ q-layout(view="lHh LpR lFf")
 
   q-page-container
     router-view
+
+  JumpDialog(v-if="isJumping" :pages="pages" @done="isJumping = false")
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import * as sym from '@quasar/extras/material-symbols-outlined'
 import GyroMark from '@/components/GyroMark.vue'
+import JumpDialog from '@/components/JumpDialog.vue'
 import { shell, signOut } from '@/stores/session'
 import { state } from '@/stores/state'
 
@@ -43,10 +49,18 @@ const pages = [
   { to: '/settings', label: 'Settings', icon: sym.symOutlinedSettings },
 ]
 
-const isPhone = computed(() => Screen.width <= 760)
+const isPhone = computed(() => Screen.width <= 760),
+  isJumping = ref(false)
 
-// ⌘S or Ctrl+S saves what is open, a dialog before the page; / goes to the page's search.
+// ⌘K jumps anywhere; ⌘S saves what is open, a dialog before the page; / goes to the page's
+// search. Ctrl stands in for ⌘ off a Mac.
 function shortcut(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+    e.preventDefault()
+    isJumping.value = !isJumping.value
+    return
+  }
+
   if ((e.metaKey || e.ctrlKey) && e.key === 's') {
     e.preventDefault()
 
@@ -131,8 +145,11 @@ async function leave() {
     .wordmark
       display: none
 
-  .live
+  .jump
     margin-top: auto
+    cursor: pointer
+
+  .live
     gap: 7px
     padding-top: 10px
 

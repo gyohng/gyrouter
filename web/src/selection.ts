@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 
@@ -33,4 +33,20 @@ export function useSelection<T extends { id: string }>(all: () => T[], param: st
   }
 
   return { editing, key, select, start }
+}
+
+// ?new in the address, as the jump list sends it, begins a new one once. It is dropped first:
+// a dialog closes when the route changes.
+export function useAskedNew(begin: () => void) {
+  const route = useRoute(),
+    router = useRouter()
+
+  async function asked(isNew: boolean) {
+    if (!isNew) return
+
+    await router.replace({ query: {} })
+    begin()
+  }
+
+  watch(() => 'new' in route.query, asked, { immediate: true })
 }

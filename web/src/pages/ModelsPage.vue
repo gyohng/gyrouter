@@ -97,11 +97,12 @@ import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt } from '@/attempt'
 import { count, short } from '@/format'
-import { useSelection } from '@/selection'
+import { useAskedNew, useSelection } from '@/selection'
 import { config, folderOf, newModel, policyOf, saveModel, type Model } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
 
 const { editing, key, select, start } = useSelection(() => config.models, 'model')
+useAskedNew(() => start(newModel()))
 
 const find = ref(''),
   folder = ref<string | null>(null), // null is every folder, '' the top level

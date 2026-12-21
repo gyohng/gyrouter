@@ -133,6 +133,7 @@ import TailscaleTile from '@/components/TailscaleTile.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, copy } from '@/attempt'
 import { masked, span } from '@/format'
+import { useAskedNew } from '@/selection'
 import { clients } from '@/snippets'
 import { config, newKey, save, type Key } from '@/stores/config'
 import { now, state } from '@/stores/state'
@@ -143,6 +144,8 @@ const keyID = ref<string>(),
 
 const shown = reactive(new Set<string>())
 const editing = ref<Key | null>(null)
+
+useAskedNew(edit)
 
 const urls = computed(() => {
   const rows = [{ name: 'This page', url: location.origin, reach: 'How this browser got here' }]
