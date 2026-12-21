@@ -234,9 +234,11 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 			Custom   name `json:"custom"`
 		}
 
-		if json.Unmarshal(choice, &named) == nil && named.Function.Name+named.Custom.Name != "" {
+		switch {
+		case r.allow(choice):
+		case json.Unmarshal(choice, &named) == nil && named.Function.Name+named.Custom.Name != "":
 			r.Choice = Choice{Mode: "tool", Name: cmp.Or(named.Function.Name, named.Custom.Name)}
-		} else {
+		default:
 			r.Choice = Choice{Mode: str(choice)}
 		}
 	}

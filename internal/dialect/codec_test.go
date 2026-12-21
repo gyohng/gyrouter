@@ -208,6 +208,40 @@ func TestParseRefuses(t *testing.T) {
 	}
 }
 
+func TestAllowedTools(t *testing.T) {
+	const (
+		hi   = `"messages":[{"role":"user","content":"hi"}],`
+		chat = `{` + hi + `"tools":[{"type":"function","function":{"name":"read"}},` +
+			`{"type":"function","function":{"name":"write"}}],"tool_choice":{"type":"allowed_tools",` +
+			`"allowed_tools":{"mode":"required","tools":[%s]}}}`
+		responses = `{"input":"hi","tools":[{"type":"function","name":"read"},` +
+			`{"type":"function","name":"write"}],` +
+			`"tool_choice":{"type":"allowed_tools","mode":"required","tools":[%s]}}`
+	)
+
+	for _, tt := range []struct{ name, dialect, body, allowed, want string }{
+		{"one", Chat, chat, `{"type":"function","function":{"name":"read"}}`, "required [read]"},
+		{"one", Responses, responses, `{"type":"function","name":"read"}`, "required [read]"},
+		{"only one of OpenAI's own", Responses, responses, `{"type":"image_generation"}`, " []"},
+	} {
+		t.Run(tt.dialect+" "+tt.name, func(t *testing.T) {
+			r, err := For(tt.dialect).Parse(fmt.Appendf(nil, tt.body, tt.allowed))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			names := []string{}
+			for _, tool := range r.Tools {
+				names = append(names, tool.Name)
+			}
+
+			if got := fmt.Sprint(r.Choice.Mode, " ", names); got != tt.want {
+				t.Errorf("may call %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestCompacted(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"messages":[{"role":"assistant","content":[` +
 		`{"type":"compaction","content":"A recipe app.","signature":"x"}]},` +

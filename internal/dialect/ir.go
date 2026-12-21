@@ -1,6 +1,7 @@
 package dialect
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json/jsontext"
@@ -119,6 +120,45 @@ type Tool struct {
 type Choice struct {
 	Mode string
 	Name string
+}
+
+// allow reads OpenAI's allowed_tools, a choice that narrows the tools to some of those
+// declared. Other dialects have no such choice, so the rest are left out of the request.
+func (r *Request) allow(choice jsontext.Value) bool {
+	type tools struct {
+		Mode  string `json:"mode"`
+		Tools []struct {
+			Name     string `json:"name"`
+			Function struct {
+				Name string `json:"name"`
+			} `json:"function"`
+			Custom struct {
+				Name string `json:"name"`
+			} `json:"custom"`
+		} `json:"tools"`
+	}
+
+	var c struct {
+		Type string `json:"type"`
+		tools
+		Chat *tools `json:"allowed_tools"` // chat holds the same one level down
+	}
+
+	if json.Unmarshal(choice, &c) != nil || c.Type != "allowed_tools" {
+		return false
+	}
+
+	only, allowed := cmp.Or(c.Chat, &c.tools), map[string]bool{}
+	for _, t := range only.Tools {
+		allowed[cmp.Or(t.Name, t.Function.Name, t.Custom.Name)] = true
+	}
+
+	r.Tools = slices.DeleteFunc(r.Tools, func(t Tool) bool { return !allowed[t.Name] })
+	if len(r.Tools) > 0 {
+		r.Choice.Mode = only.Mode
+	}
+
+	return true
 }
 
 // Format asks for JSON output, to a schema when there is one.

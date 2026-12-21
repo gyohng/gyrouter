@@ -148,9 +148,11 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 			Name string `json:"name"`
 		}
 
-		if json.Unmarshal(choice, &named) == nil && named.Name != "" {
+		switch {
+		case r.allow(choice):
+		case json.Unmarshal(choice, &named) == nil && named.Name != "":
 			r.Choice = Choice{Mode: "tool", Name: named.Name}
-		} else {
+		default:
 			r.Choice = Choice{Mode: cmp.Or(str(choice), "auto")}
 		}
 	}
