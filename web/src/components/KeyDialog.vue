@@ -72,13 +72,17 @@ import { clone, remove, save, type Key } from '@/stores/config'
 
 // The key to edit; one without an id is made.
 const props = defineProps<{ item: Key }>()
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ done: []; made: [id: string] }>()
 
 const form = reactive(clone(props.item))
 const isShown = ref(false)
 
 async function store() {
-  if (await attempt(() => save('keys', form))) emit('done')
+  let id = ''
+  if (!(await attempt(async () => (id = await save('keys', form))))) return
+
+  if (!props.item.id) emit('made', id)
+  emit('done')
 }
 
 async function drop() {

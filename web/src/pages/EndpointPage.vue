@@ -115,7 +115,8 @@ q-page.page
                   @click="edit(k)"
                 )
 
-  KeyDialog(v-if="editing" :item="editing" @done="editing = null")
+  //- a key just made is the one the snippet is for: Copy is all that is left
+  KeyDialog(v-if="editing" :item="editing" @made="keyID = $event" @done="editing = null")
 </template>
 
 <script setup lang="ts">
