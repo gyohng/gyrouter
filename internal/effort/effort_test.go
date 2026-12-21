@@ -319,6 +319,12 @@ func TestApply(t *testing.T) {
 			want: `{"max_tokens":1000}`,
 		},
 		{
+			name:   "even the client's own",
+			body:   `{"max_tokens":3000,"thinking":{"type":"enabled","budget_tokens":2000}}`,
+			target: Target{Dialect: "messages", Mute: true},
+			want:   `{"max_tokens":3000}`,
+		},
+		{
 			name:   "off, for messages",
 			body:   `{"max_tokens":1000,"temperature":0.2}`,
 			target: Target{Dialect: "messages", Translated: true, Format: "adaptive"},

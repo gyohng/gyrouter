@@ -41,7 +41,7 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	isOwn := own != "" && slices.Contains(formats[t.Dialect], own)
 	isStuck := in.Level == "none" && ch.On
 
-	if !t.Translated && isOwn && !isStuck && (t.Format == "" || t.Format == own) {
+	if !t.Translated && !t.Mute && isOwn && !isStuck && (t.Format == "" || t.Format == own) {
 		in.replace(o, ch)
 		unspell(o, t.Dialect)
 
