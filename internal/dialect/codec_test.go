@@ -306,6 +306,7 @@ func TestNamespaces(t *testing.T) {
 		`{"type":"function","name":"log"}]},{"type":"tool_search"}],"input":[` +
 		`{"role":"user","content":"hi"},{"type":"function_call","call_id":"c1","namespace":"crm",` +
 		`"name":"log","arguments":"{}"},{"type":"function_call_output","call_id":"c1","output":"ok"},` +
+		`{"type":"tool_search_call","call_id":"c2","execution":"client","arguments":{"goal":"eta"}},` +
 		`{"type":"tool_search_output","call_id":"c2","tools":[{"type":"function","name":"eta"}]}]}`))
 	if err != nil {
 		t.Fatal(err)

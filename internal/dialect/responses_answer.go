@@ -133,8 +133,8 @@ func (rd *responsesReader) closed(at int, it responsesItem) []Event {
 
 	case "function_call":
 		// Some upstreams send the arguments only here, whole.
-		if !rd.argued[at] && it.Arguments != nil && *it.Arguments != "" {
-			return []Event{{Kind: "args", Index: n, Text: *it.Arguments}}
+		if args := str(it.Arguments); !rd.argued[at] && args != "" {
+			return []Event{{Kind: "args", Index: n, Text: args}}
 		}
 
 	case "custom_tool_call":

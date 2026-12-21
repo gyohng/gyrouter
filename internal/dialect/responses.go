@@ -47,7 +47,7 @@ type responsesItem struct {
 	CallID    string         `json:"call_id,omitzero"`
 	Name      string         `json:"name,omitzero"`
 	Namespace string         `json:"namespace,omitzero"` // of the tool called
-	Arguments *string        `json:"arguments,omitzero"` // function_call
+	Arguments jsontext.Value `json:"arguments,omitzero"` // a string, but for tool_search_call
 	Input     *string        `json:"input,omitzero"`     // custom_tool_call
 	Output    jsontext.Value `json:"output,omitzero"`    // text or parts
 
@@ -312,8 +312,8 @@ func (r *Request) items(input jsontext.Value) error {
 
 			if it.Input != nil {
 				args = raw(map[string]string{"input": *it.Input})
-			} else if it.Arguments != nil && jsontext.Value(*it.Arguments).IsValid() {
-				args = jsontext.Value(*it.Arguments)
+			} else if said := jsontext.Value(str(it.Arguments)); said.IsValid() {
+				args = said
 			}
 
 			m := turn("assistant")
@@ -537,9 +537,9 @@ func responsesItems(m Message) ([]responsesItem, error) {
 		case "call":
 			said()
 
-			args := string(b.Call.Args)
 			items = append(items, responsesItem{
-				Type: "function_call", CallID: plainID(b.Call.ID), Name: b.Call.Name, Arguments: &args,
+				Type: "function_call", CallID: plainID(b.Call.ID), Name: b.Call.Name,
+				Arguments: raw(string(b.Call.Args)),
 			})
 
 		case "result":
