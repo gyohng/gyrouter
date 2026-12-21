@@ -29,6 +29,8 @@ func TestMain(m *testing.M) {
 		os.Exit(126)
 	case mode == "repl":
 		fakeREPL()
+	case strings.HasPrefix(mode, "codex"):
+		fakeCodex(mode)
 	case mode != "":
 		fakeAgent(mode)
 	default:

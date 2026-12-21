@@ -53,7 +53,10 @@ var drivers = map[string]driver{
 
 // Models lists what a credential's process offers, where it has a way to say.
 func (p *Local) Models(ctx context.Context, cr *config.Credential) ([]Listed, error) {
-	if cr.Method == "acp" {
+	switch {
+	case cr.Method == "acp" && cr.Driver == "codex":
+		return p.codexModels(ctx, cr)
+	case cr.Method == "acp":
 		return p.offered(ctx, cr)
 	}
 

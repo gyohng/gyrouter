@@ -188,6 +188,13 @@ export const groups: { title: string; presets: Preset[] }[] = [
       { name: 'Codex', says: 'cli', method: 'cli', driver: 'codex', command: 'codex' },
       { name: 'Antigravity', says: 'cli', method: 'cli', driver: 'agy', command: 'agy' },
       { name: 'Grok Build', says: 'cli', method: 'cli', driver: 'grok', command: 'grok' },
+      {
+        name: 'Codex app-server',
+        says: 'streams',
+        method: 'acp',
+        driver: 'codex',
+        command: 'codex app-server',
+      },
       { name: 'Antigravity agent', says: 'acp', method: 'acp', command: 'agy acp' },
       { name: 'Grok agent', says: 'acp', method: 'acp', command: 'grok agent stdio' },
       { name: 'OpenCode agent', says: 'acp', method: 'acp', command: 'opencode acp' },

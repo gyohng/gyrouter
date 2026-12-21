@@ -11,6 +11,18 @@ section.sec
       span.label Driver
       q-select.mono(v-model="form.driver" :options="DRIVERS" options-dense outlined dense)
       span.hint Whose CLI it is: how it is started, and how what it prints is read.
+    label.field(v-if="form.method === 'acp'")
+      span.label Speaks
+      q-select(
+        v-model="form.driver"
+        :options="PROTOCOLS"
+        emit-value
+        map-options
+        options-dense
+        outlined
+        dense
+      )
+      span.hint Codex's app-server has a protocol of its own.
     label.field(v-if="form.method === 'tmux'")
       span.label Idle prompt
       q-input.mono(v-model="form.ready" outlined dense)
@@ -64,7 +76,11 @@ import NumberInput from '@/components/NumberInput.vue'
 import type { Credential } from '@/stores/config'
 import { state } from '@/stores/state'
 
-const DRIVERS = ['claude', 'codex', 'agy', 'grok']
+const DRIVERS = ['claude', 'codex', 'agy', 'grok'],
+  PROTOCOLS = [
+    { label: 'ACP', value: '' },
+    { label: 'Codex app-server', value: 'codex' },
+  ]
 
 const RUNS: Record<string, string> = {
   cli: "One process per request, in this credential's own home.",

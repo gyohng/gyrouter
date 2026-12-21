@@ -61,7 +61,7 @@ type Credential struct {
 	Proxy   string   `json:"proxy,omitzero"`
 
 	Command string `json:"command,omitzero"`
-	Driver  string `json:"driver,omitzero"` // cli: claude | codex | agy | grok
+	Driver  string `json:"driver,omitzero"` // cli: claude | codex | agy | grok; acp: codex app-server
 	Ready   string `json:"ready,omitzero"`  // tmux: pattern of the idle prompt
 	Dir     string `json:"dir,omitzero"`    // the process's home
 	Env     string `json:"env,omitzero"`    // KEY=value per line

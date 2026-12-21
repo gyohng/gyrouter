@@ -162,6 +162,11 @@ func (cr *Credential) check() error {
 			return fmt.Errorf("does not know the driver %q", cr.Driver)
 		}
 
+		if cr.Method == "acp" && cr.Driver != "" && cr.Driver != "codex" {
+			return fmt.Errorf("speaks ACP, or codex app-server with the driver codex, not %q",
+				cr.Driver)
+		}
+
 		if cr.Method == "tmux" {
 			if _, err := regexp.Compile(cr.Ready); err != nil || cr.Ready == "" {
 				return errors.New("needs a pattern for the idle prompt")

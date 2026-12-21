@@ -56,6 +56,10 @@ func (p *Local) Run(
 	case "cli":
 		return p.cli(ctx, cr, a, emit)
 	case "acp":
+		if cr.Driver == "codex" {
+			return p.thread(ctx, cr, a, emit)
+		}
+
 		return p.acp(ctx, cr, a, emit)
 	case "tmux":
 		return p.tmux(ctx, cr, a, emit)

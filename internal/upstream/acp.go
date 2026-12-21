@@ -25,19 +25,21 @@ const idle = 10 * time.Minute
 
 // agent is one long-lived process that speaks the Agent Client Protocol on its stdio:
 // JSON-RPC, one message to a line. Every request of its credential is a session in it.
+// Codex's app-server frames its messages the same way, and has threads for sessions.
 type agent struct {
 	cmd    *exec.Cmd
 	stop   context.CancelFunc
 	said   tail
 	images bool // it takes images in a prompt
+	codex  bool // it is codex app-server
 
 	write sync.Mutex // one message at a time
 	in    io.Writer
 
 	mu       sync.Mutex
 	next     int
-	answers  map[int]chan rpc                // by the id of a call that waits for one
-	sessions map[string]func(jsontext.Value) // by session: where its updates go
+	answers  map[int]chan rpc     // by the id of a call that waits for one
+	sessions map[string]func(rpc) // by session or thread: where what it says of one goes
 	busy     int
 	rest     *time.Timer // stops it once idle
 	gone     chan struct{}
@@ -134,8 +136,13 @@ func (p *Local) acp(
 		own   string // the tool of its own the agent reached for
 	)
 
-	g.listen(session.ID, func(u update) {
-		switch u.Kind {
+	g.listen(session.ID, func(m rpc) {
+		var p struct {
+			Update update `json:"update"`
+		}
+		_ = json.Unmarshal(m.Params, &p)
+
+		switch u := p.Update; u.Kind {
 		case "agent_message_chunk":
 			for _, e := range found.text(u.Content.Text) {
 				emit(e)
@@ -271,8 +278,8 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 	context.AfterFunc(ctx, remove)
 
 	g := &agent{
-		stop: stop, answers: map[int]chan rpc{}, sessions: map[string]func(jsontext.Value){},
-		gone: make(chan struct{}),
+		codex: cr.Driver == "codex", stop: stop, answers: map[int]chan rpc{},
+		sessions: map[string]func(rpc){}, gone: make(chan struct{}),
 	}
 	g.rest = time.AfterFunc(idle, stop)
 
@@ -305,6 +312,10 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 	defer cancel()
 
 	version := map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}
+	if g.codex {
+		version = map[string]any{"clientInfo": map[string]string{"name": "gyrouter", "version": "1"}}
+	}
+
 	if err := g.call(first, "initialize", version, &hello); err != nil {
 		stop()
 		<-g.gone
@@ -312,7 +323,11 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 		return nil, errors.New(g.said.failure(cr.Name, err))
 	}
 
-	g.images = hello.Capabilities.Prompt.Image
+	g.images = hello.Capabilities.Prompt.Image || g.codex
+
+	if g.codex {
+		g.notify("initialized", nil)
+	}
 
 	return g, nil
 }
@@ -369,20 +384,20 @@ func (g *agent) read(out io.Reader) {
 }
 
 func (g *agent) take(m rpc) {
-	switch {
-	case m.Method == "session/update":
-		var p struct {
-			Session string         `json:"sessionId"`
-			Update  jsontext.Value `json:"update"`
-		}
-		_ = json.Unmarshal(m.Params, &p)
+	var of struct {
+		Session string `json:"sessionId"`
+		Thread  string `json:"threadId"`
+	}
+	_ = json.Unmarshal(m.Params, &of)
 
+	switch {
+	case m.Method != "" && m.ID == nil:
 		g.mu.Lock()
-		told := g.sessions[p.Session]
+		told := g.sessions[cmp.Or(of.Session, of.Thread)]
 		g.mu.Unlock()
 
 		if told != nil {
-			told(p.Update)
+			told(m)
 		}
 
 	// The agent asks for something of ours — a permission, a file, a terminal. It gets none.
@@ -403,8 +418,9 @@ func (g *agent) take(m rpc) {
 	}
 }
 
-// listen sends a session's updates to told and a copy of them to heard; nil ends it.
-func (g *agent) listen(session string, told func(update), heard io.Writer) {
+// listen sends what the agent says of a session to told and a copy of it to heard; nil
+// ends it.
+func (g *agent) listen(session string, told func(rpc), heard io.Writer) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
@@ -413,13 +429,9 @@ func (g *agent) listen(session string, told func(update), heard io.Writer) {
 		return
 	}
 
-	g.sessions[session] = func(raw jsontext.Value) {
-		heard.Write(append(raw, '\n'))
-
-		var u update
-		_ = json.Unmarshal(raw, &u)
-
-		told(u)
+	g.sessions[session] = func(m rpc) {
+		heard.Write(append(m.Params, '\n'))
+		told(m)
 	}
 }
 
