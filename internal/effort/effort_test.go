@@ -154,6 +154,18 @@ func TestApply(t *testing.T) {
 			want:   `{"model":"m","reasoning":{"effort":"high"}}`,
 		},
 		{
+			name: "nor Anthropic's spelling",
+			body: `{"model":"m","thinking":{"type":"enabled","budget_tokens":30000}}`, efforts: some,
+			target: Target{Dialect: "responses"},
+			want:   `{"model":"m","reasoning":{"effort":"high"}}`,
+		},
+		{
+			name: "nor Qwen's",
+			body: `{"model":"m","enable_thinking":true}`, efforts: some,
+			target: Target{Dialect: "responses"},
+			want:   `{"model":"m","reasoning":{"effort":"high"}}`,
+		},
+		{
 			name: "a level changed mid-conversation is the model's on the pipe too",
 			body: `{"input":[{"role":"user","content":"hi"},` +
 				`{"type":"configuration_update","reasoning":{"effort":"xhigh"}}]}`,

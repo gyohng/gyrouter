@@ -34,9 +34,12 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 		return
 	}
 
-	// On the pipe a client's own spelling stays as it wrote it, the level apart.
+	// On the pipe a client's own spelling stays as it wrote it, the level apart, where the
+	// dialect has that spelling at all.
 	own := in.format(t.Dialect)
-	if !t.Translated && own != "" && (t.Format == "" || t.Format == own) {
+	isOwn := own != "" && slices.Contains(formats[t.Dialect], own)
+
+	if !t.Translated && isOwn && (t.Format == "" || t.Format == own) {
 		in.replace(o, ch)
 		return
 	}
