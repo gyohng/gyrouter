@@ -2,6 +2,7 @@ package dialect
 
 import (
 	"cmp"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"strings"
@@ -387,6 +388,8 @@ func (w *responsesWriter) end() []byte {
 		out = append(out, w.event(name, fields)...)
 	}
 
+	status := "completed"
+
 	switch {
 	case w.kind == "message":
 		w.item["content"] = []any{textPart(said)}
@@ -400,14 +403,21 @@ func (w *responsesWriter) end() []byte {
 		done("response.reasoning_summary_part.done", map[string]any{"summary_index": 0, "part": summary})
 
 	case w.item["type"] == "function_call":
-		w.item["arguments"] = cmp.Or(said, "{}")
+		args := cmp.Or(said, "{}")
+		if !jsontext.Value(args).IsValid() {
+			status = "incomplete" // cut short by the output cap
+		}
+
+		w.item["arguments"] = args
 		done("response.function_call_arguments.done", map[string]any{"arguments": w.item["arguments"]})
 
 	case w.item["type"] == "custom_tool_call":
 		var args struct {
 			Input string `json:"input"`
 		}
-		_ = json.Unmarshal([]byte(said), &args)
+		if json.Unmarshal([]byte(said), &args) != nil {
+			status = "incomplete"
+		}
 
 		w.item["input"] = args.Input
 		done("response.custom_tool_call_input.delta", map[string]any{"delta": args.Input})
@@ -415,7 +425,7 @@ func (w *responsesWriter) end() []byte {
 	}
 
 	if w.kind != "reasoning" {
-		w.item["status"] = "completed"
+		w.item["status"] = status
 	}
 
 	out = append(out, w.event("response.output_item.done", map[string]any{
