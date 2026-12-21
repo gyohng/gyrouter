@@ -13,6 +13,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
+	"github.com/gyohng/gyrouter/internal/tailnet"
 	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
@@ -23,6 +24,8 @@ type Server struct {
 	Proxy   *proxy.Server
 	Quota   *quota.Reader
 	Tokens  *upstream.Tokens
+	Tailnet *tailnet.Node
+	Domains []string // what built-in TLS has certificates for
 	Log     *slog.Logger
 	Version string
 	Dir     string // where the config and the log are kept
@@ -62,6 +65,10 @@ func (s *Server) Routes(mux *http.ServeMux) {
 
 		"GET /api/quota":       s.quota,
 		"POST /api/quota/{id}": s.readQuota,
+
+		"PUT /api/tailscale":        s.tailscale,
+		"POST /api/tailscale/login": s.tailscaleLogin,
+		"DELETE /api/tailscale":     s.forgetTailscale,
 	} {
 		mux.Handle(pattern, s.session(h))
 	}

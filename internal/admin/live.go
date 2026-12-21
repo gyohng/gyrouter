@@ -21,6 +21,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
+	"github.com/gyohng/gyrouter/internal/tailnet"
 	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
@@ -37,7 +38,74 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		Busy    map[string]int           `json:"busy"`    // requests in flight, by credential
 		Learned map[string]quirk.Learned `json:"learned"` // by target
 		Sandbox string                   `json:"sandbox"` // what auto means on this machine
-	}{s.Version, started.UnixMilli(), cooling, busy, s.Proxy.Learned(), s.Proxy.Local.Sandbox})
+
+		Tailscale tailnet.Status `json:"tailscale"`
+		Domains   []string       `json:"domains"` // served over built-in TLS
+	}{
+		s.Version, started.UnixMilli(), cooling, busy, s.Proxy.Learned(), s.Proxy.Local.Sandbox,
+		s.Tailnet.Status(), s.Domains,
+	})
+}
+
+// tailscale saves whether the node is on, its name and Funnel, and brings it up or down to
+// match. How that goes comes as tailscale events.
+func (s *Server) tailscale(w http.ResponseWriter, r *http.Request) {
+	var set config.Tailscale
+	if !read(w, r, &set) {
+		return
+	}
+
+	err := s.Config.Update(func(c *config.Config) error {
+		c.Settings.Tailscale = set
+		return nil
+	})
+	if err != nil {
+		refuse(w, http.StatusBadRequest, err)
+		return
+	}
+
+	if set.Enabled {
+		go s.Tailnet.Start(set.Hostname, set.Funnel)
+	} else {
+		go s.Tailnet.Stop()
+	}
+
+	reply(w, http.StatusOK, struct{}{})
+}
+
+// tailscaleLogin asks for a new link to approve the node with.
+func (s *Server) tailscaleLogin(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	if err := s.Tailnet.Login(ctx); err != nil {
+		refuse(w, http.StatusBadGateway, err)
+		return
+	}
+
+	reply(w, http.StatusOK, struct{}{})
+}
+
+// forgetTailscale logs the node out of its tailnet, deletes who it was and turns it off.
+func (s *Server) forgetTailscale(w http.ResponseWriter, r *http.Request) {
+	err := s.Config.Update(func(c *config.Config) error {
+		c.Settings.Tailscale.Enabled, c.Settings.Tailscale.Funnel = false, false
+		return nil
+	})
+	if err != nil {
+		refuse(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+
+	if err := s.Tailnet.Forget(ctx); err != nil {
+		refuse(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	reply(w, http.StatusOK, struct{}{})
 }
 
 // instance is what runs here and how much it has kept: Settings reads it when it opens.
@@ -322,6 +390,12 @@ func (e *Events) State() { e.publish("state", "{}") }
 func (e *Events) SignIn(credential, failure string) {
 	data, _ := json.Marshal(map[string]string{"credential": credential, "error": failure})
 	e.publish("signin", string(data))
+}
+
+// Tailscale tells where the node is now.
+func (e *Events) Tailscale(st tailnet.Status) {
+	data, _ := json.Marshal(st)
+	e.publish("tailscale", string(data))
 }
 
 func (e *Events) publish(event, data string) {

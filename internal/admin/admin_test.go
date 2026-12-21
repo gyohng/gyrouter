@@ -22,6 +22,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
+	"github.com/gyohng/gyrouter/internal/tailnet"
 	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
@@ -106,6 +107,9 @@ func newDesk(t *testing.T) *desk {
 	d.s = &Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
 		Tokens: tokens, Log: quiet, Version: "test", Dir: dir,
+		Tailnet: &tailnet.Node{
+			Dir: filepath.Join(dir, "tailscale"), Changed: events.Tailscale, Log: quiet,
+		},
 	}
 
 	mux := http.NewServeMux()
@@ -697,5 +701,32 @@ func TestSignIn(t *testing.T) {
 	status, said := d.call("POST", "/api/credentials/"+d.account("keyed")+"/signin", "", nil)
 	if status != 400 || said != "keyed has a key and does not sign in" {
 		t.Errorf("signing in a credential with a key: %d %s", status, said)
+	}
+}
+
+// Tailscale is set through its own call; the settings form leaves it be.
+func TestTailscale(t *testing.T) {
+	d := newDesk(t)
+
+	var state struct {
+		Tailscale tailnet.Status `json:"tailscale"`
+	}
+
+	d.ok("GET", "/api/state", "", &state)
+
+	if state.Tailscale.State != "off" {
+		t.Errorf("a node never started is %+v", state.Tailscale)
+	}
+
+	status, said := d.call("PUT", "/api/tailscale", `{"hostname":"gy.router"}`, nil)
+	if status != 400 || !strings.Contains(said, "Tailscale hostname") {
+		t.Errorf("a hostname with a dot: %d %s", status, said)
+	}
+
+	d.ok("PUT", "/api/tailscale", `{"hostname":"router-2","funnel":true}`, nil)
+	d.ok("PUT", "/api/settings", `{"requireKey":true,"tailscale":{"hostname":"other"}}`, nil)
+
+	if ts := d.s.Config.Snapshot().Settings.Tailscale; ts.Hostname != "router-2" || !ts.Funnel {
+		t.Errorf("the settings form changed Tailscale to %+v", ts)
 	}
 }

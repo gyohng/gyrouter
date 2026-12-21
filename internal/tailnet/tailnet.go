@@ -1,0 +1,303 @@
+// Package tailnet puts gyrouter on a tailnet as a node of its own, approved by a person who
+// opens a link, and serves the same handler there.
+package tailnet
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"tailscale.com/envknob"
+	"tailscale.com/health"
+	"tailscale.com/ipn"
+	"tailscale.com/logtail"
+	"tailscale.com/tsconst"
+	"tailscale.com/tsnet"
+	"tailscale.com/types/logger"
+)
+
+// Status is the node as the admin UI sees it.
+type Status struct {
+	State  string `json:"state"`           // off | starting | login | offline | approval | running | error
+	Name   string `json:"name,omitzero"`   // its MagicDNS name, once running
+	IP     string `json:"ip,omitzero"`     // its IPv4 address on the tailnet
+	URL    string `json:"url,omitzero"`    // where to approve it, while it waits to be
+	HTTPS  bool   `json:"https,omitzero"`  // the tailnet issues it certificates
+	Funnel bool   `json:"funnel,omitzero"` // it answers on the public internet too
+	Error  string `json:"error,omitzero"`  // why it is not running, or why HTTPS is not
+}
+
+// Node is the one node. The zero value, with its fields set, is off.
+type Node struct {
+	Dir     string // its identity
+	Handler http.Handler
+	Changed func(Status)
+	Log     *slog.Logger
+
+	turning sync.Mutex // one start, stop or forget at a time
+
+	mu     sync.Mutex // guards what follows
+	status Status
+	srv    *tsnet.Server
+	cancel context.CancelFunc
+	done   chan struct{} // closed when the watcher has ended
+}
+
+func init() {
+	// Tailscale's support log upload is off, as with tailscaled --no-logs-no-support.
+	envknob.SetNoLogsNoSupport()
+	logtail.Disable() // tsnet's own logtail does not consult the knob
+}
+
+// Status is where the node is now.
+func (n *Node) Status() Status {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	return cmp.Or(n.status, Status{State: "off"})
+}
+
+func (n *Node) set(s Status) {
+	n.mu.Lock()
+	changed := s != n.status
+	n.status = s
+	n.mu.Unlock()
+
+	if changed {
+		n.Changed(s)
+	}
+}
+
+// Start brings the node up under a hostname, in place of whatever ran before. Funnel puts it
+// on the public internet as well, where the tailnet allows it.
+func (n *Node) Start(hostname string, funnel bool) {
+	n.turning.Lock()
+	defer n.turning.Unlock()
+
+	n.stop()
+	n.set(Status{State: "starting"})
+
+	srv := &tsnet.Server{Dir: n.Dir, Hostname: hostname, UserLogf: logger.Discard}
+	if err := srv.Start(); err != nil {
+		srv.Close()
+		n.set(Status{State: "error", Error: err.Error()})
+
+		return
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+
+	n.mu.Lock()
+	n.srv, n.cancel, n.done = srv, cancel, done
+	n.mu.Unlock()
+
+	go func() {
+		defer close(done)
+		n.watch(ctx, srv, funnel)
+	}()
+}
+
+// Stop takes the node off the tailnet. Its identity stays, so it comes back as itself.
+func (n *Node) Stop() {
+	n.turning.Lock()
+	defer n.turning.Unlock()
+
+	n.stop()
+}
+
+func (n *Node) stop() {
+	n.mu.Lock()
+	srv, cancel, done := n.srv, n.cancel, n.done
+	n.srv = nil
+	n.mu.Unlock()
+
+	if srv != nil {
+		cancel()
+		srv.Close() // ends the watcher's read and the listeners
+		<-done
+	}
+
+	n.set(Status{State: "off"})
+}
+
+// Forget logs the node out of its tailnet and deletes its identity: the next start pairs
+// anew.
+func (n *Node) Forget(ctx context.Context) error {
+	n.turning.Lock()
+	defer n.turning.Unlock()
+
+	n.mu.Lock()
+	srv := n.srv
+	n.mu.Unlock()
+
+	// A stopped node is brought up without its watcher, so the logout reaches the tailnet.
+	if srv == nil {
+		srv = &tsnet.Server{Dir: n.Dir, UserLogf: logger.Discard}
+		defer srv.Close()
+	}
+
+	lc, err := srv.LocalClient()
+	if err == nil {
+		err = lc.Logout(ctx)
+	}
+
+	if err != nil {
+		n.Log.Warn("the tailnet did not hear the logout", "err", err)
+	}
+
+	n.stop()
+
+	return os.RemoveAll(n.Dir)
+}
+
+// Login asks for a fresh link to approve the node with, as the last one runs out.
+func (n *Node) Login(ctx context.Context) error {
+	n.mu.Lock()
+	srv := n.srv
+	n.mu.Unlock()
+
+	if srv == nil {
+		return errors.New("Tailscale is off")
+	}
+
+	lc, err := srv.LocalClient()
+	if err != nil {
+		return err
+	}
+
+	return lc.StartLoginInteractive(ctx)
+}
+
+// watch follows the node's state until it is stopped, and starts serving once it runs.
+func (n *Node) watch(ctx context.Context, srv *tsnet.Server, funnel bool) {
+	lc, err := srv.LocalClient()
+	if err != nil {
+		return
+	}
+
+	bus, err := lc.WatchIPNBus(ctx, ipn.NotifyInitialState|ipn.NotifyInitialHealthState)
+	if err != nil {
+		return
+	}
+	defer bus.Close()
+
+	var (
+		cannotLogIn bool
+		serving     *Status // what serving found out about HTTPS, once it has started
+	)
+
+	for {
+		note, err := bus.Next()
+		if err != nil {
+			return
+		}
+
+		if note.Health != nil {
+			w, ok := note.Health.Warnings[tsconst.HealthWarnableLoginState]
+			cannotLogIn = ok && w.Args[health.ArgError] != ""
+		}
+
+		st, err := lc.StatusWithoutPeers(ctx)
+		if err != nil {
+			continue
+		}
+
+		s := Status{State: strings.ToLower(st.BackendState)}
+
+		switch st.BackendState {
+		case "NoState", "Starting":
+			s.State = "starting"
+		case "NeedsLogin":
+			s.State, s.URL = "login", st.AuthURL
+
+			// No link, because the control server is out of reach: usually no internet.
+			if s.URL == "" && cannotLogIn {
+				s.State = "offline"
+			}
+		case "NeedsMachineAuth":
+			s.State = "approval"
+		case "Running":
+			s.State = "running"
+
+			if st.Self != nil {
+				s.Name = strings.TrimSuffix(st.Self.DNSName, ".")
+			}
+
+			if i := slices.IndexFunc(st.TailscaleIPs, netip.Addr.Is4); i >= 0 {
+				s.IP = st.TailscaleIPs[i].String()
+			}
+
+			if serving == nil {
+				serving = n.serve(srv, funnel)
+			}
+
+			s.HTTPS, s.Funnel, s.Error = serving.HTTPS, serving.Funnel, serving.Error
+		}
+
+		if ctx.Err() == nil {
+			n.set(s)
+		}
+	}
+}
+
+// serve answers on the tailnet: plain HTTP on 80 always, HTTPS on 443 where the tailnet
+// issues certificates, and that same 443 on the internet with Funnel. What could not be had
+// comes back in words.
+func (n *Node) serve(srv *tsnet.Server, funnel bool) *Status {
+	plain, err := srv.Listen("tcp", ":80")
+	if err != nil {
+		return &Status{Error: err.Error()}
+	}
+
+	go n.answer(plain)
+
+	var (
+		s      Status
+		secure net.Listener
+		failed []string
+	)
+
+	if funnel {
+		secure, err = srv.ListenFunnel("tcp", ":443")
+		if err != nil {
+			failed = append(failed, "Funnel: "+err.Error())
+		}
+
+		s.Funnel = err == nil
+	}
+
+	if secure == nil {
+		secure, err = srv.ListenTLS("tcp", ":443")
+		if err != nil {
+			failed = append(failed, "HTTPS: "+err.Error())
+		}
+	}
+
+	if secure != nil {
+		s.HTTPS = true
+		go n.answer(secure)
+	}
+
+	s.Error = strings.Join(failed, "; ")
+
+	return &s
+}
+
+// answer serves the handler on a listener until the node closes it.
+func (n *Node) answer(ln net.Listener) {
+	srv := &http.Server{Handler: n.Handler, ReadHeaderTimeout: 10 * time.Second}
+
+	if err := srv.Serve(ln); err != nil && !errors.Is(err, net.ErrClosed) {
+		n.Log.Warn("the tailnet listener stopped", "err", err)
+	}
+}

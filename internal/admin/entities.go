@@ -189,7 +189,7 @@ func (s *Server) deleteModel(w http.ResponseWriter, r *http.Request) {
 }
 
 // settings saves the settings. A password in them is a new one, in the clear; without one
-// the old stays.
+// the old stays. Tailscale has its own call, which brings the node up or down with it.
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	var set config.Settings
 	if !read(w, r, &set) {
@@ -200,6 +200,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 
 	err := s.Config.Update(func(c *config.Config) error {
 		set.Password, set.Secret = c.Settings.Password, c.Settings.Secret
+		set.Tailscale = c.Settings.Tailscale
 		c.Settings = set
 
 		if password == "" {

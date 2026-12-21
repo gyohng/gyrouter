@@ -116,6 +116,9 @@ func TestCheck(t *testing.T) {
 		{"duplicate key", func(c *Config) {
 			c.Keys = []Key{{ID: "k1", Name: "a", Key: "gy-1"}, {ID: "k2", Name: "b", Key: "gy-1"}}
 		}, "same value"},
+		{"tailnet name with a dot", func(c *Config) {
+			c.Settings.Tailscale.Hostname = "gy.router"
+		}, "Tailscale hostname"},
 		{"tracker without credential", func(c *Config) {
 			c.Trackers = []Tracker{{ID: "t1", Name: "plan", Credential: "gone", Kind: "zai"}}
 		}, "does not exist"},

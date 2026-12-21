@@ -17,6 +17,9 @@ var (
 	strategies = []string{"failover", "round-robin", "sticky"}
 	modelKinds = []string{"", "chat", "embedding", "image", "speech", "transcription"}
 
+	// A name on a tailnet is one DNS label.
+	hostname = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
 	thinkings = []string{
 		"", "effort", "reasoning", "adaptive", "budget", "toggle", "qwen", "template", "off",
 	}
@@ -29,6 +32,10 @@ var (
 // check validates c and builds its lookups. The error names the first problem in words the
 // admin UI can show as they are.
 func (c *Config) check() error {
+	if h := c.Settings.Tailscale.Hostname; h != "" && !hostname.MatchString(h) {
+		return errors.New("the Tailscale hostname has to be lowercase letters, digits and dashes")
+	}
+
 	c.credentials = make(map[string]*Credential, len(c.Credentials))
 	c.models = make(map[string]*Model, len(c.Models))
 	c.policies = make(map[string]*Policy, len(c.Policies))

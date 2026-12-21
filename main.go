@@ -13,8 +13,11 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
+
+	"golang.org/x/crypto/acme/autocert"
 
 	"github.com/gyohng/gyrouter/internal/admin"
 	"github.com/gyohng/gyrouter/internal/config"
@@ -22,6 +25,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
+	"github.com/gyohng/gyrouter/internal/tailnet"
 	"github.com/gyohng/gyrouter/internal/upstream"
 	"github.com/gyohng/gyrouter/web"
 )
@@ -100,9 +104,15 @@ func run(log *slog.Logger) error {
 		Config: cfg, Router: router, Store: kept, Log: log, Local: local, Tokens: tokens,
 		Seen: limits.Seen,
 	}
+	domains := strings.FieldsFunc(os.Getenv("ACME_DOMAINS"), func(r rune) bool {
+		return r == ',' || r == ' '
+	})
+
+	node := &tailnet.Node{Dir: filepath.Join(dir, "tailscale"), Changed: events.Tailscale, Log: log}
+
 	ui := &admin.Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
-		Tokens: tokens, Log: log, Version: version, Dir: dir,
+		Tokens: tokens, Tailnet: node, Domains: domains, Log: log, Version: version, Dir: dir,
 	}
 
 	pages := ui.Private(web.Pages())
@@ -115,20 +125,29 @@ func run(log *slog.Logger) error {
 	ui.Routes(mux)
 	mux.Handle("/", pages)
 
-	srv := &http.Server{
-		Addr:              envOr("LISTEN", ":8080"),
-		Handler:           mux,
-		ReadHeaderTimeout: 10 * time.Second,
+	servers := listeners(mux, domains, filepath.Join(dir, "acme"))
+	servers[0].RegisterOnShutdown(events.Close)
+
+	failed := make(chan error, len(servers))
+	for _, srv := range servers {
+		go func() {
+			if srv.TLSConfig != nil {
+				failed <- srv.ListenAndServeTLS("", "")
+			} else {
+				failed <- srv.ListenAndServe()
+			}
+		}()
 	}
 
-	srv.RegisterOnShutdown(events.Close)
-
-	failed := make(chan error, 1)
-	go func() { failed <- srv.ListenAndServe() }()
+	node.Handler = mux
+	if ts := cfg.Snapshot().Settings.Tailscale; ts.Enabled {
+		go node.Start(ts.Hostname, ts.Funnel)
+	}
+	defer node.Stop()
 
 	snapshot := cfg.Snapshot()
-	log.Info("gyrouter is up", "version", version, "listen", srv.Addr, "data", dir,
-		"models", len(snapshot.Models), "credentials", len(snapshot.Credentials))
+	log.Info("gyrouter is up", "version", version, "listen", servers[0].Addr, "tls", domains,
+		"data", dir, "models", len(snapshot.Models), "credentials", len(snapshot.Credentials))
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
@@ -143,8 +162,10 @@ func run(log *slog.Logger) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	if err := srv.Shutdown(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
-		return err
+	for _, srv := range servers {
+		if err := srv.Shutdown(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
 	}
 
 	return nil
@@ -178,6 +199,33 @@ func processes(dir string, cfg *config.File, log *slog.Logger) (*upstream.Local,
 	log.Info("sandbox", "auto", local.Sandbox)
 
 	return local, nil
+}
+
+// listeners are the servers that answer: plain HTTP on LISTEN, and with ACME domains also
+// HTTPS on 443 with certificates it gets and renews itself, and 80 for the challenge and
+// a redirect. Plain HTTP then stays on loopback, so passwords do not travel in the clear.
+func listeners(mux http.Handler, domains []string, cache string) []*http.Server {
+	servers := []*http.Server{{Addr: envOr("LISTEN", ":8080"), Handler: mux}}
+
+	if len(domains) > 0 {
+		certs := &autocert.Manager{
+			Prompt:     autocert.AcceptTOS,
+			HostPolicy: autocert.HostWhitelist(domains...),
+			Cache:      autocert.DirCache(cache),
+			Email:      os.Getenv("ACME_EMAIL"),
+		}
+
+		servers[0].Addr = envOr("LISTEN", "127.0.0.1:8080")
+		servers = append(servers,
+			&http.Server{Addr: ":443", Handler: mux, TLSConfig: certs.TLSConfig()},
+			&http.Server{Addr: ":80", Handler: certs.HTTPHandler(nil)})
+	}
+
+	for _, srv := range servers {
+		srv.ReadHeaderTimeout = 10 * time.Second
+	}
+
+	return servers
 }
 
 // sweep clears out of the log, each hour, what the settings no longer keep.
