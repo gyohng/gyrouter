@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
@@ -33,8 +34,11 @@ type Reading struct {
 	Plan   string  `json:"plan,omitzero"`
 	Quotas []Quota `json:"quotas"`
 	Note   string  `json:"note,omitzero"`
-	Error  string  `json:"error,omitzero"` // why there is nothing to show
-	At     int64   `json:"at"`             // unix ms; of the response, for the headers kind
+	// Refused is the account refusing for its quota, in the upstream's words, where no
+	// figure shows it: Kimi's month.
+	Refused string `json:"refused,omitzero"`
+	Error   string `json:"error,omitzero"` // why there is nothing to show
+	At      int64  `json:"at"`             // unix ms; of the response, for the headers kind
 }
 
 // kind is a path on the host a credential points at, and what its answer says.
@@ -141,6 +145,10 @@ func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credent
 		got, err = ask(ctx, t.Kind, cr)
 	}
 
+	if err == nil && t.Kind == "kimi" {
+		got.Refused = refuses(ctx, cr)
+	}
+
 	if err != nil {
 		got = Reading{Error: err.Error()}
 	}
@@ -200,6 +208,32 @@ func ask(ctx context.Context, name string, cr *config.Credential) (Reading, erro
 	}
 
 	return k.read(body)
+}
+
+// refuses asks Kimi Code for an answer it will not give. An account past its month's total
+// is refused for that before the request is read; one in good standing is refused the
+// max_tokens of -1, and spends nothing either way. It returns the quota refusal, or "".
+func refuses(ctx context.Context, cr *config.Credential) string {
+	const model = "kimi-for-coding"
+
+	ask := []byte(`{"model":"` + model + `","max_tokens":-1,"messages":[{"role":"user","content":"."}]}`)
+
+	res, err := upstream.Post(ctx, cr, model, "/chat/completions", "application/json", ask, nil)
+	if err != nil {
+		return ""
+	}
+	defer res.Body.Close()
+
+	said, _ := io.ReadAll(io.LimitReader(res.Body, 1<<16))
+	if res.StatusCode/100 == 2 {
+		return ""
+	}
+
+	if f := route.Classify(res.StatusCode, res.Header, said, time.Now()); f.Class == route.Quota {
+		return f.Message
+	}
+
+	return ""
 }
 
 // parse reads an answer into v, and says so when the answer is some other kind's.

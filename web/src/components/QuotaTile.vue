@@ -43,7 +43,7 @@ article.box.tile
   .note.refused(v-if="refused")
     q-icon(:name="symOutlinedBlock")
     span
-      b {{ cooled(refused).text }}.
+      b {{ refused.text }}.
       |
       | The upstream said: “{{ refused.message }}”
 
@@ -80,13 +80,16 @@ const emit = defineEmits<{ edit: []; lift: []; step: [by: number] }>()
 
 const reading = computed(() => quota.readings[props.tracker.id])
 
-// A limit no reading shows, as Kimi's monthly total, still shows in how the upstream
-// answers: the credential is cooling for its quota, in the upstream's own words.
+// A limit no figure shows, as Kimi's monthly total, still shows in how the upstream answers:
+// the credential is cooling for its quota, or the tracker's own check was refused for it.
 const refused = computed(() => {
   const id = props.tracker.credential
   const isOurs = (key: string) => key === id || key.startsWith(`${id}/`)
+  const cooling = state.cooling.find(c => c.class === 'quota' && isOurs(c.key))
+  const said = reading.value?.refused
 
-  return state.cooling.find(c => c.class === 'quota' && isOurs(c.key))
+  if (cooling) return { text: cooled(cooling).text, message: cooling.message }
+  return said ? { text: 'Out of quota', message: said } : undefined
 })
 
 const read = computed(() => {

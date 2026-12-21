@@ -2,10 +2,14 @@ package quota
 
 import (
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
 )
 
 // show writes a reading on one line: its plan, each figure as "name used/limit unit @reset",
@@ -211,5 +215,46 @@ func TestHeaders(t *testing.T) {
 
 	if got := limits(seen{}); got.Error == "" {
 		t.Error("a credential nothing has come from yet has limits to show")
+	}
+}
+
+func TestKimiRefuses(t *testing.T) {
+	tests := []struct {
+		name   string
+		status int
+		body   string
+		want   string
+	}{
+		{"past the month", 429, `{"error":{"message":"Your organization's Extra Usage balance ` +
+			`has run out.","type":"exceeded_current_quota_error"}}`,
+			"Your organization's Extra Usage balance has run out."},
+		{"in good standing", 400, `{"error":{"message":"max_tokens must be positive",` +
+			`"type":"invalid_request_error"}}`, ""},
+		{"only busy", 429, `{"error":{"message":"Rate limit reached","type":"rate_limit_error"}}`, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var asked string
+			up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				asked = r.URL.Path + " " + string(body)
+
+				w.WriteHeader(tt.status)
+				io.WriteString(w, tt.body)
+			}))
+			defer up.Close()
+
+			cr := &config.Credential{Method: "http", Auth: "key", Key: "k", BaseURL: up.URL + "/coding/v1"}
+
+			if got := refuses(t.Context(), cr); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+
+			if !strings.HasPrefix(asked, "/coding/v1/chat/completions ") ||
+				!strings.Contains(asked, `"max_tokens":-1`) {
+				t.Errorf("asked %s", asked)
+			}
+		})
 	}
 }

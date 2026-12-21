@@ -17,6 +17,7 @@ export type Reading = {
   plan?: string
   quotas: Quota[]
   note?: string
+  refused?: string // the account refuses for its quota where no figure shows it
   error?: string // why there is nothing to show
   at: number // unix ms
 }
