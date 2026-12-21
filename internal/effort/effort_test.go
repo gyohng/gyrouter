@@ -263,6 +263,15 @@ func TestApply(t *testing.T) {
 			want:    `{"output_config":{"effort":"high"},"thinking":{"type":"disabled"}}`,
 		},
 		{
+			name: "and so is one it was changed to",
+			body: `{"thinking":{"type":"disabled"},"messages":[` +
+				`{"role":"system","content":[],"output_config":{"effort":"max"}}]}`,
+			efforts: map[string]string{"none": "none", "low": "low", "high": "high"},
+			target:  Target{Dialect: "messages"},
+			want: `{"thinking":{"type":"disabled"},"messages":[` +
+				`{"role":"system","content":[],"output_config":{"effort":"high"}}]}`,
+		},
+		{
 			name: "the Responses API takes no reasoning_effort, whoever sends it",
 			body: `{"reasoning_effort":"high"}`, efforts: some, target: Target{Dialect: "responses"},
 			want: `{"reasoning":{"effort":"high"}}`,

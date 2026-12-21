@@ -170,6 +170,10 @@ func (in Intent) replace(o *shallow.Object, ch Choice, efforts map[string]string
 	case "thinking.type":
 		// An effort beside thinking turned off still says how much to write.
 		refit(o, "output_config", efforts)
+
+		for _, c := range changes {
+			c.fit(o, efforts, "")
+		}
 	}
 }
 
