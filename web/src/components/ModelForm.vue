@@ -208,10 +208,12 @@ const MEDIA = [
 // The model to edit; one without an id is made. The form is its own copy from then on, and
 // leaves the saving to the page: a renamed model is another thing in the list, and its form
 // is gone before it could say what it became.
-const props = defineProps<{ item: Model }>()
+// folder: the one on show, where a new model is filed to begin with
+const props = defineProps<{ item: Model; folder?: string }>()
 const emit = defineEmits<{ save: [Model]; copy: [Model] }>()
 
 const form = reactive(clone(props.item))
+if (!props.item.id && props.folder) form.id ||= `${props.folder}/`
 const isTesting = ref(false)
 
 const saved = computed(() => modelOf(props.item.id))
