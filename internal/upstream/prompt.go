@@ -147,7 +147,7 @@ func said(r *dialect.Request, m dialect.Message) string {
 
 		case "result":
 			result := fmt.Sprintf("<tool_result name=%q>\n%s\n</tool_result>",
-				called(r, b.Result.ID), said(r, dialect.Message{Blocks: b.Result.Blocks}))
+				called(r, b.Result.ID), said(r, dialect.Message{Blocks: b.Result.Said()}))
 			parts = append(parts, result)
 
 		case "image", "audio", "video", "file":

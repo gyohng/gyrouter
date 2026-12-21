@@ -84,6 +84,16 @@ type Result struct {
 	IsError bool
 }
 
+// Said is what a tool returned, for a dialect with no flag for a failure: a failed call
+// says so first.
+func (r *Result) Said() []Block {
+	if !r.IsError {
+		return r.Blocks
+	}
+
+	return append([]Block{text("The tool call failed.")}, r.Blocks...)
+}
+
 type Tool struct {
 	Name        string
 	Description string

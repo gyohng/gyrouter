@@ -446,10 +446,10 @@ func responsesItems(m Message) ([]responsesItem, error) {
 		case "result":
 			out := responsesItem{Type: "function_call_output", CallID: plainID(b.Result.ID)}
 
-			if only, ok := plain(b.Result.Blocks); ok {
+			if only, ok := plain(b.Result.Said()); ok {
 				out.Output = raw(only)
 			} else {
-				inner, err := responsesItems(Message{Role: "user", Blocks: b.Result.Blocks})
+				inner, err := responsesItems(Message{Role: "user", Blocks: b.Result.Said()})
 				if err != nil {
 					return nil, err
 				}

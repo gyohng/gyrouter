@@ -51,12 +51,12 @@
 		},
 		{
 			"role": "tool",
-			"content": "the service is down; here is the status page",
+			"content": "The tool call failed.\n\nthe service is down; here is the status page",
 			"tool_call_id": "toolu_01"
 		},
 		{
 			"role": "tool",
-			"content": "no result was given",
+			"content": "The tool call failed.\n\nno result was given",
 			"tool_call_id": "toolu_02"
 		},
 		{

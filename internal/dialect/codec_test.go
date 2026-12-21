@@ -191,6 +191,23 @@ func TestParseRefuses(t *testing.T) {
 	}
 }
 
+func TestFailedResult(t *testing.T) {
+	r, err := For(Messages).Parse([]byte(`{"model":"m","max_tokens":10,"messages":[` +
+		`{"role":"user","content":"run it"},` +
+		`{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"sh","input":{}}]},` +
+		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","is_error":true}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dialect := range []string{Chat, Responses} {
+		body, err := For(dialect).Render(r, Options{Model: "m"})
+		if err != nil || !strings.Contains(string(body), "The tool call failed.") {
+			t.Errorf("%s: a failed call reads as a quiet one: %s %v", dialect, body, err)
+		}
+	}
+}
+
 // read turns a recorded upstream stream into events.
 func read(t *testing.T, dialect string) []Event {
 	t.Helper()

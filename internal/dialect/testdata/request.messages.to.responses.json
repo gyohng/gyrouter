@@ -60,6 +60,10 @@
 			"output": [
 				{
 					"type": "input_text",
+					"text": "The tool call failed."
+				},
+				{
+					"type": "input_text",
 					"text": "the service is down; here is the status page"
 				},
 				{
@@ -71,7 +75,7 @@
 		{
 			"type": "function_call_output",
 			"call_id": "toolu_02",
-			"output": "no result was given"
+			"output": "The tool call failed.\n\nno result was given"
 		},
 		{
 			"type": "message",

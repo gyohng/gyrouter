@@ -464,7 +464,7 @@ func chatTurn(m Message, o Options) []chatMessage {
 			continue
 		}
 
-		said, only := plain(b.Result.Blocks)
+		said, only := plain(b.Result.Said())
 		out = append(out, chatMessage{Role: "tool", ToolCallID: shortID(b.Result.ID), Content: raw(said)})
 
 		// A tool message is text. What else a tool returned goes to the model as the user's.
