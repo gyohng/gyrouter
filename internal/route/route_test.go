@@ -304,6 +304,40 @@ func TestOneRequestProbes(t *testing.T) {
 	f.expect("one", "a/m", "")
 }
 
+// TestLateNews is what an attempt that was under way when a cooldown was booked says of it:
+// nothing new, whether it answers or fails. The cooldown stays, and ends when it was to.
+func TestLateNews(t *testing.T) {
+	cases := []struct {
+		name string
+		late *Failure // how the earlier attempt ends
+	}{
+		{name: "a long answer does not end a cooldown booked during it"},
+		{name: "a failure on its way already does not count twice",
+			late: &Failure{Class: RateLimit}},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+
+			f.r.Walk(t.Context(), f.cfg, f.cfg.Model("other"), func() string { return "" },
+				func(ctx context.Context, l Leaf) *Failure {
+					f.clock = f.clock.Add(time.Second)
+					f.fails["a/other"] = &Failure{Class: RateLimit}
+					f.expect("other", "a/other", RateLimit) // books a 2s cooldown
+
+					return c.late
+				})
+
+			f.expect("other", "", RateLimit) // still cooling, whatever the first one said
+
+			f.clock = f.clock.Add(2 * time.Second) // the backoff of one failure, not of two
+			delete(f.fails, "a/other")
+			f.expect("other", "a/other", "")
+		})
+	}
+}
+
 func TestLimit(t *testing.T) {
 	f := newFixture(t)
 

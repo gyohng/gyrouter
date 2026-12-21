@@ -44,7 +44,8 @@ type Router struct {
 type cooldown struct {
 	until   time.Time
 	fails   int
-	probing bool // a request is finding out whether it is over
+	probing bool      // a request is finding out whether it is over
+	booked  time.Time // when the last failure was booked
 
 	class   Class
 	message string
@@ -151,8 +152,8 @@ func (w *walk) model(ctx context.Context, m *config.Model) bool {
 // attempt tries one leaf, again after a dropped connection or a server error — one of
 // those should not bench an account — and reports whether the walk is over.
 func (w *walk) attempt(ctx context.Context, l Leaf) bool {
-	free, until := w.r.take(l)
-	if !free {
+	claim, until := w.r.take(l)
+	if claim == nil {
 		if w.soonest.IsZero() || until.Before(w.soonest) {
 			w.soonest = until
 		}
@@ -177,7 +178,7 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 		f = &Failure{Class: Cancelled}
 	}
 
-	w.r.give(l, f)
+	w.r.give(l, claim, f)
 
 	if f == nil || f.Final || f.Class == Cancelled {
 		w.end = f
@@ -216,10 +217,17 @@ func (r *Router) start(m *config.Model, p *config.Policy, session func() string)
 	return 0
 }
 
+// claim is one attempt on a leaf: when it began, and the cooldowns it is the probe of.
+// Only those, and the ones booked before it began, are its to end.
+type claim struct {
+	began  time.Time
+	probes []*cooldown
+}
+
 // take claims a leaf for one attempt. It is not free while its target or credential cools
 // down, while another request is probing either, or while the credential is at its limit;
 // until then says when to look again.
-func (r *Router) take(l Leaf) (free bool, until time.Time) {
+func (r *Router) take(l Leaf) (*claim, time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -231,38 +239,44 @@ func (r *Router) take(l Leaf) (free bool, until time.Time) {
 		switch {
 		case c == nil:
 		case now.Before(c.until):
-			return false, c.until
+			return nil, c.until
 		case c.probing:
-			return false, now.Add(time.Second)
+			return nil, now.Add(time.Second)
 		}
 	}
 
 	if limit := l.Credential.Limit; limit > 0 && r.busy[id] >= limit {
-		return false, now.Add(time.Second)
+		return nil, now.Add(time.Second)
 	}
 
 	// A cooldown that has run out is not over until an attempt says so, and one request
 	// finds that out at a time.
+	cl := &claim{began: now}
+
 	for _, c := range cools {
 		if c != nil {
 			c.probing = true
+			cl.probes = append(cl.probes, c)
 		}
 	}
 
 	r.busy[id]++
 
-	return true, time.Time{}
+	return cl, time.Time{}
 }
 
 // give returns a leaf with how its attempt went.
-func (r *Router) give(l Leaf, f *Failure) {
-	if r.settle(l, f) && r.Changed != nil {
+func (r *Router) give(l Leaf, cl *claim, f *Failure) {
+	if r.settle(l, cl, f) && r.Changed != nil {
 		r.Changed()
 	}
 }
 
 // settle books the outcome of an attempt, and reports whether a cooldown began or ended.
-func (r *Router) settle(l Leaf, f *Failure) bool {
+// An attempt that began before a cooldown was booked, and is not its probe, tells nothing
+// new of it: a long answer that started earlier does not end it, and a failure that was
+// on its way already does not count twice.
+func (r *Router) settle(l Leaf, cl *claim, f *Failure) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -272,19 +286,25 @@ func (r *Router) settle(l Leaf, f *Failure) bool {
 		delete(r.busy, id)
 	}
 
-	if f == nil {
-		cooled := r.cooling[l.key()] != nil || r.cooling[id] != nil
+	isNews := func(c *cooldown) bool {
+		return slices.Contains(cl.probes, c) || cl.began.After(c.booked)
+	}
 
-		delete(r.cooling, l.key())
-		delete(r.cooling, id)
+	if f == nil {
+		cooled := false
+
+		for _, key := range []string{l.key(), id} {
+			if c := r.cooling[key]; c != nil && isNews(c) {
+				delete(r.cooling, key)
+				cooled = true
+			}
+		}
 
 		return cooled
 	}
 
-	for _, key := range []string{l.key(), id} {
-		if c := r.cooling[key]; c != nil {
-			c.probing = false
-		}
+	for _, c := range cl.probes {
+		c.probing = false
 	}
 
 	if f.Class == Request || f.Class == Cancelled {
@@ -297,6 +317,10 @@ func (r *Router) settle(l Leaf, f *Failure) bool {
 	}
 
 	c := r.cooling[key]
+	if c != nil && !isNews(c) {
+		return false
+	}
+
 	if c == nil {
 		c = &cooldown{}
 		r.cooling[key] = c
@@ -314,7 +338,7 @@ func (r *Router) settle(l Leaf, f *Failure) bool {
 	}
 
 	now := r.now()
-	c.reset = time.Time{}
+	c.reset, c.booked = time.Time{}, now
 
 	if f.Wait > 0 {
 		wait = f.Wait
