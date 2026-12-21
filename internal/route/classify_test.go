@@ -54,6 +54,8 @@ func TestClassify(t *testing.T) {
 		{name: "kimi out of extra usage", status: 429, class: Quota,
 			body: `{"error":{"message":"Your organization's Extra Usage balance has run out.",` +
 				`"type":"rate_limit_error"}}`},
+		{name: "grok build out of balance", status: 429, class: Quota,
+			body: `{"error":{"message":"Grok Build usage balance exhausted"}}`},
 		{name: "balance in Chinese", status: 400, body: `{"error":{"message":"账户余额不足"}}`,
 			class: Quota},
 		{
