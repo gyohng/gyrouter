@@ -3,6 +3,7 @@ package dialect
 import (
 	"bytes"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"flag"
 	"fmt"
 	"io"
@@ -188,6 +189,46 @@ func TestParseRefuses(t *testing.T) {
 				t.Error("parsed")
 			}
 		})
+	}
+}
+
+func TestChatCustomTool(t *testing.T) {
+	r, err := For(Chat).Parse([]byte(`{"model":"m","messages":[{"role":"user","content":"patch"},` +
+		`{"role":"assistant","tool_calls":[{"id":"c1","type":"custom",` +
+		`"custom":{"name":"apply_patch","input":"*** a"}}]},` +
+		`{"role":"tool","tool_call_id":"c1","content":"done"}],` +
+		`"tools":[{"type":"custom","custom":{"name":"apply_patch"}}],` +
+		`"tool_choice":{"type":"custom","custom":{"name":"apply_patch"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(r.Tools) != 1 || !r.Tools[0].Custom || r.Choice.Name != "apply_patch" ||
+		string(r.Messages[1].Blocks[0].Call.Args) != `{"input":"*** a"}` {
+		t.Errorf("read %+v, choice %+v, call %s", r.Tools, r.Choice,
+			r.Messages[1].Blocks[0].Call.Args)
+	}
+
+	events := []Event{{Kind: "call", Index: 0, Call: &Call{ID: "c2", Name: "apply_patch"}},
+		{Kind: "args", Index: 0, Text: `{"input":"*** `}, {Kind: "args", Index: 0, Text: `b"}`},
+		{Kind: "stop", Stop: "tool"}}
+
+	const want = `"custom":{"name":"apply_patch","input":"*** b"}`
+
+	if whole := string(For(Chat).Encode(r, events)); !strings.Contains(whole, want) {
+		t.Errorf("whole: %s", whole)
+	}
+
+	w := For(Chat).Writer(r)
+
+	var streamed []byte
+	for _, e := range events {
+		streamed = append(streamed, w.Write(e)...)
+	}
+
+	got := string(streamed)
+	if !strings.Contains(got, want) || strings.Contains(got, `"function"`) {
+		t.Errorf("streamed: %s", got)
 	}
 }
 
@@ -419,6 +460,16 @@ func TestCallEdges(t *testing.T) {
 	cut := []Event{{Kind: "text", Text: "Let me look."},
 		{Kind: "call", Index: 0, Call: &Call{ID: "c0", Name: "weather"}},
 		{Kind: "args", Index: 0, Text: `{"city":"Par`}, {Kind: "stop", Stop: "length"}}
+
+	var answer struct {
+		Output []struct {
+			Status string `json:"status"`
+		} `json:"output"`
+	}
+	if err := json.Unmarshal(For(Responses).Encode(r, cut), &answer); err != nil ||
+		len(answer.Output) != 2 || answer.Output[1].Status != "incomplete" {
+		t.Errorf("a call cut short by the cap reads as complete: %+v %v", answer, err)
+	}
 
 	got := string(For(Messages).Encode(r, cut))
 	if !strings.Contains(got, `"stop_reason":"max_tokens"`) || strings.Contains(got, "tool_use") {

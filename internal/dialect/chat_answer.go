@@ -283,6 +283,10 @@ type chatWriter struct {
 	proofs     int
 	usage      Usage
 	bare       int // the call told no arguments yet, or -1
+
+	custom map[string]bool // the tools that take free text
+	held   *chatCall       // a call of one, told whole once its text is all there
+	text   strings.Builder // its arguments so far
 }
 
 func (chatCodec) Writer(r *Request) Writer {
@@ -293,7 +297,18 @@ func (chatCodec) Writer(r *Request) Writer {
 		wantsUsage: r.WantsUsage,
 		twin:       strings.HasPrefix(r.Effort.Field, "reasoning."),
 		bare:       -1,
+		custom:     customs(r),
 	}
+}
+
+// customs are the names of the tools that take free text.
+func customs(r *Request) map[string]bool {
+	names := map[string]bool{}
+	for _, t := range r.Tools {
+		names[t.Name] = t.Custom
+	}
+
+	return names
 }
 
 func (w *chatWriter) piece(d chatMessage, finish *string) []byte {
@@ -329,15 +344,27 @@ func (w *chatWriter) Write(e Event) []byte {
 		return w.piece(chatMessage{ReasoningDetails: []chatProof{w.proof(e)}}, nil)
 
 	case "call":
+		out := append(w.unbare(), w.release()...)
+
+		if w.custom[e.Call.Name] {
+			w.held = &chatCall{Index: &e.Index, ID: e.Call.ID, Type: "custom"}
+			w.held.Custom = &chatCustom{Name: e.Call.Name}
+
+			return out
+		}
+
 		call := chatCall{Index: &e.Index, ID: e.Call.ID, Type: "function"}
 		call.Function.Name = e.Call.Name
-
-		out := w.unbare()
 		w.bare = e.Index
 
 		return append(out, w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)...)
 
 	case "args":
+		if w.held != nil && e.Index == *w.held.Index {
+			w.text.WriteString(e.Text)
+			return nil
+		}
+
 		if e.Index == w.bare {
 			w.bare = -1
 		}
@@ -347,7 +374,7 @@ func (w *chatWriter) Write(e Event) []byte {
 	case "stop":
 		finish := chatFinish[e.Stop]
 
-		return append(w.unbare(), w.piece(chatMessage{}, &finish)...)
+		return append(append(w.unbare(), w.release()...), w.piece(chatMessage{}, &finish)...)
 
 	case "usage":
 		w.usage.Add(*e.Usage)
@@ -362,6 +389,20 @@ func (w *chatWriter) Write(e Event) []byte {
 func (w *chatWriter) args(index int, text string) []byte {
 	call := chatCall{Index: &index}
 	call.Function.Arguments = text
+
+	return w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)
+}
+
+// release tells the held call of a free-text tool, with the text it was given.
+func (w *chatWriter) release() []byte {
+	if w.held == nil {
+		return nil
+	}
+
+	call := *w.held
+	call.Custom.Input = freeInput(w.text.String())
+	w.held = nil
+	w.text.Reset()
 
 	return w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)
 }
@@ -448,9 +489,18 @@ func (chatCodec) Encode(r *Request, events []Event) []byte {
 		}
 	}
 
-	// A call told no arguments has the empty object, which a client can parse.
+	// A call told no arguments has the empty object, which a client can parse; a call of a
+	// tool that takes free text has its text.
+	custom := customs(r)
 	for i := range m.ToolCalls {
-		m.ToolCalls[i].Function.Arguments = cmp.Or(m.ToolCalls[i].Function.Arguments, "{}")
+		c := &m.ToolCalls[i]
+		c.Function.Arguments = cmp.Or(c.Function.Arguments, "{}")
+
+		if custom[c.Function.Name] {
+			c.Type = "custom"
+			c.Custom = &chatCustom{Name: c.Function.Name, Input: freeInput(c.Function.Arguments)}
+			c.Function.Name, c.Function.Arguments = "", ""
+		}
 	}
 
 	if strings.HasPrefix(r.Effort.Field, "reasoning.") && m.ReasoningContent != "" {

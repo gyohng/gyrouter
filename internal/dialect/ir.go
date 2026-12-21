@@ -344,6 +344,16 @@ func (t Tool) Parameters() jsontext.Value {
 var freeText = jsontext.Value(
 	`{"type":"object","properties":{"input":{"type":"string"}},"required":["input"]}`)
 
+// freeInput is the text a free-text tool was given, read from the arguments freeText asks.
+func freeInput(args string) string {
+	var a struct {
+		Input string `json:"input"`
+	}
+	_ = json.Unmarshal([]byte(args), &a)
+
+	return a.Input
+}
+
 // cacheKey is the client's own prompt_cache_key, or one made of the session for an
 // endpoint known to take it.
 func cacheKey(r *Request, o Options) string {

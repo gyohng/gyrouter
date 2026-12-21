@@ -33,7 +33,14 @@ type chatCall struct {
 	Function struct {
 		Name      string `json:"name,omitzero"`
 		Arguments string `json:"arguments"`
-	} `json:"function"`
+	} `json:"function,omitzero"`
+	Custom *chatCustom `json:"custom,omitzero"`
+}
+
+// chatCustom is a call of a tool that takes free text.
+type chatCustom struct {
+	Name  string `json:"name"`
+	Input string `json:"input"`
 }
 
 // chatProof is OpenRouter's reasoning_details entry, the one way a chat message carries
@@ -82,7 +89,11 @@ type chatTool struct {
 		Description string         `json:"description,omitzero"`
 		Parameters  jsontext.Value `json:"parameters,omitzero"`
 		Strict      *bool          `json:"strict,omitzero"`
-	} `json:"function"`
+	} `json:"function,omitzero"`
+	Custom *struct {
+		Name        string `json:"name"`
+		Description string `json:"description,omitzero"`
+	} `json:"custom,omitzero"` // a tool that takes free text
 }
 
 type chatFormat struct {
@@ -181,27 +192,33 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 
 	if take(o, "tools", &tools) {
 		for _, t := range tools {
-			if t.Type != "function" {
-				r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")
-				continue
-			}
+			f, c := t.Function, t.Custom
 
-			f := t.Function
-			r.Tools = append(r.Tools, Tool{
-				Name: f.Name, Description: f.Description, Schema: f.Parameters, Strict: f.Strict,
-			})
+			switch {
+			case t.Type == "function":
+				r.Tools = append(r.Tools, Tool{Name: f.Name, Description: f.Description,
+					Schema: f.Parameters, Strict: f.Strict})
+			case t.Type == "custom" && c != nil:
+				r.Tools = append(r.Tools, Tool{Name: c.Name, Description: c.Description,
+					Custom: true})
+			default:
+				r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")
+			}
 		}
 	}
 
 	if take(o, "tool_choice", &choice) {
-		var named struct {
-			Function struct {
-				Name string `json:"name"`
-			} `json:"function"`
+		type name struct {
+			Name string `json:"name"`
 		}
 
-		if json.Unmarshal(choice, &named) == nil && named.Function.Name != "" {
-			r.Choice = Choice{Mode: "tool", Name: named.Function.Name}
+		var named struct {
+			Function name `json:"function"`
+			Custom   name `json:"custom"`
+		}
+
+		if json.Unmarshal(choice, &named) == nil && named.Function.Name+named.Custom.Name != "" {
+			r.Choice = Choice{Mode: "tool", Name: cmp.Or(named.Function.Name, named.Custom.Name)}
 		} else {
 			r.Choice = Choice{Mode: str(choice)}
 		}
@@ -334,6 +351,10 @@ func (m chatMessage) blocks() []Block {
 		}
 
 		call := &Call{ID: c.ID, Name: c.Function.Name, Args: args}
+		if c.Custom != nil {
+			call.Name, call.Args = c.Custom.Name, raw(map[string]string{"input": c.Custom.Input})
+		}
+
 		blocks = append(blocks, Block{Kind: "call", Call: call})
 	}
 
