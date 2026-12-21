@@ -36,6 +36,7 @@ func TestRead(t *testing.T) {
 		{`{"reasoning":{"max_tokens":20000}}`,
 			Intent{Level: "high", Budget: 20000, Field: "reasoning.max_tokens"}},
 		{`{"reasoning":{"enabled":false,"effort":"high"}}`, Intent{Level: "none", Field: "reasoning.enabled"}},
+		{`{"reasoning":{"enabled":true}}`, Intent{On: true, Field: "reasoning.enabled"}},
 		{`{"thinking":{"type":"enabled","budget_tokens":1500}}`,
 			Intent{Level: "minimal", Budget: 1500, Field: "thinking.budget_tokens"}},
 		{`{"thinking":{"type":"adaptive"}}`, Intent{On: true, Field: "thinking.type"}},

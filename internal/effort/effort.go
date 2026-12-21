@@ -152,6 +152,8 @@ func Read(o *shallow.Object) Intent {
 		return counted("thinking.budget_tokens", thinking.Budget)
 	case thinking.Type == "adaptive" || thinking.Type == "enabled":
 		return Intent{On: true, Field: "thinking.type"}
+	case reasoning.Enabled != nil:
+		return Intent{On: true, Field: "reasoning.enabled"}
 	case budget > 0:
 		return counted("thinking_budget", budget)
 	case enabled != nil:
