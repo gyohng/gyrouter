@@ -330,7 +330,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 		return refusal("%s takes no %s", l.Model.ID, kind)
 	}
 
-	if held := c.holder(); held != "" && held != heldAt(l) {
+	if held := c.holder(); held != "" && held != l.Credential.ID {
 		return refusal("the response it continues is kept by %s", held)
 	}
 

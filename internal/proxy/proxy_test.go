@@ -1133,6 +1133,23 @@ func TestContinuation(t *testing.T) {
 		})
 	}
 
+	// Another model may take the conversation over, on the account that keeps it.
+	err := w.file.Update(func(c *config.Config) error {
+		c.Models = append(c.Models, config.Model{ID: "stronger", Targets: []config.Target{
+			{Credential: "a", Model: "big"}, {Credential: "b", Model: "big"},
+		}})
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	next := `{"model":"stronger","input":"think","previous_response_id":"resp_whole"}`
+	if got := w.post("/v1/responses", next); got.status != 200 || w.hits() != "b/big" {
+		t.Errorf("continued by another model: %d %s", got.status, got.body)
+	}
+
 	// A response gyrouter never saw made goes wherever the policy sends it.
 	w.post("/v1/responses", `{"model":"one","input":"x","previous_response_id":"resp_elsewhere"}`)
 	if got := w.hits(); got != "a/m" {

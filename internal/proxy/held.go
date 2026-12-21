@@ -8,21 +8,17 @@ import (
 )
 
 // A Responses upstream keeps the responses it makes, and previous_response_id can continue
-// one only there: the request goes back to the target that made it.
+// one only there: the request goes back to the credential that made it, for any of its models.
 
 // holdFor is how long gyrouter remembers where a response was made.
 const holdFor = 24 * time.Hour
 
 type hold struct {
-	target string // "<credential>/<upstream model>"
-	at     time.Time
+	credential string
+	at         time.Time
 }
 
-func heldAt(l route.Leaf) string {
-	return l.Credential.ID + "/" + l.Target.Model
-}
-
-// made remembers that a target made a response.
+// made remembers which credential made a response.
 func (c *call) made(l route.Leaf, id string) {
 	s, now := c.s, time.Now()
 
@@ -37,10 +33,10 @@ func (c *call) made(l route.Leaf, id string) {
 		maps.DeleteFunc(s.held, func(_ string, h hold) bool { return now.Sub(h.at) > holdFor })
 	}
 
-	s.held[c.key.ID+"/"+id] = hold{heldAt(l), now}
+	s.held[c.key.ID+"/"+id] = hold{l.Credential.ID, now}
 }
 
-// holder is the target that made the response this request continues; "" when it continues
+// holder is the credential that made the response this request continues; "" when it continues
 // none, or one gyrouter did not see made.
 func (c *call) holder() string {
 	if c.fields == nil {
@@ -60,5 +56,5 @@ func (c *call) holder() string {
 		return ""
 	}
 
-	return h.target
+	return h.credential
 }
