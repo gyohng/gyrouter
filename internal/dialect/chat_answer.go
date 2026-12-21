@@ -135,8 +135,10 @@ func (rd *chatReader) delta(d *chatMessage) []Event {
 		}
 	}
 
-	if said := cmp.Or(str(d.Content), d.Refusal); said != "" {
-		events = append(events, Event{Kind: "text", Text: said})
+	events = append(events, chatSaid(d.Content)...)
+
+	if d.Refusal != "" && str(d.Content) == "" {
+		events = append(events, Event{Kind: "text", Text: d.Refusal})
 	}
 
 	for _, c := range d.ToolCalls {
@@ -173,6 +175,33 @@ func (rd *chatReader) delta(d *chatMessage) []Event {
 			events = append(events, said...)
 		} else {
 			rd.held = append(rd.held, said...)
+		}
+	}
+
+	return events
+}
+
+// chatSaid is an answer's content: text, or the parts of a Mistral model that reasons.
+func chatSaid(content jsontext.Value) []Event {
+	if s := str(content); s != "" {
+		return []Event{{Kind: "text", Text: s}}
+	}
+
+	var parts []chatPart
+	_ = json.Unmarshal(content, &parts)
+
+	var events []Event
+
+	for _, p := range parts {
+		e := Event{Kind: "text", Text: p.Text}
+
+		if p.Type == "thinking" {
+			e.Kind = "thinking"
+			e.Text, _ = plain(chatBlocks(p.Thinking))
+		}
+
+		if e.Text != "" {
+			events = append(events, e)
 		}
 	}
 

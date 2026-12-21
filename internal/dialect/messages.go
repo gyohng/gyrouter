@@ -69,6 +69,18 @@ type messagesSource struct {
 	Content   jsontext.Value `json:"content,omitzero"` // the client's own blocks
 }
 
+// UnmarshalJSON also takes the source of a search result, which is only its link.
+func (s *messagesSource) UnmarshalJSON(b []byte) error {
+	if link := str(b); link != "" {
+		s.URL = link
+		return nil
+	}
+
+	type source messagesSource
+
+	return json.Unmarshal(b, (*source)(s))
+}
+
 type messagesTool struct {
 	Type         string         `json:"type,omitzero"`
 	Name         string         `json:"name"`
@@ -184,6 +196,10 @@ func messagesBlocks(content jsontext.Value, r *Request) []Block {
 		case "document":
 			blocks = append(blocks, w.document(r)...)
 			continue
+		case "search_result":
+			said, _ := plain(messagesBlocks(w.Content, r))
+			head := strings.TrimSpace(w.Title + "\n" + w.Source.media().URL)
+			b.Kind, b.Text = "text", head+"\n\n"+said
 		case "compaction": // the summary of all that came before
 			if b.Kind, b.Text = "text", str(w.Content); b.Text == "" {
 				continue

@@ -242,6 +242,62 @@ func TestAllowedTools(t *testing.T) {
 	}
 }
 
+func TestSearchResult(t *testing.T) {
+	r, err := For(Messages).Parse([]byte(`{"messages":[{"role":"user","content":[` +
+		`{"type":"search_result","source":"https://example.com/a","title":"Tea",` +
+		`"content":[{"type":"text","text":"Steep it."}],"citations":{"enabled":true}},` +
+		`{"type":"text","text":"How long?"}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sent, err := For(Chat).Render(r, Options{Model: "m"})
+	want := `Tea\nhttps://example.com/a\n\nSteep it.`
+
+	if err != nil || !strings.Contains(string(sent), want) || !strings.Contains(string(sent), "How long?") {
+		t.Errorf("sent %s %v", sent, err)
+	}
+}
+
+// Mistral's models that reason answer in parts, and in text once a stream is past them.
+func TestMistralParts(t *testing.T) {
+	const (
+		parts = `[{"type":"thinking","thinking":[{"type":"text","text":"Hm."}]},` +
+			`{"type":"text","text":"391"}]`
+		want = "[{thinking Hm.} {text 391}]"
+	)
+
+	type said struct{ kind, text string }
+
+	gather := func(events []Event) string {
+		var all []said
+		for _, e := range events {
+			if e.Text != "" {
+				all = append(all, said{e.Kind, e.Text})
+			}
+		}
+
+		return fmt.Sprint(all)
+	}
+
+	whole, err := For(Chat).Decode([]byte(`{"choices":[{"message":{"content":` + parts + `}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := gather(whole); got != want {
+		t.Errorf("whole: %s", got)
+	}
+
+	rd := For(Chat).Reader()
+	streamed := rd.Read(Frame{Data: []byte(`{"choices":[{"delta":{"content":` + parts + `}}]}`)})
+	streamed = append(streamed, rd.Read(Frame{Data: []byte(`{"choices":[{"delta":{"content":"."}}]}`)})...)
+
+	if got := gather(streamed); got != "[{thinking Hm.} {text 391} {text .}]" {
+		t.Errorf("streamed: %s", got)
+	}
+}
+
 func TestCompacted(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"messages":[{"role":"assistant","content":[` +
 		`{"type":"compaction","content":"A recipe app.","signature":"x"}]},` +

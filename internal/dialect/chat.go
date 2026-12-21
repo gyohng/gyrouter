@@ -67,14 +67,15 @@ var proofFormats = map[string]string{
 }
 
 type chatPart struct {
-	Type         string        `json:"type"`
-	Text         string        `json:"text,omitzero"`
-	Refusal      string        `json:"refusal,omitzero"`
-	ImageURL     *chatLink     `json:"image_url,omitzero"`
-	VideoURL     *chatLink     `json:"video_url,omitzero"`
-	InputAudio   *chatAudio    `json:"input_audio,omitzero"`
-	File         *chatFile     `json:"file,omitzero"`
-	CacheControl *cacheControl `json:"cache_control,omitzero"`
+	Type         string         `json:"type"`
+	Text         string         `json:"text,omitzero"`
+	Refusal      string         `json:"refusal,omitzero"`
+	Thinking     jsontext.Value `json:"thinking,omitzero"` // Mistral's, in parts of its own
+	ImageURL     *chatLink      `json:"image_url,omitzero"`
+	VideoURL     *chatLink      `json:"video_url,omitzero"`
+	InputAudio   *chatAudio     `json:"input_audio,omitzero"`
+	File         *chatFile      `json:"file,omitzero"`
+	CacheControl *cacheControl  `json:"cache_control,omitzero"`
 }
 
 type chatLink struct {
