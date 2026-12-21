@@ -501,6 +501,20 @@ func TestScript(t *testing.T) {
 	}
 }
 
+func TestFind(t *testing.T) {
+	shared, own := t.TempDir(), t.TempDir()
+	for _, dir := range []string{shared, own} {
+		if err := os.WriteFile(filepath.Join(dir, "codex"), nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := find("codex", []string{"PATH=" + shared, "PATH=" + own})
+	if err != nil || got != filepath.Join(own, "codex") {
+		t.Errorf("found %s, %v; want the credential's own", got, err)
+	}
+}
+
 func TestCustomTool(t *testing.T) {
 	r, err := dialect.For(dialect.Responses).Parse([]byte(`{"model":"m","input":"patch it",` +
 		`"tools":[{"type":"custom","name":"apply_patch","description":"Apply a patch."}]}`))

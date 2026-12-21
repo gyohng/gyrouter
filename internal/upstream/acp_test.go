@@ -107,6 +107,23 @@ func fakeAgent(mode string) {
 	}
 }
 
+func TestACPEdited(t *testing.T) {
+	p := &Local{Dir: t.TempDir()}
+	t.Cleanup(p.Stop)
+
+	cr := &config.Credential{ID: "c1", Name: "Agent", Method: "acp", Command: os.Args[0],
+		Env: "GY_FAKE=say"}
+
+	for _, env := range []string{cr.Env, cr.Env + "\nACCOUNT=other"} {
+		cr.Env = env
+
+		got, err := asked(t, p, cr, hello, "")
+		if err != nil || !strings.Contains(got, "Hello from s1") {
+			t.Errorf("with %q: %q, %v; want a fresh agent", env, got, err)
+		}
+	}
+}
+
 func TestACP(t *testing.T) {
 	said := func(session string) string {
 		return "start\nthinking \"Thinking.\"\ntext \"Hello from " + session + ", \"\n" +

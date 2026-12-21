@@ -211,17 +211,18 @@ func find(name string, env []string) (string, error) {
 		return name, nil
 	}
 
+	// The last PATH is the one the process gets: a credential's own overrides the default.
+	var path string
 	for _, kv := range env {
-		path, ok := strings.CutPrefix(kv, "PATH=")
-		if !ok {
-			continue
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			path = v
 		}
+	}
 
-		for _, dir := range filepath.SplitList(path) {
-			full := filepath.Join(dir, name)
-			if info, err := os.Stat(full); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
-				return full, nil
-			}
+	for _, dir := range filepath.SplitList(path) {
+		full := filepath.Join(dir, name)
+		if info, err := os.Stat(full); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+			return full, nil
 		}
 	}
 

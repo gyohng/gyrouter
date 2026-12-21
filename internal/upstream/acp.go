@@ -30,8 +30,9 @@ type agent struct {
 	cmd    *exec.Cmd
 	stop   context.CancelFunc
 	said   tail
-	images bool // it takes images in a prompt
-	codex  bool // it is codex app-server
+	images bool   // it takes images in a prompt
+	codex  bool   // it is codex app-server
+	launch string // what it was started with: a credential edited since has another
 
 	write sync.Mutex // one message at a time
 	in    io.Writer
@@ -250,7 +251,8 @@ func (p *Local) agent(cr *config.Credential) (*agent, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if g := p.agents[cr.ID]; g != nil {
+	// An agent started from settings since changed is left to finish and rest.
+	if g := p.agents[cr.ID]; g != nil && g.launch == launch(cr) {
 		select {
 		case <-g.gone:
 		default:
@@ -284,7 +286,7 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 	context.AfterFunc(ctx, remove)
 
 	g := &agent{
-		codex: cr.Driver == "codex", stop: stop, answers: map[int]chan rpc{},
+		codex: cr.Driver == "codex", launch: launch(cr), stop: stop, answers: map[int]chan rpc{},
 		sessions: map[string]func(rpc){}, gone: make(chan struct{}),
 	}
 	g.rest = time.AfterFunc(idle, stop)
@@ -336,6 +338,11 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 	}
 
 	return g, nil
+}
+
+// launch is what an agent is started from.
+func launch(cr *config.Credential) string {
+	return fmt.Sprint(cr.Command, cr.Env, cr.Dir, cr.Driver, cr.Sandbox)
 }
 
 // hold and release count the requests an agent is serving: it rests only when there are
