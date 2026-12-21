@@ -484,7 +484,9 @@ func responsesItems(m Message) ([]responsesItem, error) {
 	for _, b := range m.Spoken() {
 		switch b.Kind {
 		case "text":
-			parts = append(parts, responsesPart{Type: kind, Text: b.Text})
+			if b.Text != "" {
+				parts = append(parts, responsesPart{Type: kind, Text: b.Text})
+			}
 
 		case "image":
 			parts = append(parts, responsesPart{

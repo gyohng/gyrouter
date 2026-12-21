@@ -585,6 +585,25 @@ func TestChatCustomTool(t *testing.T) {
 	}
 }
 
+// An image sent without a caption may come with an empty one.
+func TestEmptyCaption(t *testing.T) {
+	r, err := For(Messages).Parse([]byte(`{"max_tokens":9,"messages":[{"role":"user","content":[` +
+		`{"type":"text","text":""},` +
+		`{"type":"image","source":{"type":"url","url":"https://x/a.png"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dialect := range dialects {
+		body, err := For(dialect).Render(r, Options{Model: "m"})
+		got := string(body)
+
+		if err != nil || strings.Contains(got, `text"`) || !strings.Contains(got, "a.png") {
+			t.Errorf("%s: %s %v", dialect, got, err)
+		}
+	}
+}
+
 func TestUploadedFile(t *testing.T) {
 	r, err := For(Chat).Parse([]byte(`{"messages":[{"role":"user","content":[` +
 		`{"type":"file","file":{"file_id":"file-1"}}]}]}`))

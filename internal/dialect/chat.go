@@ -633,6 +633,9 @@ func chatContent(blocks []Block, cacheControl bool) jsontext.Value {
 				p = chatPart{Type: "text", Text: s}
 			}
 		case "text":
+			if b.Text == "" {
+				continue
+			}
 		default:
 			continue
 		}
