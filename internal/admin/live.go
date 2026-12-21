@@ -462,7 +462,10 @@ func (e *Events) State() { e.publish("state", "{}") }
 
 // SignIn tells how the sign-in of a credential ended; without a failure it went well.
 func (e *Events) SignIn(credential, failure string) {
-	data, _ := json.Marshal(map[string]string{"credential": credential, "error": failure})
+	data, _ := json.Marshal(struct {
+		Credential string `json:"credential"`
+		Error      string `json:"error"`
+	}{credential, failure})
 	e.publish("signin", string(data))
 }
 
