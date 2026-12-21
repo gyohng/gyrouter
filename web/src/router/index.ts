@@ -22,6 +22,15 @@ const routes: RouteRecordRaw[] = [
   { path: '/:rest(.*)*', redirect: '/' },
 ]
 
+// A tab opened before an upgrade asks for pages the server no longer has, and reloads for the
+// new ones — once: a second failure within seconds is left to show.
+window.addEventListener('vite:preloadError', () => {
+  if (Date.now() - Number(sessionStorage.getItem('reloaded')) < 10_000) return
+
+  sessionStorage.setItem('reloaded', String(Date.now()))
+  window.location.reload()
+})
+
 export default defineRouter(() => {
   const router = createRouter({ history: createWebHistory(), routes })
 
