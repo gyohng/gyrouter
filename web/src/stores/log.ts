@@ -28,6 +28,9 @@ export type Request = {
   cost: number
 }
 
+// A request still being answered.
+export type Running = Pick<Request, 'id' | 'ts' | 'key' | 'model' | 'api' | 'stream'>
+
 // What a request carried, each way: from the client, to the upstream, and back.
 export type Bodies = { request: string; sent: string; received: string; response: string }
 
@@ -56,7 +59,8 @@ export const log = reactive({
   from: 0, // where the sums start
 })
 
-export const rows = shallowRef<Request[]>([])
+export const rows = shallowRef<Request[]>([]),
+  running = shallowRef<Running[]>([])
 
 // The window by key, model and class of error, in stretches.
 export const sums = shallowRef<Sum[]>([])
@@ -118,6 +122,18 @@ function isPicked(r: Request) {
   return said.includes(log.text.toLowerCase())
 }
 
+// The running requests the filters let through. None has an outcome yet, nor a credential
+// that answered.
+export function pickedRunning() {
+  if (log.outcome || log.credential) return []
+
+  const { key, model } = log,
+    text = log.text.toLowerCase()
+  const isPicked = (r: Running) => (!key || r.key === key) && (!model || r.model === model)
+
+  return running.value.filter(r => isPicked(r) && r.model.toLowerCase().includes(text))
+}
+
 let refresh = 0
 
 // arrived is told of every request as it is logged.
@@ -132,6 +148,19 @@ export function arrived(e: MessageEvent<string>) {
     refresh = 0
     void loadSums()
   }, 1500)
+}
+
+export async function loadRunning() {
+  running.value = await api<Running[]>('/running')
+}
+
+// moved is told what is running each time that changes.
+export function moved(e: MessageEvent<string>) {
+  running.value = JSON.parse(e.data) as Running[]
+}
+
+export function stop(id: number) {
+  return api(`/running/${id}`, undefined, 'DELETE')
 }
 
 // The glyph a request ends with: answered, answered after falling back, failed, or left by

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/proxy"
 	"github.com/gyohng/gyrouter/internal/quirk"
 	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
@@ -272,6 +273,18 @@ func (s *Server) requests(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, rows)
 }
 
+func (s *Server) running(w http.ResponseWriter, r *http.Request) {
+	reply(w, http.StatusOK, s.Proxy.Running())
+}
+
+// stop cancels a running request; its row in the log says so.
+func (s *Server) stop(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	s.Proxy.Stop(id)
+
+	reply(w, http.StatusOK, struct{}{})
+}
+
 // bodies answers with the four payloads kept of one request, as text, or with none of them:
 // most rows have nothing kept once bodies are off or trimmed, and that is no error.
 func (s *Server) bodies(w http.ResponseWriter, r *http.Request) {
@@ -380,6 +393,12 @@ func (e *Events) Close() {
 func (e *Events) Request(r store.Request) {
 	data, _ := json.Marshal(r)
 	e.publish("request", string(data))
+}
+
+// Running tells what is being answered now.
+func (e *Events) Running(all []proxy.Running) {
+	data, _ := json.Marshal(all)
+	e.publish("running", string(data))
 }
 
 // State tells that a cooldown began or ended, or something was learned or forgotten: the

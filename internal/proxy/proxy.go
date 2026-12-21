@@ -32,8 +32,15 @@ type Server struct {
 	// Seen, when set, is shown the headers of every answer a credential gives.
 	Seen func(credential string, h http.Header)
 
+	// Moved, when set, is told what is running each time that changes.
+	Moved func([]Running)
+
 	mu      sync.Mutex
 	learned map[string]quirk.Learned // by target; read from the store when first asked
+
+	runs    sync.Mutex
+	running map[int64]*Running
+	next    int64
 }
 
 // endpoint is one path of the API. Where kind and api are the same, the endpoint generates

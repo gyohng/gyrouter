@@ -3,6 +3,7 @@ type Handlers = {
   lost: () => void
   state: () => void
   request: (e: MessageEvent<string>) => void
+  running: (e: MessageEvent<string>) => void
   signin: (e: MessageEvent<string>) => void
   tailscale: (e: MessageEvent<string>) => void
 }
@@ -17,6 +18,7 @@ export function listen(on: Handlers) {
   source.onerror = on.lost
   source.addEventListener('state', on.state)
   source.addEventListener('request', on.request)
+  source.addEventListener('running', on.running)
   source.addEventListener('signin', on.signin)
   source.addEventListener('tailscale', on.tailscale)
 }

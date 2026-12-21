@@ -131,6 +131,15 @@ func (s *Server) serve(ep endpoint) http.HandlerFunc {
 
 // run walks the model's targets with the request, and logs how it went.
 func (c *call) run(m *config.Model) {
+	ctx, stop := context.WithCancelCause(c.r.Context())
+	defer stop(nil)
+	c.r = c.r.WithContext(ctx)
+
+	end := c.s.begin(Running{
+		TS: c.began.UnixMilli(), Key: c.key.ID, Model: m.ID, API: c.ep.kind, Stream: c.stream,
+	}, func() { stop(errStopped) })
+	defer end()
+
 	if c.cfg.Settings.Log.Bodies {
 		c.kept = &store.Bodies{Request: c.body}
 		c.w = tap{c.w, &c.response}
@@ -501,7 +510,11 @@ func (c *call) fail(f *route.Failure) int {
 
 	switch f.Class {
 	case route.Cancelled:
-		return 499
+		if context.Cause(c.r.Context()) != errStopped {
+			return 499 // the client has left: there is nobody to tell
+		}
+
+		status, f.Message = 499, errStopped.Error()
 
 	case route.RateLimit, route.Quota:
 		status, kind = http.StatusTooManyRequests, "rate_limit_error"
@@ -624,6 +637,8 @@ func (c *call) untaken(input []string) string {
 
 	return ""
 }
+
+var errStopped = errors.New("the request was stopped from gyrouter's log")
 
 func refusal(format string, args ...any) *route.Failure {
 	return &route.Failure{

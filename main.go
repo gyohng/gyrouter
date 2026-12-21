@@ -102,7 +102,7 @@ func run(log *slog.Logger) error {
 
 	api := &proxy.Server{
 		Config: cfg, Router: router, Store: kept, Log: log, Local: local, Tokens: tokens,
-		Seen: limits.Seen,
+		Seen: limits.Seen, Moved: events.Running,
 	}
 	domains := strings.FieldsFunc(os.Getenv("ACME_DOMAINS"), func(r rune) bool {
 		return r == ',' || r == ' '

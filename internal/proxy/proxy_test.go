@@ -909,6 +909,36 @@ func TestClientLeaves(t *testing.T) {
 	}
 }
 
+func TestStop(t *testing.T) {
+	w := newWorld(t, nil)
+
+	moved := make(chan []Running, 4)
+	w.s.Moved = func(all []Running) { moved <- all }
+
+	w.plays["a/m"] = []http.HandlerFunc{func(rw http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}}
+
+	answered := make(chan answer)
+	go func() { answered <- w.post("/v1/chat/completions", ask) }()
+
+	running := <-moved
+	if len(running) != 1 || running[0].Model != "one" || running[0].Key != "k1" {
+		t.Fatalf("running %+v, want the one request", running)
+	}
+
+	w.s.Stop(running[0].ID)
+
+	got := <-answered
+	if got.status != 499 || !strings.Contains(got.body, "stopped from gyrouter's log") {
+		t.Errorf("the client got %d %s", got.status, got.body)
+	}
+
+	if after := <-moved; len(after) != 0 {
+		t.Errorf("still running %+v", after)
+	}
+}
+
 func TestSession(t *testing.T) {
 	turn := func(history string) string {
 		return fmt.Sprintf(`{"system":"be brief","messages":[{"role":"user","content":%s]}`, history)

@@ -61,6 +61,20 @@ q-page.page
           @load="older"
         )
           template(v-if="isCompact")
+            .card(v-for="r in busy" :key="`running ${r.id}`")
+              .lane
+                i.st.busy
+                ModelName.grow(:id="r.model")
+                span.mono.dim {{ clock(r.ts) }}
+              .lane.hint
+                span.grow.ellipsis {{ keyName(r.key) }} · {{ r.api }}
+                span.n {{ secs(now - r.ts) }}
+                q-btn.icon.small(
+                  flat
+                  :icon="symOutlinedStop"
+                  aria-label="Stop"
+                  @click="stop(r.id)"
+                )
             a.card(
               v-for="r in rows"
               :key="r.id"
@@ -92,6 +106,30 @@ q-page.page
                 th(scope="col" style="width: 9%") Duration
                 th.r(scope="col" style="width: 6.8%") Cost $
             tbody
+              tr(v-for="r in busy" :key="`running ${r.id}`")
+                td
+                  i.st.busy
+                td {{ clock(r.ts) }}
+                td {{ keyName(r.key) }}
+                td
+                  ModelName(:id="r.model")
+                td.dim answering
+                td.spare {{ r.api }}
+                td
+                td.spare
+                td
+                td.spare
+                td
+                  .dur
+                    span
+                    | {{ secs(now - r.ts) }}
+                td.r
+                  q-btn.icon.small(
+                    flat
+                    :icon="symOutlinedStop"
+                    aria-label="Stop"
+                    @click="stop(r.id)"
+                  )
               tr(
                 v-for="r in rows"
                 :key="r.id"
@@ -125,7 +163,7 @@ q-page.page
                     | {{ secs(r.duration) }}
                 td.r.cost {{ dollars(r.cost) }}
 
-        .empty(v-if="!rows.length") No request in the last {{ log.window }} is like that.
+        .empty(v-if="!rows.length && !busy.length") No request in the last {{ log.window }} is like that.
 
     aside.pane.rail(v-if="!isNarrow" aria-label="Selected request")
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
@@ -137,13 +175,14 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import {
   symOutlinedPause,
   symOutlinedPlayArrow,
   symOutlinedSearch,
+  symOutlinedStop,
 } from '@quasar/extras/material-symbols-outlined'
 import FilterChip from '@/components/FilterChip.vue'
 import LogBreakdown from '@/components/LogBreakdown.vue'
@@ -170,9 +209,12 @@ const isPhone = computed(() => Screen.width <= 760),
   isCompact = computed(() => Screen.width <= 900),
   isNarrow = computed(() => Screen.width <= 1200)
 
+const now = ref(Date.now())
+
 const selected = computed(() => rows.value.find(r => String(r.id) === route.query.id))
 
-const all = computed(() => total(sums.value))
+const all = computed(() => total(sums.value)),
+  busy = computed(logs.pickedRunning)
 
 const tabs = computed(() => {
   const answered = sums.value.filter(s => !s.group[2])
@@ -229,6 +271,10 @@ function select(id?: number) {
   void router.replace({ query: id ? { id } : {} })
 }
 
+function stop(id: number) {
+  void logs.stop(id)
+}
+
 function pause() {
   log.isPaused = !log.isPaused
   if (!log.isPaused) void logs.loadLog()
@@ -245,12 +291,19 @@ async function older(_: number, done: () => void) {
 const picked = () => [log.window, log.outcome, log.key, log.model, log.credential, log.text]
 watch(picked, () => void logs.loadLog())
 
+// The running requests' durations count up.
+let tick = 0
+
 onMounted(() => {
   log.isOpen = true
   void logs.loadLog()
+  tick = window.setInterval(() => (now.value = Date.now()), 1000)
 })
 
-onUnmounted(() => (log.isOpen = false))
+onUnmounted(() => {
+  log.isOpen = false
+  window.clearInterval(tick)
+})
 </script>
 
 <style lang="sass" scoped>

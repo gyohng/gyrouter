@@ -59,9 +59,11 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"POST /api/credentials/{id}/signin":  s.beginSignIn,
 		"GET /api/events":                    s.Events.serve,
 
-		"GET /api/requests":      s.requests,
-		"GET /api/requests/{id}": s.bodies,
-		"GET /api/analytics":     s.analytics,
+		"GET /api/requests":        s.requests,
+		"GET /api/requests/{id}":   s.bodies,
+		"GET /api/running":         s.running,
+		"DELETE /api/running/{id}": s.stop,
+		"GET /api/analytics":       s.analytics,
 
 		"GET /api/quota":       s.quota,
 		"POST /api/quota/{id}": s.readQuota,

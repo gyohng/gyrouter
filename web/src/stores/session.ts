@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 import { api } from '@/api/http'
 import { hangUp, listen } from '@/api/events'
 import { config, loadConfig } from '@/stores/config'
-import { arrived } from '@/stores/log'
+import { arrived, loadRunning, moved } from '@/stores/log'
 import { signInEnded } from '@/stores/signin'
 import { loadState, state, tailscaleChanged } from '@/stores/state'
 
@@ -16,7 +16,7 @@ export async function enter() {
   const lost = () => (state.live = false)
   const changed = () => void loadState()
   const on = { open: opened, lost, state: changed, request: arrived, signin: signInEnded }
-  listen({ ...on, tailscale: tailscaleChanged })
+  listen({ ...on, running: moved, tailscale: tailscaleChanged })
 }
 
 function opened() {
@@ -24,6 +24,7 @@ function opened() {
   if (state.started) void loadConfig()
 
   void loadState()
+  void loadRunning()
   state.live = true
 }
 
