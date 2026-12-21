@@ -507,6 +507,13 @@ func (c *call) piped(l route.Leaf, t terms) (outgoing, error) {
 		o.Merge([]byte(`{"stream_options":{"include_usage":true}}`))
 	}
 
+	// An endpoint that caches by key is given one, as a translated request would be.
+	keyed := c.ep.kind == dialect.Chat || c.ep.kind == dialect.Responses
+	if session := c.session(); keyed && t.compat.PromptCacheKey && session != "" &&
+		!o.Has("prompt_cache_key") {
+		o.SetValue("prompt_cache_key", dialect.CacheKey(session))
+	}
+
 	t.fit(o, l, c.intent(effort.Read(c.fields)), effort.Target{})
 	out.body, out.fields = o.Bytes(), o
 

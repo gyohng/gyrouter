@@ -165,6 +165,26 @@ func TestCompatOnThePipe(t *testing.T) {
 	}
 }
 
+func TestCacheKeyOnThePipe(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Credentials[0].Compat = config.Compat{PromptCacheKey: true}
+	})
+
+	body := `{"model":"one","messages":[{"role":"user","content":"hi"}]}`
+	w.post("/v1/chat/completions", body)
+	first := w.last().body
+
+	w.post("/v1/chat/completions", body)
+	if !strings.Contains(first, `"prompt_cache_key":"gy-`) || w.last().body != first {
+		t.Errorf("a conversation is not given one key: %s, then %s", first, w.last().body)
+	}
+
+	w.post("/v1/chat/completions", `{"model":"one","prompt_cache_key":"mine","messages":[]}`)
+	if sent := w.last().body; strings.Count(sent, "prompt_cache_key") != 1 {
+		t.Errorf("the client's own key is not left alone: %s", sent)
+	}
+}
+
 // hello is an account's answer in the first dialect it speaks.
 func (w *world) hello(id string) http.HandlerFunc {
 	return reply(200, hello[w.file.Snapshot().Credential(id).APIs[0]].whole)

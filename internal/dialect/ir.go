@@ -340,8 +340,11 @@ func cacheKey(r *Request, o Options) string {
 		return r.CacheKey
 	}
 
-	return "gy-" + hashed(o.Session)
+	return CacheKey(o.Session)
 }
+
+// CacheKey is the prompt_cache_key made of a session, the same however it is asked.
+func CacheKey(session string) string { return "gy-" + hashed(session) }
 
 // plain joins the text of blocks, and reports whether they held anything else.
 func plain(blocks []Block) (string, bool) {
