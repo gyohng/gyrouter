@@ -27,7 +27,17 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	reply(w, http.StatusOK, &c)
+	kinds := map[string]string{}
+	for i := range c.Models {
+		if kind := c.Kind(&c.Models[i]); kind != "" {
+			kinds[c.Models[i].ID] = kind
+		}
+	}
+
+	reply(w, http.StatusOK, struct {
+		*config.Config
+		Kinds map[string]string `json:"kinds"` // what each model is for; none is chat
+	}{&c, kinds})
 }
 
 // change applies an edit to the config and answers with what was saved, or with the first

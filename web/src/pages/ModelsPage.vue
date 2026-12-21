@@ -48,7 +48,7 @@ q-page.page
             td
               ModelName(:id="m.id")
               span.chip(v-if="m.targets.some(t => t.use)") combo
-              span.chip(v-else-if="m.meta.kind") {{ m.meta.kind }}
+              span.chip(v-else-if="config.kinds[m.id]") {{ config.kinds[m.id] }}
             td
               span.dots
                 i.st(

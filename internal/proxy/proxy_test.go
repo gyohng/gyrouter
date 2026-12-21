@@ -1160,6 +1160,11 @@ func TestKindUnsaid(t *testing.T) {
 		})
 	}
 
+	entry := string(describe(cfg, cfg.Model("combo")))
+	if !strings.Contains(entry, `"kind":"embedding"`) {
+		t.Errorf("a combo of embedding models is listed as %s", entry)
+	}
+
 	w.s.Try(t.Context(), cfg.Model("combo"))
 	probe("vectors")
 

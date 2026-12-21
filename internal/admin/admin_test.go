@@ -376,6 +376,16 @@ func TestLive(t *testing.T) {
 	d.ok("POST", "/api/models", `{"id":"unsaid","targets":[`+target("whisper-1")+`]}`, nil)
 	d.ok("POST", "/api/models", `{"id":"through","targets":[{"use":"unsaid"}]}`, nil)
 
+	var known struct {
+		Kinds map[string]string `json:"kinds"`
+	}
+
+	d.ok("GET", "/api/config", "", &known)
+
+	if len(known.Kinds) != 3 || known.Kinds["through"] != "transcription" {
+		t.Errorf("the kinds told: %v", known.Kinds)
+	}
+
 	// What happens is told as it happens.
 	req, _ := http.NewRequest("GET", d.url+"/api/events", nil)
 

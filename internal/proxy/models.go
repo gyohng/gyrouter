@@ -51,7 +51,7 @@ type supported struct {
 	Supported bool `json:"supported"`
 }
 
-func describe(m *config.Model) jsontext.Value {
+func describe(cfg *config.Config, m *config.Model) jsontext.Value {
 	meta := m.Meta
 
 	folder := "gyrouter"
@@ -69,7 +69,7 @@ func describe(m *config.Model) jsontext.Value {
 
 		Name:        meta.Name,
 		DisplayName: meta.Name,
-		Kind:        meta.Kind,
+		Kind:        cfg.Kind(m),
 
 		ContextLength:       meta.Context,
 		ContextWindow:       meta.Context,
@@ -160,7 +160,7 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		w.Write(describe(m))
+		w.Write(describe(cfg, m))
 
 		return
 	}
@@ -179,7 +179,7 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		list.Data = append(list.Data, describe(m))
+		list.Data = append(list.Data, describe(cfg, m))
 		list.LastID = m.ID
 
 		if list.FirstID == "" {

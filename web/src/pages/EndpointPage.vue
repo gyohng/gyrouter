@@ -174,7 +174,7 @@ const keys = computed(() => config.keys.filter(k => k.enabled))
 const key = computed(() => keys.value.find(k => k.id === keyID.value))
 const models = computed(() =>
   config.models
-    .filter(m => !m.meta.kind || m.meta.kind === 'chat')
+    .filter(m => (config.kinds[m.id] ?? 'chat') === 'chat')
     .map(m => m.id)
     .filter(id => !key.value || allows(key.value, id))
 )

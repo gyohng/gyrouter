@@ -156,6 +156,7 @@ export const config = reactive({
   policies: [] as Policy[],
   keys: [] as Key[],
   trackers: [] as Tracker[],
+  kinds: {} as Record<string, string>, // what each model is for, worked out where not set
 })
 
 // The server leaves out whatever is zero. These are the zeros, and what a new one starts as.
