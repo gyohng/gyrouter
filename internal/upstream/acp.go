@@ -135,7 +135,7 @@ func (p *Local) acp(
 	}
 
 	var (
-		found calls
+		found = callsIn(a.Request)
 		own   string // the tool of its own the agent reached for
 	)
 

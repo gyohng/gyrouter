@@ -132,8 +132,7 @@ func (p *Local) tmux(
 	io.WriteString(a.Heard, after)
 
 	// The answer may call a tool the way the prompt told it to, as any CLI's may.
-	var found calls
-
+	found := callsIn(a.Request)
 	answer := found.text(gained(before, after, f.prompt, ready))
 	for _, e := range append(answer, found.end("end")...) {
 		emit(e)

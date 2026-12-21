@@ -139,6 +139,8 @@ usage in=2 out=10 read=0 write=595 thought=0
 		},
 		{
 			name: "a call written in text is a call", driver: "claude", env: "REPLAY=claude-call.jsonl",
+			body: `{"model":"m","tools":[{"type":"function","function":{"name":"read_file"}}],` +
+				`"messages":[{"role":"user","content":"Read main.go."}]}`,
 			want: `start
 usage in=40 out=1 read=0 write=0 thought=0
 text "Let me look.\n"
@@ -439,35 +441,48 @@ And?
 }
 
 func TestCalls(t *testing.T) {
+	ab := []string{"a", "b"}
+
 	cases := []struct {
 		name   string
+		tools  []string
 		pieces []string
 		want   string
 	}{
-		{"plain text passes as it comes", []string{"Hel", "lo."}, "text \"Hel\"\ntext \"lo.\"\nstop end\n"},
+		{"plain text passes as it comes", ab, []string{"Hel", "lo."}, "text \"Hel\"\ntext \"lo.\"\nstop end\n"},
 		{
-			"a call split over pieces",
+			"a call split over pieces", ab,
 			[]string{"See <tool", `_call>{"name":"a","argu`, `ments":{"x":1}}</tool_`, "call> done"},
 			"text \"See \"\ncall 0 a\nargs \"{\\\"x\\\":1}\"\ntext \" done\"\nstop tool\n",
 		},
 		{
-			"two calls",
+			"two calls", ab,
 			[]string{`<tool_call>{"name":"a","arguments":{}}</tool_call>` +
 				`<tool_call>{"name":"b"}</tool_call>`},
 			"call 0 a\nargs \"{}\"\ncall 1 b\nargs \"{}\"\nstop tool\n",
 		},
 		{
-			"what only looks like one is text",
+			"what only looks like one is text", ab,
 			[]string{"a < b and <tool_call>not json</tool_call>", " <tool_ca"},
 			"text \"a < b and \"\ntext \"<tool_call>not json</tool_call>\"\ntext \" \"\n" +
 				"text \"<tool_ca\"\nstop end\n",
+		},
+		{
+			"an example of a tool nobody declared is text", ab,
+			[]string{`<tool_call>{"name":"c"}</tool_call>`},
+			"text \"<tool_call>{\\\"name\\\":\\\"c\\\"}</tool_call>\"\nstop end\n",
+		},
+		{
+			"and without tools everything is", nil,
+			[]string{"<tool_call>", `{"name":"a"}</tool_call>`},
+			"text \"<tool_call>\"\ntext \"{\\\"name\\\":\\\"a\\\"}</tool_call>\"\nstop end\n",
 		},
 	}
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			var (
-				found  calls
+				found  = calls{tools: c.tools}
 				events []dialect.Event
 			)
 

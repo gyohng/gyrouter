@@ -77,7 +77,7 @@ func (p *Local) thread(
 	}
 
 	var (
-		found  calls
+		found  = callsIn(a.Request)
 		phases = map[string]string{} // of the messages begun, by item
 		spoke  bool                  // a message of the answer has begun already
 		own    string                // the tool of its own codex reached for

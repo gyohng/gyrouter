@@ -176,7 +176,7 @@ func (p *Local) cli(
 	}
 	defer reap(cmd)
 
-	var found calls
+	found := callsIn(a.Request)
 
 	lines := bufio.NewReaderSize(io.TeeReader(out, a.Heard), 64<<10)
 

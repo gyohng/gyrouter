@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gyohng/gyrouter/internal/dialect"
@@ -263,11 +264,24 @@ func toolsText(r *dialect.Request) string {
 	return strings.Join(append(lines, "</tools>"), "\n")
 }
 
-// calls reads an answer's text for the tool calls written into it. Text passes on as it
-// comes; a call is held until it closes and passes on as a call.
+// calls reads an answer's text for the calls of the caller's tools written into it. Text
+// passes on as it comes; a call is held until it closes and passes on as a call.
 type calls struct {
-	held string // from where a call may have opened
-	n    int    // calls so far
+	tools []string // the names it may call
+	held  string   // from where a call may have opened
+	n     int      // calls so far
+}
+
+func callsIn(r *dialect.Request) calls {
+	var c calls
+
+	if r.Choice.Mode != "none" {
+		for _, t := range r.Tools {
+			c.tools = append(c.tools, t.Name)
+		}
+	}
+
+	return c
 }
 
 // text takes the next piece of an answer.
@@ -278,6 +292,11 @@ func (c *calls) text(s string) []dialect.Event {
 		if text != "" {
 			events = append(events, dialect.Event{Kind: "text", Text: text})
 		}
+	}
+
+	if len(c.tools) == 0 {
+		pass(s)
+		return events
 	}
 
 	rest := c.held + s
@@ -308,7 +327,7 @@ func (c *calls) text(s string) []dialect.Event {
 		var w written
 		body := strings.TrimSuffix(strings.TrimPrefix(whole, callOpen), callClose)
 
-		if json.Unmarshal([]byte(body), &w) != nil || w.Name == "" {
+		if json.Unmarshal([]byte(body), &w) != nil || !slices.Contains(c.tools, w.Name) {
 			pass(whole)
 			continue
 		}

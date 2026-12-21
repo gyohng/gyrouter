@@ -82,7 +82,8 @@ func TestProcess(t *testing.T) {
 		},
 		{
 			name: "a call written in text reaches the client as a call",
-			path: "/v1/chat/completions", body: `{"model":"cli/claude",` + said, status: 200,
+			path: "/v1/chat/completions", status: 200,
+			body:   `{"model":"cli/claude","tools":[{"type":"function","function":{"name":"read_file"}}],` + said,
 			client: dialect.Chat, heard: "Let me look.\n, tool, 40 in, 31 out",
 			holds: `"function":{"name":"read_file","arguments":"{\"path\": \"main.go\"}"}`,
 		},

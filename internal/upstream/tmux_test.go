@@ -24,7 +24,8 @@ func TestTmux(t *testing.T) {
 	tests := []struct{ body, want string }{
 		{hello, "start\ntext \"Hello from m-1.\"\nstop end\n"},
 		{
-			`{"model":"m","messages":[{"role":"user","content":"Read main.go."}]}`,
+			`{"model":"m","tools":[{"type":"function","function":{"name":"read_file"}}],` +
+				`"messages":[{"role":"user","content":"Read main.go."}]}`,
 			"start\ncall 0 read_file\nargs \"{\\\"path\\\": \\\"main.go\\\"}\"\nstop tool\n",
 		},
 	}
