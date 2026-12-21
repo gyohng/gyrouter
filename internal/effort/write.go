@@ -337,6 +337,11 @@ func writeMessages(o *shallow.Object, format string, ch Choice, t Target, counte
 		limit = min(limit, t.MaxOutput)
 	}
 
+	// A cap with no room for Anthropic's least budget leaves thinking off.
+	if limit <= 1024 {
+		return
+	}
+
 	budget = max(1024, min(budget, limit-1))
 
 	o.SetValue("max_tokens", limit)

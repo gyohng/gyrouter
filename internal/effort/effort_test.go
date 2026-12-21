@@ -178,6 +178,11 @@ func TestApply(t *testing.T) {
 			want: `{"model":"m","reasoning":{"effort":"high"}}`,
 		},
 		{
+			name: "no room under the model's cap for the least budget",
+			body: `{"max_tokens":500}`, target: Target{Dialect: "messages", Translated: true, MaxOutput: 1000},
+			want: `{"max_tokens":500}`,
+		},
+		{
 			name: "off, for a model that cannot stop thinking",
 			body: `{"model":"m","enable_thinking":false}`, efforts: some,
 			target: Target{Dialect: "chat", Format: "qwen"},
