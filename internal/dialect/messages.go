@@ -222,7 +222,7 @@ func sourceOf(m *Media) *messagesSource {
 }
 
 func (messagesCodec) Render(r *Request, o Options) ([]byte, error) {
-	if several(r) {
+	if r.Several() {
 		return nil, errSeveral
 	}
 

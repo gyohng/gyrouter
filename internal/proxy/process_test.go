@@ -97,6 +97,11 @@ func TestProcess(t *testing.T) {
 			status: 400, holds: "agy takes no images",
 		},
 		{
+			name: "several answers are more than a process gives",
+			path: "/v1/chat/completions", body: `{"model":"cli/codex","n":2,` + said,
+			status: 400, holds: "asks for several",
+		},
+		{
 			name: "tokens are counted by estimate", path: "/v1/messages/count_tokens",
 			body: `{"model":"cli/codex",` + said, status: 200, holds: `"input_tokens"`,
 		},

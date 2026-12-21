@@ -313,7 +313,7 @@ func responsesBlocks(content jsontext.Value) []Block {
 }
 
 func (responsesCodec) Render(r *Request, o Options) ([]byte, error) {
-	if several(r) {
+	if r.Several() {
 		return nil, errSeveral
 	}
 

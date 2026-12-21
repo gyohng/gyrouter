@@ -37,6 +37,10 @@ func (c *call) asked(ctx context.Context, l route.Leaf, step *Step) *route.Failu
 		return refusal("the request has no messages")
 	}
 
+	if req.Several() {
+		return refusal("%s gives one answer, and the request asks for several", cr.Name)
+	}
+
 	step.Via, step.Note = cr.Method, strings.Join(req.Notes, "; ")
 
 	ask := upstream.Ask{

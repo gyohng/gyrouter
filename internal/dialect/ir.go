@@ -224,7 +224,8 @@ func (r *Request) settle() {
 var errSeveral = errors.New(
 	"this model's upstream gives one answer, and the request asks for several")
 
-func several(r *Request) bool {
+// Several reports whether r asks for more than one answer.
+func (r *Request) Several() bool {
 	var n int
 
 	return json.Unmarshal(r.Extra.Get("n"), &n) == nil && n > 1
