@@ -221,6 +221,12 @@ func TestApply(t *testing.T) {
 				`{"type":"configuration_update","reasoning":{"effort":"low"}}]}`,
 		},
 		{
+			name:    "a change of level, where the credential names the spelling",
+			body:    `{"input":[{"type":"configuration_update","reasoning":{"effort":"xhigh"}}]}`,
+			efforts: some, target: Target{Dialect: "responses", Format: "reasoning"},
+			want: `{"input":[{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
+		},
+		{
 			name: "the Responses API takes no reasoning_effort, whoever sends it",
 			body: `{"reasoning_effort":"high"}`, efforts: some, target: Target{Dialect: "responses"},
 			want: `{"reasoning":{"effort":"high"}}`,
@@ -235,6 +241,14 @@ func TestApply(t *testing.T) {
 			body:    `{"output_config":{"effort":"medium","format":{"type":"json_schema"}},"thinking":{"type":"adaptive","display":"omitted"}}`,
 			efforts: some, target: Target{Dialect: "messages", Format: "adaptive"},
 			want: `{"output_config":{"effort":"high","format":{"type":"json_schema"}},"thinking":{"type":"adaptive","display":"omitted"}}`,
+		},
+		{
+			name: "a budget beside an effort gives way where only adaptive is taken",
+			body: `{"max_tokens":9000,"output_config":{"effort":"high"},` +
+				`"thinking":{"type":"enabled","budget_tokens":8000}}`,
+			efforts: some, target: Target{Dialect: "messages", Format: "adaptive"},
+			want: `{"max_tokens":9000,"thinking":{"type":"adaptive","display":"summarized"},` +
+				`"output_config":{"effort":"high"}}`,
 		},
 		{
 			name: "a budget moves with its level",

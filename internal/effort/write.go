@@ -34,14 +34,20 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 		return
 	}
 
+	if t.Dialect == "responses" && t.Format == "reasoning" {
+		t.Format = "effort" // the one spelling Responses has, by its other name
+	}
+
 	// On the pipe a client's own spelling stays as it wrote it, the level apart, where the
 	// dialect has that spelling at all; spellings beside it that the dialect lacks go. A
 	// switch turned off stays only on a model that can stop thinking.
 	own := in.format(t.Dialect)
 	isOwn := own != "" && slices.Contains(formats[t.Dialect], own)
+	isBudgeted := t.Format == "adaptive" && budgeted(o.Get("thinking"))
 	isStuck := in.Level == "none" && ch.On && in.Field != "input" // which names a level
 
-	if !t.Translated && !t.Mute && isOwn && !isStuck && (t.Format == "" || t.Format == own) {
+	if !t.Translated && !t.Mute && isOwn && !isStuck && !isBudgeted &&
+		(t.Format == "" || t.Format == own) {
 		in.replace(o, ch, efforts)
 		unspell(o, t.Dialect)
 
@@ -59,6 +65,17 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 
 	strip(o)
 	write(o, format, ch, t, listed, in.Field == "thinking.budget_tokens")
+}
+
+// budgeted reports thinking given a budget, which a model that takes only adaptive refuses
+// even with an effort beside it.
+func budgeted(thinking jsontext.Value) bool {
+	var is struct {
+		Type string `json:"type"`
+	}
+	_ = json.Unmarshal(thinking, &is)
+
+	return is.Type == "enabled"
 }
 
 // format is the spelling a client used, by the field that carried it.
