@@ -171,6 +171,10 @@ func (w *walk) model(ctx context.Context, m *config.Model) bool {
 // attempt tries one leaf, again after a dropped connection or a server error — one of
 // those should not bench an account — and reports whether the walk is over.
 func (w *walk) attempt(ctx context.Context, l Leaf) bool {
+	if w.most > 0 && len(w.tried) >= w.most {
+		return false
+	}
+
 	claim, until := w.r.take(l)
 	if claim == nil {
 		if w.soonest.IsZero() || until.Before(w.soonest) {
@@ -183,10 +187,6 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	if len(claim.probes) > 0 && l.Policy.ProbeAside && w.r.Probe != nil && !w.inline &&
 		!claim.inline {
 		w.aside = append(w.aside, w.r.probeAside(l, claim))
-		return false
-	}
-
-	if w.most > 0 && len(w.tried) >= w.most {
 		return false
 	}
 

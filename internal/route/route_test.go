@@ -433,6 +433,10 @@ func TestAttempts(t *testing.T) {
 	f.fails["b/m"] = &Failure{Class: Server}
 
 	f.expect("brief", "a/m b/m", Server) // c is never reached
+
+	if n := f.r.busy["c"]; n != 0 {
+		t.Errorf("c, never tried, is left %d busy", n)
+	}
 }
 
 func TestWait(t *testing.T) {
