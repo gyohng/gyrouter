@@ -512,6 +512,10 @@ func TestUnheard(t *testing.T) {
 			`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]},` +
 			`{"role":"assistant","content":"It says hello."},{"role":"user","content":"Thanks."}]}`,
 			""},
+		{"sound then a question about it", `{"model":"m","messages":[{"role":"user","content":[` +
+			`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]},` +
+			`{"role":"user","content":"What is said?"}]}`,
+			"script takes no audio"},
 	}
 
 	for _, c := range cases {

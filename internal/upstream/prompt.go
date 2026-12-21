@@ -81,14 +81,22 @@ func flatten(r *dialect.Request, ownSystem bool) flat {
 	return f
 }
 
-// lastTurn is the last turn's blocks, those of its tool results among them: a screenshot a
-// tool returned is as much to be seen as one the user attached.
+// lastTurn is the last turn's blocks: every user message since the last answer, and what
+// their tool results hold, as a screenshot a tool returned is as much to be seen as one the
+// user attached.
 func lastTurn(r *dialect.Request) []dialect.Block {
+	first := len(r.Messages) - 1
+	for first > 0 && r.Messages[first-1].Role == "user" && r.Messages[first].Role == "user" {
+		first--
+	}
+
 	var blocks []dialect.Block
-	for _, b := range r.Messages[len(r.Messages)-1].Blocks {
-		blocks = append(blocks, b)
-		if b.Kind == "result" {
-			blocks = append(blocks, b.Result.Blocks...)
+	for _, m := range r.Messages[first:] {
+		for _, b := range m.Blocks {
+			blocks = append(blocks, b)
+			if b.Kind == "result" {
+				blocks = append(blocks, b.Result.Blocks...)
+			}
 		}
 	}
 
