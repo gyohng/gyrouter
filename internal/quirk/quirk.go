@@ -112,6 +112,28 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 		return "levels: " + strings.Join(levels, " ")
 	},
 
+	// "Unsupported reasoning_effort 'xhigh' for this model": no list, only the level refused,
+	// which is struck from those it is taken to have so that the next try rounds past it.
+	func(l *Learned, said string, _ *shallow.Object) string {
+		m := struck.FindStringSubmatch(said)
+		if m == nil || !slices.Contains(effort.Levels, m[1]) {
+			return ""
+		}
+
+		levels := l.Levels
+		if len(levels) == 0 {
+			levels = effort.Levels
+		}
+
+		if !slices.Contains(levels, m[1]) || len(levels) == 1 {
+			return ""
+		}
+
+		l.Levels = slices.DeleteFunc(slices.Clone(levels), func(s string) bool { return s == m[1] })
+
+		return "levels: " + strings.Join(l.Levels, " ")
+	},
+
 	func(l *Learned, said string, _ *shallow.Object) string {
 		if !wantsBudget.MatchString(said) || l.Thinking != "" && l.Thinking != "adaptive" {
 			return ""
@@ -198,7 +220,9 @@ var (
 
 	// The list ends with its sentence.
 	values = regexp.MustCompile(
-		`(?:supported values are|input should be|must be one of|expected one of)\W*([^.]*)`)
+		`(?:supported values are|input should be|must be|expected one of)\W*([^.]*)`)
+	struck = regexp.MustCompile(
+		`(?:unsupported|invalid|not supported)\W+(?:reasoning_effort|effort|reasoning)\W+([a-z]+)`)
 	words = regexp.MustCompile(`[a-z_]+`)
 
 	// "max_tokens: 100000 > 64000, which is the maximum allowed number of output tokens"

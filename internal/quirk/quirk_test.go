@@ -53,6 +53,26 @@ func TestTeach(t *testing.T) {
 			learns:    Learned{Levels: []string{"low", "medium", "high", "max"}}, what: "levels: low medium high max",
 		},
 		{
+			name: "and from ollama",
+			complaint: `invalid reasoning value: 'xhigh' (must be "high", "medium", "low", "max", ` +
+				`or "none")`,
+			learns: Learned{Levels: []string{"high", "medium", "low", "max", "none"}},
+			what:   "levels: high medium low max none",
+		},
+		{
+			name:      "a level refused without a list",
+			complaint: "Unsupported reasoning_effort 'xhigh' for this model",
+			learns:    Learned{Levels: []string{"none", "minimal", "low", "medium", "high", "max"}},
+			what:      "levels: none minimal low medium high max",
+		},
+		{
+			name:      "and the next one",
+			knows:     Learned{Levels: []string{"none", "minimal", "low", "medium", "high", "max"}},
+			complaint: "Unsupported reasoning_effort 'max' for this model",
+			learns:    Learned{Levels: []string{"none", "minimal", "low", "medium", "high"}},
+			what:      "levels: none minimal low medium high",
+		},
+		{
 			name: "no developer role",
 			complaint: "Invalid value: 'developer'. Supported values are: 'system', 'assistant', " +
 				"'user', 'function', and 'tool'.",
