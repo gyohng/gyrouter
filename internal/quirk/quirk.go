@@ -33,6 +33,7 @@ type Learned struct {
 var kept = []string{
 	"model", "messages", "input", "system", "instructions", "tools", "tool_choice",
 	"stream", "stop", "stop_sequences", "n", "response_format", "text",
+	"previous_response_id", "conversation",
 }
 
 // Teach reads a complaint about a body that was sent: what l becomes with its lesson in

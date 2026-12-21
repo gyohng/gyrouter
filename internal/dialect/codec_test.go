@@ -178,6 +178,7 @@ func TestParseRefuses(t *testing.T) {
 		{"no messages", Chat, `{"model":"m"}`},
 		{"no messages", Messages, `{"model":"m","messages":"hi"}`},
 		{"a stored conversation", Responses, `{"previous_response_id":"resp_1","input":"and then?"}`},
+		{"a conversation it names", Responses, `{"conversation":"conv_1","input":"and then?"}`},
 		{"a stored item", Responses, `{"input":[{"type":"item_reference","id":"rs_1"}]}`},
 	}
 

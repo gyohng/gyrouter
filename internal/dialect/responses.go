@@ -91,8 +91,10 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 		return nil, errors.New("the body has to be a JSON object")
 	}
 
-	if o.Text("previous_response_id") != "" {
-		return nil, errors.New("previous_response_id continues a conversation the upstream stored, " +
+	stored := o.Text("previous_response_id") != "" ||
+		o.Has("conversation") && o.Get("conversation").Kind() != 'n'
+	if stored {
+		return nil, errors.New("the request continues a conversation the upstream stored, " +
 			"and this model's upstream stores none: send the conversation itself")
 	}
 
