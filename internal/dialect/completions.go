@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/gyohng/gyrouter/internal/effort"
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
@@ -77,6 +78,7 @@ func (completionsCodec) Parse(body []byte) (*Request, error) {
 		r.Stop = oneOrMany(stop)
 	}
 
+	r.Effort = effort.Read(o)
 	r.Extra = o
 
 	return r, nil
