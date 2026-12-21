@@ -323,6 +323,9 @@ func (m chatMessage) blocks() []Block {
 	}
 
 	blocks = append(blocks, chatBlocks(m.Content)...)
+	if m.Refusal != "" && str(m.Content) == "" {
+		blocks = append(blocks, Block{Kind: "text", Text: m.Refusal})
+	}
 
 	for _, c := range m.ToolCalls {
 		args := jsontext.Value(c.Function.Arguments)

@@ -388,6 +388,16 @@ func TestCallEdges(t *testing.T) {
 		t.Errorf("a refusal is lost: %s", got)
 	}
 
+	replayed, err := For(Chat).Parse([]byte(`{"model":"m","messages":[{"role":"user","content":"hi"},` +
+		`{"role":"assistant","content":null,"refusal":"I can't help with that."}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if b := replayed.Messages[1].Blocks; len(b) != 1 || b[0].Text != "I can't help with that." {
+		t.Errorf("a refusal the client replays is lost: %+v", b)
+	}
+
 	cut := []Event{{Kind: "text", Text: "Let me look."},
 		{Kind: "call", Index: 0, Call: &Call{ID: "c0", Name: "weather"}},
 		{Kind: "args", Index: 0, Text: `{"city":"Par`}, {Kind: "stop", Stop: "length"}}
