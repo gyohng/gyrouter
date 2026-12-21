@@ -1,12 +1,15 @@
 package dialect
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"mime"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -450,9 +453,27 @@ func mediaFrom(url string) *Media {
 		return &Media{URL: url}
 	}
 
-	mime, data, _ := strings.Cut(rest, ";base64,")
+	mt, data, _ := strings.Cut(rest, ";base64,")
+	mt, _, _ = strings.Cut(mt, ";") // a charset is no part of what the file is
 
-	return &Media{MIME: mime, Data: data}
+	return &Media{MIME: mt, Data: data}
+}
+
+// fileMedia is an OpenAI file part: its data, as a data URL or bare base64 as the reference
+// has it, of the type its name tells; or its upload.
+func fileMedia(data, name, id string) *Media {
+	m := mediaFrom(data)
+	if m.URL != "" {
+		mt, _, _ := strings.Cut(mime.TypeByExtension(path.Ext(name)), ";")
+		m = &Media{MIME: cmp.Or(mt, "application/pdf"), Data: data}
+	}
+
+	m.Name, m.FileID = name, id
+	if id != "" {
+		m.Vendor = "OpenAI"
+	}
+
+	return m
 }
 
 // proof marks a thinking proof with the dialect that issued it when it travels through a

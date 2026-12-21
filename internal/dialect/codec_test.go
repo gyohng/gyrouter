@@ -292,6 +292,16 @@ func TestFileContents(t *testing.T) {
 			`"title":"Lease","context":"Signed in May.",` +
 			`"source":{"type":"text","data":"Rent."}}]}]}`,
 			`"content":"Lease\nSigned in May.\n\nRent."`},
+		{Responses, Messages, `{"input":[{"role":"user","content":[` +
+			`{"type":"input_file","file_data":"JVBERi0=","filename":"a.pdf"}]}]}`,
+			`"source":{"type":"base64","media_type":"application/pdf","data":"JVBERi0="}`},
+		{Chat, Messages, `{"messages":[{"role":"user","content":[{"type":"file","file":` +
+			`{"file_data":"data:text/plain;charset=utf-8;base64,dGVoIGVuZA=="}}]}]}`,
+			`"source":{"type":"text","media_type":"text/plain","data":"teh end"}`},
+		{Chat, Messages, `{"messages":[{"role":"user","content":"Help me."},` +
+			`{"role":"assistant","content":[{"type":"refusal","refusal":"I cannot."}]},` +
+			`{"role":"user","content":"Why?"}]}`,
+			`"text":"I cannot."`},
 	}
 
 	for _, c := range cases {

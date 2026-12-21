@@ -303,10 +303,11 @@ func responsesBlocks(content jsontext.Value) []Block {
 
 			blocks = append(blocks, Block{Kind: "image", Media: m})
 		case "input_file":
-			m := mediaFrom(cmp.Or(p.FileData, p.FileURL))
-			if m.Name, m.FileID = p.Filename, p.FileID; m.FileID != "" {
-				m.Vendor = "OpenAI"
+			m := fileMedia(p.FileData, p.Filename, p.FileID)
+			if p.FileData == "" {
+				m.URL = p.FileURL
 			}
+
 			blocks = append(blocks, Block{Kind: "file", Media: m})
 		case "input_audio":
 			if a := p.InputAudio; a != nil {
