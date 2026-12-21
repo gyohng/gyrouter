@@ -88,12 +88,16 @@ func TestRender(t *testing.T) {
 					t.Fatal(err)
 				}
 
-				// Chat and responses carry audio, messages does not; the rest of the
-				// request is rendered without it.
+				// Chat and responses carry audio, messages does not; responses takes no
+				// stop sequences. The rest of the request is rendered without them.
 				if to == Messages {
 					for i := range r.Messages {
 						r.Messages[i].Blocks = withoutAudio(r.Messages[i].Blocks)
 					}
+				}
+
+				if to == Responses {
+					r.Stop = nil
 				}
 
 				out, err := For(to).Render(r, Options{Model: "upstream-model", MaxOutput: 8192})
@@ -147,6 +151,9 @@ func TestRenderRefuses(t *testing.T) {
 			"responses cannot carry video"},
 		{"several answers", Chat, Messages, `{"n":2,"messages":[{"role":"user","content":"hi"}]}`,
 			errSeveral.Error()},
+		{"stop sequences into responses", Chat, Responses,
+			`{"stop":["END"],"messages":[{"role":"user","content":"hi"}]}`,
+			"the Responses API takes no stop sequences"},
 	}
 
 	for _, tt := range tests {

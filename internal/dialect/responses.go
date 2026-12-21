@@ -315,6 +315,10 @@ func (responsesCodec) Render(r *Request, o Options) ([]byte, error) {
 		return nil, errSeveral
 	}
 
+	if len(r.Stop) > 0 {
+		return nil, errors.New("the Responses API takes no stop sequences")
+	}
+
 	body := responsesBody{
 		Model:             o.Model,
 		ParallelToolCalls: r.Parallel,
