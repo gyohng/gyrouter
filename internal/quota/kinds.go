@@ -227,6 +227,70 @@ func minimax(body []byte) (Reading, error) {
 	return r, nil
 }
 
+// cents is money as xAI writes it: {"val": 1250} is twelve dollars and a half.
+type cents struct {
+	Val number `json:"val"`
+}
+
+func (c cents) dollars() float64 { return float64(c.Val) / 100 }
+
+func grok(body []byte) (Reading, error) {
+	var got struct {
+		Tier   string `json:"subscription_tier"`
+		Config struct {
+			Used   *float64 `json:"creditUsagePercent"`
+			Period struct {
+				Type string    `json:"type"` // USAGE_PERIOD_TYPE_WEEKLY
+				End  time.Time `json:"end"`
+			} `json:"currentPeriod"`
+
+			Cap     cents     `json:"onDemandCap"`
+			Spent   cents     `json:"onDemandUsed"`
+			Prepaid cents     `json:"prepaidBalance"`
+			Ends    time.Time `json:"billingPeriodEnd"`
+		} `json:"config"`
+	}
+
+	if err := parse(body, &got); err != nil {
+		return Reading{}, err
+	}
+
+	c, r := got.Config, Reading{Plan: got.Tier}
+
+	// A time the answer leaves out is no time, not the year 1.
+	at := func(t time.Time) int64 {
+		if t.IsZero() {
+			return 0
+		}
+
+		return t.UnixMilli()
+	}
+
+	if c.Used != nil {
+		name := "1 month"
+		if strings.HasSuffix(c.Period.Type, "WEEKLY") {
+			name = "1 week"
+		}
+
+		r.Quotas = append(r.Quotas, Quota{name, *c.Used, 100, "%", at(c.Period.End)})
+	}
+
+	if c.Cap.Val > 0 {
+		spent := Quota{"On demand", c.Spent.dollars(), c.Cap.dollars(), "USD", at(c.Ends)}
+		r.Quotas = append(r.Quotas, spent)
+	}
+
+	if c.Prepaid.Val > 0 {
+		r.Quotas = append(r.Quotas, Quota{Name: "Prepaid", Amount: c.Prepaid.dollars(), Unit: "USD"})
+	}
+
+	if len(r.Quotas) == 0 {
+		r.Note = "The account says nothing of what it has used"
+	}
+
+	return r, nil
+}
+
 // millis is a unix time that some answers give in seconds and others in milliseconds.
 func millis(t int64) int64 {
 	if t < 1e12 {

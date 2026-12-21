@@ -83,6 +83,21 @@ func TestKinds(t *testing.T) {
 			"base_resp":{"status_code":0,"status_msg":"success"}}`,
 			"MiniMax-M2, 5 hours 100/4500 requests @1798008000000",
 		},
+		{
+			"a week of a subscription, and money beside it", "grok",
+			`{"subscription_tier":"SuperGrok","config":{"creditUsagePercent":37.5,"currentPeriod":
+			{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-12-17T00:00:00Z",
+			"end":"2026-12-24T00:00:00Z"},"onDemandCap":{"val":5000},"onDemandUsed":{"val":"1250"},
+			"prepaidBalance":{"val":300},"isUnifiedBillingUser":true,
+			"billingPeriodEnd":"2027-01-01T00:00:00Z"}}`,
+			"SuperGrok; 1 week 37.5/100 % @1798070400000; On demand 12.5/50 USD @1798761600000; " +
+				"Prepaid 3/0 USD @0",
+		},
+		{
+			"an account that says nothing", "grok",
+			`{"config":{"onDemandCap":{"val":0},"onDemandUsed":{},"prepaidBalance":{"val":0}}}`,
+			"The account says nothing of what it has used",
+		},
 	}
 
 	for _, tt := range tests {

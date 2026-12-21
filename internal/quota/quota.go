@@ -50,6 +50,7 @@ var kinds = map[string]kind{
 	"moonshot":   {"/v1/users/me/balance", moonshot},
 	"kimi":       {"/coding/v1/usages", kimi},
 	"minimax":    {"/v1/api/openplatform/coding_plan/remains", minimax},
+	"grok":       {"/v1/billing?format=credits", grok},
 }
 
 // fresh is how long a reading is good for: opening the page twice asks an upstream once.
