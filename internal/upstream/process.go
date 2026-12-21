@@ -50,6 +50,10 @@ type Ask struct {
 func (p *Local) Run(
 	ctx context.Context, cr *config.Credential, a Ask, emit func(dialect.Event),
 ) error {
+	if kind := unheard(a.Request); kind != "" {
+		return Unfit(fmt.Sprintf("%s takes no %s", cr.Name, kind))
+	}
+
 	emit(dialect.Event{Kind: "start", Model: a.Model})
 
 	switch cr.Method {

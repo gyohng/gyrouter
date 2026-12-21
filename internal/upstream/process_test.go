@@ -486,3 +486,34 @@ func TestScript(t *testing.T) {
 		})
 	}
 }
+
+func TestUnheard(t *testing.T) {
+	p := &Local{Dir: t.TempDir()}
+	cr := &config.Credential{ID: "c1", Name: "script", Method: "script", Command: "cat"}
+
+	cases := []struct{ name, body, fails string }{
+		{"sound in the last turn", `{"model":"m","messages":[{"role":"user","content":[` +
+			`{"type":"text","text":"What is said?"},` +
+			`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]}]}`,
+			"script takes no audio"},
+		{"sound earlier is history", `{"model":"m","messages":[{"role":"user","content":[` +
+			`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]},` +
+			`{"role":"assistant","content":"It says hello."},{"role":"user","content":"Thanks."}]}`,
+			""},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := asked(t, p, cr, c.body, "")
+
+			switch {
+			case c.fails == "" && err != nil:
+				t.Fatal(err)
+			case c.fails != "" && (err == nil || err.Error() != c.fails):
+				t.Fatalf("got %q, %v; want %q", got, err, c.fails)
+			case c.fails != "" && got != "":
+				t.Errorf("an unfit request was begun: %q", got)
+			}
+		})
+	}
+}

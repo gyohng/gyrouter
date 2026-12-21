@@ -81,6 +81,19 @@ func flatten(r *dialect.Request, ownSystem bool) flat {
 	return f
 }
 
+// unheard is the first kind of media in the last turn that a process is only told of, never
+// given: answering it would be answering blind. Earlier turns are history, and their media
+// are mentioned.
+func unheard(r *dialect.Request) string {
+	for _, b := range r.Messages[len(r.Messages)-1].Blocks {
+		if b.Kind == "audio" || b.Kind == "video" || b.Kind == "file" {
+			return b.Kind
+		}
+	}
+
+	return ""
+}
+
 func tagged(role, text string) string {
 	return fmt.Sprintf("<%s>\n%s\n</%[1]s>", role, text)
 }
