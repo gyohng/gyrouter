@@ -17,7 +17,9 @@ import (
 type flat struct {
 	system string
 	prompt string
-	images []*dialect.Media // of the last turn; earlier ones are only mentioned
+
+	images []*dialect.Media // of the whole conversation, as each request starts afresh
+	recent int              // where the last turn's begin
 }
 
 const (
@@ -54,9 +56,16 @@ func flatten(r *dialect.Request, ownSystem bool) flat {
 	last := len(r.Messages) - 1
 	f := flat{}
 
-	for _, b := range lastTurn(r) {
-		if b.Kind == "image" {
-			f.images = append(f.images, b.Media)
+	start := turnStart(r)
+	for i := range r.Messages {
+		if i == start {
+			f.recent = len(f.images)
+		}
+
+		for _, b := range blocksOf(r.Messages[i : i+1]) {
+			if b.Kind == "image" {
+				f.images = append(f.images, b.Media)
+			}
 		}
 	}
 
@@ -81,17 +90,47 @@ func flatten(r *dialect.Request, ownSystem bool) flat {
 	return f
 }
 
+// shown is the images a process that takes them is given: all it can open, as links if it
+// takes links. An earlier one it cannot open stays only mentioned; one of the last turn is
+// what it is asked about, so the process is unfit for it.
+func (f *flat) shown(name string, takes, links bool) ([]*dialect.Media, error) {
+	var images []*dialect.Media
+
+	for i, m := range f.images {
+		switch {
+		case takes && (m.Data != "" || links && m.URL != ""):
+			images = append(images, m)
+		case i < f.recent:
+		case !takes:
+			return nil, Unfit(name + " takes no images")
+		default:
+			return nil, Unfit(name + " takes an image as data, not as a link")
+		}
+	}
+
+	return images, nil
+}
+
 // lastTurn is the last turn's blocks: every user message since the last answer, and what
 // their tool results hold, as a screenshot a tool returned is as much to be seen as one the
 // user attached.
 func lastTurn(r *dialect.Request) []dialect.Block {
+	return blocksOf(r.Messages[turnStart(r):])
+}
+
+// turnStart is the index of the last turn's first message.
+func turnStart(r *dialect.Request) int {
 	first := len(r.Messages) - 1
 	for first > 0 && r.Messages[first-1].Role == "user" && r.Messages[first].Role == "user" {
 		first--
 	}
 
+	return first
+}
+
+func blocksOf(messages []dialect.Message) []dialect.Block {
 	var blocks []dialect.Block
-	for _, m := range r.Messages[first:] {
+	for _, m := range messages {
 		for _, b := range m.Blocks {
 			blocks = append(blocks, b)
 			if b.Kind == "result" {

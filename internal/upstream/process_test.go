@@ -219,6 +219,19 @@ stop end
 					{"type":"image_url","image_url":{"url":"data:image/png;base64,aGk="}}]}]}`,
 			fails: "agy takes no images",
 		},
+		{
+			name: "an earlier image is shown again, as the process starts afresh", driver: "codex",
+			env: "REPLAY=codex.jsonl", body: later(`data:image/png;base64,aGk=`),
+			want: "start", args: "image-0.png -",
+		},
+		{
+			name: "and only mentioned to one that takes none", driver: "agy",
+			env: "REPLAY=agy.jsonl", body: later(`data:image/png;base64,aGk=`), want: "start",
+		},
+		{
+			name: "or that cannot open it", driver: "codex",
+			env: "REPLAY=codex.jsonl", body: later(`https://example.com/a.png`), want: "start",
+		},
 	}
 
 	for _, c := range cases {
@@ -256,6 +269,14 @@ stop end
 			}
 		})
 	}
+}
+
+// later is a conversation that showed an image and goes on to ask more of it.
+func later(image string) string {
+	return `{"model":"m","messages":[{"role":"user","content":[` +
+		`{"type":"text","text":"What is it?"},` +
+		`{"type":"image_url","image_url":{"url":"` + image + `"}}]},` +
+		`{"role":"assistant","content":"A cat."},{"role":"user","content":"What colour?"}]}`
 }
 
 func TestEnvironment(t *testing.T) {

@@ -135,9 +135,11 @@ func (p *Local) cli(
 	t := &turn{local: p, cr: cr, ask: a, whole: map[string]bool{}}
 	t.flat = flatten(a.Request, d.system)
 
-	if len(t.flat.images) > 0 && !d.images {
-		return Unfit(cr.Driver + " takes no images")
+	images, err := t.flat.shown(cr.Driver, d.images, cr.Driver != "codex")
+	if err != nil {
+		return err
 	}
+	t.flat.images = images
 
 	dir, remove, err := p.scratch(cr)
 	if err != nil {
@@ -389,8 +391,8 @@ func codexStart(t *turn) ([]string, string, error) {
 
 	for i, m := range t.flat.images {
 		data, err := base64.StdEncoding.DecodeString(m.Data)
-		if err != nil || m.Data == "" {
-			return nil, "", Unfit("codex takes an image as data, not as a link")
+		if err != nil {
+			return nil, "", Unfit("codex cannot read an image: " + err.Error())
 		}
 
 		ext, _ := mime.ExtensionsByType(m.MIME)

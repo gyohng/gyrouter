@@ -136,10 +136,16 @@ func (p *Local) thread(
 	defer g.listen(id, nil, nil)
 
 	f := flatten(a.Request, false)
+
+	images, err := f.shown("codex", true, true)
+	if err != nil {
+		return err
+	}
+
 	io.WriteString(a.Told, f.prompt)
 
 	input := []any{map[string]any{"type": "text", "text": f.prompt, "text_elements": []any{}}}
-	for _, m := range f.images {
+	for _, m := range images {
 		url := m.URL
 		if m.Data != "" {
 			url = fmt.Sprintf("data:%s;base64,%s", m.MIME, m.Data)

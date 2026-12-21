@@ -23,8 +23,8 @@ func (p *Local) tmux(
 	ctx context.Context, cr *config.Credential, a Ask, emit func(dialect.Event),
 ) error {
 	f := flatten(a.Request, false)
-	if len(f.images) > 0 {
-		return Unfit("a terminal takes no images")
+	if _, err := f.shown("a terminal", false, false); err != nil {
+		return err
 	}
 
 	dir, remove, err := p.scratch(cr)

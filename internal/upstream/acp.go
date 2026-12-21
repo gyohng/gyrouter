@@ -102,14 +102,10 @@ func (p *Local) acp(
 	defer g.release()
 
 	f := flatten(a.Request, false)
-	if len(f.images) > 0 && !g.images {
-		return Unfit(cr.Name + " takes no images")
-	}
 
-	for _, m := range f.images {
-		if m.Data == "" {
-			return Unfit(cr.Name + " takes an image as data, not as a link")
-		}
+	f.images, err = f.shown(cr.Name, g.images, false)
+	if err != nil {
+		return err
 	}
 
 	dir, remove, err := p.scratch(cr)
