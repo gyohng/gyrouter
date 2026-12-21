@@ -585,6 +585,56 @@ func TestChatCustomTool(t *testing.T) {
 	}
 }
 
+// Tools only the vendor runs are left out, and a choice among none with them.
+func TestChoiceOfNoTools(t *testing.T) {
+	r, err := For(Responses).Parse([]byte(`{"input":"hi","tools":[{"type":"web_search"}],` +
+		`"tool_choice":"auto","parallel_tool_calls":true}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dialect := range dialects {
+		body, _ := For(dialect).Render(r, Options{Model: "m"})
+		if strings.Contains(string(body), "tool") {
+			t.Errorf("%s: %s", dialect, body)
+		}
+	}
+}
+
+func TestNoneInTurn(t *testing.T) {
+	r, err := For(Chat).Parse([]byte(`{"messages":[{"role":"user","content":"hi"}],` +
+		`"tools":[{"type":"function","function":{"name":"f"}}],"tool_choice":"none",` +
+		`"parallel_tool_calls":false}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body, _ := For(Messages).Render(r, Options{Model: "m"})
+	if !strings.Contains(string(body), `"tool_choice":{"type":"none"}`) {
+		t.Errorf("%s", body)
+	}
+}
+
+func TestMarkedResult(t *testing.T) {
+	r, err := For(Messages).Parse([]byte(`{"max_tokens":9,"messages":[{"role":"user","content":"hi"},` +
+		`{"role":"assistant","content":[{"type":"tool_use","id":"c","name":"f","input":{}}]},` +
+		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"c","content":"ok",` +
+		`"cache_control":{"type":"ephemeral"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for marks, want := range map[bool]string{
+		true:  `"content":[{"type":"text","text":"ok","cache_control":{"type":"ephemeral"}}]`,
+		false: `"content":"ok"`,
+	} {
+		o := Options{Model: "m", Compat: config.Compat{CacheControl: marks}}
+		if body, _ := For(Chat).Render(r, o); !strings.Contains(string(body), want) {
+			t.Errorf("with marks %v: %s", marks, body)
+		}
+	}
+}
+
 // An image sent without a caption may come with an empty one.
 func TestEmptyCaption(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"max_tokens":9,"messages":[{"role":"user","content":[` +

@@ -410,7 +410,8 @@ func (messagesCodec) Render(r *Request, o Options) ([]byte, error) {
 
 	if r.Choice.Mode != "" || serial && len(r.Tools) > 0 {
 		body.ToolChoice = &messagesChoice{
-			Type: cmp.Or(modes[r.Choice.Mode], "auto"), Name: r.Choice.Name, DisableParallel: serial,
+			Type: cmp.Or(modes[r.Choice.Mode], "auto"), Name: r.Choice.Name,
+			DisableParallel: serial && r.Choice.Mode != "none",
 		}
 	}
 

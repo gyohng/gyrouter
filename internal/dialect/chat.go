@@ -540,7 +540,15 @@ func chatTurn(m Message, o Options) []chatMessage {
 		}
 
 		said, only := plain(b.Result.Said())
-		out = append(out, chatMessage{Role: "tool", ToolCallID: shortID(b.Result.ID), Content: raw(said)})
+		content := raw(said)
+
+		if o.Compat.CacheControl && b.Cache != "" && said != "" {
+			content = raw([]chatPart{{Type: "text", Text: said, CacheControl: cacheMark(b.Cache)}})
+		}
+
+		out = append(out, chatMessage{
+			Role: "tool", ToolCallID: shortID(b.Result.ID), Content: content,
+		})
 
 		// A tool message is text. What else a tool returned goes to the model as the user's.
 		if !only {

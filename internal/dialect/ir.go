@@ -281,6 +281,11 @@ func text(s string) Block { return Block{Kind: "text", Text: s} }
 // client dropped the turn — is refused by messages and confuses the rest, so the missing
 // result is written in as an error.
 func (r *Request) settle() {
+	// A choice among no tools is refused, and the tools may all have been the vendor's own.
+	if len(r.Tools) == 0 {
+		r.Choice, r.Parallel = Choice{}, nil
+	}
+
 	for i := 0; i < len(r.Messages); i++ {
 		if r.Messages[i].Role != "assistant" {
 			continue
