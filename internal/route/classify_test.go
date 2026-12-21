@@ -53,6 +53,9 @@ func TestClassify(t *testing.T) {
 			body:   `{"error":{"code":"model_not_found","message":"The model does not exist"}}`,
 			class:  NotFound,
 		},
+		{name: "a model blocked for a Groq project", status: 403, class: NotFound,
+			body: `{"error":{"message":"The model is blocked at the project level.",` +
+				`"type":"permissions_error","code":"model_permission_blocked_project"}}`},
 		{
 			name:   "a 500 that is an overload",
 			status: 500,

@@ -54,7 +54,9 @@ var phrases = []struct {
 	{RateLimit, []string{"rate limit", "too many requests", "resource exhausted", "限流"}},
 	{Overloaded, []string{"overloaded", "over capacity", "high demand", "server is busy"}},
 	{Auth, []string{"not logged in", "not signed in", "please run /login", "authentication failed"}},
-	{NotFound, []string{"model not found", "no such model", "unknown model"}},
+	{NotFound, []string{
+		"model not found", "no such model", "unknown model", "model permission blocked",
+	}},
 }
 
 // itself is an error about this one request whatever its status: OpenRouter answers 403 to
