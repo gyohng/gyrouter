@@ -182,7 +182,9 @@ const keyless = computed(() => {
 
 function snippet(key: string) {
   const chosen = clients.find(c => c.name === client.value)!
-  return chosen.snippet(base.value, key, model.value ?? 'MODEL')
+  const context = config.models.find(m => m.id === model.value)?.meta.context ?? 0
+
+  return chosen.snippet(base.value, key, model.value ?? 'MODEL', context)
 }
 
 function access(k: Key) {

@@ -1,15 +1,16 @@
 // What to paste into each client to point it at this router.
 
-type Snippet = (base: string, key: string, model: string) => string
+// context is the model's window when its metadata knows it, and 0 otherwise.
+type Snippet = (base: string, key: string, model: string, context: number) => string
 
 const HELLO = '[{"role": "user", "content": "Say hello."}]'
 
 export const clients: { name: string; snippet: Snippet }[] = [
   {
     name: 'Claude Code',
-    snippet: (base, key, model) => `export ANTHROPIC_BASE_URL=${base}
+    snippet: (base, key, model, context) => `export ANTHROPIC_BASE_URL=${base}
 export ANTHROPIC_AUTH_TOKEN=${key}
-claude --model ${model}`,
+${context ? `export CLAUDE_CODE_MAX_CONTEXT_TOKENS=${context}\n` : ''}claude --model ${model}`,
   },
   {
     name: 'Codex',
