@@ -62,7 +62,9 @@ func newFixture(t *testing.T) *fixture {
 		base.Retries = 0
 		c.Policies = nil
 
-		for _, id := range []string{"default", "round-robin", "sticky", "retrying", "patient"} {
+		policies := []string{"default", "round-robin", "sticky", "retrying", "patient", "aside"}
+
+		for _, id := range policies {
 			p := base
 			p.ID, p.Name = id, id
 
@@ -73,6 +75,8 @@ func newFixture(t *testing.T) *fixture {
 				p.Retries = 1
 			case "patient":
 				p.Backoff, p.Wait = config.Duration(30*time.Millisecond), config.Duration(time.Second)
+			case "aside":
+				p.ProbeAside = true
 			}
 
 			c.Policies = append(c.Policies, p)
@@ -88,6 +92,8 @@ func newFixture(t *testing.T) *fixture {
 			model("stubborn", "retrying", "a/m", "b/m"),
 			model("waits", "patient", "a/m"),
 			model("limited", "", "narrow/m", "b/m"),
+			model("aside", "aside", "a/m", "b/m"),
+			model("alone", "aside", "a/m"),
 		}
 
 		return nil
@@ -370,5 +376,89 @@ func TestWait(t *testing.T) {
 
 	if waited := time.Since(began); waited < 20*time.Millisecond || waited > 500*time.Millisecond {
 		t.Errorf("waited %v", waited)
+	}
+}
+
+// settled waits for the router to say so of a cooldown, as a probe aside ends on its own.
+func (f *fixture) settled(cond func(c *cooldown) bool) {
+	f.t.Helper()
+
+	for range 200 {
+		f.r.mu.Lock()
+		done := cond(f.r.cooling["a/m"])
+		f.r.mu.Unlock()
+
+		if done {
+			return
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	f.t.Fatal("the probe aside never settled")
+}
+
+func TestProbeAside(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: RateLimit}
+	f.expect("aside", "a/m b/m", "")
+
+	f.clock = f.clock.Add(3 * time.Second)
+	delete(f.fails, "a/m")
+
+	release, probed := make(chan struct{}), make(chan string, 1)
+	f.r.Probe = func(ctx context.Context, l Leaf) *Failure {
+		probed <- l.key()
+		<-release
+
+		return f.fails[l.key()]
+	}
+
+	f.expect("aside", "b/m", "") // a is due, and probed beside the request, which b answers
+	if got := <-probed; got != "a/m" {
+		t.Fatalf("probed %s", got)
+	}
+
+	f.expect("aside", "b/m", "") // the probe is still out
+
+	close(release)
+	f.settled(func(c *cooldown) bool { return c == nil })
+
+	f.expect("aside", "a/m", "")
+}
+
+func TestProbeAsideAlone(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: RateLimit}
+	f.expect("alone", "a/m", RateLimit)
+
+	f.clock = f.clock.Add(3 * time.Second)
+	delete(f.fails, "a/m")
+
+	f.r.Probe = func(ctx context.Context, l Leaf) *Failure { return nil }
+
+	f.expect("alone", "a/m", "") // nothing else to try: the walk waits for its probe, then asks a
+}
+
+func TestProbeAsideRefused(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: RateLimit}
+	f.expect("aside", "a/m b/m", "")
+
+	f.clock = f.clock.Add(3 * time.Second)
+
+	probes := 0
+	f.r.Probe = func(ctx context.Context, l Leaf) *Failure {
+		probes++
+		return &Failure{Class: Request}
+	}
+
+	f.expect("aside", "b/m", "")
+	f.settled(func(c *cooldown) bool { return c.inline && !c.probing })
+
+	f.expect("aside", "a/m b/m", "") // the request probes a itself now, and a is still limited
+
+	if probes != 1 {
+		t.Errorf("probed aside %d times", probes)
 	}
 }

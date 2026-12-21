@@ -53,9 +53,14 @@ q-form(@submit="store")
         span.label {{ t.label }}
         q-input.num.short(v-model="form[t.field]" outlined dense)
         span.hint {{ t.hint }}
+    label.aside
+      q-toggle(v-model="form.probeAside" dense)
+      span
+        b Probe aside
+        span.hint A cooled target is tried with a prompt of its own, a few tokens long, while the request goes on to the next target. Off, the request itself is the probe, and waits on it.
     .note
       q-icon(:name="symOutlinedInfo")
-      span With these values a target that keeps failing cools for {{ form.backoff }}, twice that, and so on up to {{ form.probe }}, and is then tried once every {{ form.probe }} by whichever request comes next.
+      span With these values a target that keeps failing cools for {{ form.backoff }}, twice that, and so on up to {{ form.probe }}, and is then tried once every {{ form.probe }} {{ form.probeAside ? 'beside' : 'by' }} whichever request comes next.
 
   section.sec(v-if="item.id")
     header
@@ -150,4 +155,14 @@ async function drop() {
 
 .timing
   gap: 20px 24px
+
+.aside
+  display: flex
+  gap: 10px
+  align-items: start
+  cursor: pointer
+
+  > span
+    display: grid
+    gap: 2px
 </style>

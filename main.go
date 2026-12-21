@@ -105,6 +105,7 @@ func run(log *slog.Logger) error {
 		Config: cfg, Router: router, Store: kept, Log: log, Local: local, Tokens: tokens,
 		Seen: limits.Seen, Moved: events.Running,
 	}
+	router.Probe = api.Probe
 	domains := strings.FieldsFunc(os.Getenv("ACME_DOMAINS"), func(r rune) bool {
 		return r == ',' || r == ' '
 	})

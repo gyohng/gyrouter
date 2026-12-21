@@ -33,6 +33,9 @@ type Router struct {
 	// Changed, when set, is called after a cooldown starts or ends.
 	Changed func()
 
+	// Probe sends a cooled target a small prompt of its own, for policies that probe aside.
+	Probe Try
+
 	now func() time.Time
 
 	mu      sync.Mutex
@@ -45,6 +48,7 @@ type cooldown struct {
 	until   time.Time
 	fails   int
 	probing bool      // a request is finding out whether it is over
+	inline  bool      // a probe aside was refused as a request: requests probe it instead
 	booked  time.Time // when the last failure was booked
 
 	class   Class
@@ -74,6 +78,11 @@ func (r *Router) Walk(
 		w.soonest = time.Time{}
 		if w.model(ctx, m) {
 			return w.end
+		}
+
+		// Nothing else answered: what was probed aside may be back.
+		if w.joined(ctx) {
+			continue
 		}
 
 		// What was skipped may be back soon enough to be worth waiting for, once.
@@ -121,6 +130,9 @@ type walk struct {
 	last    *Failure
 	soonest time.Time // when the first target that was skipped comes back
 	end     *Failure  // what stopped the walk; nil for an answer
+
+	aside  []chan struct{} // probes the walk started beside it, closed as each ends
+	inline bool            // they have been waited for: a target still due is probed here
 }
 
 // model walks m's targets and reports whether the walk is over.
@@ -158,6 +170,12 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 			w.soonest = until
 		}
 
+		return false
+	}
+
+	if len(claim.probes) > 0 && l.Policy.ProbeAside && w.r.Probe != nil && !w.inline &&
+		!claim.inline {
+		w.aside = append(w.aside, w.r.probeAside(l, claim))
 		return false
 	}
 
@@ -222,6 +240,7 @@ func (r *Router) start(m *config.Model, p *config.Policy, session func() string)
 type claim struct {
 	began  time.Time
 	probes []*cooldown
+	inline bool // one of them is to be probed by a request
 }
 
 // take claims a leaf for one attempt. It is not free while its target or credential cools
@@ -257,12 +276,63 @@ func (r *Router) take(l Leaf) (*claim, time.Time) {
 		if c != nil {
 			c.probing = true
 			cl.probes = append(cl.probes, c)
+			cl.inline = cl.inline || c.inline
 		}
 	}
 
 	r.busy[id]++
 
 	return cl, time.Time{}
+}
+
+// probeLimit is how long a probe aside may take: no client is waiting on it.
+const probeLimit = 2 * time.Minute
+
+// probeAside settles a claim on a cooled target with Probe, while the request that found it
+// due goes on to the next. A probe refused as a request says nothing of the cooldown, and
+// requests probe that target from then on.
+func (r *Router) probeAside(l Leaf, cl *claim) chan struct{} {
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		ctx, cancel := context.WithTimeout(context.Background(), probeLimit)
+		defer cancel()
+
+		f := r.Probe(ctx, l)
+
+		if f != nil && f.Class == Request {
+			r.mu.Lock()
+			for _, c := range cl.probes {
+				c.inline = true
+			}
+			r.mu.Unlock()
+		}
+
+		r.give(l, cl, f)
+	}()
+
+	return done
+}
+
+// joined waits for the probes the walk started aside, and reports whether there were any.
+func (w *walk) joined(ctx context.Context) bool {
+	if len(w.aside) == 0 {
+		return false
+	}
+
+	for _, done := range w.aside {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return false
+		}
+	}
+
+	w.aside, w.inline = nil, true
+
+	return true
 }
 
 // give returns a leaf with how its attempt went.

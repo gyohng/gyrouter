@@ -102,6 +102,7 @@ export type Policy = {
   wait: string
   firstByte: string
   idle: string
+  probeAside?: boolean
 }
 
 export type Key = {

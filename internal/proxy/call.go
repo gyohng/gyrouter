@@ -149,15 +149,7 @@ func (c *call) run(m *config.Model) {
 		}
 	}
 
-	c.session = sync.OnceValue(c.conversation)
-	c.request = sync.OnceValues(func() (*dialect.Request, error) {
-		req, err := dialect.For(c.ep.api).Parse(c.body)
-		if err == nil {
-			req.Effort = c.intent(req.Effort)
-		}
-
-		return req, err
-	})
+	c.prepare()
 
 	status := http.StatusOK
 
@@ -167,6 +159,50 @@ func (c *call) run(m *config.Model) {
 	}
 
 	c.record(m.ID, status, f)
+}
+
+// prepare readies what attempts read of the request, each worked out once when first asked.
+func (c *call) prepare() {
+	c.session = sync.OnceValue(c.conversation)
+	c.request = sync.OnceValues(func() (*dialect.Request, error) {
+		req, err := dialect.For(c.ep.api).Parse(c.body)
+		if err == nil {
+			req.Effort = c.intent(req.Effort)
+		}
+
+		return req, err
+	})
+}
+
+// Probe sends a cooled target a prompt of its own, a few tokens long, to learn whether it is
+// back. Only text and embeddings have one; another kind is refused as a request, and is
+// probed by requests instead.
+func (s *Server) Probe(ctx context.Context, l route.Leaf) *route.Failure {
+	kind, body := "chat", `{"model":%q,"messages":[{"role":"user","content":"Say OK."}],`+
+		`"max_tokens":16}`
+
+	switch l.Model.Meta.Kind {
+	case "", "chat":
+	case "embedding":
+		kind, body = "embeddings", `{"model":%q,"input":"ok"}`
+	default:
+		return &route.Failure{Class: route.Request}
+	}
+
+	ep := endpoints[slices.IndexFunc(endpoints, func(e endpoint) bool { return e.kind == kind })]
+	r, _ := http.NewRequestWithContext(ctx, http.MethodPost, ep.path, nil)
+
+	c := &call{s: s, ep: ep, w: &recorder{header: http.Header{}}, r: r, cfg: s.Config.Snapshot(),
+		key: admin, began: time.Now()}
+	c.body = fmt.Appendf(nil, body, l.Model.ID)
+	c.fields, _ = shallow.Parse(c.body)
+	c.prepare()
+
+	f := c.attempt(ctx, l)
+	s.Log.Info("probed aside", "target", l.Credential.Name+"/"+l.Target.Model,
+		"back", f == nil, "ms", c.trace[0].Ms)
+
+	return f
 }
 
 // Trial is how a test prompt went.

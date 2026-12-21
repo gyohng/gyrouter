@@ -178,6 +178,10 @@ type Policy struct {
 	Wait      Duration `json:"wait"`
 	FirstByte Duration `json:"firstByte"`
 	Idle      Duration `json:"idle"`
+
+	// A cooled target is probed with a small prompt of its own, beside the request that found
+	// it due, instead of with that request.
+	ProbeAside bool `json:"probeAside,omitzero"`
 }
 
 // DefaultPolicy is the id of the policy a model uses when it names none.
