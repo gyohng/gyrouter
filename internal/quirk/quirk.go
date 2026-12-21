@@ -19,10 +19,11 @@ type Learned struct {
 	Thinking    string   `json:"thinking,omitzero"`  // the spelling of effort it takes
 	MaxTokens   string   `json:"maxTokens,omitzero"` // the name it takes the output cap under
 	NoDeveloper bool     `json:"noDeveloper,omitzero"`
-	Signed      bool     `json:"signed,omitzero"`    // takes a tool call only with a proof
-	Drop        []string `json:"drop,omitempty"`     // top-level parameters it will not take
-	Levels      []string `json:"levels,omitempty"`   // the effort levels it has
-	MaxOutput   int      `json:"maxOutput,omitzero"` // the most it will write
+	Signed      bool     `json:"signed,omitzero"`     // takes a tool call only with a proof
+	OneSampler  bool     `json:"oneSampler,omitzero"` // takes temperature or top_p, not both
+	Drop        []string `json:"drop,omitempty"`      // top-level parameters it will not take
+	Levels      []string `json:"levels,omitempty"`    // the effort levels it has
+	MaxOutput   int      `json:"maxOutput,omitzero"`  // the most it will write
 
 	// NoThinking strips thinking from the conversation. It is for the request in hand and
 	// never kept: the next conversation's thinking may well be this account's own.
@@ -173,6 +174,16 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 	},
 
 	func(l *Learned, said string, _ *shallow.Object) string {
+		if !oneSampler.MatchString(said) || l.OneSampler {
+			return ""
+		}
+
+		l.OneSampler = true
+
+		return "drops top_p beside temperature"
+	},
+
+	func(l *Learned, said string, _ *shallow.Object) string {
 		if !noSignature.MatchString(said) || l.Signed {
 			return ""
 		}
@@ -227,6 +238,7 @@ var (
 	wantsBudget = regexp.MustCompile(
 		`(adaptive|output_config)\W.*(unknown|unrecognized|not supported|not permitted|` +
 			`unexpected|does not match)|should be 'enabled' or 'disabled'`)
+	oneSampler   = regexp.MustCompile(`temperature\W+and\W+top_p\W+cannot both be`)
 	noSignature  = regexp.MustCompile(`missing an? \W*thought_?signature`)
 	badSignature = regexp.MustCompile(
 		`signature.*(invalid|not valid|does not match|could not be verified)|invalid\W+signature`)

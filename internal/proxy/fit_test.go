@@ -287,6 +287,14 @@ func TestLearns(t *testing.T) {
 			forgets: true,
 		},
 		{
+			name: "that it takes one way of sampling",
+			edit: only(dialect.Messages), path: "/messages",
+			body: `{"model":"one","max_tokens":9,"temperature":0.5,"top_p":0.9,` + hi + `}`,
+			complaint: "`temperature` and `top_p` cannot both be specified for this model. " +
+				"Please use only one.",
+			fixed: `{"model":"m","max_tokens":9,"temperature":0.5,` + hi + `}`,
+		},
+		{
 			name: "a proof of the calls another model made, which Gemini wants",
 			path: "/chat/completions",
 			body: `{"model":"one","messages":[{"role":"user","content":"hi"},{"role":"assistant",` +
