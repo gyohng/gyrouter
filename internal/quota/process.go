@@ -81,6 +81,77 @@ func agy(out []byte) (Reading, error) {
 	return r, nil
 }
 
+// codex reads the windows of codex app-server: a pair to each limit the account is under,
+// told apart by their length.
+func codex(out []byte) (Reading, error) {
+	type window struct {
+		Used    float64 `json:"usedPercent"`
+		Minutes int     `json:"windowDurationMins"`
+		Resets  int64   `json:"resetsAt"`
+	}
+	type limit struct {
+		Name      string  `json:"limitName"`
+		Primary   *window `json:"primary"`
+		Secondary *window `json:"secondary"`
+	}
+
+	var got struct {
+		Limit  limit            `json:"rateLimits"`
+		Limits map[string]limit `json:"rateLimitsByLimitId"`
+	}
+
+	if err := parse(out, &got); err != nil {
+		return Reading{}, err
+	}
+
+	limits := []limit{got.Limit}
+	if len(got.Limits) > 0 {
+		limits = nil
+		for _, id := range slices.Sorted(maps.Keys(got.Limits)) {
+			limits = append(limits, got.Limits[id])
+		}
+	}
+
+	var r Reading
+
+	for _, l := range limits {
+		for _, w := range []*window{l.Primary, l.Secondary} {
+			if w == nil {
+				continue
+			}
+
+			name := lasting(w.Minutes)
+			if l.Name != "" {
+				name = l.Name + ", " + name
+			}
+
+			r.Quotas = append(r.Quotas, Quota{name, w.Used, 100, "%", w.Resets * 1000})
+		}
+	}
+
+	if len(r.Quotas) == 0 {
+		return Reading{}, errors.New("Codex states no limits for this account")
+	}
+
+	return r, nil
+}
+
+// lasting names a window by its length in the largest unit that measures it.
+func lasting(minutes int) string {
+	switch {
+	case minutes == 0:
+		return "limit"
+	case minutes%(7*24*60) == 0:
+		return span(minutes/(7*24*60), "week")
+	case minutes%(24*60) == 0:
+		return span(minutes/(24*60), "day")
+	case minutes%60 == 0:
+		return span(minutes/60, "hour")
+	}
+
+	return span(minutes, "minute")
+}
+
 // script reads what a tracker's own command printed: a reading, as it is.
 func script(out []byte) (Reading, error) {
 	var r Reading

@@ -2,6 +2,7 @@ package upstream
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -196,6 +197,27 @@ func (p *Local) thread(
 	}
 
 	return nil
+}
+
+// CodexLimits is what codex app-server says of its account's limits, as it is. A credential
+// that runs codex exec asks an app-server beside it, of the same home and login.
+func (p *Local) CodexLimits(ctx context.Context, cr *config.Credential) ([]byte, error) {
+	if cr.Method != "acp" {
+		beside := *cr
+		beside.Method, beside.Command = "acp", cr.Command+" app-server"
+		cr = &beside
+	}
+
+	g, err := p.agent(cr)
+	if err != nil {
+		return nil, err
+	}
+	defer g.release()
+
+	var said jsontext.Value
+	err = g.call(ctx, "account/rateLimits/read", nil, &said)
+
+	return said, err
 }
 
 // codexModels is what codex app-server lists, each with the efforts it takes that

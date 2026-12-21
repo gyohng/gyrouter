@@ -139,6 +139,11 @@ func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credent
 	switch t.Kind {
 	case "agy":
 		got, err = r.run(ctx, cr, agy, append(strings.Fields(cr.Command), "usage", "--json")...)
+	case "codex":
+		var said []byte
+		if said, err = r.Local.CodexLimits(ctx, cr); err == nil {
+			got, err = codex(said)
+		}
 	case "script":
 		got, err = r.run(ctx, cr, script, "sh", "-c", t.Command)
 	default:

@@ -53,6 +53,26 @@ func TestAgy(t *testing.T) {
 	}
 }
 
+func TestCodex(t *testing.T) {
+	got, err := codex([]byte(`{"rateLimits":{"primary":{"usedPercent":1}},"rateLimitsByLimitId":{` +
+		`"codex":{"primary":{"usedPercent":25,"windowDurationMins":300,"resetsAt":1798000000},` +
+		`"secondary":{"usedPercent":60,"windowDurationMins":10080,"resetsAt":1798400000}},` +
+		`"spark":{"limitName":"Spark","primary":{"usedPercent":3,"windowDurationMins":1440}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const want = "5 hours 25/100 % @1798000000000; 1 week 60/100 % @1798400000000; " +
+		"Spark, 1 day 3/100 % @0"
+	if show(got) != want {
+		t.Errorf("got  %s\nwant %s", show(got), want)
+	}
+
+	if _, err := codex([]byte(`{"rateLimits":{}}`)); err == nil {
+		t.Error("an account without limits reads as one with figures")
+	}
+}
+
 func TestScript(t *testing.T) {
 	r := &Reader{Local: &upstream.Local{Dir: t.TempDir()}}
 	cr := &config.Credential{ID: "c1", Method: "script", Env: "PLAN=Team"}

@@ -57,6 +57,9 @@ func fakeCodex(mode string) {
 		case "initialize":
 			answer(`{"userAgent":"fake"}`)
 
+		case "account/rateLimits/read":
+			answer(`{"rateLimits":{"primary":{"usedPercent":7}}}`)
+
 		case "model/list":
 			answer(`{"data":[{"model":"m-1","displayName":"M 1","supportedReasoningEfforts":` +
 				`[{"reasoningEffort":"low"},{"reasoningEffort":"high"},{"reasoningEffort":"ultra"}]},` +
@@ -131,6 +134,23 @@ func TestAppServer(t *testing.T) {
 				t.Errorf("got\n%s\nwant\n%s", got, c.want)
 			}
 		})
+	}
+}
+
+func TestCodexLimits(t *testing.T) {
+	p := &Local{Dir: t.TempDir()}
+	t.Cleanup(p.Stop)
+
+	for _, method := range []string{"cli", "acp"} {
+		cr := &config.Credential{
+			ID: method, Name: "codex", Method: method, Driver: "codex", Command: os.Args[0],
+			Env: "GY_FAKE=codex",
+		}
+
+		got, err := p.CodexLimits(t.Context(), cr)
+		if err != nil || !strings.Contains(string(got), `"usedPercent":7`) {
+			t.Errorf("%s: %s, %v", method, got, err)
+		}
 	}
 }
 

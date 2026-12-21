@@ -37,6 +37,7 @@ const KINDS: Kind[] = [
   { value: 'abliteration', label: 'abliteration.ai credits' },
   { value: 'grok', label: 'Grok subscription' },
   { value: 'claude', label: 'Claude Code limits', driver: 'claude' },
+  { value: 'codex', label: 'Codex limits', driver: 'codex' },
   { value: 'agy', label: 'Antigravity usage', driver: 'agy' },
   { value: 'script', label: 'Script' },
 ]
