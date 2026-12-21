@@ -39,7 +39,7 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	// switch turned off stays only on a model that can stop thinking.
 	own := in.format(t.Dialect)
 	isOwn := own != "" && slices.Contains(formats[t.Dialect], own)
-	isStuck := in.Level == "none" && ch.On
+	isStuck := in.Level == "none" && ch.On && in.Field != "input" // which names a level
 
 	if !t.Translated && !t.Mute && isOwn && !isStuck && (t.Format == "" || t.Format == own) {
 		in.replace(o, ch, efforts)
@@ -137,6 +137,12 @@ func (in Intent) replace(o *shallow.Object, ch Choice, efforts map[string]string
 		}
 
 	case "input":
+		// A body rendered anew has lost its updates: the last one's level goes on top.
+		if lastUpdate(o.Get("input")) == "" {
+			set(o, "reasoning.effort", ch.Literal)
+			return
+		}
+
 		o.Set("input", updated(o.Get("input"), efforts, ch.Literal))
 
 		// What the conversation began at is still at the top, and has to be a level too.

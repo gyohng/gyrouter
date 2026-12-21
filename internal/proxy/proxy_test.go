@@ -590,11 +590,14 @@ func TestTakes(t *testing.T) {
 		t.Errorf("upstream got %s", sent)
 	}
 
-	w.post("/v1/responses", `{"model":"blind","input":[{"role":"user","content":[`+
-		`{"type":"input_text","text":"Sum it."},{"type":"input_file",`+
+	// Written anew, it keeps the effort the conversation was last changed to.
+	w.post("/v1/responses", `{"model":"blind","reasoning":{"effort":"high"},"input":[`+
+		`{"type":"configuration_update","reasoning":{"effort":"low"}},`+
+		`{"role":"user","content":[{"type":"input_text","text":"Sum it."},{"type":"input_file",`+
 		`"file_data":"data:text/csv;base64,YSxiCg==","filename":"t.csv"}]}]}`)
 	sent = w.last().body
-	if strings.Contains(sent, "input_file") || !strings.Contains(sent, "a,b") {
+	if strings.Contains(sent, "input_file") || !strings.Contains(sent, "a,b") ||
+		!strings.Contains(sent, `"reasoning":{"effort":"low"}`) {
 		t.Errorf("upstream got %s", sent)
 	}
 }

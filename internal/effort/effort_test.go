@@ -213,6 +213,14 @@ func TestApply(t *testing.T) {
 				`{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
 		},
 		{
+			name: "a change to none, for a model that cannot stop thinking",
+			body: `{"reasoning":{"effort":"high"},"input":[` +
+				`{"type":"configuration_update","reasoning":{"effort":"none"}}]}`,
+			efforts: some, target: Target{Dialect: "responses"},
+			want: `{"reasoning":{"effort":"high"},"input":[` +
+				`{"type":"configuration_update","reasoning":{"effort":"low"}}]}`,
+		},
+		{
 			name: "the Responses API takes no reasoning_effort, whoever sends it",
 			body: `{"reasoning_effort":"high"}`, efforts: some, target: Target{Dialect: "responses"},
 			want: `{"reasoning":{"effort":"high"}}`,
