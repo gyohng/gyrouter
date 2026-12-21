@@ -5,6 +5,9 @@ it sends each request to the credentials a model names, in order, falling back a
 balancing between them, and translates on the way. A credential is anything that answers:
 an HTTP API, an account signed in with a device code, or a vendor's CLI run in a sandbox.
 
+On loopback it adds about 55 µs to a stream's first byte, piped or translated
+(`go test -bench Stream ./internal/proxy`).
+
 The admin UI is on the same port: the endpoint and its keys, credentials, models,
 policies, the request log, analytics and quotas.
 
