@@ -165,6 +165,16 @@ func Read(o *shallow.Object) Intent {
 	return Intent{}
 }
 
+// Changed is the intent once a later message of Anthropic's names another level. With
+// thinking off there is none to change.
+func (in Intent) Changed(to string) Intent {
+	if level(to) == "" || in.Level == "none" {
+		return in
+	}
+
+	return Intent{Level: level(to), Field: "output_config.effort", Wrote: to}
+}
+
 // lastUpdate is the level of the last configuration_update item in a Responses input.
 func lastUpdate(input jsontext.Value) string {
 	if input.Kind() != '[' || !bytes.Contains(input, []byte("configuration_update")) {

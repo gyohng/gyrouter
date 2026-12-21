@@ -383,6 +383,40 @@ func TestToolChanges(t *testing.T) {
 	}
 }
 
+// TestPassingMessages checks that a system message of Anthropic's that holds for one turn is
+// gone after it, and that one changing the effort does.
+func TestPassingMessages(t *testing.T) {
+	parse := func(thinking string) *Request {
+		r, err := For(Messages).Parse([]byte(`{"max_tokens":9,` + thinking +
+			`"output_config":{"effort":"low"},"messages":[{"role":"user","content":"hi"},` +
+			`{"role":"system","clear_at":"next_user_message","content":"old"},` +
+			`{"role":"assistant","content":"ok"},` +
+			`{"role":"system","content":[],"output_config":{"effort":"high"}},` +
+			`{"role":"user","content":"go on"},` +
+			`{"role":"system","clear_at":"next_user_message","content":"new"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return r
+	}
+
+	r := parse("")
+
+	var said []string
+	for _, m := range r.Messages {
+		said = append(said, m.Blocks[0].Text)
+	}
+
+	if got := fmt.Sprint(said); got != "[hi ok go on new]" || r.Effort.Level != "high" {
+		t.Errorf("messages %s at %+v", got, r.Effort)
+	}
+
+	if r := parse(`"thinking":{"type":"disabled"},`); r.Effort.Level != "none" {
+		t.Errorf("thinking turned off is at %+v", r.Effort)
+	}
+}
+
 func TestImageDetail(t *testing.T) {
 	const (
 		chat = `{"messages":[{"role":"user","content":[{"type":"image_url",` +
