@@ -5,14 +5,14 @@ ol.trace
     div
       .lane
         b {{ credentialName(s.credential) }}
-        span.mono.dim.ellipsis {{ s.upstream }}
+        span.dim.ellipsis {{ s.upstream }}
       .chips
-        span.chip.mono {{ s.class || 'ok' }}
-        span.chip.mono(v-if="s.status") {{ s.status }}
-        span.chip.mono {{ s.ms }} ms
-        span.chip.mono(v-if="s.via") as {{ s.via }}
-        span.chip.mono(v-if="s.wait") back in {{ s.wait }}
-        span.chip.mono(v-for="l in s.learned" :key="l") learned: {{ l }}
+        span.chip {{ s.class || 'ok' }}
+        span.chip(v-if="s.status") {{ s.status }}
+        span.chip {{ s.ms }} ms
+        span.chip(v-if="s.via") as {{ s.via }}
+        span.chip(v-if="s.wait") back in {{ s.wait }}
+        span.chip(v-for="l in s.learned" :key="l") learned: {{ l }}
       p(v-if="s.note") {{ s.note }}
 </template>
 

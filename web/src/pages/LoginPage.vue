@@ -31,7 +31,7 @@ main.login
     q-btn(type="submit" color="dark" label="Sign in" :loading="isBusy")
     p.hint One operator, one password. The first one was printed to the server log when gyrouter first started.
 
-  footer.mono.dim {{ host }}
+  footer.dim {{ host }}
 </template>
 
 <script setup lang="ts">

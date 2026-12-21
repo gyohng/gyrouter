@@ -15,7 +15,7 @@ template(v-for="p in parts" :key="p.title")
     @click="p.filter && (log[p.filter] = r.id)"
   )
     ModelName(v-if="p.filter === 'model'" :id="r.id")
-    span.ellipsis(v-else :class="{ mono: !p.filter }") {{ p.filter ? keyName(r.id) : r.id }}
+    span.ellipsis(v-else) {{ p.filter ? keyName(r.id) : r.id }}
     span.r {{ whole(r.requests) }}
     span.r {{ r.last }}
     .meter(:class="{ full: !p.filter }")
@@ -84,7 +84,6 @@ const parts = computed(() => {
 
   .r
     text-align: right
-    font: 12px/16px var(--mono)
 
   &.cap
     padding-top: 16px

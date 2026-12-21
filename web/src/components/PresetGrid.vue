@@ -69,6 +69,7 @@ const shown = computed(() => {
     border-color: var(--ink-4)
 
   span
-    font: 11px/14px var(--mono)
+    font-size: 12px
+    line-height: 16px
     color: var(--ink-3)
 </style>

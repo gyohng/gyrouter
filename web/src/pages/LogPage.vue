@@ -65,7 +65,7 @@ q-page.page
               .lane
                 i.st.busy
                 ModelName.grow(:id="r.model")
-                span.mono.dim {{ clock(r.ts) }}
+                span.dim {{ clock(r.ts) }}
               .lane.hint
                 span.grow.ellipsis {{ keyName(r.key) }} · {{ r.api }}
                 span.n {{ secs(now - r.ts) }}
@@ -84,7 +84,7 @@ q-page.page
               .lane
                 i.st(:class="ending(r)")
                 ModelName.grow(:id="r.model")
-                span.mono.dim {{ clock(r.ts) }}
+                span.dim {{ clock(r.ts) }}
               .lane.hint
                 span.grow.ellipsis {{ keyName(r.key) }} · {{ where(r).credential }}{{ failure(r) && ` · ${failure(r)}` }}
                 span.n {{ secs(r.duration) }}
@@ -341,7 +341,7 @@ onUnmounted(() => {
   z-index: 1
 
 .log
-  font: 11.5px/1 var(--mono)
+  font: 12.5px/1 var(--sans)
   color: var(--ink-2)
 
   th:first-child, td:first-child
@@ -369,15 +369,14 @@ onUnmounted(() => {
 .via
   display: flex
   align-items: baseline
-  font: 12px/16px var(--sans)
+  font: 12.5px/16px var(--sans)
   color: var(--ink)
 
   span
     min-width: 0
     overflow: hidden
     text-overflow: ellipsis
-    font: 11.5px/16px var(--mono)
-    color: var(--ink-2)
+    color: var(--ink-3)
 
     &::before
       content: '→'
@@ -387,7 +386,7 @@ onUnmounted(() => {
   em
     flex: none
     margin-left: 10px
-    font: 11.5px/16px var(--mono)
+    font-style: normal
     color: var(--failed)
 
 .dur
@@ -419,7 +418,8 @@ onUnmounted(() => {
   .n
     width: 52px
     text-align: right
-    font: 12px/16px var(--mono)
+    font-size: 12.5px
+    line-height: 16px
     color: var(--ink-2)
 
 .rail

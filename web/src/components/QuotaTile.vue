@@ -15,7 +15,7 @@ article.box.tile
   p.hint
     | {{ credentialName(tracker.credential) }} ·
     |
-    span.mono {{ tracker.kind }}
+    span {{ tracker.kind }}
     |
     | · {{ read }}
     template(v-if="UNOFFICIAL.includes(tracker.kind)")
@@ -106,7 +106,7 @@ function level(q: Quota) {
   line-height: 16px
 
   b
-    font: 500 12px/16px var(--mono)
+    font-weight: 600
 
 .hint .q-icon
   vertical-align: -2px

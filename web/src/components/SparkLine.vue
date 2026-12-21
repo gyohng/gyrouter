@@ -45,7 +45,8 @@ const line = computed(() => {
 
   b
     display: block
-    font: 500 14px/20px var(--mono)
+    font: 600 15px/20px var(--sans)
+    letter-spacing: -0.01em
 
     span
       margin-left: 4px

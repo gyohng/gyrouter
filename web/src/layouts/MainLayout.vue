@@ -54,7 +54,6 @@ async function leave() {
 <style lang="sass" scoped>
 .q-drawer-container :deep(.q-drawer)
   background: var(--ground)
-  border-right: 1px solid var(--line)
 
 // a rail of labelled icons
 .nav
@@ -72,7 +71,7 @@ async function leave() {
     gap: 3px
     width: 64px
     padding: 7px 0 6px
-    border-radius: 6px
+    border-radius: 10px
     color: var(--ink-3)
     font: 500 11px/14px var(--sans)
 
@@ -81,7 +80,7 @@ async function leave() {
 
   a[aria-current]
     background: var(--white)
-    box-shadow: 0 0 0 1px var(--line)
+    box-shadow: 0 0 0 1px var(--line), var(--lift)
     color: var(--ink)
     font-weight: 600
 

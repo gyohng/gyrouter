@@ -19,7 +19,7 @@ q-page.page
           @click="folder = f.path"
         )
           i.st(:class="f.health")
-          span(:class="{ mono: f.path }") {{ f.path || 'Top level' }}
+          span {{ f.path || 'Top level' }}
           span.count {{ f.count }}
 
     section.pane(aria-label="Models")

@@ -26,7 +26,7 @@ q-page.page
               .lane
                 | {{ p.name }}
                 span.chip(v-if="p.id === DEFAULT_POLICY") default
-            td.mono {{ p.strategy }}
+            td {{ p.strategy }}
             td.r {{ used(p.id) }}
 
     section.pane(aria-label="Policy")

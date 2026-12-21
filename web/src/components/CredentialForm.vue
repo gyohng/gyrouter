@@ -143,7 +143,7 @@ q-form(@submit="store")
           span.label Scope
           q-input.mono(v-model="form.oauth.scope" placeholder="none" outlined dense)
       template(#said)
-        span.chip.mono {{ form.oauth.deviceURL.split('/')[2] }}
+        span.chip {{ form.oauth.deviceURL.split('/')[2] }}
 
     FoldSection(title="Headers" :hint="HEADERS" :open="!!form.headers")
       q-input.mono(
@@ -156,17 +156,17 @@ q-form(@submit="store")
         dense
       )
       template(#said)
-        span.chip.mono(v-for="h in headers" :key="h") {{ h }}
+        span.chip(v-for="h in headers" :key="h") {{ h }}
 
     FoldSection(title="Extra JSON" :hint="EXTRA" :open="extras.length > 0")
       ExtraFields(v-model="form.extra" :kinds="kindsOf(form)")
       template(#said)
-        span.chip.mono(v-for="k in extras" :key="k") {{ k }}
+        span.chip(v-for="k in extras" :key="k") {{ k }}
 
     FoldSection(title="Quirks" :hint="`${set.length} of 10 set`")
       CompatFields(v-model="form.compat")
       template(#said)
-        span.chip.mono(v-for="q in set" :key="q") {{ q }}
+        span.chip(v-for="q in set" :key="q") {{ q }}
 
   TerminalPane(v-if="isAtTerminal" :credential="item.id" @done="isAtTerminal = false")
 

@@ -3,7 +3,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
   .dialog
     header
       h1 Test
-      span.mono.dim {{ 'model' in what ? what.model : what.upstream }}
+      span.dim {{ 'model' in what ? what.model : what.upstream }}
       q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
 
     .body
@@ -17,7 +17,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
         .lane
           i.st(:class="isOK ? 'healthy' : 'failed'")
           b {{ isOK ? 'Answered' : 'Failed' }}
-          span.mono.dim {{ trial.status }} · {{ trial.ms }} ms
+          span.dim {{ trial.status }} · {{ trial.ms }} ms
 
         TraceSteps(:steps="trial.trace")
 

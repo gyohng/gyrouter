@@ -53,7 +53,7 @@ function sum(values: number[]) {
   justify-content: space-between
   height: 237px
   margin: -8px 0
-  font: 11px/16px var(--mono)
+  font: 11px/16px var(--sans)
   color: var(--ink-3)
   text-align: right
 
@@ -85,7 +85,7 @@ function sum(values: number[]) {
 .xaxis
   grid-column: 2
   display: flex
-  font: 11px/16px var(--mono)
+  font: 11px/16px var(--sans)
   color: var(--ink-3)
   text-align: center
   white-space: nowrap

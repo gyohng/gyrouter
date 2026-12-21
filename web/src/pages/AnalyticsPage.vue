@@ -285,7 +285,8 @@ watch(span, () => void load(), { immediate: true })
   flex-wrap: wrap
   gap: 4px 16px
   margin-left: auto
-  font: 12px/16px var(--mono)
+  font-size: 12px
+  line-height: 16px
   white-space: nowrap
 
 .grid .key

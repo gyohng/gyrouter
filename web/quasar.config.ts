@@ -2,7 +2,7 @@ import { defineConfig } from '#q-app'
 
 export default defineConfig(() => ({
   css: [
-    '~@fontsource-variable/inter/index.css',
+    '~@fontsource-variable/inter/opsz.css',
     '~@fontsource-variable/jetbrains-mono/index.css',
     'app.sass',
   ],

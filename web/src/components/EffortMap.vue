@@ -2,7 +2,7 @@
 .stack
   .effort
     div(v-for="l in LEVELS" :key="l")
-      button.chip.mono.big(
+      button.chip.big(
         type="button"
         :class="l in efforts ? 'on' : 'off'"
         :aria-pressed="l in efforts"

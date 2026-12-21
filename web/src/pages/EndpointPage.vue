@@ -1,7 +1,7 @@
 <template lang="pug">
 q-page.page
   PageBar(title="Endpoint")
-    span.mono.dim.ellipsis(v-if="state.started") {{ state.version }} · up {{ span(now - state.started) }}
+    span.dim.ellipsis(v-if="state.started") {{ state.version }} · up {{ span(now - state.started) }}
 
   .scroll.grow
     section.sec.top
@@ -98,7 +98,7 @@ q-page.page
               td.gt-xs
                 .lane
                   | {{ access(k) }}
-                  span.chip.mono(v-for="p in k.models.slice(0, 3)" :key="p") {{ p }}
+                  span.chip(v-for="p in k.models.slice(0, 3)" :key="p") {{ p }}
               td.dim.gt-xs {{ k.note }}
               td
                 q-toggle(

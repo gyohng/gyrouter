@@ -42,8 +42,10 @@
   --sans: #{$sans}
   --mono: #{$mono}
 
-  --radius: 4px
-  --shadow: 0 0 0 1px rgba(27, 28, 30, 0.08), 0 16px 40px -12px rgba(27, 28, 30, 0.24)
+  --radius: 7px
+  --radius-lg: 12px
+  --shadow: 0 0 0 1px rgba(16, 24, 40, 0.06), 0 12px 32px -8px rgba(16, 24, 40, 0.18)
+  --lift: 0 1px 2px rgba(16, 24, 40, 0.05)
   --control: 32px
   --row: 28px
 
@@ -51,6 +53,7 @@ body
   background: var(--ground)
   color: var(--ink)
   font-feature-settings: 'tnum'
+  -webkit-font-smoothing: antialiased
 
 h1, h2, h3, p, dl, dd
   margin: 0
@@ -66,20 +69,19 @@ b
   outline: 2px solid var(--accent)
   outline-offset: 1px
 
-// type
+// type: Inter for everything read, figures included; JetBrains Mono only for what is
+// typed or copied as it stands: URLs, keys, commands, JSON, an upstream's own name
 
 h1
-  font: 600 14px/20px var(--sans)
-  letter-spacing: normal
+  font: 600 17px/24px var(--sans)
+  letter-spacing: -0.012em
 
 h2
-  font: 600 11px/16px var(--sans)
-  letter-spacing: 0.06em
-  text-transform: uppercase
-  color: var(--ink-3)
+  font: 600 13px/20px var(--sans)
+  letter-spacing: -0.003em
 
 h3
-  font: 600 13px/20px var(--sans)
+  font: 500 13px/20px var(--sans)
   letter-spacing: normal
 
 .mono
@@ -95,12 +97,10 @@ h3
   color: var(--ink-3)
 
 .wordmark
-  font: 600 14px/20px var(--mono)
-  letter-spacing: -0.02em
+  font: 650 15px/20px var(--sans)
+  letter-spacing: -0.025em
 
 .model
-  font-family: var(--mono)
-  font-size: 12px
   color: var(--ink-3)
 
   b
@@ -241,7 +241,8 @@ h3
 
   b
     margin-right: 5px
-    font: 500 14px/20px var(--mono)
+    font: 600 14px/20px var(--sans)
+    letter-spacing: -0.01em
     color: var(--ink)
 
 .split
@@ -271,7 +272,8 @@ h3
   background: var(--paper)
 
   .model
-    font-size: 14px
+    font-size: 15px
+    letter-spacing: -0.008em
 
 .sec
   display: grid
@@ -325,25 +327,22 @@ h3
 // chips
 
 .count
-  margin-left: 4px
-  font: 11px/1 var(--mono)
-  color: var(--ink-3)
+  margin-left: 5px
+  font: 500 11px/1 var(--sans)
+  color: var(--ink-4)
 
 .chip
   display: inline-flex
   align-items: center
   gap: 4px
   height: 20px
-  padding: 0 6px
+  padding: 0 8px
   border: 0
-  border-radius: 3px
+  border-radius: 999px
   background: var(--well)
-  font: 500 11px/1 var(--sans)
+  font: 500 11.5px/1 var(--sans)
   color: var(--ink-2)
   white-space: nowrap
-
-  &.mono
-    font-family: var(--mono)
 
   &.off
     background: none
@@ -357,7 +356,7 @@ h3
   // not .lg: that is Quasar's, and shows a thing on large screens only
   &.big
     height: 24px
-    padding: 0 8px
+    padding: 0 10px
     font-size: 12px
 
 button.chip
@@ -382,7 +381,7 @@ button.chip
     padding: 0 8px
     border-bottom: 1px solid var(--line)
     background: var(--paper)
-    font: 500 11px/1 var(--sans)
+    font: 500 12px/1 var(--sans)
     text-align: left
     color: var(--ink-3)
     white-space: nowrap
@@ -420,7 +419,7 @@ button.chip
   .r
     text-align: right
 
-  td.r, td.mono
+  td.mono
     font-family: var(--mono)
     font-size: 12px
 
@@ -432,9 +431,6 @@ button.chip
 
   tr.sel td, tbody tr.sel:hover td
     background: var(--accent-wash)
-
-  tr.sel td:first-child
-    box-shadow: inset 2px 0 var(--accent)
 
   tfoot td
     border-top: 1px solid var(--line-strong)
@@ -483,7 +479,6 @@ button.chip
 
   dd
     text-align: right
-    font: 12px/20px var(--mono)
     white-space: nowrap
     overflow: hidden
     text-overflow: ellipsis
@@ -540,7 +535,7 @@ button.chip
   gap: 4px
   width: 208px
   padding: 10px 12px
-  border-radius: 6px
+  border-radius: 10px
   background: var(--white)
   box-shadow: var(--shadow)
   font-size: 12px
@@ -553,7 +548,7 @@ button.chip
 
     b
       margin-left: auto
-      font: 500 12px var(--mono)
+      font-weight: 600
 
 // code
 
@@ -569,7 +564,7 @@ button.chip
 
 .box
   border: 1px solid var(--line)
-  border-radius: 6px
+  border-radius: var(--radius-lg)
   background: var(--white)
 
 .tile
@@ -596,7 +591,7 @@ button.chip
 .dialog
   width: 560px
   max-width: 100%
-  border-radius: 8px
+  border-radius: 14px
   background: var(--white)
   box-shadow: var(--shadow)
 
@@ -665,6 +660,7 @@ button.chip
 
 .q-btn--standard
   background: var(--white)
+  box-shadow: var(--lift)
 
   &:before
     border: 1px solid var(--line-strong)
@@ -727,7 +723,7 @@ button.chip
 .q-field--outlined.q-field--readonly .q-field__control:before
   border-style: solid
 
-.mono, .num
+.mono
   .q-field__native, .q-field__input
     font: 12px/18px var(--mono)
 
@@ -740,7 +736,7 @@ button.chip
   gap: 0
 
 .q-menu
-  border-radius: 6px
+  border-radius: 10px
   box-shadow: var(--shadow)
 
 .q-item
@@ -753,7 +749,7 @@ button.chip
 .q-checkbox__bg
   border-width: 1px
   border-color: var(--line-strong)
-  border-radius: 3px
+  border-radius: 4px
 
 .q-radio__inner--falsy .q-radio__bg
   color: var(--line-strong)
@@ -795,7 +791,7 @@ button.chip
 .seg
   gap: 2px
   padding: 2px
-  border-radius: 6px
+  border-radius: 9px
   background: var(--well)
   box-shadow: none
 
@@ -808,7 +804,7 @@ button.chip
 
     &[aria-pressed='true']
       color: var(--ink)
-      box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(27, 28, 30, 0.08)
+      box-shadow: 0 0 0 1px var(--line), var(--lift)
 
 .q-tabs--dense .q-tab
   min-height: 32px
@@ -818,7 +814,7 @@ button.chip
     margin-left: 20px
 
 .q-tab
-  font: 500 12px/1 var(--sans)
+  font: 500 13px/1 var(--sans)
   color: var(--ink-3)
   text-transform: none
 
@@ -832,7 +828,7 @@ button.chip
   padding: 2px 4px
 
 .q-notification
-  border-radius: 6px
+  border-radius: 10px
   box-shadow: var(--shadow)
 
 @media (max-width: 760px)
@@ -882,6 +878,13 @@ button.chip
   :root
     --control: 44px
 
+// the page is a sheet laid on the ground, beside the rail
 @media (min-width: 761px)
   .page
-    height: 100vh
+    height: calc(100vh - 16px)
+    min-height: 0 !important // Quasar's own, set inline, is the whole window
+    margin: 8px 8px 8px 0
+    border: 1px solid var(--line)
+    border-radius: var(--radius-lg)
+    box-shadow: var(--lift), 0 8px 24px -12px rgba(16, 24, 40, 0.08)
+    overflow: hidden

@@ -68,7 +68,7 @@ q-form(@submit="emit('save', form)")
   section.sec(v-if="isCombo")
     header
       h2 Resolves to
-      span.hint What a request for #[span.mono {{ form.id }}] tries, in order.
+      span.hint What a request for #[b {{ form.id }}] tries, in order.
     table.grid.dense.flush
       thead
         tr
@@ -78,8 +78,8 @@ q-form(@submit="emit('save', form)")
           th(scope="col" style="width: 24%") State
       tbody
         tr(v-for="(l, i) in legs" :key="i")
-          td.mono.dim {{ i + 1 }}
-          td {{ credentialOf(l.target.credential)?.name }} #[span.mono.dim → {{ l.target.model }}]
+          td.dim {{ i + 1 }}
+          td {{ credentialOf(l.target.credential)?.name }} #[span.dim → {{ l.target.model }}]
           td
             ModelName(v-if="l.through" :id="l.through")
           td

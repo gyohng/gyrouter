@@ -94,10 +94,10 @@ q-page.page
         dl.kv
           template(v-for="l in here.listeners" :key="l.addr")
             dt {{ SERVES[l.serves] }}
-            dd.mono {{ l.addr }}
+            dd {{ l.addr }}
           template(v-if="state.tailscale.state === 'running'")
             dt Tailnet
-            dd.mono {{ state.tailscale.ip }}:80{{ state.tailscale.https ? ', :443' : '' }}
+            dd {{ state.tailscale.ip }}:80{{ state.tailscale.https ? ', :443' : '' }}
             template(v-if="state.tailscale.funnel")
               dt Funnel
               dd :443 on the internet
@@ -108,7 +108,7 @@ q-page.page
         .cert(v-for="c in here.certs" :key="c.name")
           .lane
             i.st(:class="!c.until ? 'out' : c.until < now ? 'failed' : 'healthy'")
-            span.mono.grow {{ c.name }}
+            span.grow {{ c.name }}
             span.dim {{ c.by }}
           p.hint {{ validity(c) }}
 

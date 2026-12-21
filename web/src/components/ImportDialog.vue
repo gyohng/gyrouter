@@ -48,7 +48,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
               :disable="has(item.id)"
               dense
             )
-              span.mono {{ item.id }}
+              span {{ item.id }}
               span.hint {{ has(item.id) ? 'here already' : about(item) }}
 
       footer

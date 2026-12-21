@@ -21,7 +21,7 @@
       @update:ticked="tick"
     )
       template(#default-header="{ node }")
-        span.mono {{ node.label }}
+        span {{ node.label }}
         span.count(v-if="node.children") {{ node.count }}
         span.chip(v-if="node.isCombo") combo
 

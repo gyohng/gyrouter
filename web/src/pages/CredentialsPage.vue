@@ -31,7 +31,7 @@ q-page.page
                 i.st(:class="credentialHealth(c.id).state")
                 | {{ c.name }}
             td.dim.gt-xs {{ c.preset }}
-            td.mono.ellipsis {{ c.command || hostOf(c.baseURL) }}
+            td.dim.ellipsis {{ c.command || hostOf(c.baseURL) }}
             td {{ credentialHealth(c.id).text }}
             td.r.gt-xs {{ usersOf(c.id).length }}
 

@@ -109,7 +109,7 @@
         span.label Learned from upstream errors
         .lane(v-for="l in learnedBy(t)" :key="l.key")
           span.dim {{ l.dialect }}
-          span.chip.mono(v-for="s in l.said" :key="s") {{ s }}
+          span.chip(v-for="s in l.said" :key="s") {{ s }}
           q-btn.small.push(label="Forget" @click="attempt(() => forget(l.key))")
 
   .empty(v-if="!targets.length") No targets yet. A model needs one to answer.
@@ -222,8 +222,8 @@ function learnedBy(t: Target) {
 
 .ord
   width: 14px
-  font: 11px/1 var(--mono)
-  color: var(--ink-3)
+  font: 500 11px/1 var(--sans)
+  color: var(--ink-4)
   text-align: center
 
 .why
