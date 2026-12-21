@@ -336,7 +336,11 @@ func wordedBlocks(blocks []Block) []Block {
 			out[i].Result = &res
 		}
 
-		if s, ok := b.Media.titled(); ok && b.Kind == "file" {
+		if b.Kind != "file" {
+			continue
+		}
+
+		if s, ok := b.Media.titled(); ok {
 			out[i] = Block{Kind: "text", Text: s, Cache: b.Cache}
 		}
 	}

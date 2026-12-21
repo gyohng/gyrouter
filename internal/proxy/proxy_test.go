@@ -590,8 +590,9 @@ func TestTakes(t *testing.T) {
 		t.Errorf("upstream got %s", sent)
 	}
 
-	w.post("/v1/responses", `{"model":"blind","input":[{"role":"user","content":[{"type":`+
-		`"input_file","file_data":"data:text/csv;base64,YSxiCg==","filename":"t.csv"}]}]}`)
+	w.post("/v1/responses", `{"model":"blind","input":[{"role":"user","content":[`+
+		`{"type":"input_text","text":"Sum it."},{"type":"input_file",`+
+		`"file_data":"data:text/csv;base64,YSxiCg==","filename":"t.csv"}]}]}`)
 	sent = w.last().body
 	if strings.Contains(sent, "input_file") || !strings.Contains(sent, "a,b") {
 		t.Errorf("upstream got %s", sent)
