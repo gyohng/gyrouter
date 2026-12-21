@@ -300,8 +300,10 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 
 	f := c.send(ctx, l, &step)
 
-	// An upstream without a count answers 404, which says nothing against its models.
-	if f != nil && f.Class == route.NotFound && c.ep.kind == "count_tokens" {
+	// An upstream without a count answers 404, and one with a count limits it apart from
+	// generation. Neither says anything against its models.
+	if f != nil && c.ep.kind == "count_tokens" &&
+		(f.Class == route.NotFound || f.Class == route.RateLimit) {
 		f.Class = route.Request
 	}
 

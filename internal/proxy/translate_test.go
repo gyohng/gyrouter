@@ -399,15 +399,15 @@ func TestCountTokens(t *testing.T) {
 		w.plays["a/m"] = []http.HandlerFunc{reply(404, `{"error":"no such path"}`)}
 		w.plays["b/m"] = []http.HandlerFunc{reply(429, `{"error":{"message":"Rate limit reached"}}`)}
 
-		for range 2 { // the second finds b cooling
+		for range 2 {
 			got := w.post("/v1/messages/count_tokens", body)
 			if got.status != 200 || got.body != `{"input_tokens":5}` {
 				t.Errorf("client got %d %s", got.status, got.body)
 			}
 		}
 
-		if hits := w.hits(); hits != "a/m b/m a/m" {
-			t.Errorf("a missing count cooled the model: tried %s", hits)
+		if hits := w.hits(); hits != "a/m b/m a/m b/m" {
+			t.Errorf("a count cooled a model: tried %s", hits)
 		}
 	})
 }
