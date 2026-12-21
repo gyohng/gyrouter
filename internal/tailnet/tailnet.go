@@ -322,6 +322,8 @@ func (n *Node) answer(ln net.Listener) {
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if src, ok := r.Context().Value(sourceKey{}).(netip.AddrPort); ok {
 				r.RemoteAddr = src.String()
+			} else {
+				r = r.WithContext(context.WithValue(r.Context(), peerKey{}, true))
 			}
 
 			n.Handler.ServeHTTP(w, r)
@@ -334,6 +336,10 @@ func (n *Node) answer(ln net.Listener) {
 }
 
 type sourceKey struct{}
+type peerKey struct{}
+
+// IsPeer reports whether a request came from a machine of the tailnet, and not by Funnel.
+func IsPeer(r *http.Request) bool { return r.Context().Value(peerKey{}) != nil }
 
 // funnelSource keeps, with a connection Funnel relayed, the address it was relayed for.
 func funnelSource(ctx context.Context, c net.Conn) context.Context {

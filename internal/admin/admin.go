@@ -123,11 +123,12 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	})
 }
 
-// Private keeps a handler to this machine while the settings say the admin UI is private.
-// Everyone else is told there is nothing here.
+// Private keeps a handler to this machine and the tailnet while the settings say the admin UI
+// is private. Everyone else is told there is nothing here.
 func (s *Server) Private(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s.Config.Snapshot().Settings.PrivateAdmin && !proxy.Local(r) {
+		isNear := proxy.Local(r) || tailnet.IsPeer(r)
+		if s.Config.Snapshot().Settings.PrivateAdmin && !isNear {
 			http.NotFound(w, r)
 			return
 		}

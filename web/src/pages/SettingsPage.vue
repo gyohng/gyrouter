@@ -19,7 +19,7 @@ q-page.page.narrow
         .set
           span.name Keep the admin UI private
           q-toggle(v-model="form.privateAdmin" aria-label="Keep the admin UI private" dense)
-          span.hint On: this page and its API answer only this machine. Everyone else gets the proxy and nothing more.
+          span.hint On: this page and its API answer only this machine and your tailnet. Everyone else gets the proxy and nothing more.
 
       section.sec
         header
