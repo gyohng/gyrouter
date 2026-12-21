@@ -25,7 +25,7 @@ type Server struct {
 	Quota   *quota.Reader
 	Tokens  *upstream.Tokens
 	Tailnet *tailnet.Node
-	Domains []string // what built-in TLS has certificates for
+	Domains []string // what built-in TLS has certificates for, kept in Dir/acme
 	Log     *slog.Logger
 	Version string
 	Dir     string // where the config and the log are kept

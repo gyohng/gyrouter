@@ -66,6 +66,25 @@ func (n *Node) Status() Status {
 	return cmp.Or(n.status, Status{State: "off"})
 }
 
+// Cert is the certificate the tailnet issued the node, in PEM; nil while it serves no HTTPS.
+func (n *Node) Cert(ctx context.Context) ([]byte, error) {
+	n.mu.Lock()
+	srv, s := n.srv, n.status
+	n.mu.Unlock()
+
+	if srv == nil || !s.HTTPS {
+		return nil, nil
+	}
+
+	lc, err := srv.LocalClient()
+	if err != nil {
+		return nil, err
+	}
+
+	cert, _, err := lc.CertPair(ctx, s.Name)
+	return cert, err
+}
+
 func (n *Node) set(s Status) {
 	n.mu.Lock()
 	changed := s != n.status

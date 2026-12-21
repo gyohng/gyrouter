@@ -107,7 +107,16 @@ export function forgetTailscale() {
 }
 
 // Where the instance runs and what it keeps, sizes in bytes.
-export type Instance = { go: string; dir: string; config: number; log: number; rows: number }
+export type Cert = { name: string; by: 'ACME' | 'Tailscale'; until?: number }
+
+export type Instance = {
+  go: string
+  dir: string
+  config: number
+  log: number
+  rows: number
+  certs: Cert[]
+}
 
 export function instance() {
   return api<Instance>('/instance')

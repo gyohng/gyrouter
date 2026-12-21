@@ -88,6 +88,16 @@ q-page.page
             dt gyrouter.db
             dd {{ bytes(here.log) }} · {{ count(here.rows, 'row') }}
 
+      section.sec(v-if="here?.certs.length")
+        header
+          h2 TLS certificates
+        .cert(v-for="c in here.certs" :key="c.name")
+          .lane
+            i.st(:class="!c.until ? 'out' : c.until < now ? 'failed' : 'healthy'")
+            span.mono.grow {{ c.name }}
+            span.dim {{ c.by }}
+          p.hint {{ validity(c) }}
+
   q-dialog(v-model="isChanging")
     .dialog
       q-form(@submit="change")
@@ -125,7 +135,7 @@ import { attempt, confirmed } from '@/attempt'
 import { bytes, count, span } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
-import { instance, now, state, type Instance } from '@/stores/state'
+import { instance, now, state, type Cert, type Instance } from '@/stores/state'
 
 const file = useTemplateRef('file'),
   backup = useTemplateRef('backup')
@@ -142,6 +152,15 @@ const started = computed(() => {
   const at = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const
   return new Date(state.started).toLocaleString('en-GB', at)
 })
+
+const renews = { ACME: 'Renews by itself 30 days before.', Tailscale: 'Tailscale renews it.' }
+
+function validity({ until, by }: Cert) {
+  if (!until) return 'None issued yet: the first visit over HTTPS asks for one.'
+
+  const day = new Date(until).toLocaleDateString('en-GB', { dateStyle: 'medium' })
+  return until < now.value ? `Expired on ${day}.` : `Valid until ${day}. ${renews[by]}`
+}
 
 async function store() {
   await attempt(() => saveSettings(form), 'Settings saved')
@@ -222,6 +241,10 @@ void load()
 
 .short
   width: 160px
+
+.cert
+  display: grid
+  gap: 4px
 
 @media (max-width: 760px)
   .set

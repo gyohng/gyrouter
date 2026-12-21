@@ -3,7 +3,9 @@ package admin
 import (
 	"cmp"
 	"context"
+	"crypto/x509"
 	"encoding/json/v2"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/http"
@@ -129,11 +131,61 @@ func (s *Server) instance(w http.ResponseWriter, r *http.Request) {
 		Config int64  `json:"config"` // bytes
 		Log    int64  `json:"log"`    // bytes
 		Rows   int    `json:"rows"`
+		Certs  []cert `json:"certs"`
 	}{
 		Go:  fmt.Sprintf("%s %s/%s", runtime.Version(), runtime.GOOS, runtime.GOARCH),
 		Dir: dir, Config: size("config.json"),
 		Log: size("gyrouter.db") + size("gyrouter.db-wal"), Rows: rows,
+		Certs: s.certs(r.Context()),
 	})
+}
+
+// cert is a TLS certificate this instance serves with.
+type cert struct {
+	Name  string `json:"name"`
+	By    string `json:"by"`             // ACME | Tailscale
+	Until int64  `json:"until,omitzero"` // unix milliseconds; none issued yet without
+}
+
+func (s *Server) certs(ctx context.Context) []cert {
+	certs := []cert{}
+
+	for _, domain := range s.Domains {
+		data, _ := os.ReadFile(filepath.Join(s.Dir, "acme", domain)) // autocert's cache
+		certs = append(certs, cert{Name: domain, By: "ACME", Until: until(data)})
+	}
+
+	if st := s.Tailnet.Status(); st.HTTPS {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+
+		data, err := s.Tailnet.Cert(ctx)
+		if err != nil {
+			s.Log.Warn("the tailnet certificate was not read", "err", err)
+		}
+
+		certs = append(certs, cert{Name: st.Name, By: "Tailscale", Until: until(data)})
+	}
+
+	return certs
+}
+
+// until is when the first certificate in PEM data runs out, in unix milliseconds; 0 for none.
+func until(data []byte) int64 {
+	for block, rest := pem.Decode(data); block != nil; block, rest = pem.Decode(rest) {
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+
+		c, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return 0
+		}
+
+		return c.NotAfter.UnixMilli()
+	}
+
+	return 0
 }
 
 // reset ends a cooldown — a target's, or a credential's with all its targets — or forgets

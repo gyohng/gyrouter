@@ -3,14 +3,22 @@ package admin
 import (
 	"bufio"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
 	"encoding/json/v2"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"log/slog"
+	"math/big"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -728,5 +736,53 @@ func TestTailscale(t *testing.T) {
 
 	if ts := d.s.Config.Snapshot().Settings.Tailscale; ts.Hostname != "router-2" || !ts.Funnel {
 		t.Errorf("the settings form changed Tailscale to %+v", ts)
+	}
+}
+
+func TestCerts(t *testing.T) {
+	dir := t.TempDir()
+
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expires := time.Now().Add(90 * 24 * time.Hour).Truncate(time.Second)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: expires,
+		DNSNames: []string{"llm.example.test"}}
+
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	privDER, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// autocert keeps the key first, then the chain
+	cached := append(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: privDER}),
+		pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...)
+
+	if err := os.MkdirAll(filepath.Join(dir, "acme"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "acme", "llm.example.test"), cached, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	s := &Server{Dir: dir, Domains: []string{"llm.example.test", "new.example.test"},
+		Tailnet: &tailnet.Node{}}
+
+	got := s.certs(t.Context())
+	want := []cert{
+		{Name: "llm.example.test", By: "ACME", Until: expires.UnixMilli()},
+		{Name: "new.example.test", By: "ACME"}, // none issued yet
+	}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("certs: %+v, want %+v", got, want)
 	}
 }
