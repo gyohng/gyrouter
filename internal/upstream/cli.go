@@ -37,8 +37,10 @@ var drivers = map[string]driver{
 		system: true, images: true, levels: []string{"low", "medium", "high", "xhigh", "max"},
 		start: claudeStart, read: enveloped, known: []string{"fable", "opus", "sonnet", "haiku"},
 	},
+	// Grok Build calls the caller's tools only when told of them in the prompt; told in a
+	// system prompt file, it goes by its own.
 	"grok": {
-		system: true, levels: []string{"low", "medium", "high"}, start: grokStart, read: enveloped,
+		levels: []string{"low", "medium", "high"}, start: grokStart, read: enveloped,
 		listed: grokListed,
 	},
 	"codex": {
@@ -270,21 +272,28 @@ func claudeStart(t *turn) ([]string, string, error) {
 	return t.withEffort(args, "--effort"), t.userLine(`{"type":"user","message":%s}`, true), err
 }
 
+// grokTools are Grok Build's own tools. It took `--tools ""` for none until it did not, so
+// they are named one by one, and a stream that still lists any is refused by enveloped.
+const grokTools = "run_terminal_command,read_file,search_replace,list_dir,grep," +
+	"kill_command_or_subagent,todo_write,get_command_or_subagent_output,spawn_subagent," +
+	"scheduler_create,scheduler_delete,scheduler_list,monitor,search_tool,use_tool,workflow," +
+	"enter_plan_mode,exit_plan_mode,ask_user_question,send_feedback,web_search,web_fetch," +
+	"image_gen,image_edit,image_to_video,reference_to_video,write"
+
 func grokStart(t *turn) ([]string, string, error) {
-	system, err := t.file("system.txt", []byte(t.flat.system))
+	prompt, err := t.file("prompt.txt", []byte(t.flat.prompt))
 	if err != nil {
 		return nil, "", err
 	}
 
-	prompt, err := t.file("prompt.txt", []byte(t.flat.prompt))
-
 	args := []string{
 		"--prompt-file", prompt, "--output-format", "streaming-messages-json",
-		"--include-partial-messages", "-m", t.ask.Model, "--system-prompt-file", system,
-		"--tools", "", "--disable-web-search", "--no-memory", "--no-subagents", "--max-turns", "1",
+		"--include-partial-messages", "-m", t.ask.Model, "--disallowed-tools", grokTools,
+		"--permission-mode", "dontAsk", "--disable-web-search", "--no-memory", "--no-subagents",
+		"--max-turns", "1",
 	}
 
-	return t.withEffort(args, "--reasoning-effort"), "", err
+	return t.withEffort(args, "--reasoning-effort"), "", nil
 }
 
 // enveloped reads a line of Claude Code's stream-json, which Grok Build prints too: the
@@ -293,6 +302,8 @@ func enveloped(t *turn, line []byte) []dialect.Event {
 	var l struct {
 		Type  string         `json:"type"`
 		Event jsontext.Value `json:"event"`
+
+		Tools []string `json:"tools"` // of the CLI's own, which the system line lists
 
 		IsError  bool     `json:"is_error"`
 		Result   string   `json:"result"`
@@ -314,6 +325,13 @@ func enveloped(t *turn, line []byte) []dialect.Event {
 	}
 
 	switch l.Type {
+	case "system":
+		// A CLI that kept a tool could act on this machine for whoever sent the request.
+		if len(l.Tools) > 0 {
+			message := "the CLI kept tools of its own: " + strings.Join(l.Tools, ", ")
+			return []dialect.Event{{Kind: "error", Err: &dialect.Error{Message: message}}}
+		}
+
 	case "stream_event":
 		if t.inner == nil {
 			t.inner = dialect.For(dialect.Messages).Reader()

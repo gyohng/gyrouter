@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","session_id":"s-1","apiKeySource":"oauth","model":"m-1","tools":["run_terminal_command","read_file"]}
+{"type":"stream_event","event":{"type":"message_start","message":{"id":"msg_0","type":"message","role":"assistant","model":"m-1","content":[],"usage":{"input_tokens":1,"output_tokens":0}}}}

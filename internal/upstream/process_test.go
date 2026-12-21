@@ -152,7 +152,12 @@ usage in=40 out=31 read=0 write=0 thought=0
 			name: "grok prints the same envelope", driver: "grok",
 			env:  "REPLAY=grok-signed-out.jsonl\nEXIT=1",
 			want: "start\nerror \"Not signed in. To authenticate without a browser, run:\\n  grok login",
-			args: "--prompt-file",
+			args: "-m m-1 --disallowed-tools",
+		},
+		{
+			name: "a CLI that kept tools of its own is not let answer", driver: "grok",
+			env:  "REPLAY=grok-tools.jsonl",
+			want: "start\nerror \"the CLI kept tools of its own: run_terminal_command, read_file\"",
 		},
 		{
 			name: "codex answers in whole messages", driver: "codex", env: "REPLAY=codex.jsonl",
