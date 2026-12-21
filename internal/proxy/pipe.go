@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"encoding/json/jsontext"
 	"io"
 	"net/http"
 	"sync/atomic"
@@ -132,6 +133,11 @@ func (c *call) pipeWhole(l route.Leaf, res *http.Response, quiet *watch) *route.
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
 		return quiet.lost(err)
+	}
+
+	if !jsontext.Value(body).IsValid() {
+		e := dialect.Error{Type: "api_error", Message: "the upstream's answer is not JSON"}
+		return &route.Failure{Class: route.Server, Error: e}
 	}
 
 	g := dialect.LookBody(c.ep.dialect, body)

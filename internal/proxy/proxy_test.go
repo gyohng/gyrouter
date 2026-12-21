@@ -408,6 +408,11 @@ func TestWalk(t *testing.T) {
 			}},
 		},
 		{
+			name:  "an answer cut short is no answer",
+			plays: map[string][]http.HandlerFunc{"a/m": {reply(200, `{"choices":[{"message":`)}},
+			steps: []step{{status: 200, says: "from b", hits: "a/m b/m"}},
+		},
+		{
 			name: "an error with a status of 200",
 			plays: map[string][]http.HandlerFunc{
 				"a/m": {reply(200, `{"error":{"message":"The server is busy"}}`)},
