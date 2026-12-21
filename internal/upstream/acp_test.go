@@ -2,6 +2,7 @@ package upstream
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json/v2"
 	"fmt"
 	"os"
@@ -51,7 +52,8 @@ func fakeAgent(mode string) {
 
 		switch m.Method {
 		case "initialize":
-			answer(`{"protocolVersion":1,"agentCapabilities":{}}`)
+			answer(`{"protocolVersion":1,"agentCapabilities":{"promptCapabilities":{"image":%t}}}`,
+				mode == "sees")
 
 		case "session/new":
 			id := fmt.Sprintf("s%d", len(models)+1)
@@ -114,6 +116,7 @@ func TestACP(t *testing.T) {
 	cases := []struct {
 		name, mode string
 		want       []string // of one request after another, to the one agent
+		body       string
 		fails      string
 	}{
 		{name: "an agent answers, each request in a session of its own", mode: "say",
@@ -124,6 +127,10 @@ func TestACP(t *testing.T) {
 		{name: "an agent that reaches for a tool of its own is stopped", mode: "tool",
 			fails: "reached for a tool of its own, Run ls"},
 		{name: "an agent that will not start says why", mode: "dies", fails: "not signed in"},
+		{name: "an image it is only linked to is not seen", mode: "sees",
+			body: `{"model":"m","messages":[{"role":"user","content":[` +
+				`{"type":"image_url","image_url":{"url":"https://example.com/a.png"}}]}]}`,
+			fails: "takes an image as data, not as a link"},
 	}
 
 	for _, c := range cases {
@@ -135,7 +142,7 @@ func TestACP(t *testing.T) {
 			cr.Env = "GY_FAKE=" + c.mode
 
 			if c.fails != "" {
-				_, err := asked(t, p, cr, hello, "")
+				_, err := asked(t, p, cr, cmp.Or(c.body, hello), "")
 				if err == nil || !strings.Contains(err.Error(), c.fails) {
 					t.Fatalf("err = %v, want it to hold %q", err, c.fails)
 				}

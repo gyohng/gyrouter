@@ -105,6 +105,12 @@ func (p *Local) acp(
 		return Unfit(cr.Name + " takes no images")
 	}
 
+	for _, m := range f.images {
+		if m.Data == "" {
+			return Unfit(cr.Name + " takes an image as data, not as a link")
+		}
+	}
+
 	dir, remove, err := p.scratch(cr)
 	if err != nil {
 		return err
