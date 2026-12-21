@@ -6,6 +6,8 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/gyohng/gyrouter/internal/effort"
@@ -44,12 +46,15 @@ type responsesItem struct {
 
 	CallID    string         `json:"call_id,omitzero"`
 	Name      string         `json:"name,omitzero"`
+	Namespace string         `json:"namespace,omitzero"` // of the tool called
 	Arguments *string        `json:"arguments,omitzero"` // function_call
 	Input     *string        `json:"input,omitzero"`     // custom_tool_call
 	Output    jsontext.Value `json:"output,omitzero"`    // text or parts
 
 	Summary          *[]responsesPart `json:"summary,omitzero"` // reasoning
 	EncryptedContent string           `json:"encrypted_content,omitzero"`
+
+	Tools []responsesTool `json:"tools,omitempty"` // added along the conversation
 }
 
 type responsesPart struct {
@@ -57,6 +62,7 @@ type responsesPart struct {
 	Text       string     `json:"text,omitzero"`
 	Refusal    string     `json:"refusal,omitzero"`
 	ImageURL   string     `json:"image_url,omitzero"`
+	Detail     string     `json:"detail,omitzero"`
 	FileData   string     `json:"file_data,omitzero"`
 	FileURL    string     `json:"file_url,omitzero"`
 	FileID     string     `json:"file_id,omitzero"`
@@ -70,7 +76,10 @@ type responsesTool struct {
 	Description string         `json:"description,omitzero"`
 	Parameters  jsontext.Value `json:"parameters,omitzero"`
 	Strict      *bool          `json:"strict,omitzero"`
-	Format      *struct {
+
+	Tools []responsesTool `json:"tools,omitempty"` // of a namespace
+
+	Format *struct {
 		Syntax     string `json:"syntax"`
 		Definition string `json:"definition"`
 	} `json:"format,omitzero"` // of a custom tool's free text
@@ -122,40 +131,8 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 		r.System = []Block{text(instructions)}
 	}
 
-	if take(o, "tools", &tools) {
-		for _, t := range tools {
-			tool := Tool{Name: t.Name, Description: t.Description, Schema: t.Parameters, Strict: t.Strict}
-
-			switch t.Type {
-			case "function":
-			case "custom":
-				tool.Custom = true
-
-				if f := t.Format; f != nil {
-					tool.Description = grammar(tool.Description, f.Syntax, f.Definition)
-				}
-			default:
-				r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")
-				continue
-			}
-
-			r.Tools = append(r.Tools, tool)
-		}
-	}
-
-	if take(o, "tool_choice", &choice) {
-		var named struct {
-			Name string `json:"name"`
-		}
-
-		switch {
-		case r.allow(choice):
-		case json.Unmarshal(choice, &named) == nil && named.Name != "":
-			r.Choice = Choice{Mode: "tool", Name: named.Name}
-		default:
-			r.Choice = Choice{Mode: cmp.Or(str(choice), "auto")}
-		}
-	}
+	take(o, "tools", &tools)
+	r.declare("", tools)
 
 	r.Effort = effort.Read(o) // before the input is taken: a change of level sits in it
 
@@ -168,6 +145,21 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 		return nil, err
 	}
 
+	if take(o, "tool_choice", &choice) {
+		var named struct {
+			Name      string `json:"name"`
+			Namespace string `json:"namespace"`
+		}
+
+		switch {
+		case r.allow(choice):
+		case json.Unmarshal(choice, &named) == nil && named.Name != "":
+			r.Choice = Choice{Mode: "tool", Name: spaced(named.Namespace, named.Name)}
+		default:
+			r.Choice = Choice{Mode: cmp.Or(str(choice), "auto")}
+		}
+	}
+
 	_ = json.Unmarshal(o.Get("text"), &format)
 
 	if f := format.Format; f != nil && f.Type != "text" {
@@ -177,6 +169,61 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 	r.settle()
 
 	return r, nil
+}
+
+// declare adds tools to the request's own. The ones in a namespace, as Codex gives those of
+// an MCP server, are functions of a longer name elsewhere. A later one of a name replaces
+// the earlier.
+func (r *Request) declare(space string, tools []responsesTool) {
+	for _, t := range tools {
+		tool := Tool{
+			Name: spaced(space, t.Name), Description: t.Description,
+			Schema: t.Parameters, Strict: t.Strict,
+		}
+
+		if space != "" {
+			tool.Space, tool.Own = space, t.Name
+		}
+
+		switch t.Type {
+		case "function":
+		case "custom":
+			tool.Custom = true
+
+			if f := t.Format; f != nil {
+				tool.Description = grammar(tool.Description, f.Syntax, f.Definition)
+			}
+		case "namespace":
+			r.declare(t.Name, t.Tools)
+			continue
+		default:
+			r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")
+			continue
+		}
+
+		same := func(old Tool) bool { return old.Name == tool.Name }
+		if i := slices.IndexFunc(r.Tools, same); i >= 0 {
+			r.Tools[i] = tool
+		} else {
+			r.Tools = append(r.Tools, tool)
+		}
+	}
+}
+
+var unnamed = regexp.MustCompile(`[^a-zA-Z0-9_-]`)
+
+// spaced is the one name a tool of a namespace goes by where there are none.
+func spaced(space, name string) string {
+	if space == "" {
+		return name
+	}
+
+	s := unnamed.ReplaceAllString(strings.TrimSuffix(space, "__")+"__"+name, "_")
+	if len(s) > 64 {
+		s = s[:47] + "_" + hashed(space+"\n"+name)
+	}
+
+	return s
 }
 
 // reformat puts a change of output format where the request set it at first, and leaves the
@@ -270,7 +317,7 @@ func (r *Request) items(input jsontext.Value) error {
 			}
 
 			m := turn("assistant")
-			call := &Call{ID: it.CallID, Name: it.Name, Args: args}
+			call := &Call{ID: it.CallID, Name: spaced(it.Namespace, it.Name), Args: args}
 			m.Blocks = append(m.Blocks, Block{Kind: "call", Call: call})
 
 		case "function_call_output", "custom_tool_call_output":
@@ -282,6 +329,9 @@ func (r *Request) items(input jsontext.Value) error {
 			} else {
 				r.Messages = append(r.Messages, Message{Role: "user", Blocks: []Block{result}})
 			}
+
+		case "tool_search_output", "additional_tools":
+			r.declare("", it.Tools)
 
 		case "configuration_update": // its change of effort is read with the rest of effort
 			reformat(r.Extra, it.Text)
@@ -321,6 +371,8 @@ func responsesBlocks(content jsontext.Value) []Block {
 			blocks = append(blocks, text(p.Refusal))
 		case "input_image":
 			m := mediaFrom(p.ImageURL)
+			m.Detail = p.Detail
+
 			if m.FileID = p.FileID; m.FileID != "" {
 				m.Vendor = "OpenAI"
 			}
@@ -442,7 +494,8 @@ func responsesItems(m Message) ([]responsesItem, error) {
 
 		case "image":
 			parts = append(parts, responsesPart{
-				Type: "input_image", ImageURL: b.Media.dataURL(), FileID: b.Media.FileID,
+				Type: "input_image", ImageURL: b.Media.dataURL(), Detail: b.Media.Detail,
+				FileID: b.Media.FileID,
 			})
 
 		case "file":

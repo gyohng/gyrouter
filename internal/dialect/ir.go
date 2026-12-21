@@ -82,6 +82,7 @@ type Media struct {
 	Name   string
 	FileID string // a file uploaded to a vendor, which only its own APIs can open
 	Vendor string // whose upload it is: OpenAI or Anthropic
+	Detail string // how closely OpenAI is to look at an image
 }
 
 type Call struct {
@@ -113,6 +114,8 @@ type Tool struct {
 	Strict      *bool
 	Custom      bool // takes free text, not JSON; elsewhere it is a function of one string
 	Cache       string
+
+	Space, Own string // the Responses namespace it was declared in, and its name there
 }
 
 // Choice is what the model may do about tools: "" for unsaid, auto, none, required, or
@@ -128,8 +131,9 @@ func (r *Request) allow(choice jsontext.Value) bool {
 	type tools struct {
 		Mode  string `json:"mode"`
 		Tools []struct {
-			Name     string `json:"name"`
-			Function struct {
+			Name      string `json:"name"`
+			Namespace string `json:"namespace"`
+			Function  struct {
 				Name string `json:"name"`
 			} `json:"function"`
 			Custom struct {
@@ -150,10 +154,12 @@ func (r *Request) allow(choice jsontext.Value) bool {
 
 	only, allowed := cmp.Or(c.Chat, &c.tools), map[string]bool{}
 	for _, t := range only.Tools {
-		allowed[cmp.Or(t.Name, t.Function.Name, t.Custom.Name)] = true
+		allowed[cmp.Or(spaced(t.Namespace, t.Name), t.Function.Name, t.Custom.Name)] = true
 	}
 
-	r.Tools = slices.DeleteFunc(r.Tools, func(t Tool) bool { return !allowed[t.Name] })
+	r.Tools = slices.DeleteFunc(r.Tools, func(t Tool) bool {
+		return !allowed[t.Name] && (t.Space == "" || !allowed[t.Space])
+	})
 	if len(r.Tools) > 0 {
 		r.Choice.Mode = only.Mode
 	}

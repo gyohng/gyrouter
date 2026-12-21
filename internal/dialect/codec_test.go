@@ -298,6 +298,80 @@ func TestMistralParts(t *testing.T) {
 	}
 }
 
+// TestNamespaces checks that the tools Codex groups by MCP server go elsewhere under names of
+// their own, and that calls of them come back as it declared them.
+func TestNamespaces(t *testing.T) {
+	r, err := For(Responses).Parse([]byte(`{"tools":[{"type":"namespace","name":"mcp__git__",` +
+		`"tools":[{"type":"function","name":"log"}]},{"type":"namespace","name":"crm","tools":[` +
+		`{"type":"function","name":"log"}]},{"type":"tool_search"}],"input":[` +
+		`{"role":"user","content":"hi"},{"type":"function_call","call_id":"c1","namespace":"crm",` +
+		`"name":"log","arguments":"{}"},{"type":"function_call_output","call_id":"c1","output":"ok"},` +
+		`{"type":"tool_search_output","call_id":"c2","tools":[{"type":"function","name":"eta"}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sent, err := For(Chat).Render(r, Options{Model: "m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var body struct {
+		Messages []chatMessage `json:"messages"`
+		Tools    []chatTool    `json:"tools"`
+	}
+	if err := json.Unmarshal(sent, &body); err != nil {
+		t.Fatal(err)
+	}
+
+	var names []string
+	for _, tool := range body.Tools {
+		names = append(names, tool.Function.Name)
+	}
+
+	if got := fmt.Sprint(names); got != "[mcp__git__log crm__log eta]" {
+		t.Errorf("tools are %s", got)
+	}
+
+	if got := body.Messages[1].ToolCalls[0].Function.Name; got != "crm__log" {
+		t.Errorf("the earlier call is of %s", got)
+	}
+
+	answer := string(For(Responses).Encode(r, []Event{
+		{Kind: "call", Call: &Call{ID: "c3", Name: "mcp__git__log"}}, {Kind: "stop", Stop: "tool"},
+	}))
+	if !strings.Contains(answer, `"name":"log","namespace":"mcp__git__"`) {
+		t.Errorf("the call comes back as %s", answer)
+	}
+
+	if name := spaced(strings.Repeat("long", 20), "a.b"); len(name) != 64 {
+		t.Errorf("a long name is %s", name)
+	}
+}
+
+func TestImageDetail(t *testing.T) {
+	const (
+		chat = `{"messages":[{"role":"user","content":[{"type":"image_url",` +
+			`"image_url":{"url":"https://example.com/a.png","detail":"original"}}]}]}`
+		responses = `{"input":[{"role":"user","content":[{"type":"input_image",` +
+			`"image_url":"https://example.com/a.png","detail":"original"}]}]}`
+	)
+
+	for from, body := range map[string]string{Chat: chat, Responses: responses} {
+		r, err := For(from).Parse([]byte(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, to := range []string{Chat, Responses} {
+			sent, err := For(to).Render(r, Options{Model: "m"})
+			if err != nil || !strings.Contains(string(sent), `"detail":"original"`) {
+				t.Errorf("%s to %s: sent %s %v", from, to, sent, err)
+			}
+		}
+	}
+}
+
 func TestCompacted(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"messages":[{"role":"assistant","content":[` +
 		`{"type":"compaction","content":"A recipe app.","signature":"x"}]},` +

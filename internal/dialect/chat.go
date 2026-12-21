@@ -79,7 +79,8 @@ type chatPart struct {
 }
 
 type chatLink struct {
-	URL string `json:"url"`
+	URL    string `json:"url"`
+	Detail string `json:"detail,omitzero"` // of an image
 }
 
 type chatAudio struct {
@@ -310,6 +311,7 @@ func chatBlocks(content jsontext.Value) []Block {
 		switch {
 		case p.ImageURL != nil:
 			b.Kind, b.Media = "image", mediaFrom(p.ImageURL.URL)
+			b.Media.Detail = p.ImageURL.Detail
 		case p.VideoURL != nil:
 			b.Kind, b.Media = "video", mediaFrom(p.VideoURL.URL)
 		case p.InputAudio != nil:
@@ -602,9 +604,9 @@ func chatContent(blocks []Block, cacheControl bool) jsontext.Value {
 
 		switch b.Kind {
 		case "image":
-			p = chatPart{Type: "image_url", ImageURL: &chatLink{b.Media.dataURL()}}
+			p = chatPart{Type: "image_url", ImageURL: &chatLink{b.Media.dataURL(), b.Media.Detail}}
 		case "video":
-			p = chatPart{Type: "video_url", VideoURL: &chatLink{b.Media.dataURL()}}
+			p = chatPart{Type: "video_url", VideoURL: &chatLink{URL: b.Media.dataURL()}}
 		case "audio":
 			_, format, _ := strings.Cut(b.Media.MIME, "/")
 			p = chatPart{Type: "input_audio", InputAudio: &chatAudio{b.Media.Data, audioFormat(format)}}

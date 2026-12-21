@@ -209,7 +209,7 @@ func (responsesCodec) Decode(body []byte) ([]Event, error) {
 // item is announced, filled by deltas, then stated again whole, and the closing event
 // states the entire response once more — so the writer keeps what it has sent.
 type responsesWriter struct {
-	custom  map[string]bool // the tools that take free text
+	tools   map[string]Tool
 	seq     int
 	started bool
 
@@ -224,10 +224,10 @@ type responsesWriter struct {
 }
 
 func (responsesCodec) Writer(r *Request) Writer {
-	w := &responsesWriter{custom: map[string]bool{}, stop: "end"}
+	w := &responsesWriter{tools: map[string]Tool{}, stop: "end"}
 
 	for _, t := range r.Tools {
-		w.custom[t.Name] = t.Custom
+		w.tools[t.Name] = t
 	}
 
 	w.response = map[string]any{
@@ -331,16 +331,23 @@ func (w *responsesWriter) Write(e Event) []byte {
 	case "call":
 		out = append(out, w.end()...)
 
+		tool := w.tools[e.Call.Name]
+		name := cmp.Or(tool.Own, e.Call.Name)
+
 		item := map[string]any{
 			"id": newID("fc_"), "type": "function_call", "status": "in_progress",
-			"call_id": e.Call.ID, "name": e.Call.Name, "arguments": "",
+			"call_id": e.Call.ID, "name": name, "arguments": "",
 		}
 
-		if w.custom[e.Call.Name] {
+		if tool.Custom {
 			item = map[string]any{
 				"id": newID("ctc_"), "type": "custom_tool_call", "status": "in_progress",
-				"call_id": e.Call.ID, "name": e.Call.Name, "input": "",
+				"call_id": e.Call.ID, "name": name, "input": "",
 			}
+		}
+
+		if tool.Space != "" {
+			item["namespace"] = tool.Space
 		}
 
 		out = append(out, w.begin("call", item)...)
