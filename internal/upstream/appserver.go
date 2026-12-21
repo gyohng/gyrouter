@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/effort"
 )
 
 // codexItem is what codex app-server says of a thread's turn: an item begun, a delta of
@@ -190,7 +192,8 @@ func (p *Local) thread(
 	return nil
 }
 
-// codexModels is what codex app-server lists, each with the efforts it takes.
+// codexModels is what codex app-server lists, each with the efforts it takes that
+// gyrouter knows by name.
 func (p *Local) codexModels(ctx context.Context, cr *config.Credential) ([]Listed, error) {
 	g, err := p.agent(cr)
 	if err != nil {
@@ -222,7 +225,9 @@ func (p *Local) codexModels(ctx context.Context, cr *config.Credential) ([]Liste
 
 		l := Listed{ID: m.ID, Name: m.Name}
 		for _, e := range m.Efforts {
-			l.Efforts = append(l.Efforts, e.Level)
+			if slices.Contains(effort.Levels, e.Level) {
+				l.Efforts = append(l.Efforts, e.Level)
+			}
 		}
 
 		models = append(models, l)

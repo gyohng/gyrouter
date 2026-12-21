@@ -59,7 +59,7 @@ func fakeCodex(mode string) {
 
 		case "model/list":
 			answer(`{"data":[{"model":"m-1","displayName":"M 1","supportedReasoningEfforts":` +
-				`[{"reasoningEffort":"low"},{"reasoningEffort":"high"}]},` +
+				`[{"reasoningEffort":"low"},{"reasoningEffort":"high"},{"reasoningEffort":"ultra"}]},` +
 				`{"model":"m-old","hidden":true}]}`)
 
 		case "thread/start":
