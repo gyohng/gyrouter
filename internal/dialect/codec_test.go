@@ -155,6 +155,9 @@ func TestRenderRefuses(t *testing.T) {
 		{"stop sequences into responses", Chat, Responses,
 			`{"stop":["END"],"messages":[{"role":"user","content":"hi"}]}`,
 			"the Responses API takes no stop sequences"},
+		{"an OpenAI upload into messages", Chat, Messages,
+			`{"messages":[{"role":"user","content":[{"type":"file","file":{"file_id":"file-1"}}]}]}`,
+			"a file uploaded to OpenAI by its file_id opens only there"},
 	}
 
 	for _, tt := range tests {
@@ -231,6 +234,21 @@ func TestChatCustomTool(t *testing.T) {
 	got := string(streamed)
 	if !strings.Contains(got, want) || strings.Contains(got, `"function"`) {
 		t.Errorf("streamed: %s", got)
+	}
+}
+
+func TestUploadedFile(t *testing.T) {
+	r, err := For(Chat).Parse([]byte(`{"messages":[{"role":"user","content":[` +
+		`{"type":"file","file":{"file_id":"file-1"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dialect := range []string{Chat, Responses} {
+		body, err := For(dialect).Render(r, Options{Model: "m"})
+		if err != nil || !strings.Contains(string(body), `"file_id":"file-1"`) {
+			t.Errorf("%s: the upload is lost: %s %v", dialect, body, err)
+		}
 	}
 }
 

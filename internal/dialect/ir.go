@@ -66,10 +66,11 @@ type Block struct {
 
 // Media is a link, or base64 data with its type.
 type Media struct {
-	URL  string
-	MIME string
-	Data string
-	Name string
+	URL    string
+	MIME   string
+	Data   string
+	Name   string
+	FileID string // a file uploaded to OpenAI, which only OpenAI's APIs can open
 }
 
 type Call struct {
@@ -399,6 +400,26 @@ func plain(blocks []Block) (string, bool) {
 }
 
 // dataURL is how chat and responses carry inline media.
+// uploaded reports whether r refers to a file uploaded to OpenAI.
+func (r *Request) uploaded() bool {
+	for _, m := range r.Messages {
+		for _, b := range m.Blocks {
+			blocks := []Block{b}
+			if b.Kind == "result" {
+				blocks = b.Result.Blocks
+			}
+
+			for _, b := range blocks {
+				if b.Media != nil && b.Media.FileID != "" {
+					return true
+				}
+			}
+		}
+	}
+
+	return false
+}
+
 func (m *Media) dataURL() string {
 	if m.Data == "" {
 		return m.URL

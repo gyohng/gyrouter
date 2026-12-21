@@ -226,6 +226,10 @@ func (messagesCodec) Render(r *Request, o Options) ([]byte, error) {
 		return nil, errSeveral
 	}
 
+	if r.uploaded() {
+		return nil, errors.New("a file uploaded to OpenAI by its file_id opens only there")
+	}
+
 	body := messagesBody{
 		Model:         o.Model,
 		MaxTokens:     cmp.Or(r.MaxTokens, o.MaxOutput, 32000),

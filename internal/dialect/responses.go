@@ -58,6 +58,7 @@ type responsesPart struct {
 	ImageURL   string     `json:"image_url,omitzero"`
 	FileData   string     `json:"file_data,omitzero"`
 	FileURL    string     `json:"file_url,omitzero"`
+	FileID     string     `json:"file_id,omitzero"`
 	Filename   string     `json:"filename,omitzero"`
 	InputAudio *chatAudio `json:"input_audio,omitzero"`
 }
@@ -298,7 +299,7 @@ func responsesBlocks(content jsontext.Value) []Block {
 			blocks = append(blocks, Block{Kind: "image", Media: mediaFrom(p.ImageURL)})
 		case "input_file":
 			m := mediaFrom(cmp.Or(p.FileData, p.FileURL))
-			m.Name = p.Filename
+			m.Name, m.FileID = p.Filename, p.FileID
 			blocks = append(blocks, Block{Kind: "file", Media: m})
 		case "input_audio":
 			if a := p.InputAudio; a != nil {
@@ -403,7 +404,7 @@ func responsesItems(m Message) ([]responsesItem, error) {
 		case "file":
 			p := responsesPart{Type: "input_file", Filename: b.Media.Name, FileData: b.Media.dataURL()}
 			if b.Media.Data == "" {
-				p.FileData, p.FileURL = "", b.Media.URL
+				p.FileData, p.FileURL, p.FileID = "", b.Media.URL, b.Media.FileID
 			}
 
 			parts = append(parts, p)

@@ -79,6 +79,7 @@ type chatAudio struct {
 
 type chatFile struct {
 	FileData string `json:"file_data,omitzero"`
+	FileID   string `json:"file_id,omitzero"`
 	Filename string `json:"filename,omitzero"`
 }
 
@@ -303,7 +304,7 @@ func chatBlocks(content jsontext.Value) []Block {
 			b.Kind, b.Media = "audio", &Media{MIME: "audio/" + p.InputAudio.Format, Data: p.InputAudio.Data}
 		case p.File != nil:
 			b.Kind, b.Media = "file", mediaFrom(p.File.FileData)
-			b.Media.Name = p.File.Filename
+			b.Media.Name, b.Media.FileID = p.File.Filename, p.File.FileID
 		case p.Type != "text" && p.Type != "":
 			continue
 		}
@@ -569,7 +570,7 @@ func chatContent(blocks []Block, cacheControl bool) jsontext.Value {
 			_, format, _ := strings.Cut(b.Media.MIME, "/")
 			p = chatPart{Type: "input_audio", InputAudio: &chatAudio{b.Media.Data, audioFormat(format)}}
 		case "file":
-			p = chatPart{Type: "file", File: &chatFile{b.Media.dataURL(), b.Media.Name}}
+			p = chatPart{Type: "file", File: &chatFile{b.Media.dataURL(), b.Media.FileID, b.Media.Name}}
 		case "text":
 		default:
 			continue
