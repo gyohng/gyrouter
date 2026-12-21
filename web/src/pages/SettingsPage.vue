@@ -88,6 +88,20 @@ q-page.page
             dt gyrouter.db
             dd {{ bytes(here.log) }} · {{ count(here.rows, 'row') }}
 
+      section.sec(v-if="here")
+        header
+          h2 Listeners
+        dl.kv
+          template(v-for="l in here.listeners" :key="l.addr")
+            dt {{ SERVES[l.serves] }}
+            dd.mono {{ l.addr }}
+          template(v-if="state.tailscale.state === 'running'")
+            dt Tailnet
+            dd.mono {{ state.tailscale.ip }}:80{{ state.tailscale.https ? ', :443' : '' }}
+            template(v-if="state.tailscale.funnel")
+              dt Funnel
+              dd :443 on the internet
+
       section.sec(v-if="here?.certs.length")
         header
           h2 TLS certificates
@@ -136,6 +150,8 @@ import { bytes, count, span } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
 import { instance, now, state, type Cert, type Instance } from '@/stores/state'
+
+const SERVES = { http: 'HTTP', https: 'HTTPS', acme: 'ACME, redirect' }
 
 const file = useTemplateRef('file'),
   backup = useTemplateRef('backup')

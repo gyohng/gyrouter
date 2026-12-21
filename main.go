@@ -130,6 +130,18 @@ func run(log *slog.Logger) error {
 	servers := listeners(mux, domains, filepath.Join(dir, "acme"))
 	servers[0].RegisterOnShutdown(events.Close)
 
+	for _, srv := range servers {
+		serves := "http"
+		switch {
+		case srv.TLSConfig != nil:
+			serves = "https"
+		case srv.Handler != mux:
+			serves = "acme"
+		}
+
+		ui.Listeners = append(ui.Listeners, admin.Listener{Addr: srv.Addr, Serves: serves})
+	}
+
 	failed := make(chan error, len(servers))
 	for _, srv := range servers {
 		go func() {

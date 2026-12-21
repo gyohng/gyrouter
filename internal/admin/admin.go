@@ -18,21 +18,28 @@ import (
 )
 
 type Server struct {
-	Config  *config.File
-	Router  *route.Router
-	Store   *store.Store
-	Proxy   *proxy.Server
-	Quota   *quota.Reader
-	Tokens  *upstream.Tokens
-	Tailnet *tailnet.Node
-	Domains []string // what built-in TLS has certificates for, kept in Dir/acme
-	Log     *slog.Logger
-	Version string
-	Dir     string // where the config and the log are kept
+	Config    *config.File
+	Router    *route.Router
+	Store     *store.Store
+	Proxy     *proxy.Server
+	Quota     *quota.Reader
+	Tokens    *upstream.Tokens
+	Tailnet   *tailnet.Node
+	Domains   []string // what built-in TLS has certificates for, kept in Dir/acme
+	Listeners []Listener
+	Log       *slog.Logger
+	Version   string
+	Dir       string // where the config and the log are kept
 
 	Events *Events
 
 	wrong atomic.Int32 // passwords, since the last right one
+}
+
+// Listener is an address the process answers on, and what it serves there.
+type Listener struct {
+	Addr   string `json:"addr"`
+	Serves string `json:"serves"` // http | https | acme: the challenge and a redirect
 }
 
 // Routes registers the API on mux. Everything but signing in asks for a session.

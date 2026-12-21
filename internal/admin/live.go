@@ -133,11 +133,13 @@ func (s *Server) instance(w http.ResponseWriter, r *http.Request) {
 		Log    int64  `json:"log"`    // bytes
 		Rows   int    `json:"rows"`
 		Certs  []cert `json:"certs"`
+
+		Listeners []Listener `json:"listeners"`
 	}{
 		Go:  fmt.Sprintf("%s %s/%s", runtime.Version(), runtime.GOOS, runtime.GOARCH),
 		Dir: dir, Config: size("config.json"),
 		Log: size("gyrouter.db") + size("gyrouter.db-wal"), Rows: rows,
-		Certs: s.certs(r.Context()),
+		Certs: s.certs(r.Context()), Listeners: s.Listeners,
 	})
 }
 

@@ -117,6 +117,7 @@ export type Instance = {
   log: number
   rows: number
   certs: Cert[]
+  listeners: { addr: string; serves: 'http' | 'https' | 'acme' }[]
 }
 
 export function instance() {
