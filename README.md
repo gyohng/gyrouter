@@ -55,8 +55,10 @@ CLI credentials run sandboxed; the log says which sandbox was found at start:
 
 ## Coolify
 
-- Build pack **Dockerfile** (or **Docker Compose** with the file above), port `8080`, a
-  domain on the application. Coolify's proxy terminates TLS; leave `ACME_DOMAINS` unset.
+- Build pack **Dockerfile**, port `8080`, a domain on the application. Coolify's proxy
+  terminates TLS; leave `ACME_DOMAINS` unset.
+- Or build pack **Docker Compose** with the file above minus its `ports` line, and the
+  domain as `https://llm.example.net:8080`: a published port would bypass Coolify's proxy.
 - Persistent storage at `/data`.
 - Switch **Consistent Container Names** on: a rolling update would run two instances on one
   data directory.
