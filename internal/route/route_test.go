@@ -101,6 +101,7 @@ func newFixture(t *testing.T) *fixture {
 			model("two", "", "b/m", "c/m"),
 			model("combo", "", "use:one", "use:two"),
 			model("spread", "round-robin", "a/m", "b/m", "c/m"),
+			model("spread-parked", "round-robin", "park:a/m", "b/m", "c/m"),
 			model("stuck", "sticky", "a/m", "b/m", "c/m"),
 			model("stubborn", "retrying", "a/m", "b/m"),
 			model("waits", "patient", "a/m"),
@@ -268,6 +269,12 @@ func TestRoundRobin(t *testing.T) {
 	f.expect("spread", "b/m c/m", "")
 	f.expect("spread", "c/m", "")
 	f.expect("spread", "a/m", "")
+
+	// A parked target takes no turn of its own.
+	f = newFixture(t)
+	for _, want := range []string{"b/m", "c/m", "b/m", "c/m"} {
+		f.expect("spread-parked", want, "")
+	}
 }
 
 func TestSticky(t *testing.T) {

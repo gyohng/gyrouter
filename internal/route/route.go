@@ -150,11 +150,7 @@ func (w *walk) model(ctx context.Context, m *config.Model) bool {
 	for _, i := range w.r.order(w.cfg, m, policy, w.session) {
 		t := &m.Targets[i]
 
-		switch {
-		case t.Parked:
-			continue
-
-		case t.Use != "":
+		if t.Use != "" {
 			if w.model(ctx, w.cfg.Model(t.Use)) {
 				return true
 			}
@@ -232,13 +228,24 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	return false
 }
 
-// order is the order the policy's strategy tries m's targets in: the list from where it
-// starts, round to where it began, or, least busy, by the requests in flight where each
-// leads, the list's order among equals.
+// order is the order the policy's strategy tries m's unparked targets in: the list from
+// where it starts, round to where it began, or, least busy, by the requests in flight where
+// each leads, the list's order among equals.
 func (r *Router) order(
 	cfg *config.Config, m *config.Model, p *config.Policy, session func() string,
 ) []int {
-	n := len(m.Targets)
+	var live []int
+	for i, t := range m.Targets {
+		if !t.Parked {
+			live = append(live, i)
+		}
+	}
+
+	n := len(live)
+	if n == 0 {
+		return nil
+	}
+
 	start := 0
 
 	switch p.Strategy {
@@ -257,7 +264,7 @@ func (r *Router) order(
 
 	order := make([]int, n)
 	for i := range n {
-		order[i] = (start + i) % n
+		order[i] = live[(start+i)%n]
 	}
 
 	if p.Strategy == "least-busy" {
