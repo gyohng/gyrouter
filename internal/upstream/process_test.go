@@ -209,6 +209,15 @@ stop end
 				{"type":"image_url","image_url":{"url":"data:image/png;base64,aGk="}}]}]}`,
 			fails: "agy takes no images",
 		},
+		{
+			name: "nor one a tool returned", driver: "agy", env: "REPLAY=agy.jsonl",
+			body: `{"model":"m","messages":[{"role":"user","content":"Look."},
+				{"role":"assistant","tool_calls":[{"id":"t1","type":"function",
+					"function":{"name":"shot","arguments":"{}"}}]},
+				{"role":"tool","tool_call_id":"t1","content":[
+					{"type":"image_url","image_url":{"url":"data:image/png;base64,aGk="}}]}]}`,
+			fails: "agy takes no images",
+		},
 	}
 
 	for _, c := range cases {

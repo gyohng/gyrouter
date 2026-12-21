@@ -54,7 +54,7 @@ func flatten(r *dialect.Request, ownSystem bool) flat {
 	last := len(r.Messages) - 1
 	f := flat{}
 
-	for _, b := range r.Messages[last].Blocks {
+	for _, b := range lastTurn(r) {
 		if b.Kind == "image" {
 			f.images = append(f.images, b.Media)
 		}
@@ -81,11 +81,25 @@ func flatten(r *dialect.Request, ownSystem bool) flat {
 	return f
 }
 
+// lastTurn is the last turn's blocks, those of its tool results among them: a screenshot a
+// tool returned is as much to be seen as one the user attached.
+func lastTurn(r *dialect.Request) []dialect.Block {
+	var blocks []dialect.Block
+	for _, b := range r.Messages[len(r.Messages)-1].Blocks {
+		blocks = append(blocks, b)
+		if b.Kind == "result" {
+			blocks = append(blocks, b.Result.Blocks...)
+		}
+	}
+
+	return blocks
+}
+
 // unheard is the first kind of media in the last turn that a process is only told of, never
 // given: answering it would be answering blind. Earlier turns are history, and their media
 // are mentioned.
 func unheard(r *dialect.Request) string {
-	for _, b := range r.Messages[len(r.Messages)-1].Blocks {
+	for _, b := range lastTurn(r) {
 		if b.Kind == "audio" || b.Kind == "video" || b.Kind == "file" {
 			return b.Kind
 		}
