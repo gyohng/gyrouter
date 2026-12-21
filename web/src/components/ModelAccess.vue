@@ -36,6 +36,7 @@
         hide-dropdown-icon
         outlined
         dense
+        :rules="[v => v.length > 0 || 'Tick a model, or choose All models: none would allow every one']"
       )
       span.hint A ticked folder is stored as #[span.mono folder/*], so models added to it later are included. Type a pattern of your own: #[span.mono *] stands for anything, a leading #[span.mono !] denies.
 </template>
