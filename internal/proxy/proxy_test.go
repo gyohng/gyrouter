@@ -27,7 +27,7 @@ import (
 // world is a gyrouter in front of one fake upstream that plays every account: what it
 // answers depends on the key and model a request arrives with.
 type world struct {
-	t     *testing.T
+	t     testing.TB
 	api   *httptest.Server
 	up    *httptest.Server
 	file  *config.File
@@ -46,7 +46,7 @@ type received struct {
 	header http.Header
 }
 
-func newWorld(t *testing.T, edit func(c *config.Config)) *world {
+func newWorld(t testing.TB, edit func(c *config.Config)) *world {
 	w := &world{t: t, plays: map[string][]http.HandlerFunc{}}
 
 	w.up = httptest.NewServer(http.HandlerFunc(w.upstream))
