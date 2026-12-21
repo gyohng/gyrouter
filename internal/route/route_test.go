@@ -109,6 +109,7 @@ func newFixture(t *testing.T) *fixture {
 			model("alone", "aside", "a/m"),
 			model("parked", "", "park:a/m", "b/m"),
 			model("least", "least-busy", "a/m", "b/m"),
+			model("least-combo", "least-busy", "use:other", "use:two"),
 			model("planned", "", "plan/m", "b/m"),
 			model("planned-other", "", "plan/other"),
 			model("brief", "brief", "a/m", "b/m", "c/m"),
@@ -432,6 +433,17 @@ func TestLeastBusy(t *testing.T) {
 	}
 
 	f.expect("least", "a/m", "") // nothing in flight: the list's order
+
+	// A model a combo uses is as busy as the least busy of its own targets.
+	f.r.Walk(t.Context(), f.cfg, f.cfg.Model("other"), func() string { return "" },
+		func(ctx context.Context, l Leaf) *Failure {
+			during, _ = f.ask("least-combo")
+			return nil
+		})
+
+	if during != "b/m" {
+		t.Errorf("beside a request on a, the combo tried [%s]", during)
+	}
 }
 
 func TestSharedLimit(t *testing.T) {

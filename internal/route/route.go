@@ -3,10 +3,12 @@
 package route
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"hash/fnv"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -145,7 +147,7 @@ type walk struct {
 func (w *walk) model(ctx context.Context, m *config.Model) bool {
 	policy := w.cfg.Policy(m.Policy)
 
-	for _, i := range w.r.order(m, policy, w.session) {
+	for _, i := range w.r.order(w.cfg, m, policy, w.session) {
 		t := &m.Targets[i]
 
 		switch {
@@ -231,9 +233,11 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 }
 
 // order is the order the policy's strategy tries m's targets in: the list from where it
-// starts, round to where it began, or, least busy, by the requests each credential has in
-// flight, the list's order among equals.
-func (r *Router) order(m *config.Model, p *config.Policy, session func() string) []int {
+// starts, round to where it began, or, least busy, by the requests in flight where each
+// leads, the list's order among equals.
+func (r *Router) order(
+	cfg *config.Config, m *config.Model, p *config.Policy, session func() string,
+) []int {
 	n := len(m.Targets)
 	start := 0
 
@@ -261,11 +265,28 @@ func (r *Router) order(m *config.Model, p *config.Policy, session func() string)
 		defer r.mu.Unlock()
 
 		slices.SortStableFunc(order, func(a, b int) int {
-			return r.busy[m.Targets[a].Credential] - r.busy[m.Targets[b].Credential]
+			return cmp.Compare(r.load(cfg, &m.Targets[a]), r.load(cfg, &m.Targets[b]))
 		})
 	}
 
 	return order
+}
+
+// load is the requests in flight where a target leads: its credential's, or the least of
+// the targets of the model it uses. The caller holds mu.
+func (r *Router) load(cfg *config.Config, t *config.Target) int {
+	if t.Use == "" {
+		return r.busy[t.Credential]
+	}
+
+	used := cfg.Model(t.Use)
+	least := math.MaxInt
+
+	for i := range used.Targets {
+		least = min(least, r.load(cfg, &used.Targets[i]))
+	}
+
+	return least
 }
 
 // claim is one attempt on a leaf: when it began, and the cooldowns it is the probe of.
