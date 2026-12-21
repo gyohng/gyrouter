@@ -301,6 +301,9 @@ func TestFileContents(t *testing.T) {
 		{Responses, Messages, `{"input":[{"role":"user","content":[{"type":"input_file",` +
 			`"file_data":"data:text/csv;base64,YSxiCg==","filename":"t.csv"}]}]}`,
 			`"source":{"type":"text","media_type":"text/plain","data":"a,b\n"},"title":"t.csv"`},
+		{Chat, Messages, `{"messages":[{"role":"user","content":[` +
+			`{"type":"file","file":{"file_data":"IyBOb3Rlcwo=","filename":"notes.md"}}]}]}`,
+			`"source":{"type":"text","media_type":"text/plain","data":"# Notes\n"}`},
 		{Chat, Messages, `{"messages":[{"role":"user","content":"Help me."},` +
 			`{"role":"assistant","content":[{"type":"refusal","refusal":"I cannot."}]},` +
 			`{"role":"user","content":"Why?"}]}`,

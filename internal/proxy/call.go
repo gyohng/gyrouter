@@ -732,8 +732,17 @@ func (c *call) untaken(input []string) string {
 			}
 
 			for _, b := range inner {
-				if b.Media != nil && !slices.Contains(input, b.Kind) {
-					return b.Kind
+				if b.Media == nil {
+					continue
+				}
+
+				kind := b.Kind
+				if _, ok := b.Media.Words(); ok {
+					kind = "text" // a text file is sent as its words where files are not taken
+				}
+
+				if !slices.Contains(input, kind) {
+					return kind
 				}
 			}
 		}

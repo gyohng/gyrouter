@@ -1,7 +1,6 @@
 package dialect
 
 import (
-	"cmp"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json/jsontext"
@@ -10,6 +9,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"mime"
+	"net/http"
 	"path"
 	"slices"
 	"strings"
@@ -460,8 +460,8 @@ func mediaFrom(url string) *Media {
 	return &Media{MIME: mt, Data: data}
 }
 
-// words is a file's contents where its type says they are text.
-func (m *Media) words() (string, bool) {
+// Words is a file's contents where its type says they are text.
+func (m *Media) Words() (string, bool) {
 	if !strings.HasPrefix(m.MIME, "text/") && m.MIME != "application/json" || m.Data == "" {
 		return "", false
 	}
@@ -472,12 +472,18 @@ func (m *Media) words() (string, bool) {
 }
 
 // fileMedia is an OpenAI file part: its data, as a data URL or bare base64 as the reference
-// has it, of the type its name tells; or its upload.
+// has it, of the type its name tells, or failing that its bytes; or its upload.
 func fileMedia(data, name, id string) *Media {
 	m := mediaFrom(data)
 	if m.URL != "" {
-		mt, _, _ := strings.Cut(mime.TypeByExtension(path.Ext(name)), ";")
-		m = &Media{MIME: cmp.Or(mt, "application/pdf"), Data: data}
+		mt := mime.TypeByExtension(path.Ext(name))
+		if mt == "" {
+			b, _ := base64.StdEncoding.DecodeString(data)
+			mt = http.DetectContentType(b)
+		}
+
+		mt, _, _ = strings.Cut(mt, ";")
+		m = &Media{MIME: mt, Data: data}
 	}
 
 	m.Name, m.FileID = name, id

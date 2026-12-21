@@ -565,6 +565,9 @@ func TestTakes(t *testing.T) {
 		{body: `{"model":"both"}`, status: 200, hits: "a/m"},
 		{body: fmt.Sprintf(picture, "both"), status: 200, hits: "b/see"},
 		{body: fmt.Sprintf(picture, "blind"), status: 400, says: "blind takes no image"},
+		{body: `{"model":"blind","messages":[{"role":"user","content":[{"type":"file",` +
+			`"file":{"file_data":"data:text/csv;base64,YSxiCg==","filename":"t.csv"}}]}]}`,
+			status: 200, hits: "a/m"},
 	}
 
 	for _, tt := range tests {

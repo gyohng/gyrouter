@@ -255,7 +255,7 @@ func sourceOf(m *Media) *messagesSource {
 	}
 
 	// Anthropic takes plain text as words; base64 is for PDFs and images.
-	if s, ok := m.words(); ok {
+	if s, ok := m.Words(); ok {
 		return &messagesSource{Type: "text", MediaType: "text/plain", Data: s}
 	}
 
