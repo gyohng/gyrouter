@@ -2,6 +2,7 @@ package upstream
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -97,6 +98,12 @@ func (p *Local) confined(cr *config.Credential, dir string, argv []string) ([]st
 		return append(wrap, argv...), os.MkdirAll(shared, 0o755)
 
 	case "landlock":
+		// Landlock only allows, so it cannot take the data back out of a home that holds it.
+		if in, err := filepath.Rel(home, p.Dir); err == nil && filepath.IsLocal(in) {
+			return nil, fmt.Errorf("landlock cannot hide gyrouter's data, which is inside %s: "+
+				"give %s another home, or another sandbox", home, cr.Name)
+		}
+
 		self, err := os.Executable()
 		wrap := append([]string{self, "confine", home, p.shared()}, p.hidden(home)...)
 
@@ -145,10 +152,12 @@ func onHost(name string) string {
 }
 
 // nested runs the command in a container of its own. The Docker daemon has to see the
-// home at the path gyrouter does.
+// home at the path gyrouter does. The init passes on the signal that ends it: a program that
+// is a container's first process ignores one it does not handle, and would run on.
 func (p *Local) nested(cr *config.Credential, dir string, argv []string) []string {
 	home := p.Home(cr)
-	wrap := []string{onHost("docker"), "run", "--rm", "-i", "-v", home + ":" + home, "-w", dir}
+	wrap := []string{onHost("docker"), "run", "--rm", "--init", "-i",
+		"-v", home + ":" + home, "-w", dir}
 	if cr.Method == "tmux" {
 		wrap = append(wrap, "-t") // what tmux shows is a terminal
 	}

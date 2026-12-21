@@ -58,6 +58,16 @@ test -x /bin/sh && echo "the system is there"`
 	}
 }
 
+func TestLandlockAroundData(t *testing.T) {
+	home := t.TempDir()
+	p := &Local{Dir: filepath.Join(home, "gyrouter")}
+	cr := &config.Credential{Name: "codex", Sandbox: "landlock", Dir: home}
+
+	if _, err := p.confined(cr, home, []string{"true"}); err == nil {
+		t.Error("a home that holds gyrouter's data is taken for a confined one")
+	}
+}
+
 func TestNested(t *testing.T) {
 	p := &Local{Dir: t.TempDir()}
 	cr := &config.Credential{ID: "c1", Sandbox: "docker", Image: "cli:1", Env: "TOKEN_FILE=t"}
@@ -66,7 +76,7 @@ func TestNested(t *testing.T) {
 	got := strings.Join(p.nested(cr, home, []string{"claude", "-p"}), " ")
 
 	for _, want := range []string{
-		"docker run --rm -i -v " + home + ":" + home + " -w " + home + " ",
+		"docker run --rm --init -i -v " + home + ":" + home + " -w " + home + " ",
 		" -e HOME=" + home + " ",
 		" -e TOKEN_FILE=t ",
 	} {

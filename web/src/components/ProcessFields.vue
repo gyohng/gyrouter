@@ -53,7 +53,7 @@ section.sec
       span.label Sandbox
       q-select.mono(
         :model-value="form.sandbox || 'auto'"
-        :options="Object.keys(SANDBOXES)"
+        :options="['auto', ...Object.keys(SANDBOXES)]"
         options-dense
         outlined
         dense
