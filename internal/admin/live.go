@@ -272,7 +272,7 @@ func (s *Server) upstreamModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reply(w, http.StatusOK, models)
+	reply(w, http.StatusOK, upstream.Families(models))
 }
 
 // beginSignIn starts the sign-in of a credential and answers with the code and the page to

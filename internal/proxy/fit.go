@@ -13,6 +13,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/quirk"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/shallow"
+	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
 // terms are how one target takes a request: what its credential and the target itself are
@@ -25,15 +26,11 @@ type terms struct {
 }
 
 func termsOf(l route.Leaf, to string, know quirk.Learned) terms {
-	t := terms{to: to, know: know, efforts: l.Model.Efforts}
+	t := terms{to: to, know: know, efforts: levels(l)}
 
 	t.compat = l.Credential.Compat.Over(l.Target.Compat).Over(config.Compat{
 		Thinking: know.Thinking, MaxTokens: know.MaxTokens, NoDeveloper: know.NoDeveloper,
 	})
-
-	if l.Target.Efforts != nil {
-		t.efforts = l.Target.Efforts
-	}
 
 	// The levels an upstream named are the levels it has; what each is called there, and
 	// which is the default, stay as configured.
@@ -51,6 +48,29 @@ func termsOf(l route.Leaf, to string, know quirk.Learned) terms {
 	}
 
 	return t
+}
+
+// levels are the efforts a target takes, level → the word sent for it: its own, else its
+// model's, else those its CLI names.
+func levels(l route.Leaf) map[string]string {
+	switch {
+	case l.Target.Efforts != nil:
+		return l.Target.Efforts
+	case l.Model.Efforts != nil:
+		return l.Model.Efforts
+	}
+
+	named := upstream.Levels(l.Credential)
+	if named == nil {
+		return nil
+	}
+
+	efforts := map[string]string{}
+	for _, level := range named {
+		efforts[level] = level
+	}
+
+	return efforts
 }
 
 // fit makes a body the one a target takes: effort at a level it has and in its spelling,

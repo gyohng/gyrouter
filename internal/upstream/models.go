@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
@@ -132,4 +133,56 @@ func listed(body []byte) ([]Listed, error) {
 	slices.SortFunc(out, func(a, b Listed) int { return cmp.Compare(a.ID, b.ID) })
 
 	return out, nil
+}
+
+// Families folds the models that differ only in a trailing level, as gemini-helium-low …
+// -xhigh, into one: gemini-helium-{effort}, with the levels found as its efforts. A target
+// takes it as it is, and a request's level fills it in. A level met once, as o3-mini-high
+// beside o3-mini, is a model of its own.
+func Families(models []Listed) []Listed {
+	found := map[string][]string{}
+	for _, m := range models {
+		if base, level := leveled(m.ID); level != "" {
+			found[base] = append(found[base], level)
+		}
+	}
+
+	var out []Listed
+	folded := map[string]bool{}
+
+	for _, m := range models {
+		base, _ := leveled(m.ID)
+		levels := found[base]
+
+		if len(levels) < 2 {
+			out = append(out, m)
+			continue
+		}
+
+		if folded[base] {
+			continue
+		}
+		folded[base] = true
+
+		slices.SortFunc(levels, func(a, b string) int {
+			return slices.Index(effort.Levels, a) - slices.Index(effort.Levels, b)
+		})
+
+		name, _ := effort.Named(m.Name)
+		m.ID, m.Name, m.Efforts = base+"-{effort}", strings.TrimSpace(name), levels
+		out = append(out, m)
+	}
+
+	return out
+}
+
+// leveled splits a model id that ends in a level, as gemini-helium-high; the level is ""
+// when it ends in none.
+func leveled(id string) (string, string) {
+	i := strings.LastIndex(id, "-")
+	if i < 0 || !slices.Contains(effort.Levels, id[i+1:]) {
+		return id, ""
+	}
+
+	return id[:i], id[i+1:]
 }

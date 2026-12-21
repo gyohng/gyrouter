@@ -39,21 +39,8 @@ func (c *call) asked(ctx context.Context, l route.Leaf, step *Step) *route.Failu
 
 	step.Via, step.Note = cr.Method, strings.Join(req.Notes, "; ")
 
-	efforts := l.Model.Efforts
-	if l.Target.Efforts != nil {
-		efforts = l.Target.Efforts
-	}
-
-	// A CLI names its levels; with none set for the model, those are the ones to pick from.
-	if efforts == nil {
-		efforts = map[string]string{}
-		for _, level := range upstream.Levels(cr) {
-			efforts[level] = level
-		}
-	}
-
 	ask := upstream.Ask{
-		Request: req, Model: l.Target.Model, Effort: req.Effort.For(efforts).Literal,
+		Request: req, Model: l.Target.Model, Effort: req.Effort.For(levels(l)).Literal,
 		Told: io.Discard, Heard: io.Discard,
 	}
 

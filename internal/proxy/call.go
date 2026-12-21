@@ -285,6 +285,7 @@ func (c *call) read() (string, error) {
 
 // attempt is one try at one target, with its line in the trace.
 func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
+	l = c.leveled(l)
 	step := Step{Model: l.Model.ID, Credential: l.Credential.Name, Upstream: l.Target.Model}
 	began := time.Now()
 
@@ -642,6 +643,34 @@ func (c *call) intent(read effort.Intent) effort.Intent {
 	}
 
 	return read
+}
+
+// leveled is a leaf whose upstream has a model for each level, as agy's
+// gemini-helium-low … -xhigh, and is set to one of them as gemini-helium-{effort}: the level
+// settled on the target's levels takes the placeholder's place. A request that names none
+// gets the default, else medium or the nearest the model has.
+func (c *call) leveled(l route.Leaf) route.Leaf {
+	if !strings.Contains(l.Target.Model, "{effort}") {
+		return l
+	}
+
+	var read effort.Intent
+	if c.fields != nil {
+		read = effort.Read(c.fields)
+	}
+
+	efforts := levels(l)
+
+	ch := c.intent(read).For(efforts)
+	if ch.Level == "" {
+		ch = effort.Intent{Level: "medium"}.For(efforts)
+	}
+
+	t := *l.Target
+	t.Model = strings.ReplaceAll(t.Model, "{effort}", ch.Literal)
+	l.Target = &t
+
+	return l
 }
 
 // untaken is the first kind of media in a generation request that a model taking only input

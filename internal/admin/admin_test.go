@@ -590,8 +590,8 @@ func TestProcesses(t *testing.T) {
 
 	d.ok("GET", "/api/credentials/"+cli("agy", "agy-models.txt")+"/models", "", &listed)
 
-	if len(listed) != 2 || listed[1].ID != "gemini-helium-high" ||
-		listed[1].Name != "Gemini Helium (High)" || len(listed[1].Efforts) != 6 {
+	if len(listed) != 1 || listed[0].ID != "gemini-helium-{effort}" ||
+		listed[0].Name != "Gemini Helium" || len(listed[0].Efforts) != 2 {
 		t.Errorf("the models a CLI lists: %+v", listed)
 	}
 

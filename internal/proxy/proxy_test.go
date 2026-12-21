@@ -591,6 +591,28 @@ func TestEffortInName(t *testing.T) {
 	}
 }
 
+func TestEffortVariant(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Models[0].Targets[0].Model = "m-{effort}"
+		c.Models[0].Efforts = map[string]string{"low": "low", "high": "high"}
+	})
+
+	tests := []struct{ body, sent string }{
+		{`{"model":"one"}`, `"model":"m-low"`}, // medium, and high is the top
+		{`{"model":"one","reasoning_effort":"high"}`, `"model":"m-high"`},
+		{`{"model":"one(xhigh)"}`, `"model":"m-high"`},
+		{`{"model":"one","reasoning_effort":"none"}`, `"model":"m-low"`},
+	}
+
+	for _, tt := range tests {
+		w.post("/v1/chat/completions", tt.body)
+
+		if got := w.last().body; !strings.Contains(got, tt.sent) {
+			t.Errorf("%s: upstream got %s, want %s in it", tt.body, got, tt.sent)
+		}
+	}
+}
+
 func TestKeys(t *testing.T) {
 	w := newWorld(t, nil)
 

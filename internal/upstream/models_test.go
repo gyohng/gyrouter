@@ -67,3 +67,24 @@ func TestListed(t *testing.T) {
 		t.Error("an answer that is no list was read as one")
 	}
 }
+
+// Cut from what `agy models` listed.
+func TestFamilies(t *testing.T) {
+	models := []Listed{
+		{ID: "gemini-helium-high", Name: "Gemini Helium (High)"},
+		{ID: "gemini-helium-low", Name: "Gemini Helium (Low)"},
+		{ID: "gemini-pro-orchestrator", Name: "Orchestrator (Carbon)"},
+		{ID: "gemini-helium-xhigh", Name: "Gemini Helium (XHigh)"},
+		{ID: "o3-mini-high"},
+	}
+
+	want := []Listed{
+		{ID: "gemini-helium-{effort}", Name: "Gemini Helium", Efforts: []string{"low", "high", "xhigh"}},
+		{ID: "gemini-pro-orchestrator", Name: "Orchestrator (Carbon)"},
+		{ID: "o3-mini-high"},
+	}
+
+	if got := Families(models); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+}
