@@ -50,7 +50,8 @@ type Ask struct {
 func (p *Local) Run(
 	ctx context.Context, cr *config.Credential, a Ask, emit func(dialect.Event),
 ) error {
-	if kind := unheard(a.Request); kind != "" {
+	// A script reads the request whole, media and all; an agent is only told of them.
+	if kind := unheard(a.Request); kind != "" && cr.Method != "script" {
 		return Unfit(fmt.Sprintf("%s takes no %s", cr.Name, kind))
 	}
 

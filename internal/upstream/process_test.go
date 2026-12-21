@@ -529,13 +529,16 @@ func TestCustomTool(t *testing.T) {
 
 func TestUnheard(t *testing.T) {
 	p := &Local{Dir: t.TempDir()}
-	cr := &config.Credential{ID: "c1", Name: "script", Method: "script", Command: "cat"}
+	cr := &config.Credential{
+		ID: "c1", Name: "agy", Method: "cli", Command: replay(t), Driver: "agy",
+		Env: "REPLAY=agy.jsonl",
+	}
 
 	cases := []struct{ name, body, fails string }{
 		{"sound in the last turn", `{"model":"m","messages":[{"role":"user","content":[` +
 			`{"type":"text","text":"What is said?"},` +
 			`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]}]}`,
-			"script takes no audio"},
+			"agy takes no audio"},
 		{"sound earlier is history", `{"model":"m","messages":[{"role":"user","content":[` +
 			`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]},` +
 			`{"role":"assistant","content":"It says hello."},{"role":"user","content":"Thanks."}]}`,
@@ -543,7 +546,7 @@ func TestUnheard(t *testing.T) {
 		{"sound then a question about it", `{"model":"m","messages":[{"role":"user","content":[` +
 			`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]},` +
 			`{"role":"user","content":"What is said?"}]}`,
-			"script takes no audio"},
+			"agy takes no audio"},
 	}
 
 	for _, c := range cases {
@@ -559,5 +562,16 @@ func TestUnheard(t *testing.T) {
 				t.Errorf("an unfit request was begun: %q", got)
 			}
 		})
+	}
+}
+
+func TestScriptHearsAll(t *testing.T) {
+	p := &Local{Dir: t.TempDir()}
+	cr := &config.Credential{ID: "c1", Name: "script", Method: "script", Command: "grep -o audio"}
+
+	got, err := asked(t, p, cr, `{"model":"m","messages":[{"role":"user","content":[`+
+		`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]}]}`, "")
+	if err != nil || !strings.Contains(got, "audio") {
+		t.Errorf("a script is not handed the sound: %q, %v", got, err)
 	}
 }
