@@ -135,6 +135,18 @@ type Tool struct {
 	Cache       string
 
 	Space, Own string // the Responses namespace it was declared in, and its name there
+
+	withdrawn bool // by a later message, while the request is read
+}
+
+// offer adds a tool, in place of one that had its name.
+func (r *Request) offer(tool Tool) {
+	same := func(old Tool) bool { return old.Name == tool.Name }
+	if i := slices.IndexFunc(r.Tools, same); i >= 0 {
+		r.Tools[i] = tool
+	} else {
+		r.Tools = append(r.Tools, tool)
+	}
 }
 
 // Choice is what the model may do about tools: "" for unsaid, auto, none, required, or

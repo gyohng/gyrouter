@@ -58,6 +58,14 @@ type messagesBlock struct {
 	IsError   bool           `json:"is_error,omitzero"`
 
 	CacheControl *cacheControl `json:"cache_control,omitzero"`
+
+	Tool *messagesToolChange `json:"tool,omitzero"` // tool_addition, tool_removal
+}
+
+// messagesToolChange is the tool a later message offers or withdraws: by name, or defined.
+type messagesToolChange struct {
+	Name       string        `json:"name"`
+	Definition *messagesTool `json:"definition"`
 }
 
 type messagesSource struct {
@@ -144,14 +152,7 @@ func (messagesCodec) Parse(body []byte) (*Request, error) {
 
 	if take(o, "tools", &tools) {
 		for _, t := range tools {
-			if t.Type != "" && t.Type != "custom" {
-				r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")
-				continue
-			}
-
-			r.Tools = append(r.Tools, Tool{
-				Name: t.Name, Description: t.Description, Schema: t.InputSchema, Cache: cacheOf(t.CacheControl),
-			})
+			t.offer(r)
 		}
 	}
 
@@ -165,14 +166,52 @@ func (messagesCodec) Parse(body []byte) (*Request, error) {
 	}
 
 	for _, m := range messages {
-		r.Messages = append(r.Messages, Message{Role: m.Role, Blocks: messagesBlocks(m.Content, r)})
+		blocks := messagesBlocks(m.Content, r)
+		if m.Role == "system" && len(blocks) == 0 { // it only changed the tools or the effort
+			continue
+		}
+
+		r.Messages = append(r.Messages, Message{Role: m.Role, Blocks: blocks})
 	}
+
+	r.Tools = slices.DeleteFunc(r.Tools, func(t Tool) bool { return t.withdrawn })
 
 	r.Effort = effort.Read(o)
 	r.Extra = o
 	r.settle()
 
 	return r, nil
+}
+
+func (t *messagesTool) offer(r *Request) {
+	if t.Type != "" && t.Type != "custom" {
+		r.Notes = append(r.Notes, "dropped the "+t.Type+" tool, which only its own API has")
+		return
+	}
+
+	r.offer(Tool{
+		Name: t.Name, Description: t.Description, Schema: t.InputSchema,
+		Cache: cacheOf(t.CacheControl),
+	})
+}
+
+// apply offers or withdraws a tool from here on. Elsewhere the tools are one list, so what
+// stands at the end is what is sent.
+func (c *messagesToolChange) apply(r *Request, withdrawn bool) {
+	if c == nil {
+		return
+	}
+
+	if c.Definition != nil {
+		c.Definition.offer(r)
+		return
+	}
+
+	for i := range r.Tools {
+		if r.Tools[i].Name == c.Name {
+			r.Tools[i].withdrawn = withdrawn
+		}
+	}
 }
 
 // messagesBlocks reads content: a string, or a list of blocks.
@@ -204,6 +243,9 @@ func messagesBlocks(content jsontext.Value, r *Request) []Block {
 			if b.Kind, b.Text = "text", str(w.Content); b.Text == "" {
 				continue
 			}
+		case "tool_addition", "tool_removal":
+			w.Tool.apply(r, w.Type == "tool_removal")
+			continue
 		case "thinking":
 			b.Text = w.thought()
 			b.Signature, b.Origin = unproof(w.Signature, Messages)

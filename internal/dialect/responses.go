@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/gyohng/gyrouter/internal/effort"
@@ -201,12 +200,7 @@ func (r *Request) declare(space string, tools []responsesTool) {
 			continue
 		}
 
-		same := func(old Tool) bool { return old.Name == tool.Name }
-		if i := slices.IndexFunc(r.Tools, same); i >= 0 {
-			r.Tools[i] = tool
-		} else {
-			r.Tools = append(r.Tools, tool)
-		}
+		r.offer(tool)
 	}
 }
 

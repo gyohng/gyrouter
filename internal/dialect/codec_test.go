@@ -350,6 +350,39 @@ func TestNamespaces(t *testing.T) {
 	}
 }
 
+// TestToolChanges checks that tools Anthropic's messages offer and withdraw on the way go
+// elsewhere as the list that stands at the end.
+func TestToolChanges(t *testing.T) {
+	r, err := For(Messages).Parse([]byte(`{"max_tokens":9,"tools":[` +
+		`{"name":"kept","input_schema":{}},{"name":"gone","input_schema":{}},{"name":"back","input_schema":{}}],"messages":[` +
+		`{"role":"user","content":"hi"},{"role":"system","content":[` +
+		`{"type":"tool_removal","tool":{"type":"tool_reference","name":"gone"}},` +
+		`{"type":"tool_removal","tool":{"type":"tool_reference","name":"back"}},` +
+		`{"type":"tool_addition","tool":{"type":"tool_definition","definition":` +
+		`{"name":"new","description":"first","input_schema":{}}}}]},` +
+		`{"role":"assistant","content":"ok"},{"role":"user","content":"go on"},{"role":"system",` +
+		`"content":[{"type":"text","text":"Tools changed."},` +
+		`{"type":"tool_addition","tool":{"type":"tool_reference","name":"back"}},` +
+		`{"type":"tool_addition","tool":{"type":"tool_definition","definition":` +
+		`{"name":"new","description":"second","input_schema":{}}}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var tools []string
+	for _, tool := range r.Tools {
+		tools = append(tools, tool.Name+tool.Description)
+	}
+
+	if got := fmt.Sprint(tools); got != "[kept back newsecond]" {
+		t.Errorf("tools are %s", got)
+	}
+
+	if len(r.Messages) != 4 || len(r.Notes) != 0 {
+		t.Errorf("messages %+v, notes %v", r.Messages, r.Notes)
+	}
+}
+
 func TestImageDetail(t *testing.T) {
 	const (
 		chat = `{"messages":[{"role":"user","content":[{"type":"image_url",` +
