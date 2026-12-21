@@ -196,12 +196,55 @@ func TestParseRefuses(t *testing.T) {
 		{"a stored conversation", Responses, `{"previous_response_id":"resp_1","input":"and then?"}`},
 		{"a conversation it names", Responses, `{"conversation":"conv_1","input":"and then?"}`},
 		{"a stored item", Responses, `{"input":[{"type":"item_reference","id":"rs_1"}]}`},
+		{"a compacted past", Responses, `{"input":[{"type":"compaction","encrypted_content":"x"}]}`},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.dialect+" "+tt.name, func(t *testing.T) {
 			if _, err := For(tt.dialect).Parse([]byte(tt.body)); err == nil {
 				t.Error("parsed")
+			}
+		})
+	}
+}
+
+func TestCompacted(t *testing.T) {
+	r, err := For(Messages).Parse([]byte(`{"messages":[{"role":"assistant","content":[` +
+		`{"type":"compaction","content":"A recipe app.","signature":"x"}]},` +
+		`{"role":"user","content":"Go on"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if b := r.Messages[0].Blocks; len(b) != 1 || b[0].Kind != "text" || b[0].Text != "A recipe app." {
+		t.Errorf("the summary became %+v", b)
+	}
+}
+
+func TestFormatChanges(t *testing.T) {
+	const schema = `{"type":"json_schema","name":"%s","schema":{"type":"object"}}`
+
+	first, second := fmt.Sprintf(schema, "first"), fmt.Sprintf(schema, "second")
+
+	for _, tt := range []struct{ name, update, want string }{
+		{"another schema", `"text":{"format":` + second + `}`, "second"},
+		{"back to text", `"text":{"format":{"type":"text"}}`, ""},
+		{"only the effort", `"reasoning":{"effort":"low"}`, "first"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r, err := For(Responses).Parse([]byte(`{"text":{"format":` + first + `},"input":[` +
+				`{"type":"configuration_update",` + tt.update + `},{"role":"user","content":"hi"}]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var got string
+			if r.Format != nil {
+				got = r.Format.Name
+			}
+
+			if got != tt.want {
+				t.Errorf("the format is %q, want %q", got, tt.want)
 			}
 		})
 	}

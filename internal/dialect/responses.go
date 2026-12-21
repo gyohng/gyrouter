@@ -40,6 +40,7 @@ type responsesItem struct {
 
 	Role    string         `json:"role,omitzero"`
 	Content jsontext.Value `json:"content,omitzero"` // text or parts
+	Text    jsontext.Value `json:"text,omitzero"`    // configuration_update
 
 	CallID    string         `json:"call_id,omitzero"`
 	Name      string         `json:"name,omitzero"`
@@ -105,7 +106,6 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 		input, choice jsontext.Value
 		instructions  string
 		tools         []responsesTool
-		format        responsesText
 	)
 
 	take(o, "model", &r.Model)
@@ -121,12 +121,7 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 		r.System = []Block{text(instructions)}
 	}
 
-	// text also holds the verbosity, which stays where it is.
-	_ = json.Unmarshal(o.Get("text"), &format)
-
-	if f := format.Format; f != nil && f.Type != "text" {
-		r.Format = &Format{Name: f.Name, Schema: f.Schema, Strict: f.Strict}
-	}
+	r.reformat(o.Get("text"))
 
 	if take(o, "tools", &tools) {
 		for _, t := range tools {
@@ -175,6 +170,21 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 	r.settle()
 
 	return r, nil
+}
+
+// reformat takes the output format a text setting names, where it names one. The setting
+// also holds the verbosity, which stays where it is.
+func (r *Request) reformat(setting jsontext.Value) {
+	var t responsesText
+	_ = json.Unmarshal(setting, &t)
+
+	switch f := t.Format; {
+	case f == nil:
+	case f.Type == "text":
+		r.Format = nil
+	default:
+		r.Format = &Format{Name: f.Name, Schema: f.Schema, Strict: f.Strict}
+	}
 }
 
 // items reads a Responses input list into turns. Calls, results and reasoning are items
@@ -264,11 +274,16 @@ func (r *Request) items(input jsontext.Value) error {
 				r.Messages = append(r.Messages, Message{Role: "user", Blocks: []Block{result}})
 			}
 
-		case "configuration_update": // a change of effort, read with the rest of it
+		case "configuration_update": // its change of effort is read with the rest of effort
+			r.reformat(it.Text)
 
 		case "item_reference":
 			return errors.New("the request refers to items the upstream stored, " +
 				"and this model's upstream stores none: send the items themselves")
+
+		case "compaction", "compaction_summary":
+			return errors.New("the conversation was compacted into an item only OpenAI can read, " +
+				"and this model's upstream speaks another API")
 
 		default:
 			r.Notes = append(r.Notes, "dropped a "+it.Type+" item, which only its own API has")

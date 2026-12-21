@@ -184,6 +184,10 @@ func messagesBlocks(content jsontext.Value, r *Request) []Block {
 		case "document":
 			blocks = append(blocks, w.document(r)...)
 			continue
+		case "compaction": // the summary of all that came before
+			if b.Kind, b.Text = "text", str(w.Content); b.Text == "" {
+				continue
+			}
 		case "thinking":
 			b.Text = w.thought()
 			b.Signature, b.Origin = unproof(w.Signature, Messages)
