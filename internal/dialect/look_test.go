@@ -1,6 +1,9 @@
 package dialect
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLook(t *testing.T) {
 	type want struct {
@@ -145,6 +148,7 @@ func TestParseError(t *testing.T) {
 		{"a string", `{"error":"model is loading"}`, Error{"", "", "model is loading"}},
 		{"fastapi", `{"detail":"Not authenticated"}`, Error{"", "", "Not authenticated"}},
 		{"not json", "upstream connect error", Error{"", "", "upstream connect error"}},
+		{"cut", strings.Repeat("忙", 200), Error{"", "", strings.Repeat("忙", 166)}},
 	}
 
 	for _, tt := range tests {

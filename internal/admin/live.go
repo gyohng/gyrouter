@@ -246,17 +246,22 @@ func (s *Server) test(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	tried := *m
+	if tried.Meta.Kind == "" {
+		tried.Meta.Kind = upstream.KindOf(m.Targets[0].Model, "")
+	}
+
 	// Asked in chat, an upstream without one answers 404, which would cool a healthy target.
-	switch m.Meta.Kind {
+	switch tried.Meta.Kind {
 	case "", "chat", "embedding":
 	default:
 		refuse(w, http.StatusBadRequest, fmt.Errorf(
-			"a test only says hello, which tells nothing of a model for %s", m.Meta.Kind))
+			"a test only says hello, which tells nothing of a model for %s", tried.Meta.Kind))
 
 		return
 	}
 
-	reply(w, http.StatusOK, s.Proxy.Try(r.Context(), m))
+	reply(w, http.StatusOK, s.Proxy.Try(r.Context(), &tried))
 }
 
 // alone is an upstream's model with one credential to reach it: as a model here that uses it
@@ -273,10 +278,7 @@ func alone(cfg *config.Config, credential, name string) *config.Model {
 		}
 	}
 
-	bare := &config.Model{ID: name, Targets: []config.Target{{Credential: credential, Model: name}}}
-	bare.Meta.Kind = upstream.KindOf(name, "")
-
-	return bare
+	return &config.Model{ID: name, Targets: []config.Target{{Credential: credential, Model: name}}}
 }
 
 func (s *Server) upstreamModels(w http.ResponseWriter, r *http.Request) {

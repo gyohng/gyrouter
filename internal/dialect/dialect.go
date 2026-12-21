@@ -114,10 +114,7 @@ func scalar(v jsontext.Value) string {
 	return ""
 }
 
+// clip is an error's text short enough to show, and valid UTF-8 even where it was cut.
 func clip(s string) string {
-	if len(s) > 500 {
-		return s[:500]
-	}
-
-	return s
+	return strings.ToValidUTF8(s[:min(len(s), 500)], "")
 }

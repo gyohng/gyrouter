@@ -3,6 +3,7 @@
 package admin
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"log/slog"
 	"net/http"
@@ -138,7 +139,7 @@ func (s *Server) Private(next http.Handler) http.Handler {
 func reply(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.MarshalWrite(w, v)
+	json.MarshalWrite(w, v, jsontext.AllowInvalidUTF8(true)) // a kept body is cut at any byte
 }
 
 // refuse answers with a problem in words the form can show as they are.

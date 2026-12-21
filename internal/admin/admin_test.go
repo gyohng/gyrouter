@@ -373,6 +373,7 @@ func TestLive(t *testing.T) {
 	d.ok("POST", "/api/models", `{"id":"works","targets":[`+target("good")+`]}`, nil)
 	d.ok("POST", "/api/models", `{"id":"limited","targets":[`+target("bad")+`]}`, nil)
 	d.ok("POST", "/api/models", `{"id":"voice","meta":{"kind":"speech"},"targets":[`+target("bad")+`]}`, nil)
+	d.ok("POST", "/api/models", `{"id":"unsaid","targets":[`+target("whisper-1")+`]}`, nil)
 
 	// What happens is told as it happens.
 	req, _ := http.NewRequest("GET", d.url+"/api/events", nil)
@@ -423,7 +424,7 @@ func TestLive(t *testing.T) {
 		t.Errorf("the test of a credential: %+v", trial)
 	}
 
-	for _, model := range []string{"nothing", "voice"} {
+	for _, model := range []string{"nothing", "voice", "unsaid"} {
 		status, _ := d.call("POST", "/api/test", fmt.Sprintf(`{"model":%q}`, model), nil)
 		if status != 400 {
 			t.Errorf("the test of %s: %d", model, status)
@@ -511,6 +512,15 @@ func TestLive(t *testing.T) {
 
 	if !strings.HasPrefix(instance.Go, "go") || instance.Config == 0 || instance.Rows != 3 {
 		t.Errorf("the instance: %+v", instance)
+	}
+}
+
+func TestReplyCut(t *testing.T) {
+	w := httptest.NewRecorder()
+	reply(w, http.StatusOK, map[string]string{"request": "你好"[:4]})
+
+	if got := w.Body.String(); got != `{"request":"你�"}` {
+		t.Errorf("a body cut inside a character: %s", got)
 	}
 }
 
