@@ -196,6 +196,12 @@ func TestApply(t *testing.T) {
 			want:   `{"max_tokens":50000,"thinking":{"type":"enabled","budget_tokens":16384}}`,
 		},
 		{
+			name: "but not past the request's own cap",
+			body: `{"max_tokens":10000,"thinking":{"type":"enabled","budget_tokens":8000}}`, efforts: some,
+			target: Target{Dialect: "messages"},
+			want:   `{"max_tokens":10000,"thinking":{"type":"enabled","budget_tokens":9999}}`,
+		},
+		{
 			name: "and stays when the level does",
 			body: `{"max_tokens":50000,"thinking":{"type":"enabled","budget_tokens":20000}}`, efforts: some,
 			target: Target{Dialect: "messages"},

@@ -114,8 +114,16 @@ func (in Intent) replace(o *shallow.Object, ch Choice) {
 		}
 
 	case "reasoning.max_tokens", "thinking.budget_tokens", "thinking_budget":
-		if ch.Budget != in.Budget && ch.Budget > 0 {
-			set(o, in.Field, ch.Budget)
+		// The budget is spent out of max_tokens, and has to stay under it.
+		budget := ch.Budget
+
+		var limit int
+		if json.Unmarshal(o.Get("max_tokens"), &limit) == nil && limit > 0 {
+			budget = min(budget, limit-1)
+		}
+
+		if budget != in.Budget && budget > 0 {
+			set(o, in.Field, budget)
 		}
 
 	case "input":
