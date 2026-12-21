@@ -55,6 +55,7 @@ q-page.page.narrow
           q-tab(v-for="c in clients" :key="c.name" :name="c.name" :label="c.name")
         q-btn.small(
           :icon="symOutlinedContentCopy"
+          :disable="!model"
           label="Copy"
           @click="copy(snippet(secret), 'Snippet')"
         )
@@ -135,7 +136,7 @@ import { attempt, copy } from '@/attempt'
 import { masked, span } from '@/format'
 import { useAskedNew } from '@/selection'
 import { clients } from '@/snippets'
-import { config, newKey, save, type Key } from '@/stores/config'
+import { allows, config, newKey, save, type Key } from '@/stores/config'
 import { now, state } from '@/stores/state'
 
 const keyID = ref<string>(),
@@ -168,15 +169,19 @@ const urls = computed(() => {
   return rows
 })
 
-const models = computed(() => config.models.map(m => m.id))
+const key = computed(() => config.keys.find(k => k.id === keyID.value))
+// only what the key may use: a snippet for any other model is answered 404
+const models = computed(() =>
+  config.models.map(m => m.id).filter(id => !key.value || allows(key.value, id))
+)
 // The snippet is for another machine: any URL but this page's, where there is one.
 const base = computed(() => (urls.value[1] ?? urls.value[0]!).url)
-const secret = computed(() => config.keys.find(k => k.id === keyID.value)?.key ?? 'YOUR_KEY')
+const secret = computed(() => key.value?.key ?? 'YOUR_KEY')
 
 // the snippet is written for a key and a model that exist: the first, until one is picked
 watchEffect(() => {
   if (!config.keys.some(k => k.id === keyID.value)) keyID.value = config.keys[0]?.id
-  if (!config.models.some(m => m.id === model.value)) model.value = config.models[0]?.id
+  if (!models.value.includes(model.value ?? '')) model.value = models.value[0]
 })
 
 const keyless = computed(() => {

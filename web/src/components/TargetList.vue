@@ -2,7 +2,7 @@
 .box
   .target(
     v-for="(t, i) in targets"
-    :key="i"
+    :key="idOf(t)"
     :class="{ parked: t.parked }"
     @dragover.prevent
     @drop="move(dragged, i)"
@@ -173,6 +173,15 @@ async function suggest(t: Target, typed: string, done: (apply: () => void) => vo
 
   const q = typed.toLowerCase()
   done(() => (found.value = lists.get(id)!.filter(m => m.toLowerCase().includes(q))))
+}
+
+// A target keeps its row, and the editors in it, when the rows are reordered.
+const ids = new WeakMap<Target, number>()
+let next = 0
+
+function idOf(t: Target) {
+  if (!ids.has(t)) ids.set(t, next++)
+  return ids.get(t)!
 }
 
 function move(from: number, to: number) {

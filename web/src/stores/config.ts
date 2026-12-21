@@ -117,6 +117,18 @@ export type Key = {
   note: string
 }
 
+// allows is the server's Key.Allows: ids and globs, where * is any run of characters and a
+// leading ! denies; a list that allows nothing by name allows the rest.
+export function allows(k: Key, model: string) {
+  const fits = (p: string) =>
+    new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')}$`).test(model)
+
+  const named = k.models.filter(p => !p.startsWith('!'))
+  if (k.models.some(p => p.startsWith('!') && fits(p.slice(1)))) return false
+
+  return !named.length || named.some(fits)
+}
+
 // One tile on the Quota page: what a credential's account says of its own limits.
 export type Tracker = {
   id: string
