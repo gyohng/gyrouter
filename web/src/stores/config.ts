@@ -126,6 +126,7 @@ export type Settings = {
   publicURL: string
   requireKey: boolean
   privateAdmin: boolean
+  tailscale: { enabled: boolean; hostname: string; funnel: boolean }
   log: { bodies: boolean; days: number; bodyRows: number }
 }
 

@@ -1,7 +1,7 @@
 import { reactive, ref } from 'vue'
 import { api } from '@/api/http'
 import { clock, span } from '@/format'
-import { credentialOf, modelOf, type Model, type Target } from '@/stores/config'
+import { credentialOf, modelOf, type Model, type Settings, type Target } from '@/stores/config'
 
 // A target, or a whole credential, that the router is leaving alone.
 export type Cooling = {
@@ -46,6 +46,17 @@ export type Listed = {
   efforts?: string[]
 }
 
+// The node on the tailnet, as the server last told it.
+export type Tailnet = {
+  state: string // off | starting | login | offline | approval | running | error
+  name?: string // its MagicDNS name, once running
+  ip?: string
+  url?: string // where to approve it, while it waits to be
+  https?: boolean
+  funnel?: boolean
+  error?: string
+}
+
 export type Health = {
   state: 'healthy' | 'cooling' | 'failed' | 'busy' | 'out'
   text: string
@@ -53,7 +64,8 @@ export type Health = {
 }
 
 const busy: Record<string, number> = {}, // requests in flight, by credential
-  learned: Record<string, Learned> = {} // by "<credential>/<upstream model>/<dialect>"
+  learned: Record<string, Learned> = {}, // by "<credential>/<upstream model>/<dialect>"
+  tailscale: Tailnet = { state: 'off' }
 
 export const state = reactive({
   live: false,
@@ -63,6 +75,8 @@ export const state = reactive({
   busy,
   learned,
   sandbox: '', // what a credential's sandbox "auto" means on this machine
+  tailscale,
+  domains: [] as string[], // served over built-in TLS
 })
 
 // The time, for whatever counts down.
@@ -71,6 +85,25 @@ setInterval(() => (now.value = Date.now()), 1000)
 
 export async function loadState() {
   Object.assign(state, await api('/state'))
+}
+
+export function tailscaleChanged(e: MessageEvent<string>) {
+  state.tailscale = JSON.parse(e.data) as Tailnet
+}
+
+// setTailscale turns the node on or off, under a name, with or without Funnel; how that
+// goes arrives as tailscale events.
+export function setTailscale(set: Settings['tailscale']) {
+  return api('/tailscale', set, 'PUT')
+}
+
+// approveAgain asks for a new link, the last one having run out.
+export function approveAgain() {
+  return api('/tailscale/login', {})
+}
+
+export function forgetTailscale() {
+  return api('/tailscale', undefined, 'DELETE')
 }
 
 // Where the instance runs and what it keeps, sizes in bytes.

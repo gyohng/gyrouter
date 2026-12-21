@@ -4,6 +4,7 @@ type Handlers = {
   state: () => void
   request: (e: MessageEvent<string>) => void
   signin: (e: MessageEvent<string>) => void
+  tailscale: (e: MessageEvent<string>) => void
 }
 
 let source: EventSource | undefined
@@ -17,6 +18,7 @@ export function listen(on: Handlers) {
   source.addEventListener('state', on.state)
   source.addEventListener('request', on.request)
   source.addEventListener('signin', on.signin)
+  source.addEventListener('tailscale', on.tailscale)
 }
 
 export function hangUp() {

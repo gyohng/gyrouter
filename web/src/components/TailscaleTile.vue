@@ -1,0 +1,142 @@
+<template lang="pug">
+.box.tile
+  .lane
+    q-icon(:name="symOutlinedVpnLock" size="20px")
+    h3 Tailscale
+    span.state.push
+      i.st(:class="glyph")
+      | {{ said }}
+
+  template(v-if="state.tailscale.state === 'off'")
+    p.hint Puts gyrouter on your tailnet as a node of its own, approved once from a link.
+    .lane
+      q-input.mono.grow(v-model="hostname" aria-label="Hostname" outlined dense)
+      q-btn(label="Turn on" color="dark" @click="turnOn")
+
+  .lane.dim(v-else-if="isWaiting")
+    q-spinner(size="14px")
+    | Asking the tailnet for a link.
+
+  .pair(v-else-if="state.tailscale.state === 'login'")
+    QrCode(:text="state.tailscale.url!" label="QR code of the approval link")
+    .stack
+      p Scan the code with a phone signed in to your tailnet, or open the link and approve the node.
+      .lane
+        q-btn.grow(
+          :icon-right="symOutlinedOpenInNew"
+          label="Open the link"
+          :href="state.tailscale.url"
+          target="_blank"
+        )
+        q-btn.icon(:icon="symOutlinedContentCopy" aria-label="Copy the link" @click="copyLink")
+      q-btn.small(flat label="A new link" @click="act(approveAgain)")
+
+  p.hint(v-else-if="state.tailscale.state === 'offline'") The control server is out of reach.
+  p.hint(v-else-if="state.tailscale.state === 'approval'") Waiting for a tailnet admin to approve it.
+
+  template(v-else-if="state.tailscale.state === 'running'")
+    dl.kv
+      dt Name
+      dd {{ state.tailscale.name }}
+      dt Address
+      dd {{ state.tailscale.ip }}
+    .lane
+      q-toggle(
+        :model-value="config.settings.tailscale.funnel"
+        label="Funnel"
+        dense
+        @update:model-value="funnel"
+      )
+      span.hint.push {{ reach }}
+
+  p.hint(v-if="state.tailscale.error") {{ state.tailscale.error }}
+
+  .lane(v-if="state.tailscale.state !== 'off'")
+    span.hint.grow Forgetting removes this node from your tailnet.
+    q-btn.small(label="Turn off" @click="turnOff")
+    q-btn.small(text-color="negative" label="Forget" @click="forget")
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import {
+  symOutlinedContentCopy,
+  symOutlinedOpenInNew,
+  symOutlinedVpnLock,
+} from '@quasar/extras/material-symbols-outlined'
+import QrCode from '@/components/QrCode.vue'
+import { attempt, confirmed, copy } from '@/attempt'
+import { config, loadConfig } from '@/stores/config'
+import { approveAgain, forgetTailscale, setTailscale, state } from '@/stores/state'
+
+const SAID: Record<string, string> = {
+  off: 'Off',
+  starting: 'Starting',
+  login: 'Waiting for approval',
+  offline: 'Offline',
+  approval: 'Waiting for an admin',
+  running: 'Connected',
+  error: 'Failed',
+}
+
+const GLYPHS: Record<string, string> = { running: 'healthy', error: 'failed', off: 'out' }
+
+const said = computed(() => SAID[state.tailscale.state] ?? state.tailscale.state)
+const glyph = computed(() => GLYPHS[state.tailscale.state] ?? 'busy')
+const isWaiting = computed(() => {
+  const { state: at, url } = state.tailscale
+  return at === 'starting' || (at === 'login' && !url)
+})
+
+const reach = computed(() =>
+  state.tailscale.funnel ? 'On: the internet reaches it, with a key' : 'Off: the tailnet only'
+)
+
+const hostname = ref(config.settings.tailscale.hostname || 'gyrouter')
+
+// act does what was asked and shows the settings as they now are.
+async function act(change: () => Promise<unknown>) {
+  await attempt(async () => {
+    await change()
+    await loadConfig()
+  })
+}
+
+function turnOn() {
+  const set = { ...config.settings.tailscale, enabled: true, hostname: hostname.value }
+  void act(() => setTailscale(set))
+}
+
+function turnOff() {
+  void act(() => setTailscale({ ...config.settings.tailscale, enabled: false }))
+}
+
+function funnel(on: boolean) {
+  void act(() => setTailscale({ ...config.settings.tailscale, funnel: on }))
+}
+
+async function forget() {
+  if (!(await confirmed('Remove this node from your tailnet?', 'Forget'))) return
+  await act(forgetTailscale)
+}
+
+function copyLink() {
+  void copy(state.tailscale.url!, 'Link')
+}
+</script>
+
+<style lang="sass" scoped>
+.pair
+  display: flex
+  flex-wrap: wrap
+  align-items: flex-start
+  gap: 16px
+
+  > .stack
+    flex: 1
+    min-width: 200px
+    gap: 10px
+
+    > .q-btn
+      justify-self: start
+</style>

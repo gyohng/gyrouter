@@ -4,30 +4,31 @@ q-page.page
     span.mono.dim.ellipsis(v-if="state.started") {{ state.version }} · up {{ span(now - state.started) }}
 
   .scroll.grow
-    section.sec
-      header
+    section.sec.top
+      .stack
         h2 Base URLs
-      .scroll
-        table.grid.flush
-          thead
-            tr
-              th(scope="col" style="width: 16%") Listener
-              th(scope="col" style="width: 44%") URL
-              th.gt-xs(scope="col" style="width: 34%") Reach
-              th(scope="col" style="width: 6%" aria-label="Copy")
-          tbody
-            tr(v-for="u in urls" :key="u.name")
-              td {{ u.name }}
-              td.mono {{ u.url }}
-              td.dim.gt-xs {{ u.reach }}
-              td.r
-                q-btn.icon.small(
-                  flat
-                  :icon="symOutlinedContentCopy"
-                  :aria-label="`Copy the ${u.name} URL`"
-                  @click="copy(u.url, 'URL')"
-                )
-      p.hint OpenAI-style clients take the URL with #[span.mono /v1] on the end; Anthropic-style clients take it bare.
+        .scroll
+          table.grid.flush
+            thead
+              tr
+                th(scope="col" style="width: 16%") Listener
+                th(scope="col" style="width: 44%") URL
+                th.gt-xs(scope="col" style="width: 34%") Reach
+                th(scope="col" style="width: 6%" aria-label="Copy")
+            tbody
+              tr(v-for="u in urls" :key="u.url")
+                td {{ u.name }}
+                td.mono {{ u.url }}
+                td.dim.gt-xs {{ u.reach }}
+                td.r
+                  q-btn.icon.small(
+                    flat
+                    :icon="symOutlinedContentCopy"
+                    :aria-label="`Copy the ${u.name} URL`"
+                    @click="copy(u.url, 'URL')"
+                  )
+        p.hint OpenAI-style clients take the URL with #[span.mono /v1] on the end; Anthropic-style clients take it bare.
+      TailscaleTile
 
     section.sec
       header
@@ -127,6 +128,7 @@ import {
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
 import KeyDialog from '@/components/KeyDialog.vue'
+import TailscaleTile from '@/components/TailscaleTile.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, copy } from '@/attempt'
 import { masked, span } from '@/format'
@@ -142,15 +144,29 @@ const shown = reactive(new Set<string>())
 const editing = ref<Key | null>(null)
 
 const urls = computed(() => {
-  const here = { name: 'This page', url: location.origin, reach: 'How this browser got here' }
-  const said = config.settings.publicURL.replace(/\/+$/, '')
-  if (!said || said === here.url) return [here]
+  const rows = [{ name: 'This page', url: location.origin, reach: 'How this browser got here' }]
 
-  return [here, { name: 'Public', url: said, reach: 'The public URL in the settings' }]
+  // The public URL the settings name, or else the domains built-in TLS serves.
+  const said = config.settings.publicURL.replace(/\/+$/, '')
+  const reach = said ? 'The public URL in the settings' : 'Built-in TLS, certificate by ACME'
+
+  for (const url of said ? [said] : state.domains.map(d => `https://${d}`)) {
+    if (url !== location.origin) rows.push({ name: 'Public', url, reach })
+  }
+
+  const ts = state.tailscale
+  if (ts.state === 'running') {
+    const url = `${ts.https ? 'https' : 'http'}://${ts.name}`
+    const through = ts.funnel ? 'Your tailnet and, by Funnel, the internet' : 'Your tailnet only'
+    rows.push({ name: 'Tailnet', url, reach: through })
+  }
+
+  return rows
 })
 
 const models = computed(() => config.models.map(m => m.id))
-const base = computed(() => urls.value.at(-1)!.url)
+// The snippet is for another machine: any URL but this page's, where there is one.
+const base = computed(() => (urls.value[1] ?? urls.value[0]!).url)
 const secret = computed(() => config.keys.find(k => k.id === keyID.value)?.key ?? 'YOUR_KEY')
 
 // the snippet is written for a key and a model that exist: the first, until one is picked
@@ -195,6 +211,15 @@ async function enable(k: Key, enabled: boolean) {
 </script>
 
 <style lang="sass" scoped>
+.top
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px)
+  gap: 16px 32px
+  align-items: start
+
+@media (max-width: 1100px)
+  .top
+    grid-template-columns: minmax(0, 1fr)
+
 .use
   grid-template-columns: 200px 280px
 

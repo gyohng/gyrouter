@@ -14,8 +14,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
       p(v-if="refusal") {{ refusal }}
 
       .pair(v-if="signing.device && !signing.isOver")
-        svg.qr(:viewBox="`0 0 ${qr.size} ${qr.size}`" role="img" aria-label="QR code of the page")
-          path(:d="qr.path")
+        QrCode(:text="page" label="QR code of the page")
 
         .stack
           p Open the page, sign in to the account and enter the code. A phone can scan its way there.
@@ -53,12 +52,12 @@ q-dialog(:model-value="true" @hide="emit('done')")
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { encode } from 'uqr'
 import {
   symOutlinedClose,
   symOutlinedContentCopy,
   symOutlinedOpenInNew,
 } from '@quasar/extras/material-symbols-outlined'
+import QrCode from '@/components/QrCode.vue'
 import { copy } from '@/attempt'
 import { span } from '@/format'
 import { beginSignIn, signing } from '@/stores/signin'
@@ -72,14 +71,6 @@ const emit = defineEmits<{ done: [] }>()
 const refusal = ref('')
 
 const page = computed(() => signing.device!.link ?? signing.device!.url)
-
-// One square per dark module, inside a quiet border of two.
-const qr = computed(() => {
-  const { data, size } = encode(page.value, { border: 2 })
-  const dark = data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : '')))
-
-  return { size, path: dark.join('') }
-})
 
 function copyCode() {
   void copy(signing.device!.code, 'Code')
@@ -107,17 +98,6 @@ void begin()
     flex: 1
     min-width: 240px
     gap: 12px
-
-.qr
-  flex: none
-  width: 168px
-  height: 168px
-  border-radius: var(--radius)
-  box-shadow: 0 0 0 1px var(--line)
-  shape-rendering: crispEdges
-
-  path
-    fill: var(--ink)
 
 .usercode
   font-size: 22px

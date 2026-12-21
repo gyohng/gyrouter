@@ -4,7 +4,7 @@ import { hangUp, listen } from '@/api/events'
 import { config, loadConfig } from '@/stores/config'
 import { arrived } from '@/stores/log'
 import { signInEnded } from '@/stores/signin'
-import { loadState, state } from '@/stores/state'
+import { loadState, state, tailscaleChanged } from '@/stores/state'
 
 // The navigation, open or not, where it is a drawer.
 export const shell = reactive({ drawer: false })
@@ -15,7 +15,8 @@ export async function enter() {
   await loadConfig()
   const lost = () => (state.live = false)
   const changed = () => void loadState()
-  listen({ open: opened, lost, state: changed, request: arrived, signin: signInEnded })
+  const on = { open: opened, lost, state: changed, request: arrived, signin: signInEnded }
+  listen({ ...on, tailscale: tailscaleChanged })
 }
 
 function opened() {
