@@ -131,6 +131,7 @@ type walk struct {
 
 	tried   map[string]bool // a target reachable through two branches is attempted once
 	most    int             // the targets it may try; 0 for all
+	spent   int             // the targets tried that did more than refuse the request
 	refusal *Failure        // the first refusal of the request itself
 	last    *Failure
 	soonest time.Time // when the first target that was skipped comes back
@@ -171,7 +172,7 @@ func (w *walk) model(ctx context.Context, m *config.Model) bool {
 // attempt tries one leaf, again after a dropped connection or a server error — one of
 // those should not bench an account — and reports whether the walk is over.
 func (w *walk) attempt(ctx context.Context, l Leaf) bool {
-	if w.most > 0 && len(w.tried) >= w.most {
+	if w.most > 0 && w.spent >= w.most {
 		return false
 	}
 
@@ -208,6 +209,12 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	}
 
 	w.r.give(l, claim, f)
+
+	// A refusal comes at once, often from a target the request does not fit: the cap is
+	// not for those.
+	if f == nil || f.Class != Request {
+		w.spent++
+	}
 
 	if f == nil || f.Final || f.Class == Cancelled {
 		w.end = f
