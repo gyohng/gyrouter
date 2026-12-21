@@ -238,9 +238,7 @@ func (s *Server) test(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case m != nil:
 	case cfg.Credential(in.Credential) != nil && in.Upstream != "":
-		m = &config.Model{ID: in.Upstream, Targets: []config.Target{
-			{Credential: in.Credential, Model: in.Upstream},
-		}}
+		m = alone(cfg, in.Credential, in.Upstream)
 	default:
 		refuse(w, http.StatusBadRequest,
 			errors.New("name a model, or a credential and a model of its upstream"))
@@ -249,6 +247,25 @@ func (s *Server) test(w http.ResponseWriter, r *http.Request) {
 	}
 
 	reply(w, http.StatusOK, s.Proxy.Try(r.Context(), m))
+}
+
+// alone is an upstream's model with one credential to reach it: as a model here that uses it
+// has it set up, its kind and effort levels too, or else bare.
+func alone(cfg *config.Config, credential, upstream string) *config.Model {
+	for _, m := range cfg.Models {
+		for _, t := range m.Targets {
+			if t.Credential == credential && t.Model == upstream {
+				t.Parked = false
+				return &config.Model{
+					ID: upstream, Targets: []config.Target{t}, Efforts: m.Efforts, Meta: m.Meta,
+				}
+			}
+		}
+	}
+
+	return &config.Model{ID: upstream, Targets: []config.Target{
+		{Credential: credential, Model: upstream},
+	}}
 }
 
 func (s *Server) upstreamModels(w http.ResponseWriter, r *http.Request) {

@@ -505,6 +505,29 @@ func TestLive(t *testing.T) {
 	}
 }
 
+func TestAlone(t *testing.T) {
+	cfg := &config.Config{Models: []config.Model{{
+		ID: "vectors", Efforts: map[string]string{"low": "low"},
+		Meta: config.Meta{Kind: "embedding"},
+		Targets: []config.Target{
+			{Credential: "a", Model: "other"}, {Credential: "a", Model: "embed", Parked: true},
+		},
+	}}}
+
+	m := alone(cfg, "a", "embed")
+	if m.Meta.Kind != "embedding" || m.Efforts["low"] != "low" {
+		t.Errorf("a model set up here is tried bare: %+v", m)
+	}
+
+	if len(m.Targets) != 1 || m.Targets[0].Model != "embed" || m.Targets[0].Parked {
+		t.Errorf("the target tried is not the one asked for: %+v", m.Targets)
+	}
+
+	if m := alone(cfg, "b", "embed"); m.Meta.Kind != "" || m.Targets[0].Credential != "b" {
+		t.Errorf("another credential's model is taken for it: %+v", m)
+	}
+}
+
 func TestQuota(t *testing.T) {
 	d := newDesk(t)
 	a := d.account("first")
