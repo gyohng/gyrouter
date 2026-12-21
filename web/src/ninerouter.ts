@@ -149,9 +149,10 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
 
   for (const ref of b.combos.flatMap(c => c.models)) add(ref, () => served(ref))
 
+  // A combo of nothing this config has is left out, as its connections were.
   for (const c of b.combos) {
     const targets = c.models.filter(ref => have.has(ref)).map(use => ({ ...newTarget(), use }))
-    add(c.name, () => ({ ...newModel(), id: c.name, targets }))
+    add(c.name, () => (targets.length ? { ...newModel(), id: c.name, targets } : undefined))
   }
 
   for (const ref of b.apiKeys.flatMap(k => k.access?.allow ?? [])) add(ref, () => served(ref))

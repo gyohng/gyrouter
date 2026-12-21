@@ -22,7 +22,10 @@ const backup: Backup = {
   customModels: [
     { providerAlias: 'glm', id: 'glm-5', type: 'llm', name: 'GLM 5', caps: { vision: true } },
   ],
-  combos: [{ name: 'both', models: ['glm/glm-5', 'spark/big', 'gone/model'] }],
+  combos: [
+    { name: 'both', models: ['glm/glm-5', 'spark/big', 'gone/model'] },
+    { name: 'none', models: ['gone/model'] },
+  ],
   apiKeys: [
     { name: 'open', key: 'gy-open', note: null, isActive: true },
     {
@@ -56,6 +59,7 @@ test('a backup becomes credentials, models and keys', () => {
 
   const both = file.models.find(m => m.id === 'both')!
   expect(both.targets.map(t => t.use)).toEqual(['glm/glm-5', 'spark/big'])
+  expect(file.models.find(m => m.id === 'none')).toBeUndefined()
 
   const models = Object.fromEntries(file.keys.map(k => [k.name, k.models]))
   expect(models).toEqual({ open: [], narrow: ['!*'] })
