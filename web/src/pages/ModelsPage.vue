@@ -28,7 +28,7 @@ q-page.page
           template(#prepend)
             q-icon(:name="symOutlinedSearch")
         q-btn(:icon="symOutlinedDownload" label="Import" @click="isImporting = true")
-        q-btn(:icon="symOutlinedAdd" label="New model" @click="create")
+        q-btn(:icon="symOutlinedAdd" label="New model" @click="start(newModel())")
 
       table.grid.dense.pick
         thead
@@ -98,15 +98,7 @@ import PageBar from '@/components/PageBar.vue'
 import { attempt } from '@/attempt'
 import { count, short } from '@/format'
 import { useSelection } from '@/selection'
-import {
-  config,
-  folderOf,
-  newModel,
-  newTarget,
-  policyOf,
-  saveModel,
-  type Model,
-} from '@/stores/config'
+import { config, folderOf, newModel, policyOf, saveModel, type Model } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
 
 const { editing, key, select, start } = useSelection(() => config.models, 'model')
@@ -138,11 +130,6 @@ const summary = computed(() => {
 
   return [...said, count(config.credentials.length, 'credential')].join(' · ')
 })
-
-// A model begins with the one target it cannot answer without.
-function create() {
-  start({ ...newModel(), targets: [newTarget()] })
-}
 
 // A folder holds what is filed under it, however deep; the top level, only what has no folder.
 function isIn(path: string, id: string) {

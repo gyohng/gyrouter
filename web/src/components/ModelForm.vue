@@ -213,7 +213,13 @@ const props = defineProps<{ item: Model; folder?: string }>()
 const emit = defineEmits<{ save: [Model]; copy: [Model] }>()
 
 const form = reactive(clone(props.item))
-if (!props.item.id && props.folder) form.id ||= `${props.folder}/`
+
+// a new model begins with the one target it cannot answer without
+if (!props.item.id) {
+  if (props.folder) form.id ||= `${props.folder}/`
+  if (!form.targets.length) form.targets.push(newTarget())
+}
+
 const isTesting = ref(false)
 
 const saved = computed(() => modelOf(props.item.id))
