@@ -232,7 +232,8 @@ func TestFormatChanges(t *testing.T) {
 		{"only the effort", `"reasoning":{"effort":"low"}`, "first"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			r, err := For(Responses).Parse([]byte(`{"text":{"format":` + first + `},"input":[` +
+			r, err := For(Responses).Parse([]byte(`{"text":{"verbosity":"low","format":` + first +
+				`},"input":[` +
 				`{"type":"configuration_update",` + tt.update + `},{"role":"user","content":"hi"}]}`))
 			if err != nil {
 				t.Fatal(err)
@@ -245,6 +246,25 @@ func TestFormatChanges(t *testing.T) {
 
 			if got != tt.want {
 				t.Errorf("the format is %q, want %q", got, tt.want)
+			}
+
+			// Written anew for the same API, the client's own fields go back over it.
+			out, err := For(Responses).Render(r, Options{Model: "m"})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var sent responsesBody
+			if err := json.Unmarshal(out, &sent); err != nil {
+				t.Fatal(err)
+			}
+
+			if got := sent.Text.Format.Name; got != tt.want {
+				t.Errorf("the format sent is %q, want %q", got, tt.want)
+			}
+
+			if !strings.Contains(string(out), `"verbosity":"low"`) {
+				t.Errorf("the verbosity is lost: %s", out)
 			}
 		})
 	}

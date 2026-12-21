@@ -106,6 +106,7 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 		input, choice jsontext.Value
 		instructions  string
 		tools         []responsesTool
+		format        responsesText
 	)
 
 	take(o, "model", &r.Model)
@@ -120,8 +121,6 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 	if take(o, "instructions", &instructions) {
 		r.System = []Block{text(instructions)}
 	}
-
-	r.reformat(o.Get("text"))
 
 	if take(o, "tools", &tools) {
 		for _, t := range tools {
@@ -159,6 +158,7 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 	r.Effort = effort.Read(o) // before the input is taken: a change of level sits in it
 
 	take(o, "input", &input)
+	r.Extra = o
 
 	if s := str(input); s != "" {
 		r.Messages = []Message{{Role: "user", Blocks: []Block{text(s)}}}
@@ -166,25 +166,32 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 		return nil, err
 	}
 
-	r.Extra = o
+	_ = json.Unmarshal(o.Get("text"), &format)
+
+	if f := format.Format; f != nil && f.Type != "text" {
+		r.Format = &Format{Name: f.Name, Schema: f.Schema, Strict: f.Strict}
+	}
+
 	r.settle()
 
 	return r, nil
 }
 
-// reformat takes the output format a text setting names, where it names one. The setting
-// also holds the verbosity, which stays where it is.
-func (r *Request) reformat(setting jsontext.Value) {
-	var t responsesText
-	_ = json.Unmarshal(setting, &t)
-
-	switch f := t.Format; {
-	case f == nil:
-	case f.Type == "text":
-		r.Format = nil
-	default:
-		r.Format = &Format{Name: f.Name, Schema: f.Schema, Strict: f.Strict}
+// reformat puts a change of output format where the request set it at first, and leaves the
+// verbosity beside it.
+func reformat(o *shallow.Object, change jsontext.Value) {
+	to, err := shallow.Parse(change)
+	if err != nil || !to.Has("format") {
+		return
 	}
+
+	setting, err := shallow.Parse(o.Get("text"))
+	if err != nil {
+		setting = to
+	}
+
+	setting.Set("format", to.Get("format"))
+	o.Set("text", setting.Bytes())
 }
 
 // items reads a Responses input list into turns. Calls, results and reasoning are items
@@ -275,7 +282,7 @@ func (r *Request) items(input jsontext.Value) error {
 			}
 
 		case "configuration_update": // its change of effort is read with the rest of effort
-			r.reformat(it.Text)
+			reformat(r.Extra, it.Text)
 
 		case "item_reference":
 			return errors.New("the request refers to items the upstream stored, " +
