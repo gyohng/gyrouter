@@ -281,6 +281,22 @@ func later(image string) string {
 		`{"role":"assistant","content":"A cat."},{"role":"user","content":"What colour?"}]}`
 }
 
+func TestHome(t *testing.T) {
+	t.Setenv("HOME", "/home/me")
+	t.Chdir("/")
+
+	p := &Local{Dir: "/data"}
+
+	for dir, want := range map[string]string{
+		"": "/data/cli/c1", "/srv/claude": "/srv/claude", "accounts/claude": "/accounts/claude",
+		"~": "/home/me", "~/two": "/home/me/two", "~two": "/~two",
+	} {
+		if got := p.Home(&config.Credential{ID: "c1", Dir: dir}); got != want {
+			t.Errorf("%q is %s, want %s", dir, got, want)
+		}
+	}
+}
+
 func TestEnvironment(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "from the operator's own shell")
 

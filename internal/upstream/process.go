@@ -82,13 +82,23 @@ func (u Unfit) Error() string { return string(u) }
 func Levels(cr *config.Credential) []string { return drivers[cr.Driver].levels }
 
 // Home is where a credential's process lives: its HOME, and so whatever a CLI keeps under
-// ~ — its login, its settings — belongs to this credential alone.
+// ~ — its login, its settings — belongs to this credential alone. It is absolute, as the
+// process runs in a directory of its own.
 func (p *Local) Home(cr *config.Credential) string {
-	if cr.Dir != "" {
-		return cr.Dir
+	if cr.Dir == "" {
+		return filepath.Join(p.Dir, "cli", cr.ID)
 	}
 
-	return filepath.Join(p.Dir, "cli", cr.ID)
+	dir := cr.Dir
+	if rest, ok := strings.CutPrefix(dir, "~"); ok && (rest == "" || rest[0] == '/') {
+		dir = os.Getenv("HOME") + rest
+	}
+
+	if abs, err := filepath.Abs(dir); err == nil {
+		return abs
+	}
+
+	return dir
 }
 
 // own is what gyrouter itself keeps in a credential's home: tmp for its processes' temporary
