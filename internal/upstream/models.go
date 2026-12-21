@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -118,7 +117,7 @@ func listed(body []byte) ([]Listed, error) {
 			Context:   cmp.Or(e.ContextLength, e.MaxInput, e.MaxModelLen),
 			MaxOutput: cmp.Or(e.MaxTokens, e.TopProvider.MaxCompletion),
 			Efforts:   e.ThinkEfforts.Valid,
-			Kind:      KindOf(e.ID, cmp.Or(e.Kind, e.Type)),
+			Kind:      kindOf(e.ID, cmp.Or(e.Kind, e.Type)),
 		}
 
 		for _, level := range effort.Levels {
@@ -140,9 +139,9 @@ func listed(body []byte) ([]Listed, error) {
 	return out, nil
 }
 
-// KindOf is what a listed model is for. Most lists do not say, OpenAI's among them, but the
-// id often does. An image in it is not enough: some draw in a chat, as Gemini's.
-func KindOf(id, said string) string {
+// kindOf is what a listed model is for. Most lists do not say, OpenAI's among them, but the
+// id often does.
+func kindOf(id, said string) string {
 	switch {
 	case strings.HasPrefix(said, "embedding"):
 		return "embedding"
@@ -150,23 +149,7 @@ func KindOf(id, said string) string {
 		return said
 	}
 
-	for _, k := range named {
-		if k.ids.MatchString(id) {
-			return k.kind
-		}
-	}
-
-	return ""
-}
-
-var named = []struct {
-	kind string
-	ids  *regexp.Regexp
-}{
-	{"embedding", regexp.MustCompile(`(?i)embed`)},
-	{"image", regexp.MustCompile(`(?i)\b((chat)?gpt-image|dall-e)\b`)},
-	{"speech", regexp.MustCompile(`(?i)\btts\b`)},
-	{"transcription", regexp.MustCompile(`(?i)\b(whisper|transcribe)\b`)},
+	return config.KindNamed(id)
 }
 
 // Families folds the models that differ only in a trailing level, as gemini-helium-low …

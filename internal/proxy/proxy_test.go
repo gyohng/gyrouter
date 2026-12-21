@@ -1139,3 +1139,35 @@ func TestContinuation(t *testing.T) {
 		t.Errorf("unknown: tried %s", got)
 	}
 }
+
+func TestKindUnsaid(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		add := func(id string, to config.Target) {
+			c.Models = append(c.Models, config.Model{ID: id, Targets: []config.Target{to}})
+		}
+
+		add("vectors", config.Target{Credential: "a", Model: "embed-3"})
+		add("combo", config.Target{Use: "vectors"})
+		add("ears", config.Target{Credential: "a", Model: "whisper-1"})
+	})
+	cfg := w.file.Snapshot()
+
+	probe := func(id string) *route.Failure {
+		m := cfg.Model(id)
+		return w.s.Probe(t.Context(), route.Leaf{
+			Model: m, Target: &m.Targets[0],
+			Credential: cfg.Credential("a"), Policy: cfg.Policy(""),
+		})
+	}
+
+	w.s.Try(t.Context(), cfg.Model("combo"))
+	probe("vectors")
+
+	if f := probe("ears"); f == nil || f.Class != route.Request {
+		t.Errorf("a transcription model is probed: %+v", f)
+	}
+
+	if len(w.got) != 2 || w.got[0].path != "/v1/embeddings" || w.got[1].path != "/v1/embeddings" {
+		t.Errorf("the upstream was asked %+v", w.got)
+	}
+}

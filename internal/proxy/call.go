@@ -181,7 +181,7 @@ func (s *Server) Probe(ctx context.Context, l route.Leaf) *route.Failure {
 	kind, body := "chat", `{"model":%q,"messages":[{"role":"user","content":"Say OK."}],`+
 		`"max_tokens":16}`
 
-	switch l.Model.Meta.Kind {
+	switch cmp.Or(l.Model.Meta.Kind, config.KindNamed(l.Target.Model)) {
 	case "", "chat":
 	case "embedding":
 		kind, body = "embeddings", `{"model":%q,"input":"ok"}`
@@ -219,7 +219,9 @@ var admin = &config.Key{ID: "admin", Name: "admin", Enabled: true}
 // credential — the way a client's request would go, the log included.
 func (s *Server) Try(ctx context.Context, m *config.Model) Trial {
 	kind, body := "chat", `{"model":%q,"messages":[{"role":"user","content":"Say hello."}]}`
-	if m.Meta.Kind == "embedding" {
+
+	cfg := s.Config.Snapshot()
+	if cfg.Kind(m) == "embedding" {
 		kind, body = "embeddings", `{"model":%q,"input":"hello"}`
 	}
 
@@ -227,7 +229,7 @@ func (s *Server) Try(ctx context.Context, m *config.Model) Trial {
 	heard := &recorder{header: http.Header{}}
 	r, _ := http.NewRequestWithContext(ctx, http.MethodPost, ep.path, nil)
 
-	c := &call{s: s, ep: ep, w: heard, r: r, cfg: s.Config.Snapshot(), key: admin, began: time.Now()}
+	c := &call{s: s, ep: ep, w: heard, r: r, cfg: cfg, key: admin, began: time.Now()}
 	c.body = fmt.Appendf(nil, body, m.ID)
 	c.fields, _ = shallow.Parse(c.body)
 
