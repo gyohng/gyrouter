@@ -45,8 +45,11 @@ func (p *Local) tmux(
 		return err
 	}
 
-	// tmux itself runs as it is; what it shows a terminal to runs in the sandbox.
-	program, err := p.confined(cr, dir, strings.Fields(cr.Command))
+	// tmux itself runs as it is; what it shows a terminal to runs in the sandbox, started
+	// on the model asked for where its command names one: claude --model {model}.
+	command := strings.ReplaceAll(cr.Command, "{model}", a.Model)
+
+	program, err := p.confined(cr, dir, strings.Fields(command))
 	if err != nil {
 		return err
 	}
@@ -74,7 +77,9 @@ func (p *Local) tmux(
 			}
 
 			screen = strings.TrimRight(screen, "\n ")
-			if screen == last && ready.MatchString(screen) {
+			bottom := screen[strings.LastIndexByte(screen, '\n')+1:]
+
+			if screen == last && ready.MatchString(bottom) {
 				return screen, nil
 			}
 

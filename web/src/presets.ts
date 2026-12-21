@@ -206,7 +206,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       { name: 'Custom HTTP', says: 'any base URL', apis: chat, baseURL: '' },
       { name: 'Agent', says: 'acp · any command', method: 'acp' },
       { name: 'Script', says: 'a command per request', method: 'script' },
-      { name: 'Terminal', says: 'tmux · a TUI', method: 'tmux', ready: '^> $' },
+      { name: 'Terminal', says: 'tmux · a TUI', method: 'tmux', ready: '^>$' },
     ],
   },
 ]

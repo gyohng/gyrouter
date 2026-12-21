@@ -26,7 +26,7 @@ section.sec
     label.field(v-if="form.method === 'tmux'")
       span.label Idle prompt
       q-input.mono(v-model="form.ready" outlined dense)
-      span.hint A pattern the last line of the screen matches while the program waits.
+      span.hint A pattern the screen's last line, its trailing spaces aside, matches while the program waits.
 
     label.field(:class="{ span2: form.method !== 'cli' }")
       span.label Command
@@ -92,7 +92,7 @@ const RUNS: Record<string, string> = {
 const COMMAND: Record<string, string> = {
   cli: 'Fixed arguments included. The driver adds the rest.',
   acp: 'What starts the agent speaking the Agent Client Protocol on its stdio.',
-  tmux: 'The program the prompt is typed into.',
+  tmux: 'The program the prompt is typed into. {model} is filled in.',
   script: 'Given to sh. Lines that begin data: are a chat stream; anything else is the text.',
 }
 

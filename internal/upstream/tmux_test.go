@@ -15,11 +15,12 @@ func TestTmux(t *testing.T) {
 
 	p := &Local{Dir: t.TempDir()}
 	cr := &config.Credential{
-		ID: "c1", Method: "tmux", Command: os.Args[0], Ready: `ready>$`, Env: "GY_FAKE=repl",
+		ID: "c1", Method: "tmux", Command: os.Args[0] + " --model={model}", Ready: `^ready>$`,
+		Env: "GY_FAKE=repl",
 	}
 
 	tests := []struct{ body, want string }{
-		{hello, "start\ntext \"Hello from the terminal.\"\nstop end\n"},
+		{hello, "start\ntext \"Hello from m-1.\"\nstop end\n"},
 		{
 			`{"model":"m","messages":[{"role":"user","content":"Read main.go."}]}`,
 			"start\ncall 0 read_file\nargs \"{\\\"path\\\": \\\"main.go\\\"}\"\nstop tool\n",

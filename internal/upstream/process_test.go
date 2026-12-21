@@ -38,12 +38,13 @@ func TestMain(m *testing.M) {
 	}
 }
 
-// fakeREPL answers once a whole prompt has been typed at it: asked to read a file, with a
-// call to the tool that does.
+// fakeREPL answers once a whole prompt has been typed at it, as the model it was started
+// on: asked to read a file, with a call to the tool that does.
 func fakeREPL() {
 	fmt.Print("ready> ")
 
-	answer := "Hello from the terminal."
+	model, _ := strings.CutPrefix(os.Args[len(os.Args)-1], "--model=")
+	answer := "Hello from " + model + "."
 
 	for in := bufio.NewScanner(os.Stdin); in.Scan(); {
 		if strings.Contains(in.Text(), "main.go") {
