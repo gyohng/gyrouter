@@ -35,11 +35,7 @@ type messagesMessage struct {
 	Role    string         `json:"role"`
 	Content jsontext.Value `json:"content"` // text or blocks
 
-	// A system message may change the effort, or hold only until the user speaks again.
-	OutputConfig struct {
-		Effort string `json:"effort"`
-	} `json:"output_config,omitzero"`
-	ClearAt string `json:"clear_at,omitzero"`
+	ClearAt string `json:"clear_at,omitzero"` // when a system message stops holding
 }
 
 // messagesBlock is a content block of any type; each type uses its own few fields.
@@ -135,6 +131,7 @@ func (messagesCodec) Parse(body []byte) (*Request, error) {
 	)
 
 	take(o, "model", &r.Model)
+	r.Effort = effort.Read(o) // before the messages are taken: a change of level sits in them
 
 	if !take(o, "messages", &messages) {
 		return nil, errors.New("messages has to be a list of messages")
@@ -171,15 +168,12 @@ func (messagesCodec) Parse(body []byte) (*Request, error) {
 		}
 	}
 
-	r.Effort = effort.Read(o)
 	ofUser := func(m messagesMessage) bool { return m.Role == "user" }
 
 	for i, m := range messages {
 		if m.ClearAt == "next_user_message" && slices.ContainsFunc(messages[i:], ofUser) {
 			continue
 		}
-
-		r.Effort = r.Effort.Changed(m.OutputConfig.Effort)
 
 		blocks := messagesBlocks(m.Content, r)
 		if m.Role == "system" && len(blocks) == 0 { // it only changed the tools or the effort

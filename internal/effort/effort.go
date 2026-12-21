@@ -5,9 +5,7 @@
 package effort
 
 import (
-	"bytes"
 	"cmp"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"math"
 	"slices"
@@ -131,19 +129,19 @@ func Read(o *shallow.Object) Intent {
 	case off(template.Enabled):
 		return Intent{Level: "none", Field: "chat_template_kwargs.enable_thinking"}
 
+	}
+
+	for _, c := range changes {
+		if wrote := c.last(o); wrote != "" {
+			return named(c.list, wrote)
+		}
+	}
+
+	switch {
 	case level(output.Effort) != "":
 		return named("output_config.effort", output.Effort)
 	case level(effort) != "":
 		return named("reasoning_effort", effort)
-	}
-
-	// A client that changes its mind mid-conversation says so in the input and leaves the
-	// top-level effort as it was, to keep the cached prefix.
-	if changed := lastUpdate(o.Get("input")); changed != "" {
-		return named("input", changed)
-	}
-
-	switch {
 	case level(reasoning.Effort) != "":
 		return named("reasoning.effort", reasoning.Effort)
 	case reasoning.MaxTokens > 0:
@@ -163,39 +161,6 @@ func Read(o *shallow.Object) Intent {
 	}
 
 	return Intent{}
-}
-
-// Changed is the intent once a later message of Anthropic's names another level. With
-// thinking off there is none to change.
-func (in Intent) Changed(to string) Intent {
-	if level(to) == "" || in.Level == "none" {
-		return in
-	}
-
-	return Intent{Level: level(to), Field: "output_config.effort", Wrote: to}
-}
-
-// lastUpdate is the level of the last configuration_update item in a Responses input.
-func lastUpdate(input jsontext.Value) string {
-	if input.Kind() != '[' || !bytes.Contains(input, []byte("configuration_update")) {
-		return ""
-	}
-
-	var items []struct {
-		Type      string `json:"type"`
-		Reasoning struct {
-			Effort string `json:"effort"`
-		} `json:"reasoning"`
-	}
-	_ = json.Unmarshal(input, &items)
-
-	for _, it := range slices.Backward(items) {
-		if it.Type == "configuration_update" && level(it.Reasoning.Effort) != "" {
-			return it.Reasoning.Effort
-		}
-	}
-
-	return ""
 }
 
 // Pick settles a level on a model that takes only some: the level taken, and the word

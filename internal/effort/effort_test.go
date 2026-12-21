@@ -33,6 +33,9 @@ func TestRead(t *testing.T) {
 			`{"type":"configuration_update","reasoning":{"effort":"high"}},` +
 			`{"type":"configuration_update","reasoning":{"effort":"low"}}]}`,
 			Intent{Level: "low", Field: "input", Wrote: "low"}},
+		{`{"output_config":{"effort":"low"},"messages":[{"role":"user","content":"hi"},` +
+			`{"role":"system","content":[],"output_config":{"effort":"high"}}]}`,
+			Intent{Level: "high", Field: "messages", Wrote: "high"}},
 		{`{"reasoning":{"max_tokens":20000}}`,
 			Intent{Level: "high", Budget: 20000, Field: "reasoning.max_tokens"}},
 		{`{"reasoning":{"enabled":false,"effort":"high"}}`, Intent{Level: "none", Field: "reasoning.enabled"}},
@@ -232,6 +235,25 @@ func TestApply(t *testing.T) {
 				`{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
 			efforts: some, target: Target{Dialect: "responses", Format: "off"},
 			want: `{"input":[{"role":"user","content":"hi"}]}`,
+		},
+		{
+			name: "Anthropic's changes are the model's levels on the pipe",
+			body: `{"output_config":{"effort":"xhigh"},"messages":[` +
+				`{"role":"user","content":"hi"},` +
+				`{"role":"system","content":[],"output_config":{"effort":"xhigh"}}]}`,
+			efforts: some, target: Target{Dialect: "messages"},
+			want: `{"output_config":{"effort":"high"},"messages":[{"role":"user","content":"hi"},` +
+				`{"role":"system","content":[],"output_config":{"effort":"high"}}]}`,
+		},
+		{
+			name: "and are gone for a model that is given a budget, but not the words beside them",
+			body: `{"max_tokens":99,"messages":[{"role":"user","content":"hi"},` +
+				`{"role":"system","content":[],"output_config":{"effort":"low"}},` +
+				`{"role":"system","content":"Be brief.","output_config":{"effort":"low"}}]}`,
+			target: Target{Dialect: "messages", Format: "budget"},
+			want: `{"max_tokens":4195,"messages":[{"role":"user","content":"hi"},` +
+				`{"role":"system","content":"Be brief."}],` +
+				`"thinking":{"type":"enabled","budget_tokens":4096}}`,
 		},
 		{
 			name:    "an effort beside thinking turned off is the model's",

@@ -44,7 +44,7 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	own := in.format(t.Dialect)
 	isOwn := own != "" && slices.Contains(formats[t.Dialect], own)
 	isBudgeted := t.Format == "adaptive" && budgeted(o.Get("thinking"))
-	isStuck := in.Level == "none" && ch.On && in.Field != "input" // which names a level
+	isStuck := in.Level == "none" && ch.On && in.changing() == nil // which names a level
 
 	if !t.Translated && !t.Mute && isOwn && !isStuck && !isBudgeted &&
 		(t.Format == "" || t.Format == own) {
@@ -102,7 +102,7 @@ func (in Intent) format(dialect string) string {
 
 		return "reasoning"
 
-	case "output_config.effort":
+	case "output_config.effort", "messages":
 		return "adaptive"
 
 	case "thinking.budget_tokens":
@@ -153,17 +153,19 @@ func (in Intent) replace(o *shallow.Object, ch Choice, efforts map[string]string
 			set(o, in.Field, budget)
 		}
 
-	case "input":
-		// A body rendered anew has lost its updates: the last one's level goes on top.
-		if lastUpdate(o.Get("input")) == "" {
-			set(o, "reasoning.effort", ch.Literal)
+	case "input", "messages":
+		c := in.changing()
+
+		// A body rendered anew has lost its changes: the last one's level goes on top.
+		if c.last(o) == "" {
+			set(o, c.holder+".effort", ch.Literal)
 			return
 		}
 
-		o.Set("input", updated(o.Get("input"), efforts, ch.Literal))
+		c.fit(o, efforts, ch.Literal)
 
 		// What the conversation began at is still at the top, and has to be a level too.
-		refit(o, "reasoning", efforts)
+		refit(o, c.holder, efforts)
 
 	case "thinking.type":
 		// An effort beside thinking turned off still says how much to write.
@@ -182,49 +184,6 @@ func refit(o *shallow.Object, field string, efforts map[string]string) {
 	if _, literal := Pick(efforts, level(wrote)); literal != wrote {
 		set(o, field+".effort", literal)
 	}
-}
-
-// updated is the input with its configuration updates at levels the model takes: the last,
-// which is the request's own, at literal, and those before it each at its own.
-func updated(input jsontext.Value, efforts map[string]string, literal string) jsontext.Value {
-	var items []jsontext.Value
-	if json.Unmarshal(input, &items) != nil {
-		return input
-	}
-
-	changed := false
-
-	for i, item := range slices.Backward(items) {
-		it, err := shallow.Parse(item)
-		if err != nil || it.Text("type") != "configuration_update" {
-			continue
-		}
-
-		reasoning, err := shallow.Parse(it.Get("reasoning"))
-		if err != nil || level(reasoning.Text("effort")) == "" {
-			continue
-		}
-
-		wrote := reasoning.Text("effort")
-		if literal == "" {
-			_, literal = Pick(efforts, level(wrote))
-		}
-
-		if literal != wrote {
-			set(it, "reasoning.effort", literal)
-			items[i], changed = it.Bytes(), true
-		}
-
-		literal = ""
-	}
-
-	if !changed {
-		return input
-	}
-
-	out, _ := json.Marshal(items)
-
-	return out
 }
 
 // set writes one field of the body, by its dotted path, leaving its neighbours alone.
@@ -276,33 +235,9 @@ func strip(o *shallow.Object) {
 	without(o, "output_config", "effort")
 	without(o, "chat_template_kwargs", "enable_thinking")
 
-	if lastUpdate(o.Get("input")) != "" {
-		o.Set("input", unupdated(o.Get("input")))
+	for _, c := range changes {
+		c.drop(o)
 	}
-}
-
-// unupdated is the input without the changes of effort made along it.
-func unupdated(input jsontext.Value) jsontext.Value {
-	var items, kept []jsontext.Value
-	_ = json.Unmarshal(input, &items)
-
-	for _, item := range items {
-		it, err := shallow.Parse(item)
-		if err != nil || it.Text("type") != "configuration_update" {
-			kept = append(kept, item)
-			continue
-		}
-
-		without(it, "reasoning", "effort")
-
-		if len(it.Keys()) > 1 {
-			kept = append(kept, it.Bytes())
-		}
-	}
-
-	out, _ := json.Marshal(kept)
-
-	return out
 }
 
 // without removes fields of an object inside the body, and the object once it is empty.

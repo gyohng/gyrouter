@@ -355,6 +355,14 @@ func TestEffortWrittenAnew(t *testing.T) {
 	if sent := w.last().body; !strings.Contains(sent, `"reasoning":{"effort":"low"}`) {
 		t.Errorf("the last change of effort is lost: %s", sent)
 	}
+
+	w.post("/v1/messages", `{"model":"folder/solo","max_tokens":9,"output_config":{"effort":"low"},`+
+		`"messages":[{"role":"system","content":[],"output_config":{"effort":"high"}},`+
+		`{"role":"user","content":"hi"}]}`)
+
+	if sent := w.last().body; !strings.Contains(sent, `"output_config":{"effort":"high"}`) {
+		t.Errorf("the last change of Anthropic's effort is lost: %s", sent)
+	}
 }
 
 func TestCountTokens(t *testing.T) {

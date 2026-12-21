@@ -648,6 +648,14 @@ func TestEffortVariant(t *testing.T) {
 			t.Errorf("%s: upstream got %s, want %s in it", tt.body, got, tt.sent)
 		}
 	}
+
+	w.post("/v1/messages", `{"model":"one","max_tokens":9,"output_config":{"effort":"low"},`+
+		`"messages":[{"role":"system","content":[],"output_config":{"effort":"high"}},`+
+		`{"role":"user","content":"hi"}]}`)
+
+	if got := w.last().body; !strings.Contains(got, `"model":"m-high"`) {
+		t.Errorf("a level changed on the way: upstream got %s", got)
+	}
 }
 
 // The web sends a target with no levels of its own as an empty map: the model's apply.
