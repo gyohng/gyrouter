@@ -330,3 +330,44 @@ func TestInterleavedCalls(t *testing.T) {
 		t.Errorf("got  %s\nwant %s", strings.Join(got, "|"), want)
 	}
 }
+
+// TestCallEdges are tool calls at the edges of what upstreams send: more than one in a
+// whole answer, a stream that ends with no reason given, and a call with no arguments.
+func TestCallEdges(t *testing.T) {
+	r := &Request{Model: "m"}
+
+	whole, err := For(Chat).Decode([]byte(`{"choices":[{"message":{"tool_calls":[` +
+		`{"id":"c0","function":{"name":"a","arguments":"{}"}},` +
+		`{"id":"c1","function":{"name":"b","arguments":"{\"y\":2}"}}]}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := string(For(Chat).Encode(r, whole)); !strings.Contains(got, `"name":"b"`) {
+		t.Errorf("the second call of a whole answer is lost: %s", got)
+	}
+
+	rd := For(Chat).Reader()
+	rd.Read(Frame{Data: []byte(`{"choices":[{"index":0,"delta":{"content":"Hi"}}]}`)})
+
+	if done := rd.Read(Frame{Data: []byte("[DONE]")}); len(done) != 1 || done[0].Stop != "end" {
+		t.Errorf("a stream that ends unexplained: %+v", done)
+	}
+
+	bare := []Event{{Kind: "call", Index: 0, Call: &Call{ID: "c0", Name: "now"}}, {Kind: "stop", Stop: "tool"}}
+
+	w := For(Chat).Writer(r)
+
+	var out []byte
+	for _, e := range bare {
+		out = append(out, w.Write(e)...)
+	}
+
+	if !strings.Contains(string(out), `"arguments":"{}"`) {
+		t.Errorf("a call with no arguments, streamed: %s", out)
+	}
+
+	if got := string(For(Chat).Encode(r, bare)); !strings.Contains(got, `"arguments":"{}"`) {
+		t.Errorf("a call with no arguments, whole: %s", got)
+	}
+}

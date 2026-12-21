@@ -63,6 +63,8 @@ type chatReader struct {
 	// writes can go back to a call it has closed.
 	live int
 	held []Event // a later call and then its arguments, each by its index
+
+	stopped bool
 }
 
 func (chatCodec) Reader() Reader {
@@ -74,8 +76,12 @@ func (rd *chatReader) Read(f Frame) []Event {
 		return nil
 	}
 
+	if string(f.Data) == "[DONE]" && !rd.stopped {
+		return append(rd.release(), Event{Kind: "stop", Stop: rd.stop("end")})
+	}
+
 	if string(f.Data) == "[DONE]" {
-		return rd.release() // for an upstream that never said why it stopped
+		return nil
 	}
 
 	var chunk chatChunk
@@ -105,13 +111,7 @@ func (rd *chatReader) Read(f Frame) []Event {
 
 		if c.FinishReason != nil {
 			events = append(events, rd.release()...)
-
-			stop := cmp.Or(chatStops[*c.FinishReason], "end")
-			if len(rd.calls) > 0 && stop == "end" {
-				stop = "tool" // some say stop after calling a tool
-			}
-
-			events = append(events, Event{Kind: "stop", Stop: stop})
+			events = append(events, Event{Kind: "stop", Stop: rd.stop(chatStops[*c.FinishReason])})
 		}
 	}
 
@@ -174,6 +174,18 @@ func (rd *chatReader) delta(d *chatMessage) []Event {
 	return events
 }
 
+// stop is why the answer stopped, as the upstream named it; some say stop after calling a
+// tool, and some say nothing at all.
+func (rd *chatReader) stop(said string) string {
+	rd.stopped = true
+
+	if stop := cmp.Or(said, "end"); stop != "end" || len(rd.calls) == 0 {
+		return stop
+	}
+
+	return "tool"
+}
+
 // release tells the held calls, each whole, in the order they began.
 func (rd *chatReader) release() []Event {
 	var events []Event
@@ -233,10 +245,11 @@ func (chatCodec) Decode(body []byte) ([]Event, error) {
 		return nil, errors.New("the upstream's answer has no message")
 	}
 
-	rd := &chatReader{started: true, calls: map[int]bool{}, last: -1}
+	rd := &chatReader{started: true, calls: map[int]bool{}, last: -1, live: -1}
 
 	events := []Event{{Kind: "start", ID: answer.ID, Model: answer.Model}}
 	events = append(events, rd.delta(c.Message)...)
+	events = append(events, rd.release()...)
 
 	stop := "end"
 	if c.FinishReason != nil {
@@ -269,6 +282,7 @@ type chatWriter struct {
 	thought    strings.Builder
 	proofs     int
 	usage      Usage
+	bare       int // the call told no arguments yet, or -1
 }
 
 func (chatCodec) Writer(r *Request) Writer {
@@ -278,6 +292,7 @@ func (chatCodec) Writer(r *Request) Writer {
 		},
 		wantsUsage: r.WantsUsage,
 		twin:       strings.HasPrefix(r.Effort.Field, "reasoning."),
+		bare:       -1,
 	}
 }
 
@@ -317,18 +332,22 @@ func (w *chatWriter) Write(e Event) []byte {
 		call := chatCall{Index: &e.Index, ID: e.Call.ID, Type: "function"}
 		call.Function.Name = e.Call.Name
 
-		return w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)
+		out := w.unbare()
+		w.bare = e.Index
+
+		return append(out, w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)...)
 
 	case "args":
-		call := chatCall{Index: &e.Index}
-		call.Function.Arguments = e.Text
+		if e.Index == w.bare {
+			w.bare = -1
+		}
 
-		return w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)
+		return w.args(e.Index, e.Text)
 
 	case "stop":
 		finish := chatFinish[e.Stop]
 
-		return w.piece(chatMessage{}, &finish)
+		return append(w.unbare(), w.piece(chatMessage{}, &finish)...)
 
 	case "usage":
 		w.usage.Add(*e.Usage)
@@ -338,6 +357,25 @@ func (w *chatWriter) Write(e Event) []byte {
 	}
 
 	return nil
+}
+
+func (w *chatWriter) args(index int, text string) []byte {
+	call := chatCall{Index: &index}
+	call.Function.Arguments = text
+
+	return w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)
+}
+
+// unbare gives the call told no arguments the empty object, which a client can parse.
+func (w *chatWriter) unbare() []byte {
+	if w.bare < 0 {
+		return nil
+	}
+
+	index := w.bare
+	w.bare = -1
+
+	return w.args(index, "{}")
 }
 
 // proof is a signature or redacted thinking in OpenRouter's form. It travels whole, with
@@ -408,6 +446,11 @@ func (chatCodec) Encode(r *Request, events []Event) []byte {
 		case "usage":
 			usage.Add(*e.Usage)
 		}
+	}
+
+	// A call told no arguments has the empty object, which a client can parse.
+	for i := range m.ToolCalls {
+		m.ToolCalls[i].Function.Arguments = cmp.Or(m.ToolCalls[i].Function.Arguments, "{}")
 	}
 
 	if strings.HasPrefix(r.Effort.Field, "reasoning.") && m.ReasoningContent != "" {
