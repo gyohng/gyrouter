@@ -501,6 +501,18 @@ func TestScript(t *testing.T) {
 	}
 }
 
+func TestCustomTool(t *testing.T) {
+	r, err := dialect.For(dialect.Responses).Parse([]byte(`{"model":"m","input":"patch it",` +
+		`"tools":[{"type":"custom","name":"apply_patch","description":"Apply a patch."}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if f := flatten(r, true); !strings.Contains(f.system, `"input":{"type":"string"}`) {
+		t.Errorf("a free-text tool is told without its one argument:\n%s", f.system)
+	}
+}
+
 func TestUnheard(t *testing.T) {
 	p := &Local{Dir: t.TempDir()}
 	cr := &config.Credential{ID: "c1", Name: "script", Method: "script", Command: "cat"}

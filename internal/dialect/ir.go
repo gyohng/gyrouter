@@ -328,8 +328,8 @@ func (r *Request) Unthought() bool {
 	return false
 }
 
-// schema is a tool's parameters, which every dialect wants spelled out.
-func (t Tool) schema() jsontext.Value {
+// Parameters is a tool's schema, which every dialect wants spelled out.
+func (t Tool) Parameters() jsontext.Value {
 	switch {
 	case t.Custom:
 		return freeText

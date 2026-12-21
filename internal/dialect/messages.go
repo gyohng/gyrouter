@@ -257,7 +257,7 @@ func (messagesCodec) Render(r *Request, o Options) ([]byte, error) {
 
 	for _, t := range r.Tools {
 		body.Tools = append(body.Tools, messagesTool{
-			Name: t.Name, Description: t.Description, InputSchema: t.schema(),
+			Name: t.Name, Description: t.Description, InputSchema: t.Parameters(),
 			CacheControl: cacheMark(t.Cache),
 		})
 	}

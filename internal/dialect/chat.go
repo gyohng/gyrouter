@@ -401,7 +401,7 @@ func (chatCodec) Render(r *Request, o Options) ([]byte, error) {
 	for _, t := range r.Tools {
 		tool := chatTool{Type: "function"}
 		tool.Function.Name, tool.Function.Description = t.Name, t.Description
-		tool.Function.Parameters, tool.Function.Strict = t.schema(), t.Strict
+		tool.Function.Parameters, tool.Function.Strict = t.Parameters(), t.Strict
 
 		body.Tools = append(body.Tools, tool)
 	}

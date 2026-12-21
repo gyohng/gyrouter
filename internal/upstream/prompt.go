@@ -200,7 +200,7 @@ func toolsText(r *dialect.Request) string {
 			Name        string         `json:"name"`
 			Description string         `json:"description,omitzero"`
 			Parameters  jsontext.Value `json:"parameters,omitzero"`
-		}{t.Name, t.Description, t.Schema})
+		}{t.Name, t.Description, t.Parameters()})
 
 		lines = append(lines, string(tool))
 	}

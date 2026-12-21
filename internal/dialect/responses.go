@@ -338,7 +338,7 @@ func (responsesCodec) Render(r *Request, o Options) ([]byte, error) {
 	for _, t := range r.Tools {
 		body.Tools = append(body.Tools, responsesTool{
 			Type: "function", Name: t.Name, Description: t.Description,
-			Parameters: t.schema(), Strict: t.Strict,
+			Parameters: t.Parameters(), Strict: t.Strict,
 		})
 	}
 
