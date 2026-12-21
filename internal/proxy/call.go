@@ -289,6 +289,9 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	step := Step{Model: l.Model.ID, Credential: l.Credential.Name, Upstream: l.Target.Model}
 	began := time.Now()
 
+	// What a failed attempt counted is not what the target that answers spent.
+	c.usage = dialect.Usage{}
+
 	f := c.send(ctx, l, &step)
 
 	step.Ms = time.Since(began).Milliseconds()
@@ -507,7 +510,11 @@ func (c *call) piped(l route.Leaf, t terms) (outgoing, error) {
 	o := c.fields.Clone()
 	o.SetValue("model", l.Target.Model)
 
-	if c.ep.kind == "chat" && c.stream && !t.compat.NoStreamUsage {
+	switch {
+	case c.ep.kind != "chat" || !c.stream:
+	case t.compat.NoStreamUsage:
+		o.Delete("stream_options") // the upstream refuses it, whoever asks
+	default:
 		o.Merge([]byte(`{"stream_options":{"include_usage":true}}`))
 	}
 

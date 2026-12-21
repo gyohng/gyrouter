@@ -129,3 +129,25 @@ func TestFormLogged(t *testing.T) {
 		t.Errorf("kept %q %q %q %q", kept.Request, kept.Sent, kept.Received, kept.Response)
 	}
 }
+
+func TestUsageOfTheAnswerOnly(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		for i := range c.Credentials {
+			c.Credentials[i].APIs = []string{"chat"} // a messages client is translated
+		}
+	})
+
+	w.plays["a/m"] = []http.HandlerFunc{events(
+		sse("", `{"choices":[],"usage":{"prompt_tokens":900,"completion_tokens":0,`+
+			`"prompt_tokens_details":{"cached_tokens":800}}}`),
+		sse("", `{"error":{"message":"The server is busy"}}`))}
+	w.plays["b/m"] = []http.HandlerFunc{events(chatStream...)}
+
+	w.post("/v1/messages", `{"model":"one","max_tokens":9,"stream":true,`+
+		`"messages":[{"role":"user","content":"hi"}]}`)
+
+	// a counted 800 read from its cache before it failed; b, which answered, read none.
+	if row := w.logged(1)[0]; row.Credential != "b" || row.Input != 5 || row.CacheRead != 0 {
+		t.Errorf("logged %s with %d in, %d cached", row.Credential, row.Input, row.CacheRead)
+	}
+}

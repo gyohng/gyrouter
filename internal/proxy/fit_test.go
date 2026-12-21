@@ -172,6 +172,17 @@ func TestCompatOnThePipe(t *testing.T) {
 	}
 }
 
+func TestNoStreamUsage(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) { c.Credentials[0].Compat.NoStreamUsage = true })
+
+	w.post("/v1/chat/completions", `{"model":"one","stream":true,`+
+		`"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}]}`)
+
+	if sent := w.last().body; strings.Contains(sent, "stream_options") {
+		t.Errorf("upstream got %s", sent)
+	}
+}
+
 func TestCacheKeyOnThePipe(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) {
 		c.Credentials[0].Compat = config.Compat{PromptCacheKey: true}
