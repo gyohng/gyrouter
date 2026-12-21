@@ -38,7 +38,7 @@ q-page.page.narrow
           span.label Key
           q-select(
             v-model="keyID"
-            :options="config.keys"
+            :options="keys"
             option-value="id"
             option-label="name"
             emit-value
@@ -169,10 +169,14 @@ const urls = computed(() => {
   return rows
 })
 
-const key = computed(() => config.keys.find(k => k.id === keyID.value))
-// only what the key may use: a snippet for any other model is answered 404
+// A snippet is for a key that is answered, and a chat model it may use: it asks for chat.
+const keys = computed(() => config.keys.filter(k => k.enabled))
+const key = computed(() => keys.value.find(k => k.id === keyID.value))
 const models = computed(() =>
-  config.models.map(m => m.id).filter(id => !key.value || allows(key.value, id))
+  config.models
+    .filter(m => !m.meta.kind || m.meta.kind === 'chat')
+    .map(m => m.id)
+    .filter(id => !key.value || allows(key.value, id))
 )
 // The snippet is for another machine: any URL but this page's, where there is one.
 const base = computed(() => (urls.value[1] ?? urls.value[0]!).url)
@@ -180,7 +184,7 @@ const secret = computed(() => key.value?.key ?? 'YOUR_KEY')
 
 // the snippet is written for a key and a model that exist: the first, until one is picked
 watchEffect(() => {
-  if (!config.keys.some(k => k.id === keyID.value)) keyID.value = config.keys[0]?.id
+  if (!key.value) keyID.value = keys.value[0]?.id
   if (!models.value.includes(model.value ?? '')) model.value = models.value[0]
 })
 
