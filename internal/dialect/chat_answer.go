@@ -135,7 +135,7 @@ func (rd *chatReader) delta(d *chatMessage) []Event {
 		}
 	}
 
-	if said := str(d.Content); said != "" {
+	if said := cmp.Or(str(d.Content), d.Refusal); said != "" {
 		events = append(events, Event{Kind: "text", Text: said})
 	}
 

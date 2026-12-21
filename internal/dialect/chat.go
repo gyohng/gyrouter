@@ -18,6 +18,7 @@ type chatCodec struct{}
 type chatMessage struct {
 	Role             string         `json:"role,omitzero"`
 	Content          jsontext.Value `json:"content,omitzero"` // text, parts, or null
+	Refusal          string         `json:"refusal,omitzero"`
 	ReasoningContent string         `json:"reasoning_content,omitzero"`
 	Reasoning        jsontext.Value `json:"reasoning,omitzero"` // text, where a vendor names it so
 	ReasoningDetails []chatProof    `json:"reasoning_details,omitempty"`

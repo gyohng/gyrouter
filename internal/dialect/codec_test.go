@@ -378,6 +378,16 @@ func TestCallEdges(t *testing.T) {
 		t.Errorf("a call with no arguments, whole: %s", got)
 	}
 
+	refused, err := For(Chat).Decode([]byte(`{"choices":[{"message":{"content":null,` +
+		`"refusal":"I can't help with that."},"finish_reason":"stop"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := string(For(Messages).Encode(r, refused)); !strings.Contains(got, "can't help") {
+		t.Errorf("a refusal is lost: %s", got)
+	}
+
 	cut := []Event{{Kind: "text", Text: "Let me look."},
 		{Kind: "call", Index: 0, Call: &Call{ID: "c0", Name: "weather"}},
 		{Kind: "args", Index: 0, Text: `{"city":"Par`}, {Kind: "stop", Stop: "length"}}
