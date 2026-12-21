@@ -957,6 +957,17 @@ func TestClientLeaves(t *testing.T) {
 	}
 }
 
+func TestStreamFailsOnce(t *testing.T) {
+	w := newWorld(t, nil)
+
+	failure := sse("error", `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`)
+	w.plays["a/m"] = []http.HandlerFunc{events(messagesStream[0], messagesStream[3], failure)}
+
+	if got := w.post("/v1/messages", `{"model":"one","stream":true}`); !strings.HasSuffix(got.body, failure) {
+		t.Errorf("the client is told more than the upstream said: %s", got.body)
+	}
+}
+
 func TestStop(t *testing.T) {
 	w := newWorld(t, nil)
 

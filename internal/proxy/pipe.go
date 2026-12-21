@@ -1,7 +1,6 @@
 package proxy
 
 import (
-	"cmp"
 	"io"
 	"net/http"
 	"sync/atomic"
@@ -57,8 +56,12 @@ func (c *call) pipeEvents(l route.Leaf, res *http.Response, quiet *watch) *route
 
 	for {
 		frame, err := scan.Next()
+		if err != nil && failed != nil {
+			return failed // the stream said why it ended
+		}
+
 		if err != nil {
-			return cmp.Or(c.cutOff(err, ended, quiet), failed)
+			return c.cutOff(err, ended, quiet)
 		}
 
 		quiet.timer.Reset(time.Duration(l.Policy.Idle))
