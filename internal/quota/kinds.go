@@ -180,10 +180,6 @@ func kimi(body []byte) (Reading, error) {
 
 	slices.SortFunc(r.Quotas, func(a, b Quota) int { return cmp.Compare(a.ResetAt, b.ResetAt) })
 
-	// Past the month's total Kimi Code stops whatever these say; it is shown only on the
-	// subscription page, and the tile learns of it when a request is refused.
-	r.Note = "The month's total, shared with Kimi chat, is on kimi.com's subscription page"
-
 	return r, nil
 }
 

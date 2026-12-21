@@ -73,8 +73,7 @@ func TestKinds(t *testing.T) {
 			`{"usage":{"limit":"100","used":"50","remaining":"50","resetTime":"2026-12-24T00:00:00Z"},
 			"usages":{"limit_7d":{"used_ratio":0.5,"reset_time":"2026-12-24T00:00:00Z"},
 			"limit_5h":{"used_ratio":0.25,"reset_time":"2026-12-20T20:00:00Z"}}}`,
-			"5 hours 25/100 % @1797796800000; 7 days 50/100 % @1798070400000; " +
-				"The month's total, shared with Kimi chat, is on kimi.com's subscription page",
+			"5 hours 25/100 % @1797796800000; 7 days 50/100 % @1798070400000",
 		},
 		{
 			"what is left, counted", "minimax",
