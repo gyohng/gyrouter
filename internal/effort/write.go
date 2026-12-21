@@ -163,15 +163,24 @@ func (in Intent) replace(o *shallow.Object, ch Choice, efforts map[string]string
 		o.Set("input", updated(o.Get("input"), efforts, ch.Literal))
 
 		// What the conversation began at is still at the top, and has to be a level too.
-		reasoning, err := shallow.Parse(o.Get("reasoning"))
-		if err != nil || level(reasoning.Text("effort")) == "" {
-			return
-		}
+		refit(o, "reasoning", efforts)
 
-		wrote := reasoning.Text("effort")
-		if _, literal := Pick(efforts, level(wrote)); literal != wrote {
-			set(o, "reasoning.effort", literal)
-		}
+	case "thinking.type":
+		// An effort beside thinking turned off still says how much to write.
+		refit(o, "output_config", efforts)
+	}
+}
+
+// refit puts the effort inside a field of the body at a level the model takes.
+func refit(o *shallow.Object, field string, efforts map[string]string) {
+	inner, err := shallow.Parse(o.Get(field))
+	if err != nil || level(inner.Text("effort")) == "" {
+		return
+	}
+
+	wrote := inner.Text("effort")
+	if _, literal := Pick(efforts, level(wrote)); literal != wrote {
+		set(o, field+".effort", literal)
 	}
 }
 
@@ -266,6 +275,34 @@ func strip(o *shallow.Object) {
 	without(o, "reasoning", "effort", "max_tokens", "enabled")
 	without(o, "output_config", "effort")
 	without(o, "chat_template_kwargs", "enable_thinking")
+
+	if lastUpdate(o.Get("input")) != "" {
+		o.Set("input", unupdated(o.Get("input")))
+	}
+}
+
+// unupdated is the input without the changes of effort made along it.
+func unupdated(input jsontext.Value) jsontext.Value {
+	var items, kept []jsontext.Value
+	_ = json.Unmarshal(input, &items)
+
+	for _, item := range items {
+		it, err := shallow.Parse(item)
+		if err != nil || it.Text("type") != "configuration_update" {
+			kept = append(kept, item)
+			continue
+		}
+
+		without(it, "reasoning", "effort")
+
+		if len(it.Keys()) > 1 {
+			kept = append(kept, it.Bytes())
+		}
+	}
+
+	out, _ := json.Marshal(kept)
+
+	return out
 }
 
 // without removes fields of an object inside the body, and the object once it is empty.

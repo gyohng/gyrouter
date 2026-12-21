@@ -227,6 +227,20 @@ func TestApply(t *testing.T) {
 			want: `{"input":[{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
 		},
 		{
+			name: "no word of thinking, changed along the way or not",
+			body: `{"reasoning":{"effort":"low"},"input":[{"role":"user","content":"hi"},` +
+				`{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
+			efforts: some, target: Target{Dialect: "responses", Format: "off"},
+			want: `{"input":[{"role":"user","content":"hi"}]}`,
+		},
+		{
+			name:    "an effort beside thinking turned off is the model's",
+			body:    `{"output_config":{"effort":"xhigh"},"thinking":{"type":"disabled"}}`,
+			efforts: map[string]string{"none": "none", "low": "low", "high": "high"},
+			target:  Target{Dialect: "messages"},
+			want:    `{"output_config":{"effort":"high"},"thinking":{"type":"disabled"}}`,
+		},
+		{
 			name: "the Responses API takes no reasoning_effort, whoever sends it",
 			body: `{"reasoning_effort":"high"}`, efforts: some, target: Target{Dialect: "responses"},
 			want: `{"reasoning":{"effort":"high"}}`,
