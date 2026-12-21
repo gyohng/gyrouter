@@ -92,7 +92,10 @@ func (p *Local) script(
 		return errors.New(said.failure(cr.Name, err))
 	}
 
-	if !stopped {
+	switch {
+	case streams && !stopped:
+		return errors.New(cr.Name + "'s stream stopped short") // a cut-off call must not look whole
+	case !stopped:
 		emit(dialect.Event{Kind: "stop", Stop: "end"})
 	}
 

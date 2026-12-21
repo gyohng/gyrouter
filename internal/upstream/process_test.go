@@ -478,6 +478,8 @@ func TestScript(t *testing.T) {
 		{"data lines are a chat stream", stream,
 			"start\ntext \"Hi\"\nstop end\nusage in=3 out=1 read=0 write=0 thought=0\n", ""},
 		{"a failure is told in its own words", `echo "quota exceeded" >&2; exit 2`, "", "quota exceeded"},
+		{"a stream cut short is a failure", `printf 'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n'`,
+			"", "stream stopped short"},
 	}
 
 	for _, c := range cases {
