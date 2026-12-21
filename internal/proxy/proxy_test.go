@@ -1050,3 +1050,44 @@ func TestClient(t *testing.T) {
 		})
 	}
 }
+
+func TestContinuation(t *testing.T) {
+	w := newWorld(t, nil)
+	refuse := reply(400, `{"error":{"message":"not today"}}`)
+
+	tests := []struct {
+		name, body string
+		made       http.HandlerFunc // what b answers the first request with
+	}{
+		{"whole", `{"model":"one","input":"hi"}`,
+			reply(200, `{"id":"resp_whole","object":"response","usage":{"input_tokens":4}}`)},
+		{"streamed", `{"model":"one","input":"hi","stream":true}`, events(
+			sse("response.created", `{"type":"response.created","response":{"id":"resp_streamed"}}`),
+			sse("response.output_text.delta", `{"type":"response.output_text.delta","delta":"Hi"}`),
+			sse("response.completed", `{"type":"response.completed","response":{"id":"resp_streamed"}}`),
+		)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w.plays["a/m"] = []http.HandlerFunc{refuse, nil}
+			w.plays["b/m"] = []http.HandlerFunc{tt.made, nil}
+
+			if got := w.post("/v1/responses", tt.body); got.status != 200 || w.hits() != "a/m b/m" {
+				t.Fatalf("first: %d %s", got.status, got.body)
+			}
+
+			// a answers now, but only b keeps the response this one continues.
+			next := `{"model":"one","input":"and then?","previous_response_id":"resp_` + tt.name + `"}`
+			if got := w.post("/v1/responses", next); got.status != 200 || w.hits() != "b/m" {
+				t.Errorf("continued: %d %s", got.status, got.body)
+			}
+		})
+	}
+
+	// A response gyrouter never saw made goes wherever the policy sends it.
+	w.post("/v1/responses", `{"model":"one","input":"x","previous_response_id":"resp_elsewhere"}`)
+	if got := w.hits(); got != "a/m" {
+		t.Errorf("unknown: tried %s", got)
+	}
+}

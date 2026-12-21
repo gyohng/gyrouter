@@ -16,6 +16,7 @@ type Glance struct {
 	Bare   bool   // chat: nothing but usage — a client that did not ask for usage must not see it
 	Usage  *Usage // token counts, when the event has them
 	Err    *Error // the upstream reports a failure
+	ID     string // responses: the response's own id, from its closing event or whole body
 }
 
 // Look reads from an event only what forwarding it takes. Most events of a committed
@@ -168,12 +169,13 @@ func lookResponses(f Frame) Glance {
 	case "response.completed", "response.incomplete", "response.failed":
 		var ev struct {
 			Response struct {
+				ID    string          `json:"id"`
 				Usage *responsesUsage `json:"usage"`
 			} `json:"response"`
 		}
 		_ = json.Unmarshal(f.Data, &ev)
 
-		g := Glance{Output: true, End: true}
+		g := Glance{Output: true, End: true, ID: ev.Response.ID}
 		if ev.Response.Usage != nil {
 			g.Usage = ev.Response.Usage.usage()
 		}
@@ -192,6 +194,7 @@ func lookResponses(f Frame) Glance {
 // error that came with a status of 200.
 func LookBody(dialect string, body []byte) Glance {
 	var answer struct {
+		ID    string         `json:"id"`
 		Usage jsontext.Value `json:"usage"`
 		Error jsontext.Value `json:"error"`
 	}
@@ -213,6 +216,7 @@ func LookBody(dialect string, body []byte) Glance {
 		u = new(messagesUsage)
 	case Responses:
 		u = new(responsesUsage)
+		g.ID = answer.ID
 	default:
 		u = new(chatUsage)
 	}

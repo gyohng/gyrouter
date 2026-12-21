@@ -42,6 +42,9 @@ type Server struct {
 	runs    sync.Mutex
 	running map[int64]*Running
 	next    int64
+
+	holds sync.Mutex
+	held  map[string]hold // by "<key>/<response id>"
 }
 
 // endpoint is one path of the API. Where kind and api are the same, the endpoint generates

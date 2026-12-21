@@ -62,6 +62,10 @@ func (c *call) pipeEvents(l route.Leaf, res *http.Response, quiet *watch) *route
 		g := dialect.Look(c.ep.dialect, frame, c.committed)
 		ended = ended || g.End
 
+		if g.ID != "" {
+			c.made(l, g.ID)
+		}
+
 		if g.Usage != nil {
 			c.usage.Add(*g.Usage)
 		}
@@ -127,6 +131,10 @@ func (c *call) pipeWhole(l route.Leaf, res *http.Response, quiet *watch) *route.
 
 	if g.Usage != nil {
 		c.usage.Add(*g.Usage)
+	}
+
+	if g.ID != "" {
+		c.made(l, g.ID)
 	}
 
 	c.commit(l, res.StatusCode, res.Header.Get("Content-Type"))
