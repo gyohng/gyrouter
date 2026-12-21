@@ -61,12 +61,16 @@ func Get(ctx context.Context, cr *config.Credential, address string) (*http.Resp
 func newRequest(
 	ctx context.Context, cr *config.Credential, method, path string, body []byte, anthropic bool,
 ) (*http.Request, error) {
-	address := strings.TrimRight(cr.BaseURL, "/") + path
+	// A base URL may end in a query of its own, as Azure's does in ?api-version=.
+	base, query, _ := strings.Cut(cr.BaseURL, "?")
+	address := strings.TrimRight(base, "/") + path
 
 	req, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
+
+	req.URL.RawQuery = strings.Trim(req.URL.RawQuery+"&"+query, "&")
 
 	token := secret(cr)
 
