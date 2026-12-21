@@ -364,9 +364,10 @@ func Pairs(text, sep string) ([][2]string, error) {
 // unproxiedAt is the vendor at an address that forbids signing in through a proxy, or "".
 func unproxiedAt(address string) string {
 	u, _ := url.Parse(address)
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 
 	for _, vendor := range unproxied {
-		if u.Hostname() == vendor || strings.HasSuffix(u.Hostname(), "."+vendor) {
+		if host == vendor || strings.HasSuffix(host, "."+vendor) {
 			return vendor
 		}
 	}

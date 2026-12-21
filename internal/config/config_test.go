@@ -85,7 +85,7 @@ func TestCheck(t *testing.T) {
 		}, "a token URL"},
 		{"sign-in to a vendor that forbids it", func(c *Config) {
 			c.Credentials[0].Auth = "oauth"
-			c.Credentials[0].BaseURL = "https://api.anthropic.com/v1"
+			c.Credentials[0].BaseURL = "https://API.Anthropic.com./v1"
 			c.Credentials[0].OAuth = &OAuth{DeviceURL: "https://console.anthropic.com/device",
 				TokenURL: "https://console.anthropic.com/token", ClientID: "gy"}
 		}, "anthropic.com forbids"},
