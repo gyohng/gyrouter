@@ -154,6 +154,10 @@ func (c *call) run(m *config.Model) {
 	status := http.StatusOK
 
 	f := c.s.Router.Walk(c.r.Context(), c.cfg, m, c.session, c.attempt)
+	if f != nil && f.Class != route.Cancelled && c.estimated() {
+		f = nil
+	}
+
 	if f != nil && !c.committed {
 		status = c.fail(f)
 	}
@@ -296,6 +300,11 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 
 	f := c.send(ctx, l, &step)
 
+	// An upstream without a count answers 404, which says nothing against its models.
+	if f != nil && f.Class == route.NotFound && c.ep.kind == "count_tokens" {
+		f.Class = route.Request
+	}
+
 	step.Ms = time.Since(began).Milliseconds()
 	if f != nil {
 		step.Class, step.Status, step.Note = f.Class, f.Status, f.Message
@@ -350,7 +359,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 	case generates:
 		pipe, to = false, c.spoken(cr)
 	case c.ep.kind == "count_tokens":
-		return c.estimate(l)
+		return refusal("%s counts no tokens", cr.Name)
 	default:
 		to = ""
 	}

@@ -23,7 +23,7 @@ func (c *call) asked(ctx context.Context, l route.Leaf, step *Step) *route.Failu
 
 	switch {
 	case c.ep.kind == "count_tokens":
-		return c.estimate(l)
+		return refusal("%s counts no tokens", cr.Name)
 	case c.ep.kind != c.ep.api:
 		return refusal("%s does not serve %s", cr.Name, c.ep.path)
 	}

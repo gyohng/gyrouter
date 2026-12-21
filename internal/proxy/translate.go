@@ -56,17 +56,21 @@ func (c *call) translated(l route.Leaf, t terms) (outgoing, error) {
 	return out, nil
 }
 
-// estimate answers a token count for a model whose upstream cannot be asked for one.
-func (c *call) estimate(l route.Leaf) *route.Failure {
-	req, err := c.request()
-	if err != nil {
-		return refusal("%v", err)
+// estimated answers a token count that no upstream gave, and reports whether it was one.
+func (c *call) estimated() bool {
+	if c.ep.kind != "count_tokens" {
+		return false
 	}
 
-	c.commit(l, http.StatusOK, "application/json")
+	req, err := c.request()
+	if err != nil {
+		return false
+	}
+
+	c.w.Header().Set("Content-Type", "application/json")
 	fmt.Fprintf(c.w, `{"input_tokens":%d}`, req.Tokens())
 
-	return nil
+	return true
 }
 
 // relay is an answer on its way from an upstream of one dialect to a client of another.

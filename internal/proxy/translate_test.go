@@ -393,6 +393,23 @@ func TestCountTokens(t *testing.T) {
 			t.Errorf("client got %d %s", got.status, got.body)
 		}
 	})
+
+	t.Run("a count is no news of a target", func(t *testing.T) {
+		w := newWorld(t, nil)
+		w.plays["a/m"] = []http.HandlerFunc{reply(404, `{"error":"no such path"}`)}
+		w.plays["b/m"] = []http.HandlerFunc{reply(429, `{"error":{"message":"Rate limit reached"}}`)}
+
+		for range 2 { // the second finds b cooling
+			got := w.post("/v1/messages/count_tokens", body)
+			if got.status != 200 || got.body != `{"input_tokens":5}` {
+				t.Errorf("client got %d %s", got.status, got.body)
+			}
+		}
+
+		if hits := w.hits(); hits != "a/m b/m a/m" {
+			t.Errorf("a missing count cooled the model: tried %s", hits)
+		}
+	})
 }
 
 func TestCompletions(t *testing.T) {
