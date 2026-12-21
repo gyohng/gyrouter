@@ -1,5 +1,5 @@
 <template lang="pug">
-q-page.page
+q-page.page.narrow
   PageBar(title="Quota")
     span.dim.ellipsis.gt-xs Read when this page opens. Routing never waits on it.
     q-btn(:icon="symOutlinedRefresh" label="Read all" :loading="isReading" @click="readAll")

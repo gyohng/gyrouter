@@ -1,5 +1,5 @@
 <template lang="pug">
-q-page.page
+q-page.page.narrow
   PageBar(title="Analytics")
     .figs.gt-xs
       span

@@ -223,6 +223,16 @@ h3
   padding: 0 20px
   border-bottom: 1px solid var(--line)
 
+// a page read top to bottom keeps to a column in a wide window; its content keeps its own 20px
+.page.narrow
+  --gutter: max(20px, calc((100vw - 72px - 1200px) / 2))
+
+  > .bar
+    padding-inline: var(--gutter)
+
+  > :not(.bar)
+    padding-inline: calc(var(--gutter) - 20px)
+
 .crumb
   display: flex
   align-items: baseline
@@ -878,13 +888,6 @@ button.chip
   :root
     --control: 44px
 
-// the page is a sheet laid on the ground, beside the rail
 @media (min-width: 761px)
   .page
-    height: calc(100vh - 16px)
-    min-height: 0 !important // Quasar's own, set inline, is the whole window
-    margin: 8px 8px 8px 0
-    border: 1px solid var(--line)
-    border-radius: var(--radius-lg)
-    box-shadow: var(--lift), 0 8px 24px -12px rgba(16, 24, 40, 0.08)
-    overflow: hidden
+    height: 100vh

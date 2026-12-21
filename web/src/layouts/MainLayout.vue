@@ -82,6 +82,7 @@ async function leave() {
 <style lang="sass" scoped>
 .q-drawer-container :deep(.q-drawer)
   background: var(--ground)
+  border-right: 1px solid var(--line)
 
 // a rail of labelled icons
 .nav

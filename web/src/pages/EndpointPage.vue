@@ -1,5 +1,5 @@
 <template lang="pug">
-q-page.page
+q-page.page.narrow
   PageBar(title="Endpoint")
     span.dim.ellipsis(v-if="state.started") {{ state.version }} · up {{ span(now - state.started) }}
 

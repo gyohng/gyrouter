@@ -1,5 +1,5 @@
 <template lang="pug">
-q-page.page
+q-page.page.narrow
   PageBar(title="Settings")
     q-btn(color="dark" label="Save" :disable="!isChanged" @click="store")
 
