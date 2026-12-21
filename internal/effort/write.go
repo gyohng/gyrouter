@@ -64,14 +64,14 @@ func (in Intent) format(dialect string) string {
 
 		return "effort"
 
-	case "reasoning.enabled":
+	case "reasoning.enabled", "reasoning.max_tokens":
 		if dialect == "responses" {
-			return "" // the Responses API has no such switch: it takes reasoning.effort
+			return "" // the Responses API has no switch and no budget: it takes reasoning.effort
 		}
 
 		return "reasoning"
 
-	case "reasoning.effort", "reasoning.max_tokens", "input":
+	case "reasoning.effort", "input":
 		if dialect == "responses" {
 			return "effort"
 		}
