@@ -14,6 +14,7 @@
     {"role": "assistant", "content": [
       {"type": "thinking", "thinking": "The user wants three things.", "signature": "EpIBCkYIBhgCKkD"},
       {"type": "redacted_thinking", "data": "EmwKAhgBEgy"},
+      {"type": "thinking", "thinking": "", "signature": "EqQBCkYIBhgCKkE"},
       {"type": "thinking", "thinking": "A thought another vendor had.", "signature": "gy:responses:rs_77:gAAAAAB"},
       {"type": "text", "text": "Checking."},
       {"type": "tool_use", "id": "toolu_01", "name": "get_weather", "input": {"city": "Paris"}},

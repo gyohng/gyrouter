@@ -490,7 +490,9 @@ func chatAssistant(m Message, o Options) chatMessage {
 		case "text":
 			said = append(said, b.Text)
 		case "thinking":
-			thought = append(thought, b.Text)
+			if b.Text != "" {
+				thought = append(thought, b.Text)
+			}
 		case "call":
 			call := chatCall{ID: shortID(b.Call.ID), Type: "function"}
 			call.Function.Name, call.Function.Arguments = b.Call.Name, string(b.Call.Args)

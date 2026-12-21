@@ -101,8 +101,8 @@ func (rd *messagesReader) block(index int, b messagesBlock) []Event {
 		}
 
 	case "thinking":
-		if b.Thinking != "" {
-			events = append(events, Event{Kind: "thinking", Text: b.Thinking})
+		if t := b.thought(); t != "" {
+			events = append(events, Event{Kind: "thinking", Text: t})
 		}
 
 		if b.Signature != "" {
@@ -334,7 +334,8 @@ func (messagesCodec) Encode(r *Request, events []Event) []byte {
 		case "text":
 			last("text").Text += e.Text
 		case "thinking":
-			last("thinking").Thinking += e.Text
+			t := last("thinking")
+			t.Thinking = new(t.thought() + e.Text)
 		case "signature":
 			last("thinking").Signature = proof(e.Text, e.Origin, Messages)
 			blocks = append(blocks, messagesBlock{}) // the next thinking is a block of its own
@@ -370,7 +371,7 @@ func (messagesCodec) Encode(r *Request, events []Event) []byte {
 				Type      string `json:"type"`
 				Thinking  string `json:"thinking"`
 				Signature string `json:"signature"`
-			}{b.Type, b.Thinking, b.Signature})
+			}{b.Type, b.thought(), b.Signature})
 		default:
 			if b.Type == "tool_use" && len(b.Input) == 0 {
 				b.Input = jsontext.Value("{}")

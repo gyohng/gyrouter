@@ -43,9 +43,9 @@ type messagesBlock struct {
 	Source *messagesSource `json:"source,omitzero"` // image, document
 	Title  string          `json:"title,omitzero"`
 
-	Thinking  string `json:"thinking,omitzero"`
-	Signature string `json:"signature,omitzero"`
-	Data      string `json:"data,omitzero"` // redacted_thinking
+	Thinking  *string `json:"thinking,omitzero"` // sent even empty, as an omitted thinking is
+	Signature string  `json:"signature,omitzero"`
+	Data      string  `json:"data,omitzero"` // redacted_thinking
 
 	ID    string         `json:"id,omitzero"` // tool_use
 	Name  string         `json:"name,omitzero"`
@@ -185,7 +185,7 @@ func messagesBlocks(content jsontext.Value, r *Request) []Block {
 				b = Block{Kind: "text", Text: w.Source.Data, Cache: b.Cache}
 			}
 		case "thinking":
-			b.Text = w.Thinking
+			b.Text = w.thought()
 			b.Signature, b.Origin = unproof(w.Signature, Messages)
 		case "redacted_thinking":
 			b.Kind, b.Text, b.Origin = "redacted", w.Data, Messages
@@ -347,6 +347,14 @@ func btoi(b bool) int {
 	return 0
 }
 
+func (b messagesBlock) thought() string {
+	if b.Thinking == nil {
+		return ""
+	}
+
+	return *b.Thinking
+}
+
 // messagesContent is blocks as Messages writes them. Thinking goes only with a proof
 // Anthropic issued; without one it would be rejected.
 func messagesContent(blocks []Block) ([]messagesBlock, error) {
@@ -372,7 +380,7 @@ func messagesContent(blocks []Block) ([]messagesBlock, error) {
 				continue
 			}
 
-			w.Thinking, w.Signature = b.Text, b.Signature
+			w.Thinking, w.Signature = &b.Text, b.Signature
 
 		case "redacted":
 			if b.Origin != Messages {
