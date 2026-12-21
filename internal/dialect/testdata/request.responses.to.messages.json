@@ -37,9 +37,9 @@
 				{
 					"type": "document",
 					"source": {
-						"type": "base64",
+						"type": "text",
 						"media_type": "text/plain",
-						"data": "dGVoIGVuZA=="
+						"data": "teh end"
 					},
 					"title": "notes.txt"
 				}

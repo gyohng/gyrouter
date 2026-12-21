@@ -2,11 +2,13 @@ package dialect
 
 import (
 	"cmp"
+	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/gyohng/gyrouter/internal/effort"
 	"github.com/gyohng/gyrouter/internal/shallow"
@@ -40,8 +42,9 @@ type messagesBlock struct {
 	Type string `json:"type"`
 	Text string `json:"text,omitzero"`
 
-	Source *messagesSource `json:"source,omitzero"` // image, document
-	Title  string          `json:"title,omitzero"`
+	Source  *messagesSource `json:"source,omitzero"` // image, document
+	Title   string          `json:"title,omitzero"`
+	Context string          `json:"context,omitzero"`
 
 	Thinking  *string `json:"thinking,omitzero"` // sent even empty, as an omitted thinking is
 	Signature string  `json:"signature,omitzero"`
@@ -180,17 +183,8 @@ func messagesBlocks(content jsontext.Value, r *Request) []Block {
 		case "image":
 			b.Media = w.Source.media()
 		case "document":
-			if w.Source != nil && w.Source.Type == "content" {
-				blocks = append(blocks, messagesBlocks(w.Source.Content, r)...)
-				continue
-			}
-
-			b.Kind, b.Media = "file", w.Source.media()
-			b.Media.Name = w.Title
-
-			if w.Source != nil && w.Source.Type == "text" {
-				b = Block{Kind: "text", Text: w.Source.Data, Cache: b.Cache}
-			}
+			blocks = append(blocks, w.document(r)...)
+			continue
 		case "thinking":
 			b.Text = w.thought()
 			b.Signature, b.Origin = unproof(w.Signature, Messages)
@@ -210,6 +204,33 @@ func messagesBlocks(content jsontext.Value, r *Request) []Block {
 	}
 
 	return blocks
+}
+
+// document is a document's file, or the words it was given as, after its title and context
+// where only words can carry them.
+func (w *messagesBlock) document(r *Request) []Block {
+	var blocks []Block
+
+	src, about := cmp.Or(w.Source, &messagesSource{}), w.Context
+	if src.Type == "text" || src.Type == "content" {
+		about = strings.TrimSpace(w.Title + "\n" + about)
+	}
+
+	if about != "" {
+		blocks = append(blocks, text(about))
+	}
+
+	switch src.Type {
+	case "text":
+		return append(blocks, Block{Kind: "text", Text: src.Data, Cache: cacheOf(w.CacheControl)})
+	case "content":
+		return append(blocks, messagesBlocks(src.Content, r)...)
+	}
+
+	b := Block{Kind: "file", Media: src.media(), Cache: cacheOf(w.CacheControl)}
+	b.Media.Name = w.Title
+
+	return append(blocks, b)
 }
 
 func (s *messagesSource) media() *Media {
@@ -232,6 +253,13 @@ func sourceOf(m *Media) *messagesSource {
 
 	if m.Data == "" {
 		return &messagesSource{Type: "url", URL: m.URL}
+	}
+
+	// Anthropic takes plain text as words; base64 is for PDFs and images.
+	if m.MIME == "text/plain" {
+		if s, err := base64.StdEncoding.DecodeString(m.Data); err == nil {
+			return &messagesSource{Type: "text", MediaType: m.MIME, Data: string(s)}
+		}
 	}
 
 	return &messagesSource{Type: "base64", MediaType: m.MIME, Data: m.Data}

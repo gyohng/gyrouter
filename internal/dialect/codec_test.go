@@ -288,6 +288,10 @@ func TestFileContents(t *testing.T) {
 		{Messages, Chat, `{"messages":[{"role":"user","content":[{"type":"document",` +
 			`"source":{"type":"content","content":[{"type":"text","text":"Clause one."}]}}]}]}`,
 			`"content":"Clause one."`},
+		{Messages, Chat, `{"messages":[{"role":"user","content":[{"type":"document",` +
+			`"title":"Lease","context":"Signed in May.",` +
+			`"source":{"type":"text","data":"Rent."}}]}]}`,
+			`"content":"Lease\nSigned in May.\n\nRent."`},
 	}
 
 	for _, c := range cases {
