@@ -600,6 +600,10 @@ func TestUnheard(t *testing.T) {
 			`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]},` +
 			`{"role":"user","content":"What is said?"}]}`,
 			"agy takes no audio"},
+		{"sound, then an instruction", `{"model":"m","messages":[{"role":"user","content":[` +
+			`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]},` +
+			`{"role":"system","content":"Be brief."}]}`,
+			"agy takes no audio"},
 	}
 
 	for _, c := range cases {

@@ -112,7 +112,7 @@ func (f *flat) shown(name string, takes, links bool) ([]*dialect.Media, error) {
 	return images, nil
 }
 
-// lastTurn is the last turn's blocks: every user message since the last answer, and what
+// lastTurn is the last turn's blocks: every message since the last answer, and what
 // their tool results hold, as a screenshot a tool returned is as much to be seen as one the
 // user attached.
 func lastTurn(r *dialect.Request) []dialect.Block {
@@ -121,8 +121,10 @@ func lastTurn(r *dialect.Request) []dialect.Block {
 
 // turnStart is the index of the last turn's first message.
 func turnStart(r *dialect.Request) int {
+	answer := func(i int) bool { return r.Messages[i].Role == "assistant" }
+
 	first := len(r.Messages) - 1
-	for first > 0 && r.Messages[first-1].Role == "user" && r.Messages[first].Role == "user" {
+	for first > 0 && !answer(first) && !answer(first-1) {
 		first--
 	}
 
