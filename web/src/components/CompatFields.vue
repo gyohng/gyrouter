@@ -27,7 +27,17 @@ import type { Compat } from '@/stores/config'
 // The quirks of an endpoint. Unset, each is the ordinary behaviour.
 const compat = defineModel<Compat>({ required: true })
 
-const SPELLINGS = ['effort', 'reasoning', 'adaptive', 'budget', 'toggle', 'qwen', 'template', 'off']
+const SPELLINGS = [
+  'effort',
+  'reasoning',
+  'adaptive',
+  'budget',
+  'toggle',
+  'string',
+  'qwen',
+  'template',
+  'off',
+]
 
 const unset = { label: 'unset', value: '' }
 const named = (names: string[]) => [unset, ...names.map(n => ({ label: n, value: n }))]

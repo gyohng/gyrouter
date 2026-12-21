@@ -22,7 +22,7 @@ type Target struct {
 
 // formats are the spellings a dialect has, its default first.
 var formats = map[string][]string{
-	"chat":      {"effort", "reasoning", "toggle", "qwen", "template", "off"},
+	"chat":      {"effort", "reasoning", "toggle", "string", "qwen", "template", "off"},
 	"responses": {"effort", "reasoning", "off"},
 	"messages":  {"budget", "adaptive", "off"},
 }
@@ -119,7 +119,12 @@ func (in Intent) format(dialect string) string {
 	case "thinking_budget", "enable_thinking":
 		return "qwen"
 
-	case "chat_template_kwargs.enable_thinking":
+	case "thinking":
+		return "string"
+
+	// vLLM and llama.cpp take a budget of their own beside what the template takes.
+	case "chat_template_kwargs.enable_thinking", "chat_template_kwargs.thinking",
+		"chat_template_kwargs.reasoning_effort", "thinking_token_budget", "thinking_budget_tokens":
 		return "template"
 	}
 
@@ -130,12 +135,14 @@ func (in Intent) format(dialect string) string {
 // another than the one asked for.
 func (in Intent) replace(o *shallow.Object, ch Choice, efforts map[string]string) {
 	switch in.Field {
-	case "output_config.effort", "reasoning_effort", "reasoning.effort":
+	case "output_config.effort", "reasoning_effort", "reasoning.effort", "thinking",
+		"chat_template_kwargs.reasoning_effort":
 		if ch.Literal != in.Wrote && ch.Literal != "" {
 			set(o, in.Field, ch.Literal)
 		}
 
-	case "reasoning.max_tokens", "thinking.budget_tokens", "thinking_budget":
+	case "reasoning.max_tokens", "thinking.budget_tokens", "thinking_budget",
+		"thinking_token_budget", "thinking_budget_tokens":
 		// The budget is spent out of max_tokens, and has to stay under it.
 		budget := ch.Budget
 
@@ -228,12 +235,16 @@ var alien = map[string][]string{
 	"chat": {"output_config.effort"},
 	"responses": {
 		"reasoning_effort", "thinking", "enable_thinking", "thinking_budget",
+		"thinking_token_budget", "thinking_budget_tokens",
 		"reasoning.enabled", "reasoning.max_tokens", "output_config.effort",
-		"chat_template_kwargs.enable_thinking",
+		"chat_template_kwargs.enable_thinking", "chat_template_kwargs.thinking",
+		"chat_template_kwargs.reasoning_effort",
 	},
 	"messages": {
 		"reasoning_effort", "reasoning", "enable_thinking", "thinking_budget",
-		"chat_template_kwargs.enable_thinking",
+		"thinking_token_budget", "thinking_budget_tokens",
+		"chat_template_kwargs.enable_thinking", "chat_template_kwargs.thinking",
+		"chat_template_kwargs.reasoning_effort",
 	},
 }
 
@@ -252,13 +263,14 @@ func unspell(o *shallow.Object, dialect string) {
 func strip(o *shallow.Object) {
 	for _, key := range []string{
 		"reasoning_effort", "thinking", "enable_thinking", "thinking_budget",
+		"thinking_token_budget", "thinking_budget_tokens",
 	} {
 		o.Delete(key)
 	}
 
 	without(o, "reasoning", "effort", "max_tokens", "enabled")
 	without(o, "output_config", "effort")
-	without(o, "chat_template_kwargs", "enable_thinking")
+	without(o, "chat_template_kwargs", "enable_thinking", "thinking", "reasoning_effort")
 
 	for _, c := range changes {
 		c.drop(o)
@@ -325,6 +337,11 @@ func write(o *shallow.Object, format string, ch Choice, t Target, listed, counte
 
 		if listed && ch.Literal != "" {
 			o.SetValue("reasoning_effort", ch.Literal)
+		}
+
+	case "string":
+		if ch.Literal != "" {
+			o.SetValue("thinking", ch.Literal)
 		}
 
 	case "qwen":

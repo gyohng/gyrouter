@@ -51,6 +51,15 @@ func TestRead(t *testing.T) {
 		{`{"enable_thinking":false}`, Intent{Level: "none", Field: "enable_thinking"}},
 		{`{"chat_template_kwargs":{"enable_thinking":true}}`,
 			Intent{On: true, Field: "chat_template_kwargs.enable_thinking"}},
+		{`{"thinking":"high"}`, Intent{Level: "high", Field: "thinking", Wrote: "high"}},
+		{`{"enable_thinking":true,"thinking_token_budget":4096}`,
+			Intent{Level: "low", Budget: 4096, Field: "thinking_token_budget"}},
+		{`{"thinking":{"type":"enabled"},"thinking_budget_tokens":9000}`,
+			Intent{Level: "medium", Budget: 9000, Field: "thinking_budget_tokens"}},
+		{`{"chat_template_kwargs":{"thinking":false}}`,
+			Intent{Level: "none", Field: "chat_template_kwargs.thinking"}},
+		{`{"chat_template_kwargs":{"enable_thinking":true,"reasoning_effort":"low"}}`,
+			Intent{Level: "low", Field: "chat_template_kwargs.reasoning_effort", Wrote: "low"}},
 		{`{"reasoning_effort":"plenty","thinking":"yes"}`, Intent{}},
 	}
 
@@ -358,6 +367,34 @@ func TestApply(t *testing.T) {
 			name: "qwen counts tokens",
 			body: `{"reasoning_effort":"low"}`, target: Target{Dialect: "chat", Format: "qwen"},
 			want: `{"enable_thinking":true,"thinking_budget":4096}`,
+		},
+		{
+			name:   "a client's own count goes to an upstream that counts",
+			body:   `{"max_tokens":9000,"enable_thinking":true,"thinking_token_budget":5000}`,
+			target: Target{Dialect: "messages"},
+			want:   `{"max_tokens":14000,"thinking":{"type":"enabled","budget_tokens":5000}}`,
+		},
+		{
+			name:   "and stays where the client put it on the pipe, under the cap",
+			body:   `{"max_tokens":3000,"thinking_token_budget":4096}`,
+			target: Target{Dialect: "chat"},
+			want:   `{"max_tokens":3000,"thinking_token_budget":2999}`,
+		},
+		{
+			name: "a bare word stays one, at a level the model takes",
+			body: `{"thinking":"medium"}`, efforts: some, target: Target{Dialect: "chat"},
+			want: `{"thinking":"high"}`,
+		},
+		{
+			name: "or is written for who takes one",
+			body: `{"reasoning_effort":"high"}`, target: Target{Dialect: "chat", Format: "string"},
+			want: `{"thinking":"high"}`,
+		},
+		{
+			name:   "what else a template is told stays",
+			body:   `{"chat_template_kwargs":{"x":1,"thinking":true,"reasoning_effort":"high"}}`,
+			target: Target{Dialect: "responses"},
+			want:   `{"chat_template_kwargs":{"x":1},"reasoning":{"effort":"high"}}`,
 		},
 		{
 			name:   "a chat template is on or off",

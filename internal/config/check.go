@@ -28,7 +28,8 @@ var (
 	hostname = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
 	thinkings = []string{
-		"", "effort", "reasoning", "adaptive", "budget", "toggle", "qwen", "template", "off",
+		"", "effort", "reasoning", "adaptive", "budget", "toggle", "string", "qwen", "template",
+		"off",
 	}
 	// What a request going upstream can be; extra JSON is kept per kind.
 	requestKinds = []string{
