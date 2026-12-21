@@ -222,6 +222,10 @@ type Choice struct {
 // level is asked for at medium, which an upstream that takes only levels can be told.
 func (in Intent) For(efforts map[string]string) Choice {
 	want := cmp.Or(in.Level, level(efforts["default"]))
+	if in.On && want == "none" {
+		want = "" // the default is for who says nothing, and this one asked for thinking
+	}
+
 	if want == "" && !in.On {
 		return Choice{}
 	}

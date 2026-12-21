@@ -49,6 +49,7 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	if !t.Translated && !t.Mute && isOwn && !isStuck && !isBudgeted &&
 		(t.Format == "" || t.Format == own) {
 		in.replace(o, ch, efforts)
+		in.settle(o, ch, efforts, t.Dialect)
 		unspell(o, t.Dialect)
 
 		return
@@ -174,6 +175,26 @@ func (in Intent) replace(o *shallow.Object, ch Choice, efforts map[string]string
 		for _, c := range changes {
 			c.fit(o, efforts, "")
 		}
+	}
+}
+
+// settle names the model's default level beside thinking switched on without one. A switch
+// with no place for a level keeps to itself.
+func (in Intent) settle(o *shallow.Object, ch Choice, efforts map[string]string, dialect string) {
+	usual := level(efforts["default"])
+	if !in.On || usual == "" || usual == "none" {
+		return
+	}
+
+	_, listed := efforts[ch.Level]
+
+	switch {
+	case in.Field == "reasoning.enabled":
+		set(o, "reasoning.effort", ch.Literal)
+	case in.Field == "thinking.type" && dialect == "messages":
+		set(o, "output_config.effort", ch.Literal)
+	case in.Field == "thinking.type" && listed:
+		set(o, "reasoning_effort", ch.Literal)
 	}
 }
 

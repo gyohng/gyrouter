@@ -272,6 +272,21 @@ func TestApply(t *testing.T) {
 				`{"role":"system","content":[],"output_config":{"effort":"high"}}]}`,
 		},
 		{
+			name:    "thinking switched on without a level is at the model's default",
+			body:    `{"thinking":{"type":"adaptive","display":"omitted"}}`,
+			efforts: map[string]string{"low": "low", "high": "high", "default": "low"},
+			target:  Target{Dialect: "messages"},
+			want: `{"thinking":{"type":"adaptive","display":"omitted"},` +
+				`"output_config":{"effort":"low"}}`,
+		},
+		{
+			name:    "and is not switched off by a default of none",
+			body:    `{"thinking":{"type":"enabled"}}`,
+			efforts: map[string]string{"none": "none", "high": "high", "default": "none"},
+			target:  Target{Dialect: "chat", Format: "qwen"},
+			want:    `{"enable_thinking":true,"thinking_budget":16384}`,
+		},
+		{
 			name: "the Responses API takes no reasoning_effort, whoever sends it",
 			body: `{"reasoning_effort":"high"}`, efforts: some, target: Target{Dialect: "responses"},
 			want: `{"reasoning":{"effort":"high"}}`,
