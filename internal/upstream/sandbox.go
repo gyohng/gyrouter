@@ -31,10 +31,18 @@ func (p *Local) Check(ctx context.Context) {
 	}
 	defer os.RemoveAll(home)
 
+	// Reading a file in the home, not just starting a program: Landlock knows files by
+	// inode, and on a file system that does not keep them, such as Docker Desktop's bind
+	// mounts, it starts programs but refuses everything in the data directory.
+	file := filepath.Join(home, "probe")
+	if os.WriteFile(file, nil, 0o600) != nil {
+		return
+	}
+
 	for _, mode := range []string{"bwrap", "landlock"} {
 		probe.Sandbox = mode
 
-		argv, err := p.confined(probe, home, []string{"true"})
+		argv, err := p.confined(probe, home, []string{"cat", file})
 		if err != nil {
 			continue
 		}

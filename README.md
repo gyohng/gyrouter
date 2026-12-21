@@ -1,0 +1,57 @@
+# gyrouter
+
+An LLM router in one Go binary. Clients talk to it in the OpenAI or the Anthropic dialect;
+it sends each request to the credentials a model names, in order, falling back and
+balancing between them, and translates on the way. A credential is anything that answers:
+an HTTP API, an account signed in with a device code, or a vendor's CLI run in a sandbox.
+
+The admin UI is on the same port: the endpoint and its keys, credentials, models,
+policies, the request log, analytics and quotas.
+
+## Run it
+
+```sh
+cd web && bun install && bun run build && cd ..
+go build -o gyrouter .
+GYROUTER_PASSWORD=change-me ./gyrouter
+```
+
+Open http://localhost:8080. Clients use `http://localhost:8080/v1` with a key made on the
+Endpoint page.
+
+| Variable | Default | |
+|---|---|---|
+| `LISTEN` | `:8080`; `127.0.0.1:8080` with built-in TLS | plain HTTP listener |
+| `DATA_DIR` | `./data` (`/data` in the image) | config, database, CLI homes, certificates, tailscale |
+| `GYROUTER_PASSWORD` | — | admin password on first start; otherwise one is generated and logged once |
+| `ACME_DOMAINS` | — | comma-separated; serves `:443` with Let's Encrypt certificates, `:80` redirects |
+| `ACME_EMAIL` | — | account contact |
+
+Everything else is set in the UI. Tailscale, Funnel included, is switched on from the
+Endpoint page.
+
+## Docker
+
+```sh
+GYROUTER_PASSWORD=change-me docker compose up -d
+```
+
+The default image carries Node, git, tmux, bubblewrap and the Docker CLI for the CLI
+credentials; vendor CLIs are installed from a credential's terminal and land in
+`/data/npm`, so they survive a rebuild. `docker build --target slim` is a 40 MB image for a
+router that only talks to HTTP APIs.
+
+CLI credentials run sandboxed; the log says which sandbox was found at start:
+
+- **Landlock** needs nothing. On Docker Desktop for Mac it cannot see into a bind-mounted
+  data directory, and gyrouter falls back to no sandbox there.
+- **bubblewrap** needs `--cap-add SYS_ADMIN --security-opt seccomp=unconfined`.
+
+## Coolify
+
+- Build pack **Dockerfile** (or **Docker Compose** with the file above), port `8080`, a
+  domain on the application. Coolify's proxy terminates TLS; leave `ACME_DOMAINS` unset.
+- Persistent storage at `/data`.
+- Switch **Consistent Container Names** on: a rolling update would run two instances on one
+  data directory.
+- `GYROUTER_PASSWORD` as an environment variable.

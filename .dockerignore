@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+9router-backup*
+data/
+gyrouter
+web/node_modules/
+web/.quasar/
+web/dist/*
+!web/dist/.gitkeep
+.playwright-mcp/
