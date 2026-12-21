@@ -1,5 +1,5 @@
 <template lang="pug">
-q-form(@submit="emit('save', form)")
+q-form(@submit="emit('save', form)" @keydown.meta.enter="test" @keydown.ctrl.enter="test")
   header.head
     button.id(v-if="item.id" type="button" title="Copy the id" @click="copy(item.id, 'Model id')")
       ModelName(:id="item.id")
@@ -9,7 +9,13 @@ q-form(@submit="emit('save', form)")
     span.dim(v-if="saved") {{ modelHealth(saved).text }}
 
     .lane.push
-      q-btn(:icon="symOutlinedPlayArrow" label="Test" :disable="!saved" @click="isTesting = true")
+      q-btn(
+        :icon="symOutlinedPlayArrow"
+        label="Test"
+        title="⌘↩"
+        :disable="!saved"
+        @click="isTesting = true"
+      )
       q-btn.icon(
         v-if="saved"
         flat
@@ -233,6 +239,10 @@ if (!props.item.id) {
 }
 
 const isTesting = ref(false)
+
+function test() {
+  if (saved.value) isTesting.value = true
+}
 
 const saved = computed(() => modelOf(props.item.id))
 const isCombo = computed(() => form.targets.some(t => t.use !== undefined))

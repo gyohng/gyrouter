@@ -4,7 +4,8 @@ ol.trace
     i.st(:class="glyph(s)")
     div
       .lane
-        b {{ credentialName(s.credential) }}
+        router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
+          b {{ s.credential }}
         span.dim.ellipsis {{ s.upstream }}
       .chips
         span.chip {{ s.class || 'ok' }}
@@ -17,11 +18,16 @@ ol.trace
 </template>
 
 <script setup lang="ts">
-import { credentialName } from '@/stores/config'
+import { config } from '@/stores/config'
 import { LIMITS, type Step } from '@/stores/state'
 
 // The attempts a request took, in order: where each went and how it ended.
 defineProps<{ steps: Step[] }>()
+
+// A step names its credential, as it was called then.
+function idOf(name: string) {
+  return config.credentials.find(c => c.name === name)?.id
+}
 
 function glyph(s: Step) {
   if (!s.class) return 'healthy'

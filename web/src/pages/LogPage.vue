@@ -168,7 +168,9 @@ q-page.page
                     | {{ secs(r.duration) }}
                 td.r.cost {{ dollars(r.cost) }}
 
-        .empty(v-if="!rows.length && !busy.length") No request in the last {{ log.window }} is like that.
+        .empty(v-if="!rows.length && !busy.length")
+          span No request in the last {{ log.window }} is like that.
+          q-btn(v-if="isFiltered" outline label="Clear the filters" @click="clear")
 
     aside.pane.rail(v-if="!isNarrow" aria-label="Selected request")
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
@@ -180,7 +182,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import {
@@ -283,6 +285,32 @@ function select(id?: number) {
   void router.replace({ query: { ...Object.fromEntries(set), ...(id && { id }) } })
 }
 
+const isFiltered = computed(() => FILTERS.some(f => log[f]))
+
+function clear() {
+  for (const f of FILTERS) Object.assign(log, { [f]: '' })
+}
+
+// j and k, or the arrows once a request is open, step through the log; Esc closes it.
+const STEPS: Record<string, number> = { j: 1, k: -1, ArrowDown: 1, ArrowUp: -1 }
+
+function step(e: KeyboardEvent) {
+  const isTyping = e.target instanceof Element && e.target.closest('input, textarea')
+  if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return
+
+  const at = rows.value.findIndex(r => r.id === selected.value?.id)
+  if (e.key === 'Escape' && at >= 0) return select()
+
+  const by = STEPS[e.key]
+  if (!by || (at < 0 && e.key.startsWith('Arrow'))) return
+
+  e.preventDefault()
+
+  const next = rows.value[Math.min(Math.max(at + by, 0), rows.value.length - 1)]
+  select(next?.id)
+  void nextTick(() => document.querySelector('.log .sel')?.scrollIntoView({ block: 'nearest' }))
+}
+
 function stop(id: number) {
   void logs.stop(id)
 }
@@ -314,11 +342,13 @@ onMounted(() => {
   log.isOpen = true
   void logs.loadLog()
   tick = window.setInterval(() => (now.value = Date.now()), 1000)
+  window.addEventListener('keydown', step)
 })
 
 onUnmounted(() => {
   log.isOpen = false
   window.clearInterval(tick)
+  window.removeEventListener('keydown', step)
 })
 </script>
 

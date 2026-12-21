@@ -52,9 +52,14 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
               span.hint {{ has(item.id) ? 'here already' : about(item) }}
 
       footer
-        span.hint.grow {{ ticked.length }} ticked. Each becomes a model with this one target.
+        span.hint.grow Each one ticked becomes a model with this one target.
         q-btn(v-close-popup label="Cancel")
-        q-btn(type="submit" color="dark" label="Import" :disable="!ticked.length")
+        q-btn(
+          type="submit"
+          color="dark"
+          :label="ticked.length ? `Import ${ticked.length}` : 'Import'"
+          :disable="!ticked.length"
+        )
 </template>
 
 <script setup lang="ts">
