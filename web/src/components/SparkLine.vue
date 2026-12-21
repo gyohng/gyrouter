@@ -1,30 +1,67 @@
 <template lang="pug">
-figure.trend
+figure.trend(@mouseleave="emit('hover')")
   figcaption
-    h2 {{ title }}
+    h2 {{ title }}#[span(v-if="when") {{ when }}]
     b
-      | {{ value }}
+      | {{ shown }}
       span {{ unit }}
-  svg.spark(viewBox="0 0 150 32" preserveAspectRatio="none" role="img" :aria-label="title")
-    polyline(:points="line")
-    path(:d="`M150 ${ys.at(-1)}h0`")
+  svg.spark(
+    viewBox="0 0 150 32"
+    preserveAspectRatio="none"
+    role="img"
+    :aria-label="title"
+    @mousemove="point"
+  )
+    polyline.bad(v-if="bad" :points="lineOf(bad)")
+    polyline(:points="lineOf(points)")
+    path(:d="`M150 ${y(points.at(-1) ?? 0)}h0`")
+    line(v-if="at !== undefined" :x1="x(at)" :x2="x(at)" y1="0" y2="32")
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 
-// One figure of the window and how it went, stretch by stretch.
-const props = defineProps<{ title: string; value: string; unit: string; points: number[] }>()
+// One figure of the window and how it went, stretch by stretch. The trends of a page point
+// at one stretch together: `at` is the one pointed at, `when` its time, and `format` says
+// its figure; `bad` is the part of the points that failed, on the same scale.
+const props = defineProps<{
+  title: string
+  value: string
+  unit: string
+  points: number[]
+  format: (v: number) => string
+  bad?: number[]
+  at?: number
+  when?: string
+}>()
 
-const ys = computed(() => {
-  const top = Math.max(...props.points) || 1
-  return props.points.map(v => 28 - (v / top) * 24)
+const emit = defineEmits<{ hover: [at?: number] }>()
+
+const top = computed(() => Math.max(...props.points) || 1)
+
+const shown = computed(() => {
+  const v = props.at === undefined ? undefined : props.points[props.at]
+  return v === undefined ? props.value : props.format(v)
 })
 
-const line = computed(() => {
-  const step = 150 / (ys.value.length - 1)
-  return ys.value.map((y, i) => `${i * step},${y}`).join(' ')
-})
+function x(i: number) {
+  return (i * 150) / (props.points.length - 1)
+}
+
+function y(v: number) {
+  return 28 - (v / top.value) * 24
+}
+
+function lineOf(values: number[]) {
+  return values.map((v, i) => `${x(i)},${y(v)}`).join(' ')
+}
+
+function point(e: MouseEvent) {
+  const box = (e.currentTarget as Element).getBoundingClientRect()
+  const share = (e.clientX - box.left) / box.width
+
+  emit('hover', Math.round(share * (props.points.length - 1)))
+}
 </script>
 
 <style lang="sass" scoped>
@@ -42,6 +79,11 @@ const line = computed(() => {
 
   figcaption
     flex: none
+
+    h2 span
+      margin-left: 6px
+      font-weight: 400
+      color: var(--ink-3)
 
   b
     display: block
@@ -73,7 +115,16 @@ const line = computed(() => {
     stroke-linecap: round
     vector-effect: non-scaling-stroke
 
+  polyline.bad
+    stroke: var(--failed)
+    stroke-width: 1.5
+
   // the newest stretch, a dot
   path
     stroke-width: 8
+
+  line
+    stroke: var(--ink-4)
+    stroke-width: 1
+    vector-effect: non-scaling-stroke
 </style>

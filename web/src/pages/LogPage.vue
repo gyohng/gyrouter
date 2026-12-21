@@ -28,10 +28,14 @@ q-page.page
   .split(:class="isNarrow ? 'stacked' : 'wide'")
     section.pane.col(aria-label="Requests")
       .trends
-        SparkLine(title="Requests" :value="perMinute(all.requests)" unit="/min" :points="requests")
-        SparkLine(title="First byte" :value="secs(all.ttft, 2)" unit="mean" :points="firstByte")
-        SparkLine(title="Tokens" :value="perMinute(tokens(all))" unit="/min" :points="spent")
-        SparkLine(title="Speed" :value="rate(all.speed)" unit="tokens/s" :points="speeds")
+        SparkLine(
+          v-for="t in trends"
+          :key="t.title"
+          v-bind="t"
+          :at="pointed"
+          :when="when"
+          @hover="pointed = $event"
+        )
 
       .tools
         q-tabs(v-model="log.outcome" align="left" :breakpoint="0" dense)
@@ -199,6 +203,7 @@ import RequestPane from '@/components/RequestPane.vue'
 import SparkLine from '@/components/SparkLine.vue'
 import { clock, dollars, rate, secs, share, short, whole } from '@/format'
 import { tokens, total } from '@/stores/analytics'
+import type { Sum } from '@/stores/analytics'
 import { config, credentialName, keyName } from '@/stores/config'
 import * as logs from '@/stores/log'
 import type { Request } from '@/stores/log'
@@ -235,18 +240,62 @@ const tabs = computed(() => {
 })
 
 // The window stretch by stretch, each the sum of whatever fell into it.
+const size = computed(() => (logs.WINDOWS[log.window] * 60_000) / logs.STRETCHES)
+
 const stretches = computed(() => {
-  const size = (logs.WINDOWS[log.window] * 60_000) / logs.STRETCHES
   const byStart = Map.groupBy(sums.value, s => s.t)
-  const at = (i: number) => total(byStart.get(log.from + i * size) ?? [])
+  const at = (i: number) => total(byStart.get(log.from + i * size.value) ?? [])
 
   return Array.from({ length: logs.STRETCHES }, (_, i) => at(i))
 })
 
-const requests = computed(() => stretches.value.map(s => s.requests)),
-  firstByte = computed(() => stretches.value.map(s => s.ttft)),
-  spent = computed(() => stretches.value.map(tokens)),
-  speeds = computed(() => stretches.value.map(s => s.speed))
+// A stretch's count, as so many a minute.
+function perStretch(n: number) {
+  return perMinute(n * logs.STRETCHES)
+}
+
+const trends = computed(() => {
+  const of = (figure: (s: Sum) => number) => stretches.value.map(figure)
+  const a = all.value
+
+  return [
+    {
+      title: 'Requests',
+      value: perMinute(a.requests),
+      unit: '/min',
+      points: of(s => s.requests),
+      bad: of(s => s.errors),
+      format: perStretch,
+    },
+    {
+      title: 'First byte',
+      value: secs(a.ttft, 2),
+      unit: 'mean',
+      points: of(s => s.ttft),
+      format: (v: number) => secs(v, 2),
+    },
+    {
+      title: 'Tokens',
+      value: perMinute(tokens(a)),
+      unit: '/min',
+      points: of(tokens),
+      format: perStretch,
+    },
+    {
+      title: 'Speed',
+      value: rate(a.speed),
+      unit: 'tokens/s',
+      points: of(s => s.speed),
+      format: rate,
+    },
+  ]
+})
+
+// The stretch pointed at in any trend, and when it began.
+const pointed = ref<number>()
+const when = computed(() =>
+  pointed.value === undefined ? '' : clock(log.from + pointed.value * size.value).slice(0, 5)
+)
 
 const keys = computed(() => config.keys.map(k => ({ value: k.id, label: k.name }))),
   models = computed(() => config.models.map(m => ({ value: m.id, label: m.id }))),
