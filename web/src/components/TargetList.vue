@@ -63,8 +63,8 @@
           outlined
           dense
           @filter="(typed, done) => suggest(t, typed, done)"
-          @input-value="t.model = $event"
-          @update:model-value="t.model = $event"
+          @input-value="pick(t, $event)"
+          @update:model-value="pick(t, $event)"
         )
         q-btn.icon.small(
           flat
@@ -142,8 +142,16 @@ import CompatFields from '@/components/CompatFields.vue'
 import EffortMap from '@/components/EffortMap.vue'
 import ExtraFields from '@/components/ExtraFields.vue'
 import { attempt } from '@/attempt'
-import { config, credentialOf, kindsOf, modelOf, type Target } from '@/stores/config'
-import { forget, reset, state, targetHealth, upstreamModels, type Learned } from '@/stores/state'
+import { config, credentialOf, kindsOf, modelOf, type Efforts, type Target } from '@/stores/config'
+import {
+  forget,
+  reset,
+  state,
+  targetHealth,
+  upstreamModels,
+  type Learned,
+  type Listed,
+} from '@/stores/state'
 
 // A model's targets, in the order they are tried. `self` is the model being edited, which
 // cannot be a target of its own.
@@ -159,20 +167,34 @@ const dragged = ref(0),
 const others = computed(() => config.models.map(m => m.id).filter(id => id !== props.self))
 
 // What each credential's upstream says it has, asked once for as long as this list lives.
-const lists = new Map<string, string[]>()
+const lists = new Map<string, Listed[]>()
 
 async function suggest(t: Target, typed: string, done: (apply: () => void) => void) {
   const id = t.credential ?? ''
 
   if (!lists.has(id)) {
-    const listed = await upstreamModels(id).catch(() => [])
-    const names = listed.map(l => l.id)
-
-    lists.set(id, names)
+    lists.set(id, await upstreamModels(id).catch(() => []))
   }
 
   const q = typed.toLowerCase()
-  done(() => (found.value = lists.get(id)!.filter(m => m.toLowerCase().includes(q))))
+  const names = lists.get(id)!.map(l => l.id)
+  done(() => (found.value = names.filter(m => m.toLowerCase().includes(q))))
+}
+
+// A family of models, one for each level, has only the levels it was listed with: naming
+// it sets them, in place of another family's but not of the operator's own.
+function pick(t: Target, model: string) {
+  if (model === t.model) return
+
+  const listed = lists.get(t.credential ?? '') ?? []
+  const levels = (l?: Listed): Efforts =>
+    l?.id.includes('{effort}') ? Object.fromEntries((l.efforts ?? []).map(e => [e, e])) : {}
+
+  const said = (e: Efforts) => Object.entries(e).sort().join()
+  const isOwn = isSet(t.efforts) && !listed.some(l => said(levels(l)) === said(t.efforts))
+
+  t.model = model
+  if (!isOwn) t.efforts = levels(listed.find(l => l.id === model))
 }
 
 // A target keeps its row, and the editors in it, when the rows are reordered.
