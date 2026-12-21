@@ -175,11 +175,16 @@ func TestCompatOnThePipe(t *testing.T) {
 func TestNoStreamUsage(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) { c.Credentials[0].Compat.NoStreamUsage = true })
 
-	w.post("/v1/chat/completions", `{"model":"one","stream":true,`+
-		`"stream_options":{"include_usage":true},"messages":[{"role":"user","content":"hi"}]}`)
+	for path, said := range map[string]string{
+		"/v1/chat/completions": `"messages":[{"role":"user","content":"hi"}]`,
+		"/v1/completions":      `"prompt":"hi"`,
+	} {
+		w.post(path, `{"model":"one","stream":true,"stream_options":{"include_usage":true},`+
+			said+`}`)
 
-	if sent := w.last().body; strings.Contains(sent, "stream_options") {
-		t.Errorf("upstream got %s", sent)
+		if sent := w.last().body; strings.Contains(sent, "stream_options") {
+			t.Errorf("upstream got %s", sent)
+		}
 	}
 }
 

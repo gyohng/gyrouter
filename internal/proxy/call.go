@@ -346,7 +346,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 	switch {
 	case pipe && !(generates && cr.Compat.Over(l.Target.Compat).NoPipe):
 	case generates:
-		pipe, to = false, spoken(cr, c.ep.api)
+		pipe, to = false, c.spoken(cr)
 	case c.ep.kind == "count_tokens":
 		return c.estimate(l)
 	default:
@@ -481,18 +481,28 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 }
 
 // spoken is the dialect a credential is asked in when the client's bytes will not do: the
-// client's own if it has it, else the first it lists.
-func spoken(cr *config.Credential, api string) string {
-	if api != dialect.Completions && slices.Contains(cr.APIs, api) {
-		return api
+// client's own if it has it, else the first it lists that can say the request.
+func (c *call) spoken(cr *config.Credential) string {
+	if c.ep.api != dialect.Completions && slices.Contains(cr.APIs, c.ep.api) {
+		return c.ep.api
 	}
 
-	i := slices.IndexFunc(cr.APIs, func(api string) bool { return api != dialect.Completions })
-	if i < 0 {
-		return ""
+	// Responses has no stop sequences: a request with them goes elsewhere if it can.
+	req, _ := c.request()
+	stops := req != nil && len(req.Stop) > 0
+
+	var last string
+	for _, api := range cr.APIs {
+		switch {
+		case api == dialect.Completions:
+		case api == dialect.Responses && stops:
+			last = api
+		default:
+			return api
+		}
 	}
 
-	return cr.APIs[i]
+	return last
 }
 
 // piped is the client's body made ready for a target: the model renamed, fitted to what
@@ -511,10 +521,10 @@ func (c *call) piped(l route.Leaf, t terms) (outgoing, error) {
 	o.SetValue("model", l.Target.Model)
 
 	switch {
-	case c.ep.kind != "chat" || !c.stream:
+	case !c.stream || c.ep.kind != dialect.Chat && c.ep.kind != dialect.Completions:
 	case t.compat.NoStreamUsage:
 		o.Delete("stream_options") // the upstream refuses it, whoever asks
-	default:
+	case c.ep.kind == dialect.Chat:
 		o.Merge([]byte(`{"stream_options":{"include_usage":true}}`))
 	}
 

@@ -305,6 +305,20 @@ func TestTranslatedRequest(t *testing.T) {
 	}
 }
 
+func TestStopSequences(t *testing.T) {
+	for stops, want := range map[string]string{
+		``: "/v1/responses", `"stop_sequences":["END"],`: "/v1/chat/completions",
+	} {
+		w := newWorld(t, only(dialect.Responses, dialect.Chat))
+		w.post("/v1/messages", `{"model":"one","max_tokens":100,`+stops+
+			`"messages":[{"role":"user","content":"hi"}]}`)
+
+		if got := w.last().path; got != want {
+			t.Errorf("%s was asked at %s, want %s", stops, got, want)
+		}
+	}
+}
+
 func TestNoPipe(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) { c.Credentials[0].Compat.NoPipe = true })
 
