@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -295,4 +296,37 @@ func gist(events []Event) string {
 	}
 
 	return fmt.Sprintf("said %q\nthought %q\ncalled %q\nstopped %s", said, thought, calls, stop)
+}
+
+// TestInterleavedCalls reads parallel calls whose arguments an upstream interleaves: the
+// first streams, the second is told whole before the stop.
+func TestInterleavedCalls(t *testing.T) {
+	chunks := []string{
+		`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c0","function":{"name":"a","arguments":"{\"x\":"}}]}}]}`,
+		`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"c1","function":{"name":"b","arguments":"{\"y\":"}}]}}]}`,
+		`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"1}"}}]}}]}`,
+		`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"2}"}}]}}]}`,
+		`{"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`,
+	}
+
+	rd := For(Chat).Reader()
+
+	var got []string
+	for _, c := range chunks {
+		for _, e := range rd.Read(Frame{Data: []byte(c)}) {
+			switch e.Kind {
+			case "call":
+				got = append(got, "call "+e.Call.Name)
+			case "args":
+				got = append(got, fmt.Sprintf("args %d %s", e.Index, e.Text))
+			case "stop":
+				got = append(got, "stop "+e.Stop)
+			}
+		}
+	}
+
+	want := `call a|args 0 {"x":|args 0 1}|call b|args 1 {"y":2}|stop tool`
+	if strings.Join(got, "|") != want {
+		t.Errorf("got  %s\nwant %s", strings.Join(got, "|"), want)
+	}
 }

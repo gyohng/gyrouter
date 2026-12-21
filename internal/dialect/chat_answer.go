@@ -57,13 +57,25 @@ type chatReader struct {
 	started bool
 	calls   map[int]bool // the tool calls seen, by the index the upstream gives them
 	last    int          // the call a delta without an index belongs to
+
+	// The first call streams; the later ones are held, whole, until the answer stops. An
+	// upstream may interleave the arguments of parallel calls, and no stream gyrouter
+	// writes can go back to a call it has closed.
+	live int
+	held []Event // a later call and then its arguments, each by its index
 }
 
-func (chatCodec) Reader() Reader { return &chatReader{calls: map[int]bool{}, last: -1} }
+func (chatCodec) Reader() Reader {
+	return &chatReader{calls: map[int]bool{}, last: -1, live: -1}
+}
 
 func (rd *chatReader) Read(f Frame) []Event {
-	if f.Data == nil || string(f.Data) == "[DONE]" {
+	if f.Data == nil {
 		return nil
+	}
+
+	if string(f.Data) == "[DONE]" {
+		return rd.release() // for an upstream that never said why it stopped
 	}
 
 	var chunk chatChunk
@@ -92,6 +104,8 @@ func (rd *chatReader) Read(f Frame) []Event {
 		}
 
 		if c.FinishReason != nil {
+			events = append(events, rd.release()...)
+
 			stop := cmp.Or(chatStops[*c.FinishReason], "end")
 			if len(rd.calls) > 0 && stop == "end" {
 				stop = "tool" // some say stop after calling a tool
@@ -133,17 +147,56 @@ func (rd *chatReader) delta(d *chatMessage) []Event {
 			rd.last++ // no index: a new id is a new call
 		}
 
+		var said []Event
+
 		if !rd.calls[rd.last] {
 			rd.calls[rd.last] = true
-			events = append(events, Event{
+			said = append(said, Event{
 				Kind: "call", Index: rd.last, Call: &Call{ID: c.ID, Name: c.Function.Name},
 			})
 		}
 
 		if c.Function.Arguments != "" {
-			events = append(events, Event{Kind: "args", Index: rd.last, Text: c.Function.Arguments})
+			said = append(said, Event{Kind: "args", Index: rd.last, Text: c.Function.Arguments})
+		}
+
+		if rd.live < 0 {
+			rd.live = rd.last
+		}
+
+		if rd.last == rd.live {
+			events = append(events, said...)
+		} else {
+			rd.held = append(rd.held, said...)
 		}
 	}
+
+	return events
+}
+
+// release tells the held calls, each whole, in the order they began.
+func (rd *chatReader) release() []Event {
+	var events []Event
+
+	for _, e := range rd.held {
+		if e.Kind != "call" {
+			continue
+		}
+
+		var args strings.Builder
+		for _, a := range rd.held {
+			if a.Kind == "args" && a.Index == e.Index {
+				args.WriteString(a.Text)
+			}
+		}
+
+		events = append(events, e)
+		if args.Len() > 0 {
+			events = append(events, Event{Kind: "args", Index: e.Index, Text: args.String()})
+		}
+	}
+
+	rd.held = nil
 
 	return events
 }
