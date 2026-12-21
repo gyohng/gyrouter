@@ -79,6 +79,11 @@ func TestNested(t *testing.T) {
 		t.Errorf("the image's own PATH, then the image and the command: %s", got)
 	}
 
+	cr.Method = "tmux"
+	if got := strings.Join(p.nested(cr, home, nil), " "); !strings.Contains(got, " -t ") {
+		t.Errorf("a program tmux shows has no terminal: %s", got)
+	}
+
 	cr.Env += "\nPATH={dir}/bin:/usr/bin"
 	got = strings.Join(p.nested(cr, home, []string{"claude"}), " ")
 	if strings.Count(got, "-e PATH=") != 1 || !strings.Contains(got, "-e PATH="+home+"/bin:/usr/bin ") {

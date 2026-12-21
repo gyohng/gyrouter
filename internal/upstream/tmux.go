@@ -40,7 +40,7 @@ func (p *Local) tmux(
 		env     = p.Env(cr)
 	)
 
-	bin, err := find("tmux", env)
+	bin, err := find("tmux", []string{"PATH=" + p.path()}) // on this machine, whatever its PATH
 	if err != nil {
 		return err
 	}
@@ -154,13 +154,24 @@ func gained(before, after, prompt string, ready *regexp.Regexp) string {
 
 	lines = lines[same:]
 
+	// The prompt echoes whole: its last line closes every turn of it, so the answer starts
+	// past as many lines ending so as the prompt has.
 	asked := strings.Split(strings.TrimSpace(prompt), "\n")
 	echo := strings.TrimSpace(asked[len(asked)-1])
 
+	echoed := 0
+	for _, line := range asked {
+		if strings.HasSuffix(strings.TrimSpace(line), echo) {
+			echoed++
+		}
+	}
+
 	for i, line := range lines {
 		if strings.HasSuffix(strings.TrimSpace(line), echo) {
-			lines = lines[i+1:]
-			break
+			if echoed--; echoed == 0 {
+				lines = lines[i+1:]
+				break
+			}
 		}
 	}
 

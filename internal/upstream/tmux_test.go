@@ -3,6 +3,8 @@ package upstream
 import (
 	"os"
 	"os/exec"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/gyohng/gyrouter/internal/config"
@@ -36,5 +38,22 @@ func TestTmux(t *testing.T) {
 		if got != tt.want {
 			t.Errorf("got\n%s\nwant\n%s", got, tt.want)
 		}
+	}
+
+	// tmux is this machine's, found whatever PATH the credential gives its program.
+	cr.Env += "\nPATH=/nowhere"
+	if _, err := asked(t, p, cr, hello, ""); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestGained(t *testing.T) {
+	prompt := "<user>\nRead main.go.\n</user>\n\n<assistant>\n<tool_call>{}</tool_call>\n" +
+		"</assistant>\n\n<user>\nThanks.\n</user>"
+	after := "> " + strings.ReplaceAll(prompt, "\n", "\n> ") + "\nYou are welcome.\nready>"
+
+	got := gained("ready>", after, prompt, regexp.MustCompile(`^ready>$`))
+	if got != "You are welcome." {
+		t.Errorf("gained %q", got)
 	}
 }

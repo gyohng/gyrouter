@@ -139,6 +139,9 @@ func (p *Local) hidden(home string) []string {
 func (p *Local) nested(cr *config.Credential, dir string, argv []string) []string {
 	home := p.Home(cr)
 	wrap := []string{"docker", "run", "--rm", "-i", "-v", home + ":" + home, "-w", dir}
+	if cr.Method == "tmux" {
+		wrap = append(wrap, "-t") // what tmux shows is a terminal
+	}
 
 	for _, kv := range p.Env(cr) {
 		if kv != "PATH="+p.path() { // the image has its own, unless the credential sets one
