@@ -136,6 +136,14 @@ func TestApply(t *testing.T) {
 			want:   `{"reasoning_effort":"high","thinking":{"type":"enabled"}}`,
 		},
 		{
+			name: "a level changed mid-conversation is the model's on the pipe too",
+			body: `{"input":[{"role":"user","content":"hi"},` +
+				`{"type":"configuration_update","reasoning":{"effort":"xhigh"}}]}`,
+			efforts: some, target: Target{Dialect: "responses"},
+			want: `{"input":[{"role":"user","content":"hi"},` +
+				`{"type":"configuration_update","reasoning":{"effort":"high"}}]}`,
+		},
+		{
 			name: "the Responses API takes no reasoning_effort, whoever sends it",
 			body: `{"reasoning_effort":"high"}`, efforts: some, target: Target{Dialect: "responses"},
 			want: `{"reasoning":{"effort":"high"}}`,

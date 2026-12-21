@@ -2,6 +2,7 @@ package effort
 
 import (
 	"cmp"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"slices"
@@ -106,7 +107,41 @@ func (in Intent) replace(o *shallow.Object, ch Choice) {
 		if ch.Budget != in.Budget && ch.Budget > 0 {
 			set(o, in.Field, ch.Budget)
 		}
+
+	case "input":
+		if ch.Literal != in.Wrote && ch.Literal != "" {
+			o.Set("input", updated(o.Get("input"), ch.Literal))
+		}
 	}
+}
+
+// updated is the input with the level of its last configuration update changed.
+func updated(input jsontext.Value, literal string) jsontext.Value {
+	var items []jsontext.Value
+	if json.Unmarshal(input, &items) != nil {
+		return input
+	}
+
+	for i, item := range slices.Backward(items) {
+		it, err := shallow.Parse(item)
+		if err != nil || it.Text("type") != "configuration_update" {
+			continue
+		}
+
+		reasoning, err := shallow.Parse(it.Get("reasoning"))
+		if err != nil || level(reasoning.Text("effort")) == "" {
+			continue
+		}
+
+		set(it, "reasoning.effort", literal)
+		items[i] = it.Bytes()
+
+		out, _ := json.Marshal(items)
+
+		return out
+	}
+
+	return input
 }
 
 // set writes one field of the body, by its dotted path, leaving its neighbours alone.
