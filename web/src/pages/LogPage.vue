@@ -341,7 +341,7 @@ onUnmounted(() => {
   z-index: 1
 
 .log
-  font: 12.5px/1 var(--sans)
+  font: 12px/1 var(--sans)
   color: var(--ink-2)
 
   th:first-child, td:first-child
