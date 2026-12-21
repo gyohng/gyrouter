@@ -32,7 +32,7 @@ type Learned struct {
 // not take one of them cannot serve the request, and dropping it would only hide that.
 var kept = []string{
 	"model", "messages", "input", "system", "instructions", "tools", "tool_choice",
-	"stream", "stop", "n", "response_format", "text",
+	"stream", "stop", "stop_sequences", "n", "response_format", "text",
 }
 
 // Teach reads a complaint about a body that was sent: what l becomes with its lesson in

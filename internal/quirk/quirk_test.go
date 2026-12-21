@@ -9,7 +9,8 @@ import (
 
 func TestTeach(t *testing.T) {
 	sent, _ := shallow.Parse([]byte(`{"model":"m","messages":[],"tools":[],"max_tokens":1,` +
-		`"temperature":0.2,"seed":1,"prompt_cache_key":"k","stream_options":{},"reasoning_effort":"low"}`))
+		`"temperature":0.2,"seed":1,"prompt_cache_key":"k","stream_options":{},"reasoning_effort":"low",` +
+		`"stop_sequences":["END"]}`))
 
 	tests := []struct {
 		name      string
@@ -121,6 +122,7 @@ func TestTeach(t *testing.T) {
 
 		{name: "what decides the answer is never dropped", complaint: "tools.0.strict: Extra inputs are not permitted"},
 		{name: "nor is the model", complaint: "The model 'x' is not supported"},
+		{name: "nor are stop sequences", complaint: "stop_sequences: Extra inputs are not permitted"},
 		{name: "a lesson already learned teaches nothing", knows: Learned{Drop: []string{"seed"}},
 			complaint: "Unknown parameter: 'seed'."},
 		{name: "an overflow is not a cap",
