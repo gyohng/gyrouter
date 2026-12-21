@@ -83,6 +83,18 @@ func TestCheck(t *testing.T) {
 			c.Credentials[0].Auth = "oauth"
 			c.Credentials[0].OAuth = &OAuth{DeviceURL: "https://auth.x.ai/device", ClientID: "gy"}
 		}, "a token URL"},
+		{"sign-in to a vendor that forbids it", func(c *Config) {
+			c.Credentials[0].Auth = "oauth"
+			c.Credentials[0].BaseURL = "https://api.anthropic.com/v1"
+			c.Credentials[0].OAuth = &OAuth{DeviceURL: "https://console.anthropic.com/device",
+				TokenURL: "https://console.anthropic.com/token", ClientID: "gy"}
+		}, "anthropic.com forbids"},
+		{"sign-in to grok", func(c *Config) {
+			c.Credentials[0].Auth = "oauth"
+			c.Credentials[0].BaseURL = "https://cli-chat-proxy.grok.com/v1"
+			c.Credentials[0].OAuth = &OAuth{DeviceURL: "https://auth.x.ai/device",
+				TokenURL: "https://auth.x.ai/token", ClientID: "gy"}
+		}, ""},
 		{"bad header", func(c *Config) { c.Credentials[0].Headers = "X-Title gyrouter" }, "headers"},
 		{"bad extra kind", func(c *Config) {
 			c.Credentials[0].Extra = map[string]jsontext.Value{"chatty": jsontext.Value(`{}`)}

@@ -17,6 +17,13 @@ var (
 	strategies = []string{"failover", "round-robin", "sticky", "least-busy"}
 	modelKinds = []string{"", "chat", "embedding", "image", "speech", "transcription"}
 
+	// Vendors whose terms forbid signing in to their API through a proxy: they are reached
+	// through their own CLI instead, as claude, codex and agy.
+	unproxied = []string{
+		"anthropic.com", "claude.ai", "claude.com", "openai.com", "chatgpt.com",
+		"google.com", "googleapis.com",
+	}
+
 	// A name on a tailnet is one DNS label.
 	hostname = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
@@ -151,6 +158,14 @@ func (cr *Credential) check() error {
 		if o := cr.OAuth; cr.Auth == "oauth" &&
 			(o == nil || !isAddress(o.DeviceURL) || !isAddress(o.TokenURL) || o.ClientID == "") {
 			return errors.New("signing in needs a device URL, a token URL and a client id")
+		}
+
+		if cr.Auth == "oauth" {
+			for _, address := range []string{cr.BaseURL, cr.OAuth.DeviceURL, cr.OAuth.TokenURL} {
+				if vendor := unproxiedAt(address); vendor != "" {
+					return fmt.Errorf("%s forbids signing in through a proxy: use its CLI", vendor)
+				}
+			}
 		}
 
 	case "cli", "acp", "tmux", "script":
@@ -344,4 +359,17 @@ func Pairs(text, sep string) ([][2]string, error) {
 	}
 
 	return out, nil
+}
+
+// unproxiedAt is the vendor at an address that forbids signing in through a proxy, or "".
+func unproxiedAt(address string) string {
+	u, _ := url.Parse(address)
+
+	for _, vendor := range unproxied {
+		if u.Hostname() == vendor || strings.HasSuffix(u.Hostname(), "."+vendor) {
+			return vendor
+		}
+	}
+
+	return ""
 }
