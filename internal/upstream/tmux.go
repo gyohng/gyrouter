@@ -126,8 +126,13 @@ func (p *Local) tmux(
 
 	io.WriteString(a.Heard, after)
 
-	emit(dialect.Event{Kind: "text", Text: gained(before, after, f.prompt, ready)})
-	emit(dialect.Event{Kind: "stop", Stop: "end"})
+	// The answer may call a tool the way the prompt told it to, as any CLI's may.
+	var found calls
+
+	answer := found.text(gained(before, after, f.prompt, ready))
+	for _, e := range append(answer, found.end("end")...) {
+		emit(e)
+	}
 
 	return nil
 }

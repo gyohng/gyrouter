@@ -38,13 +38,20 @@ func TestMain(m *testing.M) {
 	}
 }
 
-// fakeREPL answers once a whole prompt has been typed at it.
+// fakeREPL answers once a whole prompt has been typed at it: asked to read a file, with a
+// call to the tool that does.
 func fakeREPL() {
 	fmt.Print("ready> ")
 
+	answer := "Hello from the terminal."
+
 	for in := bufio.NewScanner(os.Stdin); in.Scan(); {
+		if strings.Contains(in.Text(), "main.go") {
+			answer = `<tool_call>{"name": "read_file", "arguments": {"path": "main.go"}}</tool_call>`
+		}
+
 		if strings.Contains(in.Text(), "</user>") {
-			fmt.Print("Hello from the terminal.\nready> ")
+			fmt.Printf("%s\nready> ", answer)
 		}
 	}
 }

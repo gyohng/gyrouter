@@ -18,12 +18,22 @@ func TestTmux(t *testing.T) {
 		ID: "c1", Method: "tmux", Command: os.Args[0], Ready: `ready>$`, Env: "GY_FAKE=repl",
 	}
 
-	got, err := asked(t, p, cr, hello, "")
-	if err != nil {
-		t.Fatal(err)
+	tests := []struct{ body, want string }{
+		{hello, "start\ntext \"Hello from the terminal.\"\nstop end\n"},
+		{
+			`{"model":"m","messages":[{"role":"user","content":"Read main.go."}]}`,
+			"start\ncall 0 read_file\nargs \"{\\\"path\\\": \\\"main.go\\\"}\"\nstop tool\n",
+		},
 	}
 
-	if want := "start\ntext \"Hello from the terminal.\"\nstop end\n"; got != want {
-		t.Errorf("got\n%s\nwant\n%s", got, want)
+	for _, tt := range tests {
+		got, err := asked(t, p, cr, tt.body, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got != tt.want {
+			t.Errorf("got\n%s\nwant\n%s", got, tt.want)
+		}
 	}
 }
