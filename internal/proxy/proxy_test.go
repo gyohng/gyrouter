@@ -985,3 +985,32 @@ func TestSession(t *testing.T) {
 		}
 	}
 }
+
+func TestClient(t *testing.T) {
+	for _, c := range []struct {
+		name, from, forwarded, want string
+	}{
+		{"straight from the internet", "203.0.113.7:5000", "", "203.0.113.7"},
+		{"the internet forges a hop", "203.0.113.7:5000", "198.51.100.1", "203.0.113.7"},
+		{"behind Traefik on Docker", "10.0.1.5:4000", "198.51.100.9", "198.51.100.9"},
+		{"behind two proxies", "127.0.0.1:4000", "198.51.100.9, 10.0.1.5", "198.51.100.9"},
+		{"a forged hop before the real client", "10.0.1.5:4000", "1.2.3.4, 198.51.100.9",
+			"198.51.100.9"},
+		{"on this machine", "[::1]:4000", "", "::1"},
+		{"a tailnet peer", "100.83.134.9:4000", "198.51.100.9", "100.83.134.9"},
+		{"a proxy that forwards garbage", "10.0.1.5:4000", "unknown", "10.0.1.5"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := httptest.NewRequest("GET", "/v1/models", nil)
+			r.RemoteAddr = c.from
+
+			if c.forwarded != "" {
+				r.Header.Set("X-Forwarded-For", c.forwarded)
+			}
+
+			if got := Client(r); got != c.want {
+				t.Errorf("Client = %s, want %s", got, c.want)
+			}
+		})
+	}
+}

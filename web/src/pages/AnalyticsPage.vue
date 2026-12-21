@@ -101,16 +101,18 @@ const GROUPS = {
   pivot: 'Key × model',
   credential: 'Credential',
   folder: 'Folder',
+  client: 'Client',
 }
 
 // Where a sum belongs under each grouping, and how that reads. The server groups by key,
-// model and credential, in that order; the pivot's columns are keys.
+// model, credential and client, in that order; the pivot's columns are keys.
 const UNDER: Record<keyof typeof GROUPS, [(s: Sum) => string, (id: string) => string]> = {
   key: [s => s.group[0]!, keyName],
   pivot: [s => s.group[0]!, keyName],
   model: [s => s.group[1]!, id => id],
   credential: [s => s.group[2]!, credentialName],
   folder: [s => folderOf(s.group[1]!), id => id || 'no folder'],
+  client: [s => s.group[3]!, id => id || 'not recorded'],
 }
 
 // what the CSV has of a group
@@ -262,7 +264,7 @@ function download() {
 
 async function load() {
   const { from, to, size } = span.value
-  sums.value = await fetchSums(from, to, 'key,model,credential', `${size / 1000}s`)
+  sums.value = await fetchSums(from, to, 'key,model,credential,client', `${size / 1000}s`)
 }
 
 watch(span, () => void load(), { immediate: true })

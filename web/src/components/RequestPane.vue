@@ -6,6 +6,7 @@ header.head
       b {{ verdict }}
       span.mono.dim.push {{ clock(row.ts) }}
     .mono.dim.ellipsis {{ keyName(row.key) }} · {{ row.model }} · {{ row.api }}{{ row.stream ? ' · stream' : '' }}
+    .mono.dim.ellipsis(v-if="row.client") from {{ row.client }}
   q-btn.icon.small(flat :icon="symOutlinedClose" aria-label="Close" @click="emit('close')")
 
 section.sec

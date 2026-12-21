@@ -31,23 +31,25 @@ type Request struct {
 	CacheWrite int            `json:"cacheWrite"` //
 	Reasoning  int            `json:"reasoning"`  // part of output
 	Cost       float64        `json:"cost"`       // USD, priced when logged
+	Client     string         `json:"client"`     // the address the request came from
 
 	Bodies *Bodies `json:"-"` // kept beside the row when bodies are logged
 }
 
 const columns = `ts, key, model, served, credential, upstream, api, stream, status, error,
-	attempts, trace, ttft, duration, input, output, cache_read, cache_write, reasoning, cost`
+	attempts, trace, ttft, duration, input, output, cache_read, cache_write, reasoning, cost,
+	client`
 
 // The trace is JSON in bytes, and bytes would be stored as a blob.
 const insertRequest = `INSERT INTO requests (` + columns + `) VALUES
-	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS TEXT), ?, ?, ?, ?, ?, ?, ?, ?)`
+	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS TEXT), ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 // fields are the columns of a row, in order: what an insert writes and a select reads into.
 func (r *Request) fields() []any {
 	return []any{
 		&r.TS, &r.Key, &r.Model, &r.Served, &r.Credential, &r.Upstream, &r.API, &r.Stream,
 		&r.Status, &r.Error, &r.Attempts, (*[]byte)(&r.Trace), &r.TTFT, &r.Duration,
-		&r.Input, &r.Output, &r.CacheRead, &r.CacheWrite, &r.Reasoning, &r.Cost,
+		&r.Input, &r.Output, &r.CacheRead, &r.CacheWrite, &r.Reasoning, &r.Cost, &r.Client,
 	}
 }
 
@@ -105,7 +107,8 @@ func (s *Store) Requests(q Query) ([]Request, error) {
 
 	if q.Text != "" {
 		like := "%" + q.Text + "%"
-		add("(model LIKE ? OR served LIKE ? OR upstream LIKE ? OR trace LIKE ?)", like, like, like, like)
+		add("(model LIKE ? OR served LIKE ? OR upstream LIKE ? OR trace LIKE ? OR client LIKE ?)",
+			like, like, like, like, like)
 	}
 
 	rows, err := s.r.Query(`SELECT id, `+columns+` FROM requests WHERE `+
@@ -153,7 +156,7 @@ type Sum struct {
 }
 
 // Groups are the columns analytics can be grouped by.
-var Groups = []string{"key", "model", "served", "credential", "api", "error"}
+var Groups = []string{"key", "model", "served", "credential", "api", "error", "client"}
 
 // Analytics sums the log between two times, grouped by any of Groups and, with a bucket,
 // by stretches of that length. There is no second store to keep in step: it is one query.

@@ -26,6 +26,7 @@ export type Request = {
   cacheWrite: number
   reasoning: number
   cost: number
+  client: string // the address it came from; '' in rows from before that was kept
 }
 
 // A request still being answered.

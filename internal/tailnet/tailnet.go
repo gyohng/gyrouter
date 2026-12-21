@@ -5,6 +5,7 @@ package tailnet
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"log/slog"
 	"net"
@@ -312,11 +313,37 @@ func (n *Node) serve(srv *tsnet.Server, funnel bool) *Status {
 	return &s
 }
 
-// answer serves the handler on a listener until the node closes it.
+// answer serves the handler on a listener until the node closes it. A request that came by
+// Funnel arrives from the relay; it is given the address of whoever sent it instead.
 func (n *Node) answer(ln net.Listener) {
-	srv := &http.Server{Handler: n.Handler, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{
+		ReadHeaderTimeout: 10 * time.Second,
+		ConnContext:       funnelSource,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if src, ok := r.Context().Value(sourceKey{}).(netip.AddrPort); ok {
+				r.RemoteAddr = src.String()
+			}
+
+			n.Handler.ServeHTTP(w, r)
+		}),
+	}
 
 	if err := srv.Serve(ln); err != nil && !errors.Is(err, net.ErrClosed) {
 		n.Log.Warn("the tailnet listener stopped", "err", err)
 	}
+}
+
+type sourceKey struct{}
+
+// funnelSource keeps, with a connection Funnel relayed, the address it was relayed for.
+func funnelSource(ctx context.Context, c net.Conn) context.Context {
+	if tc, ok := c.(*tls.Conn); ok {
+		c = tc.NetConn()
+	}
+
+	if fc, ok := c.(*ipn.FunnelConn); ok {
+		return context.WithValue(ctx, sourceKey{}, fc.Src)
+	}
+
+	return ctx
 }

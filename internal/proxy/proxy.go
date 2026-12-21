@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 
@@ -129,6 +130,34 @@ func Local(r *http.Request) bool {
 	from, err := netip.ParseAddrPort(r.RemoteAddr)
 
 	return err == nil && from.Addr().Unmap().IsLoopback()
+}
+
+// Client is the address a request came from. A proxy on this machine or a private network —
+// Coolify's Traefik, a Docker host — names it in X-Forwarded-For, read from the right past
+// the proxies; a public address is taken as the client, whatever it forwards.
+func Client(r *http.Request) string {
+	from, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+
+	addr := from.Addr().Unmap()
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+
+	for _, hop := range slices.Backward(hops) {
+		if !addr.IsLoopback() && !addr.IsPrivate() {
+			break
+		}
+
+		next, err := netip.ParseAddr(strings.TrimSpace(hop))
+		if err != nil {
+			break
+		}
+
+		addr = next.Unmap()
+	}
+
+	return addr.String()
 }
 
 func refuse(w http.ResponseWriter, ep endpoint, status int, kind, code, message string) {

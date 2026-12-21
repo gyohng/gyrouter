@@ -564,7 +564,7 @@ func (c *call) record(model string, status int, f *route.Failure) {
 		TS: c.began.UnixMilli(), Key: c.key.ID, Model: model, API: c.ep.kind, Stream: c.stream,
 		Status: status, Attempts: len(c.trace), Duration: time.Since(c.began).Milliseconds(),
 		Input: c.usage.Input, Output: c.usage.Output, CacheRead: c.usage.CacheRead,
-		CacheWrite: c.usage.CacheWrite, Reasoning: c.usage.Reasoning,
+		CacheWrite: c.usage.CacheWrite, Reasoning: c.usage.Reasoning, Client: Client(c.r),
 	}
 
 	row.Trace, _ = json.Marshal(c.trace)

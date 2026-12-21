@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -42,7 +43,8 @@ CREATE TABLE IF NOT EXISTS requests (
   cache_read  INTEGER NOT NULL,
   cache_write INTEGER NOT NULL,
   reasoning   INTEGER NOT NULL,
-  cost        REAL NOT NULL
+  cost        REAL NOT NULL,
+  client      TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS requests_ts ON requests (ts);
 
@@ -91,6 +93,13 @@ func Open(dir string, log *slog.Logger, written func(Request)) (*Store, error) {
 	w.SetMaxOpenConns(1)
 
 	if _, err := w.Exec(schema); err != nil {
+		w.Close()
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+
+	// A log from before the client was kept gets the column; one that has it refuses it.
+	_, err = w.Exec(`ALTER TABLE requests ADD COLUMN client TEXT NOT NULL DEFAULT ''`)
+	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
 		w.Close()
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}

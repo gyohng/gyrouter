@@ -53,7 +53,7 @@ func TestLogged(t *testing.T) {
 	want := store.Request{
 		ID: 1, TS: first.TS, Key: "k1", Model: "one", Served: "one", Credential: "b", Upstream: "m",
 		API: "chat", Status: 200, Attempts: 2, Trace: first.Trace, TTFT: first.TTFT,
-		Duration: first.Duration, Input: 5, Output: 2, Cost: 0.00003,
+		Duration: first.Duration, Input: 5, Output: 2, Cost: 0.00003, Client: "127.0.0.1",
 	}
 	if fmt.Sprint(first) != fmt.Sprint(want) {
 		t.Errorf("logged %+v\nwant   %+v", first, want)
