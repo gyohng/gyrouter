@@ -83,6 +83,17 @@ type chatLink struct {
 	Detail string `json:"detail,omitzero"` // of an image
 }
 
+// UnmarshalJSON also takes a bare link, as Mistral's clients send it.
+func (l *chatLink) UnmarshalJSON(b []byte) error {
+	if l.URL = str(b); l.URL != "" {
+		return nil
+	}
+
+	type link chatLink
+
+	return json.Unmarshal(b, (*link)(l))
+}
+
 type chatAudio struct {
 	Data   string `json:"data"`
 	Format string `json:"format"`

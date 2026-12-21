@@ -373,6 +373,21 @@ func TestImageDetail(t *testing.T) {
 	}
 }
 
+func TestBareImageLink(t *testing.T) {
+	r, err := For(Chat).Parse([]byte(`{"messages":[{"role":"user","content":[` +
+		`{"type":"text","text":"What is it?"},` +
+		`{"type":"image_url","image_url":"data:image/png;base64,aGk="}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sent, err := For(Messages).Render(r, Options{Model: "m"})
+	if err != nil || !strings.Contains(string(sent), "What is it?") ||
+		!strings.Contains(string(sent), `"media_type":"image/png","data":"aGk="`) {
+		t.Errorf("sent %s %v", sent, err)
+	}
+}
+
 func TestCompacted(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"messages":[{"role":"assistant","content":[` +
 		`{"type":"compaction","content":"A recipe app.","signature":"x"}]},` +
