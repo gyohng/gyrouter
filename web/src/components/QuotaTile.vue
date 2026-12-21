@@ -40,6 +40,13 @@ article.box.tile
 
   p(v-if="reading?.error") {{ reading.error }}
 
+  .note.refused(v-if="refused")
+    q-icon(:name="symOutlinedBlock")
+    span
+      b {{ cooled(refused).text }}.
+      |
+      | The upstream said: “{{ refused.message }}”
+
   .quota(v-for="q in reading?.quotas" :key="q.name")
     span {{ q.name }}
     span
@@ -54,6 +61,7 @@ article.box.tile
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
+  symOutlinedBlock,
   symOutlinedDragIndicator,
   symOutlinedEdit,
   symOutlinedRefresh,
@@ -63,7 +71,7 @@ import { attempt } from '@/attempt'
 import { clock, short, span, whole } from '@/format'
 import { credentialName, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, UNOFFICIAL, type Quota } from '@/stores/quota'
-import { now } from '@/stores/state'
+import { cooled, now, state } from '@/stores/state'
 
 // What one tracker last read of its account.
 const props = defineProps<{ tracker: Tracker }>()
@@ -71,6 +79,15 @@ const props = defineProps<{ tracker: Tracker }>()
 const emit = defineEmits<{ edit: []; lift: []; step: [by: number] }>()
 
 const reading = computed(() => quota.readings[props.tracker.id])
+
+// A limit no reading shows, as Kimi's monthly total, still shows in how the upstream
+// answers: the credential is cooling for its quota, in the upstream's own words.
+const refused = computed(() => {
+  const id = props.tracker.credential
+  const isOurs = (key: string) => key === id || key.startsWith(`${id}/`)
+
+  return state.cooling.find(c => c.class === 'quota' && isOurs(c.key))
+})
 
 const read = computed(() => {
   if (!reading.value) return 'not read yet'
@@ -112,6 +129,12 @@ function level(q: Quota) {
 </script>
 
 <style lang="sass" scoped>
+.refused
+  background: var(--cooling-wash)
+
+  .q-icon
+    color: var(--cooling)
+
 .grip
   margin-left: -4px
   font-size: 18px
