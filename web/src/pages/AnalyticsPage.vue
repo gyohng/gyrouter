@@ -8,6 +8,9 @@ q-page.page.narrow
       span
         b {{ share(all.errors, all.requests) }}
         | errors
+      span(title="The share of the prompt read from a cache")
+        b {{ cached(all) }}
+        | cached
       span
         b ${{ all.cost.toFixed(2) }}
         | at list prices
@@ -81,7 +84,7 @@ q-page.page.narrow
           tr
             th(scope="col" style="width: 20%") {{ GROUPS[by] }}
             th.r(v-for="name in FIGURES" :key="name" scope="col") {{ name }}
-            th(v-if="by in DRILL" scope="col" style="width: 44px" aria-label="Log")
+            th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
         tbody
           tr(
             v-for="(g, i) in groups"
@@ -171,7 +174,7 @@ const DRILL = { key: 'model', model: 'credential', credential: 'model' } as cons
 const COUNTED = ['requests', 'errors', 'input', 'output', 'cacheRead', 'cacheWrite'] as const
 const COLUMNS = [...COUNTED, 'reasoning', 'cost', 'ttft', 'duration', 'speed'] as const
 
-const SPENT = ['Input', 'Cached', 'Output', 'Reasoning']
+const SPENT = ['Input', 'Cached %', 'Output', 'Reasoning']
 const FIGURES = ['Requests', 'Errors', ...SPENT, 'Cost $', 'First byte', 'Duration', 'Tok/s']
 
 const range = ref<Range>('7d'),
@@ -267,9 +270,15 @@ const bars = computed(() => {
   })
 })
 
+// Input counts only what was not cached: the prompt is the three together.
+function cached(s: Sum) {
+  const prompt = s.input + s.cacheRead + s.cacheWrite
+  return prompt ? share(s.cacheRead, prompt) : '–'
+}
+
 function figures(s: Sum) {
   const counts = [whole(s.requests), share(s.errors, s.requests)]
-  const spent = [s.input, s.cacheRead, s.output, s.reasoning].map(short)
+  const spent = [short(s.input), cached(s), short(s.output), short(s.reasoning)]
   const times = [secs(s.ttft, 2), secs(s.duration), rate(s.speed)]
 
   return [...counts, ...spent, dollars(s.cost, 2), ...times]
