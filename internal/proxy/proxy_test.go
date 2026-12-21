@@ -674,7 +674,7 @@ func TestModels(t *testing.T) {
 		c.Models[1].Created = 1797536000
 		c.Models[1].Efforts = map[string]string{"low": "low", "max": "max", "default": "low"}
 		c.Models[1].Meta = config.Meta{
-			Name: "Solo", Context: 200000, MaxOutput: 8192, Input: []string{"text", "image"},
+			Name: "Solo", Kind: "chat", Context: 200000, MaxOutput: 8192, Input: []string{"text", "image"},
 			Reasoning: true, Tools: true, Price: config.Price{Input: 0.15, CacheRead: 0.03},
 			Extra: map[string]jsontext.Value{"capabilities": jsontext.Value(`{"batch":{"supported":true}}`)},
 		}
@@ -716,7 +716,7 @@ func TestModels(t *testing.T) {
 	for _, want := range []string{
 		`"id":"folder/solo"`, `"object":"model"`, `"type":"model"`, `"owned_by":"folder"`,
 		`"created":1797536000`, `"created_at":"2026-12-17T19:33:20Z"`,
-		`"name":"Solo"`, `"display_name":"Solo"`,
+		`"name":"Solo"`, `"display_name":"Solo"`, `"kind":"chat"`,
 		`"context_length":200000`, `"max_input_tokens":200000`, `"max_tokens":8192`,
 		`"input_modalities":["text","image"]`,
 		`"image_input":{"supported":true}`, `"thinking":{"supported":true}`,

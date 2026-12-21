@@ -26,6 +26,7 @@ type entry struct {
 
 	Name        string `json:"name,omitzero"`
 	DisplayName string `json:"display_name,omitzero"`
+	Kind        string `json:"kind,omitzero"` // chat, embedding, image, speech or transcription
 
 	ContextLength       int `json:"context_length,omitzero"`
 	ContextWindow       int `json:"context_window,omitzero"`
@@ -68,6 +69,7 @@ func describe(m *config.Model) jsontext.Value {
 
 		Name:        meta.Name,
 		DisplayName: meta.Name,
+		Kind:        meta.Kind,
 
 		ContextLength:       meta.Context,
 		ContextWindow:       meta.Context,
