@@ -10,10 +10,12 @@ FROM golang:1.27 AS build
 ARG VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/gyrouter . \
+# The build cache outlives the layer, so a deploy compiles only what changed.
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/gyrouter . \
     && mkdir -m 1777 /out/tmp
 
 # An API-only router: no userland for the CLIs. docker build --target slim
