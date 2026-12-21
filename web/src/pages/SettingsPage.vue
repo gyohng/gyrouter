@@ -41,7 +41,7 @@ q-page.page.narrow
         .set
           span.name Keep requests for
           NumberInput.short(v-model="form.log.days" aria-label="Days" suffix="days")
-          span.hint One small row per call. It feeds the Log, Analytics and cost.
+          span.hint One small row per call. It feeds the Log, Analytics and cost. 0 keeps them for good.
         .set
           span.name Keep bodies
           q-toggle(v-model="form.log.bodies" aria-label="Keep bodies" dense)
@@ -49,7 +49,7 @@ q-page.page.narrow
         .set
           span.name Bodies kept
           NumberInput.short(v-model="form.log.bodyRows" aria-label="Requests" suffix="requests")
-          span.hint The newest requests keep theirs; older ones lose them first.
+          span.hint The newest requests keep theirs; older ones lose them first. 0 keeps them all.
 
       section.sec
         header

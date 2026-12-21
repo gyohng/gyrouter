@@ -211,8 +211,10 @@ func TestLog(t *testing.T) {
 			time.Sleep(10 * time.Millisecond)
 		}
 
-		if s.Sweep(0, 0) != nil || len(must(s.Requests(Query{}))) != 5 {
-			t.Fatal("a log kept for ever was swept")
+		for _, forever := range []int{0, -1} {
+			if s.Sweep(forever, forever) != nil || len(must(s.Requests(Query{}))) != 5 {
+				t.Fatalf("a log kept for %d days was swept", forever)
+			}
 		}
 
 		if err := s.Sweep(1, 0); err != nil {

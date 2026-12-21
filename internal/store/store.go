@@ -237,14 +237,14 @@ func (s *Store) insert(batch []Request) error {
 }
 
 // Sweep deletes the requests older than so many days, with their bodies, and keeps bodies
-// for no more than the newest few. A zero keeps them all.
+// for no more than the newest few. Zero keeps them all, and so does the -1 some write for it.
 func (s *Store) Sweep(days, bodyRows int) error {
 	before := time.Now().AddDate(0, 0, -days).UnixMilli()
-	if days == 0 {
+	if days <= 0 {
 		before = 0
 	}
 
-	if bodyRows == 0 {
+	if bodyRows <= 0 {
 		bodyRows = math.MaxInt32
 	}
 
