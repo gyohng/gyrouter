@@ -163,6 +163,18 @@ func TestFailover(t *testing.T) {
 	f.expect("one", "a/m", "")
 }
 
+func TestAnswered(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: RateLimit}
+
+	f.expect("one", "a/m b/m", "")
+
+	_, _, answered := f.r.State()
+	if len(answered) != 1 || !answered["b/m"].Equal(f.clock) {
+		t.Fatalf("answered %v; want b/m at %v alone", answered, f.clock)
+	}
+}
+
 func TestRefusalCoolsNothing(t *testing.T) {
 	f := newFixture(t)
 	f.fails["a/m"] = &Failure{Class: Request, Status: 400}

@@ -32,21 +32,22 @@ var started = time.Now()
 
 // state is what the router knows that the config does not say.
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
-	cooling, busy := s.Router.State()
+	cooling, busy, answered := s.Router.State()
 
 	reply(w, http.StatusOK, struct {
-		Version string                   `json:"version"`
-		Started int64                    `json:"started"` // unix milliseconds
-		Cooling []route.Cooling          `json:"cooling"`
-		Busy    map[string]int           `json:"busy"`    // requests in flight, by credential
-		Learned map[string]quirk.Learned `json:"learned"` // by target
-		Sandbox string                   `json:"sandbox"` // what auto means on this machine
+		Version  string                   `json:"version"`
+		Started  int64                    `json:"started"` // unix milliseconds
+		Cooling  []route.Cooling          `json:"cooling"`
+		Busy     map[string]int           `json:"busy"`     // requests in flight, by credential
+		Answered map[string]time.Time     `json:"answered"` // when each target last answered
+		Learned  map[string]quirk.Learned `json:"learned"`  // by target
+		Sandbox  string                   `json:"sandbox"`  // what auto means on this machine
 
 		Tailscale tailnet.Status `json:"tailscale"`
 		Domains   []string       `json:"domains"` // served over built-in TLS
 	}{
-		s.Version, started.UnixMilli(), cooling, busy, s.Proxy.Learned(), s.Proxy.Local.Sandbox,
-		s.Tailnet.Status(), s.Domains,
+		s.Version, started.UnixMilli(), cooling, busy, answered, s.Proxy.Learned(),
+		s.Proxy.Local.Sandbox, s.Tailnet.Status(), s.Domains,
 	})
 }
 

@@ -73,6 +73,7 @@ export const state = reactive({
   started: 0,
   cooling: [] as Cooling[],
   busy,
+  answered: {} as Record<string, string>, // when each target last answered, by its key
   learned,
   sandbox: '', // what a credential's sandbox "auto" means on this machine
   tailscale,
@@ -182,8 +183,20 @@ export function targetHealth(t: Target): Health {
 
   const key = `${t.credential}/${t.model}`
   const cooling = state.cooling.find(c => c.key === t.credential || c.key === key)
+  if (cooling) return cooled(cooling)
 
-  return cooling ? cooled(cooling) : working(t.credential!)
+  const health = working(t.credential!),
+    at = state.answered[key]
+
+  return at ? { ...health, text: `${health.text} · answered ${when(at)}` } : health
+}
+
+// A time today is its clock; an older one carries its day.
+function when(time: string) {
+  const d = new Date(time)
+  if (d.toDateString() === new Date().toDateString()) return `at ${clock(time)}`
+
+  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${clock(time)}`
 }
 
 // A model answers while one of its targets does.

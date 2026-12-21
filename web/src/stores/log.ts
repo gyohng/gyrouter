@@ -1,7 +1,7 @@
 import { reactive, shallowRef } from 'vue'
 import { api } from '@/api/http'
 import { fetchSums, type Sum } from '@/stores/analytics'
-import type { Step } from '@/stores/state'
+import { state, type Step } from '@/stores/state'
 
 // One request as the log keeps it.
 export type Request = {
@@ -139,9 +139,11 @@ let refresh = 0
 
 // arrived is told of every request as it is logged.
 export function arrived(e: MessageEvent<string>) {
+  const r = JSON.parse(e.data) as Request
+  if (!r.error) state.answered[`${r.credential}/${r.upstream}`] = new Date().toISOString()
+
   if (!log.isOpen || log.isPaused) return
 
-  const r = JSON.parse(e.data) as Request
   if (isPicked(r)) rows.value = [r, ...rows.value]
 
   // The sums follow a moment later, once for however many arrived together.

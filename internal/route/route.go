@@ -38,10 +38,11 @@ type Router struct {
 
 	now func() time.Time
 
-	mu      sync.Mutex
-	cooling map[string]*cooldown // by "<credential>/<upstream model>", and by credential
-	busy    map[string]int       // requests in flight, by credential
-	turn    map[string]int       // where round-robin starts next, by model
+	mu       sync.Mutex
+	cooling  map[string]*cooldown // by "<credential>/<upstream model>", and by credential
+	busy     map[string]int       // requests in flight, by credential
+	turn     map[string]int       // where round-robin starts next, by model
+	answered map[string]time.Time // when each target last answered, by its key
 }
 
 type cooldown struct {
@@ -58,10 +59,11 @@ type cooldown struct {
 
 func New() *Router {
 	return &Router{
-		now:     time.Now,
-		cooling: map[string]*cooldown{},
-		busy:    map[string]int{},
-		turn:    map[string]int{},
+		now:      time.Now,
+		cooling:  map[string]*cooldown{},
+		busy:     map[string]int{},
+		turn:     map[string]int{},
+		answered: map[string]time.Time{},
 	}
 }
 
@@ -361,6 +363,7 @@ func (r *Router) settle(l Leaf, cl *claim, f *Failure) bool {
 	}
 
 	if f == nil {
+		r.answered[l.key()] = r.now()
 		cooled := false
 
 		for _, key := range []string{l.key(), id} {
@@ -432,8 +435,9 @@ type Cooling struct {
 	Reset   time.Time `json:"reset,omitzero"` // when the upstream said its limit lifts
 }
 
-// State is what is cooling down and how many requests each credential has in flight.
-func (r *Router) State() (cooling []Cooling, busy map[string]int) {
+// State is what is cooling down, how many requests each credential has in flight, and when
+// each target last answered.
+func (r *Router) State() (cooling []Cooling, busy map[string]int, answered map[string]time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -443,7 +447,7 @@ func (r *Router) State() (cooling []Cooling, busy map[string]int) {
 
 	slices.SortFunc(cooling, func(a, b Cooling) int { return strings.Compare(a.Key, b.Key) })
 
-	return cooling, maps.Clone(r.busy)
+	return cooling, maps.Clone(r.busy), maps.Clone(r.answered)
 }
 
 // Reset ends the cooldown of a target, or of a credential and every target on it.
