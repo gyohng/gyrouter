@@ -24,7 +24,7 @@ COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /out/ /
 ENV DATA_DIR=/data
 EXPOSE 8080
-HEALTHCHECK CMD ["/gyrouter", "healthcheck"]
+HEALTHCHECK --start-period=30s --start-interval=1s CMD ["/gyrouter", "healthcheck"]
 ENTRYPOINT ["/gyrouter"]
 
 # The default: what the CLI upstreams need. Node installs and runs them, and tini reaps
@@ -37,5 +37,5 @@ RUN apt-get update \
 COPY --from=build /out/gyrouter /gyrouter
 ENV DATA_DIR=/data NPM_CONFIG_PREFIX=/data/npm PATH=/data/npm/bin:$PATH
 EXPOSE 8080
-HEALTHCHECK CMD ["/gyrouter", "healthcheck"]
+HEALTHCHECK --start-period=30s --start-interval=1s CMD ["/gyrouter", "healthcheck"]
 ENTRYPOINT ["tini", "--", "/gyrouter"]
