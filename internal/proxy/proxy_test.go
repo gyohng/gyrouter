@@ -613,6 +613,20 @@ func TestEffortVariant(t *testing.T) {
 	}
 }
 
+// The web sends a target with no levels of its own as an empty map: the model's apply.
+func TestEmptyTargetEfforts(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Models[0].Targets[0].Efforts = map[string]string{}
+		c.Models[0].Efforts = map[string]string{"low": "low", "high": "high"}
+	})
+
+	w.post("/v1/chat/completions", `{"model":"one","reasoning_effort":"xhigh"}`)
+
+	if got := w.last().body; !strings.Contains(got, `"reasoning_effort":"high"`) {
+		t.Errorf("upstream got %s, want the model's top level", got)
+	}
+}
+
 func TestKeys(t *testing.T) {
 	w := newWorld(t, nil)
 

@@ -51,12 +51,12 @@ func termsOf(l route.Leaf, to string, know quirk.Learned) terms {
 }
 
 // levels are the efforts a target takes, level → the word sent for it: its own, else its
-// model's, else those its CLI names.
+// model's, else those its CLI names. An empty list is none, as the web sends it.
 func levels(l route.Leaf) map[string]string {
 	switch {
-	case l.Target.Efforts != nil:
+	case len(l.Target.Efforts) > 0:
 		return l.Target.Efforts
-	case l.Model.Efforts != nil:
+	case len(l.Model.Efforts) > 0:
 		return l.Model.Efforts
 	}
 

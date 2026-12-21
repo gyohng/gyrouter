@@ -57,6 +57,10 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 func (in Intent) format(dialect string) string {
 	switch in.Field {
 	case "reasoning_effort":
+		if dialect == "responses" {
+			return "" // the Responses API has no such field: it takes reasoning.effort
+		}
+
 		return "effort"
 
 	case "reasoning.effort", "reasoning.max_tokens", "reasoning.enabled", "input":

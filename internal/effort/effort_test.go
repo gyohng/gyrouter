@@ -135,6 +135,11 @@ func TestApply(t *testing.T) {
 			want:   `{"reasoning_effort":"high","thinking":{"type":"enabled"}}`,
 		},
 		{
+			name: "the Responses API takes no reasoning_effort, whoever sends it",
+			body: `{"reasoning_effort":"high"}`, efforts: some, target: Target{Dialect: "responses"},
+			want: `{"reasoning":{"effort":"high"}}`,
+		},
+		{
 			name: "a level named loosely is written properly",
 			body: `{"reasoning_effort":"Ultra"}`, target: Target{Dialect: "chat"},
 			want: `{"reasoning_effort":"max"}`,
