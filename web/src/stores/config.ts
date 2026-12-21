@@ -246,6 +246,13 @@ export async function saveSettings(settings: Settings, password?: string) {
   await loadConfig()
 }
 
+// The config file as it is kept, secrets included; what is not listed here passes through.
+export type ConfigFile = { credentials: Credential[]; models: Model[]; keys: Key[] }
+
+export async function exportConfig() {
+  return api<ConfigFile>('/export')
+}
+
 // importConfig puts a whole config, as exported, in place of this one.
 export async function importConfig(file: unknown) {
   await api('/import', file)

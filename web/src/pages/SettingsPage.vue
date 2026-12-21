@@ -62,7 +62,12 @@ q-page.page
           span.name Import
           q-btn(:icon="symOutlinedUpload" label="Choose a file" @click="file!.click()")
           span.hint Replaces the whole config and keeps this instance's password.
+        .set
+          span.name From 9router
+          q-btn(:icon="symOutlinedUpload" label="Choose a backup" @click="backup!.click()")
+          span.hint Adds its API connections, models, combos and keys. A Grok account comes signed out; Codex and Claude accounts are reached through their CLI instead.
         input(ref="file" type="file" accept=".json,application/json" hidden @change="replace")
+        input(ref="backup" type="file" accept=".json,application/json" hidden @change="add")
 
     aside.pane(aria-label="This instance")
       section.sec
@@ -113,14 +118,17 @@ import {
   symOutlinedDownload,
   symOutlinedUpload,
 } from '@quasar/extras/material-symbols-outlined'
+import { Notify } from 'quasar'
 import NumberInput from '@/components/NumberInput.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, confirmed } from '@/attempt'
 import { bytes, count, span } from '@/format'
-import { clone, config, importConfig, saveSettings } from '@/stores/config'
+import { fromNineRouter, type Backup } from '@/ninerouter'
+import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
 import { instance, now, state, type Instance } from '@/stores/state'
 
-const file = useTemplateRef('file')
+const file = useTemplateRef('file'),
+  backup = useTemplateRef('backup')
 
 const form = reactive(clone(config.settings))
 
@@ -157,6 +165,28 @@ async function replace(e: Event) {
 
   const imported = async () => importConfig(JSON.parse(await chosen.text()))
   if (await attempt(imported, 'Config replaced')) Object.assign(form, clone(config.settings))
+}
+
+async function add(e: Event) {
+  const input = e.target as HTMLInputElement
+  const chosen = input.files![0]!
+
+  input.value = ''
+
+  if (!(await confirmed(`Add what ${chosen.name} holds to this config?`, 'Add'))) return
+
+  let left: string[] = []
+
+  const added = async () => {
+    const current = await exportConfig()
+    left = fromNineRouter(JSON.parse(await chosen.text()) as Backup, current)
+    await importConfig(current)
+  }
+
+  if (!(await attempt(added))) return
+
+  const out = [...new Set(left)].join(', ')
+  Notify.create({ message: out ? `Added. Left out: ${out}.` : 'Added', multiLine: !!out })
 }
 
 async function load() {
