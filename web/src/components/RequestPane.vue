@@ -41,6 +41,7 @@ section.bodies
   .lane
     q-tabs.grow(v-model="tab" align="left" :breakpoint="0" dense)
       q-tab(v-for="(label, name) in BODIES" :key="name" :name="name" :label="label")
+    q-btn.small(v-if="curl" flat label="Copy as curl" @click="copy(curl, 'curl')")
     q-btn.icon.small(
       v-if="shown"
       flat
@@ -68,6 +69,17 @@ const BODIES = {
   response: 'Returned',
 }
 
+// Where each kind of request is sent, for a curl that sends it again. Images and audio go as
+// forms, which a log does not keep whole.
+const PATHS: Record<string, string> = {
+  chat: '/v1/chat/completions',
+  responses: '/v1/responses',
+  messages: '/v1/messages',
+  count_tokens: '/v1/messages/count_tokens',
+  completions: '/v1/completions',
+  embeddings: '/v1/embeddings',
+}
+
 // One request of the log: how it went, what it cost and what it carried.
 const props = defineProps<{ row: Request }>()
 const emit = defineEmits<{ close: [] }>()
@@ -93,6 +105,18 @@ const shown = computed(() => {
   } catch {
     return text
   }
+})
+
+// The key stays out of it: the shell supplies it.
+const curl = computed(() => {
+  const path = PATHS[props.row.api],
+    body = bodies.value?.request
+  if (!path || !body) return ''
+
+  const auth = `-H "Authorization: Bearer $GYROUTER_KEY"`,
+    json = `-H 'Content-Type: application/json'`
+
+  return `curl ${location.origin}${path} ${auth} ${json} -d '${body.replaceAll("'", "'\\''")}'`
 })
 
 async function load() {

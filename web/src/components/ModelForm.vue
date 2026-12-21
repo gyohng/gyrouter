@@ -1,7 +1,8 @@
 <template lang="pug">
 q-form(@submit="emit('save', form)")
   header.head
-    ModelName(v-if="item.id" :id="item.id")
+    button.id(v-if="item.id" type="button" title="Copy the id" @click="copy(item.id, 'Model id')")
+      ModelName(:id="item.id")
     h3(v-else) New model
     span.chip(v-if="isCombo") combo
     span.chip(v-else-if="form.meta.kind") {{ form.meta.kind }}
@@ -189,7 +190,7 @@ import ModelName from '@/components/ModelName.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import TargetList from '@/components/TargetList.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
-import { attempt, confirmed } from '@/attempt'
+import { attempt, confirmed, copy } from '@/attempt'
 import { strategies } from '@/strategies'
 import {
   clone,
@@ -275,4 +276,12 @@ async function drop() {
 <style lang="sass" scoped>
 .policy
   width: 200px
+
+// the id is a button that copies it, and looks like the title it is
+button.id
+  padding: 0
+  border: 0
+  background: none
+  font: inherit
+  cursor: copy
 </style>
