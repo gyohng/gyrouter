@@ -687,6 +687,35 @@ func gist(events []Event) string {
 
 // TestInterleavedCalls reads parallel calls whose arguments an upstream interleaves: the
 // first streams, the second is told whole before the stop.
+// Claude may refuse with nothing said, which no client may take for an answer.
+func TestRefusal(t *testing.T) {
+	const answer = `{"type":"message","role":"assistant","content":[],"stop_reason":"refusal"}`
+
+	events, err := For(Messages).Decode([]byte(answer))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for to, want := range map[string]string{
+		Chat: `"finish_reason":"content_filter"`, Messages: `"stop_reason":"refusal"`,
+		Responses: `"incomplete_details":{"reason":"content_filter"}`,
+	} {
+		w := For(to).Writer(&Request{})
+
+		var stream []byte
+		for _, e := range events {
+			stream = append(stream, w.Write(e)...)
+		}
+		stream = append(stream, w.Close()...)
+
+		for _, got := range [][]byte{stream, For(to).Encode(&Request{}, events)} {
+			if !strings.Contains(string(got), want) {
+				t.Errorf("%s: the refusal is lost: %s", to, got)
+			}
+		}
+	}
+}
+
 func TestInterleavedCalls(t *testing.T) {
 	chunks := []string{
 		`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c0","function":{"name":"a","arguments":"{\"x\":"}}]}}]}`,

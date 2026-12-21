@@ -439,6 +439,11 @@ func (w *responsesWriter) end() []byte {
 	return out
 }
 
+// responsesCuts are the stops that leave an answer incomplete.
+var responsesCuts = map[string]string{
+	"length": "max_output_tokens", "filter": "content_filter", "refusal": "content_filter",
+}
+
 func (w *responsesWriter) Close() []byte {
 	var out []byte
 
@@ -452,8 +457,7 @@ func (w *responsesWriter) Close() []byte {
 	name := "response.completed"
 	w.response["status"] = "completed"
 
-	if w.stop == "length" || w.stop == "filter" {
-		reason := map[string]string{"length": "max_output_tokens", "filter": "content_filter"}[w.stop]
+	if reason := responsesCuts[w.stop]; reason != "" {
 		name, w.response["status"] = "response.incomplete", "incomplete"
 		w.response["incomplete_details"] = map[string]any{"reason": reason}
 	}
