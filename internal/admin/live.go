@@ -246,6 +246,16 @@ func (s *Server) test(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Asked in chat, an upstream without one answers 404, which would cool a healthy target.
+	switch m.Meta.Kind {
+	case "", "chat", "embedding":
+	default:
+		refuse(w, http.StatusBadRequest, fmt.Errorf(
+			"a test only says hello, which tells nothing of a model for %s", m.Meta.Kind))
+
+		return
+	}
+
 	reply(w, http.StatusOK, s.Proxy.Try(r.Context(), m))
 }
 

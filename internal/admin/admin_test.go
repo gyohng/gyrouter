@@ -372,6 +372,7 @@ func TestLive(t *testing.T) {
 
 	d.ok("POST", "/api/models", `{"id":"works","targets":[`+target("good")+`]}`, nil)
 	d.ok("POST", "/api/models", `{"id":"limited","targets":[`+target("bad")+`]}`, nil)
+	d.ok("POST", "/api/models", `{"id":"voice","meta":{"kind":"speech"},"targets":[`+target("bad")+`]}`, nil)
 
 	// What happens is told as it happens.
 	req, _ := http.NewRequest("GET", d.url+"/api/events", nil)
@@ -422,8 +423,11 @@ func TestLive(t *testing.T) {
 		t.Errorf("the test of a credential: %+v", trial)
 	}
 
-	if status, _ := d.call("POST", "/api/test", `{"model":"nothing"}`, nil); status != 400 {
-		t.Errorf("the test of nothing: %d", status)
+	for _, model := range []string{"nothing", "voice"} {
+		status, _ := d.call("POST", "/api/test", fmt.Sprintf(`{"model":%q}`, model), nil)
+		if status != 400 {
+			t.Errorf("the test of %s: %d", model, status)
+		}
 	}
 
 	d.ok("GET", "/api/state", "", &state)
