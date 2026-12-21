@@ -17,7 +17,8 @@ func TestListed(t *testing.T) {
 				`"max_input_tokens":200000,"max_tokens":64000,"capabilities":{"effort":{"supported":true,` +
 				`"low":{"supported":true},"medium":{"supported":true},"max":{"supported":false}}}}],` +
 				`"has_more":false}`,
-			want: []Listed{{"claude-haiku-5-5", "Claude Haiku 5.5", 200000, 64000, []string{"low", "medium"}}},
+			want: []Listed{{"claude-haiku-5-5", "Claude Haiku 5.5",
+				200000, 64000, []string{"low", "medium"}, ""}},
 		},
 		{
 			name: "OpenAI, which says nothing but the name",
@@ -29,18 +30,28 @@ func TestListed(t *testing.T) {
 			name: "Kimi",
 			body: `{"data":[{"id":"kimi-for-coding","display_name":"K2.8 Preview","context_length":1048576,` +
 				`"think_efforts":{"support":true,"valid_efforts":["low","high","max"]}}]}`,
-			want: []Listed{{"kimi-for-coding", "K2.8 Preview", 1048576, 0, []string{"low", "high", "max"}}},
+			want: []Listed{{"kimi-for-coding", "K2.8 Preview",
+				1048576, 0, []string{"low", "high", "max"}, ""}},
 		},
 		{
 			name: "OpenRouter",
 			body: `{"data":[{"id":"z-ai/glm-5.3","name":"Z.ai: GLM 5.3","context_length":200000,` +
 				`"top_provider":{"max_completion_tokens":65536}}]}`,
-			want: []Listed{{"z-ai/glm-5.3", "Z.ai: GLM 5.3", 200000, 65536, nil}},
+			want: []Listed{{"z-ai/glm-5.3", "Z.ai: GLM 5.3", 200000, 65536, nil, ""}},
 		},
 		{
 			name: "vLLM",
 			body: `{"object":"list","data":[{"id":"qwen","max_model_len":262144,"parent":null}]}`,
 			want: []Listed{{ID: "qwen", Context: 262144}},
+		},
+		{
+			name: "what a model is for, said or in its id",
+			body: `[{"id":"bge","type":"embedding"},{"id":"flux","type":"image"},` +
+				`{"id":"qwen","type":"chat"},{"id":"text-embedding-3-small"}]`,
+			want: []Listed{
+				{ID: "bge", Kind: "embedding"}, {ID: "flux", Kind: "image"}, {ID: "qwen"},
+				{ID: "text-embedding-3-small", Kind: "embedding"},
+			},
 		},
 		{
 			name: "a bare list",

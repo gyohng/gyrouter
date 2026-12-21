@@ -93,13 +93,16 @@ async function list() {
   ticked.value = []
   refusal.value = ''
 
-  const name = credentialOf(credential.value)?.name ?? ''
+  // An answer that comes after another credential was picked is not for this list.
+  const asked = credential.value
+  const name = credentialOf(asked)?.name ?? ''
   folder.value = name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 
   try {
-    listed.value = await upstreamModels(credential.value)
+    const models = await upstreamModels(asked)
+    if (asked === credential.value) listed.value = models
   } catch (e) {
-    refusal.value = (e as Error).message
+    if (asked === credential.value) refusal.value = (e as Error).message
   }
 }
 
@@ -117,7 +120,7 @@ function has(upstream: string) {
 }
 
 function about(l: Listed) {
-  const said = [l.context && `${short(l.context)} context`, l.efforts?.join(' ')]
+  const said = [l.kind, l.context && `${short(l.context)} context`, l.efforts?.join(' ')]
   return said.filter(Boolean).join(' · ')
 }
 
@@ -131,6 +134,7 @@ function imported(l: Listed): Model {
   m.efforts = Object.fromEntries(levels.map(e => [e, e]))
 
   m.meta.name = l.name ?? ''
+  m.meta.kind = l.kind ?? ''
   m.meta.context = l.context ?? 0
   m.meta.maxOutput = l.maxOutput ?? 0
   m.meta.reasoning = levels.length > 0

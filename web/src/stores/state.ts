@@ -44,6 +44,7 @@ export type Listed = {
   context?: number
   maxOutput?: number
   efforts?: string[]
+  kind?: string
 }
 
 // The node on the tailnet, as the server last told it.

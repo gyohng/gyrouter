@@ -24,6 +24,7 @@ type Listed struct {
 	Context   int      `json:"context,omitzero"`
 	MaxOutput int      `json:"maxOutput,omitzero"`
 	Efforts   []string `json:"efforts,omitempty"` // the reasoning levels it takes
+	Kind      string   `json:"kind,omitzero"`     // as config.Meta has it; "" is chat, or unsaid
 }
 
 // Models asks an http credential which models it has.
@@ -83,6 +84,7 @@ func listed(body []byte) ([]Listed, error) {
 		ID          string `json:"id"`
 		Name        string `json:"name"`
 		DisplayName string `json:"display_name"`
+		Type        string `json:"type"` // Together, LM Studio
 
 		ContextLength int `json:"context_length"`   // OpenRouter, Kimi
 		MaxInput      int `json:"max_input_tokens"` // Anthropic
@@ -114,6 +116,7 @@ func listed(body []byte) ([]Listed, error) {
 			Context:   cmp.Or(e.ContextLength, e.MaxInput, e.MaxModelLen),
 			MaxOutput: cmp.Or(e.MaxTokens, e.TopProvider.MaxCompletion),
 			Efforts:   e.ThinkEfforts.Valid,
+			Kind:      kindOf(e.ID, e.Type),
 		}
 
 		for _, level := range effort.Levels {
@@ -133,6 +136,19 @@ func listed(body []byte) ([]Listed, error) {
 	slices.SortFunc(out, func(a, b Listed) int { return cmp.Compare(a.ID, b.ID) })
 
 	return out, nil
+}
+
+// kindOf is what a listed model is for. Most lists do not say, OpenAI's among them, but an
+// embedding model's id does.
+func kindOf(id, said string) string {
+	switch {
+	case strings.HasPrefix(said, "embedding"), strings.Contains(strings.ToLower(id), "embed"):
+		return "embedding"
+	case said == "image":
+		return "image"
+	}
+
+	return ""
 }
 
 // Families folds the models that differ only in a trailing level, as gemini-helium-low …
