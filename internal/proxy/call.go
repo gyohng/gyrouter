@@ -324,8 +324,7 @@ type outgoing struct {
 // dialect, translated when it speaks another. A target that refuses the request and says
 // what it will not take is asked again without it, and remembered once that works.
 func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failure {
-	kind, worded := c.untaken(l.Model.Meta.Input)
-	if kind != "" {
+	if kind, _ := c.untaken(l.Model.Meta.Input); kind != "" {
 		return refusal("%s takes no %s", l.Model.ID, kind)
 	}
 
@@ -340,7 +339,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 
 	var (
 		generates = c.ep.kind == c.ep.api
-		pipe      = slices.Contains(cr.APIs, c.ep.api) && !worded
+		pipe      = slices.Contains(cr.APIs, c.ep.api)
 		to        = c.ep.kind
 	)
 
@@ -533,6 +532,10 @@ func (c *call) piped(l route.Leaf, t terms) (outgoing, error) {
 
 	o := c.fields.Clone()
 	o.SetValue("model", l.Target.Model)
+
+	if _, worded := c.untaken(l.Model.Meta.Input); worded {
+		dialect.WordFiles(o)
+	}
 
 	switch {
 	case !c.stream || c.ep.kind != dialect.Chat && c.ep.kind != dialect.Completions:

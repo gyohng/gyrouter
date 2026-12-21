@@ -525,7 +525,11 @@ func (m *Media) Words() (string, bool) {
 // titled is a text file's words headed by its name, as it is given where files are not.
 func (m *Media) titled() (string, bool) {
 	s, ok := m.Words()
-	return strings.TrimPrefix(m.Name+"\n\n"+s, "\n\n"), ok
+	if !ok {
+		return "", false
+	}
+
+	return strings.TrimPrefix(m.Name+"\n\n"+s, "\n\n"), true
 }
 
 // filename is the name OpenAI is given a file's data under, as it takes none without.

@@ -590,14 +590,13 @@ func TestTakes(t *testing.T) {
 		t.Errorf("upstream got %s", sent)
 	}
 
-	// Written anew, it keeps the effort the conversation was last changed to.
-	w.post("/v1/responses", `{"model":"blind","reasoning":{"effort":"high"},"input":[`+
-		`{"type":"configuration_update","reasoning":{"effort":"low"}},`+
+	// The rest of a request in the credential's own dialect stays as it was, tools and all.
+	w.post("/v1/responses", `{"model":"blind","tools":[{"type":"web_search"}],"input":[`+
 		`{"role":"user","content":[{"type":"input_text","text":"Sum it."},{"type":"input_file",`+
 		`"file_data":"data:text/csv;base64,YSxiCg==","filename":"t.csv"}]}]}`)
 	sent = w.last().body
 	if strings.Contains(sent, "input_file") || !strings.Contains(sent, "a,b") ||
-		!strings.Contains(sent, `"reasoning":{"effort":"low"}`) {
+		!strings.Contains(sent, `"web_search"`) {
 		t.Errorf("upstream got %s", sent)
 	}
 }

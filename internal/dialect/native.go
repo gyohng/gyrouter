@@ -1,0 +1,92 @@
+package dialect
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"strings"
+
+	"github.com/gyohng/gyrouter/internal/shallow"
+)
+
+// WordFiles writes out the text files in a body as their words, for a model that takes no
+// files, and leaves the rest of the body as its client wrote it.
+func WordFiles(o *shallow.Object) {
+	for _, key := range []string{"input", "messages"} {
+		if o.Has(key) {
+			o.Set(key, wordFiles(o.Get(key)))
+		}
+	}
+}
+
+// wordFiles goes through messages, their parts, and what tools answered.
+func wordFiles(v jsontext.Value) jsontext.Value {
+	if v.Kind() == '[' {
+		var items []jsontext.Value
+		_ = json.Unmarshal(v, &items)
+
+		for i, item := range items {
+			items[i] = wordFiles(item)
+		}
+
+		return raw(items)
+	}
+
+	o, err := shallow.Parse(v)
+	if err != nil {
+		return v
+	}
+
+	if s, ok := nativeFile(v).titled(); ok {
+		kind := "text"
+		if o.Text("type") == "input_file" {
+			kind = "input_text"
+		}
+
+		s = strings.TrimPrefix(o.Text("context")+"\n\n"+s, "\n\n")
+
+		for _, key := range []string{
+			"file", "file_data", "filename", "source", "title", "context", "citations",
+		} {
+			o.Delete(key)
+		}
+
+		o.SetValue("type", kind)
+		o.SetValue("text", s)
+	}
+
+	for _, key := range []string{"content", "output"} {
+		if o.Get(key).Kind() == '[' {
+			o.Set(key, wordFiles(o.Get(key)))
+		}
+	}
+
+	return o.Bytes()
+}
+
+// nativeFile is the file a part of any dialect carries, or nil.
+func nativeFile(part jsontext.Value) *Media {
+	var p struct {
+		Type   string          `json:"type"`
+		File   *chatFile       `json:"file"`
+		Source *messagesSource `json:"source"`
+		Title  string          `json:"title"`
+
+		FileData string `json:"file_data"`
+		Filename string `json:"filename"`
+	}
+	_ = json.Unmarshal(part, &p)
+
+	switch {
+	case p.Type == "file" && p.File != nil:
+		return fileMedia(p.File.FileData, p.File.Filename, p.File.FileID)
+	case p.Type == "input_file":
+		return fileMedia(p.FileData, p.Filename, "")
+	case p.Type == "document" && p.Source != nil && p.Source.Type == "base64":
+		m := p.Source.media()
+		m.Name = p.Title
+
+		return m
+	}
+
+	return nil
+}

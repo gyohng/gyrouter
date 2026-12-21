@@ -345,6 +345,18 @@ func TestNoPipe(t *testing.T) {
 	}
 }
 
+func TestEffortWrittenAnew(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) { c.Credentials[0].Compat.NoPipe = true })
+
+	w.post("/v1/responses", `{"model":"one","reasoning":{"effort":"high"},"input":[`+
+		`{"type":"configuration_update","reasoning":{"effort":"low"}},`+
+		`{"role":"user","content":"hi"}]}`)
+
+	if sent := w.last().body; !strings.Contains(sent, `"reasoning":{"effort":"low"}`) {
+		t.Errorf("the last change of effort is lost: %s", sent)
+	}
+}
+
 func TestCountTokens(t *testing.T) {
 	const body = `{"model":"one","system":"Be brief.","messages":[{"role":"user","content":"Twelve chars"}]}`
 
