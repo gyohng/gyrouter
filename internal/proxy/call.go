@@ -265,6 +265,10 @@ type outgoing struct {
 // dialect, translated when it speaks another. A target that refuses the request and says
 // what it will not take is asked again without it, and remembered once that works.
 func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failure {
+	if kind := c.untaken(l.Model.Meta.Input); kind != "" {
+		return refusal("%s takes no %s", l.Model.ID, kind)
+	}
+
 	cr := l.Credential
 	if cr.Method != "http" {
 		return c.asked(ctx, l, step)
@@ -570,6 +574,36 @@ func (c *call) record(model string, status int, f *route.Failure) {
 func cost(u dialect.Usage, p config.Price) float64 {
 	return (float64(u.Input)*p.Input + float64(u.Output)*p.Output +
 		float64(u.CacheRead)*p.CacheRead + float64(u.CacheWrite)*p.CacheWrite) / 1e6
+}
+
+// untaken is the first kind of media in a generation request that a model taking only input
+// does not take; "" when it takes them all, or when nobody said what it takes.
+func (c *call) untaken(input []string) string {
+	if len(input) == 0 || c.ep.kind != c.ep.api {
+		return ""
+	}
+
+	req, err := c.request()
+	if err != nil {
+		return "" // the attempt itself says what is wrong with it
+	}
+
+	for _, m := range req.Messages {
+		for _, b := range m.Blocks {
+			inner := []dialect.Block{b}
+			if b.Result != nil {
+				inner = append(inner, b.Result.Blocks...)
+			}
+
+			for _, b := range inner {
+				if b.Media != nil && !slices.Contains(input, b.Kind) {
+					return b.Kind
+				}
+			}
+		}
+	}
+
+	return ""
 }
 
 func refusal(format string, args ...any) *route.Failure {

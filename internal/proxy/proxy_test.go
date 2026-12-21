@@ -525,6 +525,45 @@ func TestWalk(t *testing.T) {
 	}
 }
 
+func TestTakes(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Models = append(c.Models,
+			config.Model{ID: "blind", Meta: config.Meta{Input: []string{"text"}},
+				Targets: []config.Target{{Credential: "a", Model: "m"}}},
+			config.Model{ID: "eyes", Meta: config.Meta{Input: []string{"text", "image"}},
+				Targets: []config.Target{{Credential: "b", Model: "see"}}},
+			config.Model{ID: "both", Targets: []config.Target{{Use: "blind"}, {Use: "eyes"}}},
+		)
+	})
+
+	const picture = `{"model":%q,"messages":[{"role":"user","content":[` +
+		`{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}}]}]}`
+
+	tests := []struct {
+		body   string
+		status int
+		hits   string
+		says   string
+	}{
+		{body: `{"model":"both"}`, status: 200, hits: "a/m"},
+		{body: fmt.Sprintf(picture, "both"), status: 200, hits: "b/see"},
+		{body: fmt.Sprintf(picture, "blind"), status: 400, says: "blind takes no image"},
+	}
+
+	for _, tt := range tests {
+		got := w.post("/v1/chat/completions", tt.body)
+
+		if got.status != tt.status || !strings.Contains(got.body, tt.says) {
+			t.Errorf("%s: client got %d %s, want %d with %s",
+				tt.body, got.status, got.body, tt.status, tt.says)
+		}
+
+		if hits := w.hits(); hits != tt.hits {
+			t.Errorf("%s: asked [%s], want [%s]", tt.body, hits, tt.hits)
+		}
+	}
+}
+
 func TestKeys(t *testing.T) {
 	w := newWorld(t, nil)
 
