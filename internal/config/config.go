@@ -177,6 +177,7 @@ type Policy struct {
 	Name      string   `json:"name"`
 	Strategy  string   `json:"strategy"` // failover | round-robin | sticky | least-busy
 	Retries   int      `json:"retries"`
+	Attempts  int      `json:"attempts,omitzero"` // the most targets a request tries; 0 for all
 	Backoff   Duration `json:"backoff"`
 	Probe     Duration `json:"probe"`
 	Wait      Duration `json:"wait"`

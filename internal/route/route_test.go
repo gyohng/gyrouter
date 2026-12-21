@@ -72,6 +72,7 @@ func newFixture(t *testing.T) *fixture {
 
 		policies := []string{
 			"default", "round-robin", "sticky", "least-busy", "retrying", "patient", "aside",
+			"brief",
 		}
 
 		for _, id := range policies {
@@ -87,6 +88,8 @@ func newFixture(t *testing.T) *fixture {
 				p.Backoff, p.Wait = config.Duration(30*time.Millisecond), config.Duration(time.Second)
 			case "aside":
 				p.ProbeAside = true
+			case "brief":
+				p.Attempts = 2
 			}
 
 			c.Policies = append(c.Policies, p)
@@ -108,6 +111,7 @@ func newFixture(t *testing.T) *fixture {
 			model("least", "least-busy", "a/m", "b/m"),
 			model("planned", "", "plan/m", "b/m"),
 			model("planned-other", "", "plan/other"),
+			model("brief", "brief", "a/m", "b/m", "c/m"),
 		}
 
 		return nil
@@ -421,6 +425,14 @@ func TestSharedLimit(t *testing.T) {
 
 	f.expect("one", "a/m b/m", "")
 	f.expect("other", "a/other", "") // a's limits are each model's own
+}
+
+func TestAttempts(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: Server}
+	f.fails["b/m"] = &Failure{Class: Server}
+
+	f.expect("brief", "a/m b/m", Server) // c is never reached
 }
 
 func TestWait(t *testing.T) {

@@ -99,6 +99,7 @@ export type Policy = {
   name: string
   strategy: string
   retries: number
+  attempts?: number
   backoff: string
   probe: string
   wait: string

@@ -234,8 +234,8 @@ func (p *Policy) check() error {
 		return fmt.Errorf("does not know the strategy %q", p.Strategy)
 	}
 
-	if p.Retries < 0 || p.Backoff < 0 || p.Wait < 0 {
-		return errors.New("retries, backoff and wait cannot be negative")
+	if p.Retries < 0 || p.Attempts < 0 || p.Backoff < 0 || p.Wait < 0 {
+		return errors.New("retries, attempts, backoff and wait cannot be negative")
 	}
 
 	if p.Probe <= 0 || p.FirstByte <= 0 || p.Idle <= 0 {

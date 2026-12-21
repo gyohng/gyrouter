@@ -73,8 +73,10 @@ func New() *Router {
 func (r *Router) Walk(
 	ctx context.Context, cfg *config.Config, m *config.Model, session func() string, try Try,
 ) *Failure {
+	policy := cfg.Policy(m.Policy)
 	w := &walk{r: r, cfg: cfg, session: session, try: try, tried: map[string]bool{}}
-	wait := time.Duration(cfg.Policy(m.Policy).Wait)
+	w.most = policy.Attempts
+	wait := time.Duration(policy.Wait)
 
 	for pass := 0; ; pass++ {
 		w.soonest = time.Time{}
@@ -128,6 +130,7 @@ type walk struct {
 	try     Try
 
 	tried   map[string]bool // a target reachable through two branches is attempted once
+	most    int             // the targets it may try; 0 for all
 	refusal *Failure        // the first refusal of the request itself
 	last    *Failure
 	soonest time.Time // when the first target that was skipped comes back
@@ -180,6 +183,10 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	if len(claim.probes) > 0 && l.Policy.ProbeAside && w.r.Probe != nil && !w.inline &&
 		!claim.inline {
 		w.aside = append(w.aside, w.r.probeAside(l, claim))
+		return false
+	}
+
+	if w.most > 0 && len(w.tried) >= w.most {
 		return false
 	}
 

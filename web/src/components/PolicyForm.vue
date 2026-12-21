@@ -49,6 +49,10 @@ q-form(@submit="store")
         span.label Retries
         NumberInput.short(v-model="form.retries")
         span.hint Tries again on the same target after a server or network error, before cooling it.
+      label.field
+        span.label Targets at most
+        NumberInput.short(v-model="form.attempts")
+        span.hint How many targets one request tries before it gives up. Empty tries them all.
       label.field(v-for="t in TIMES" :key="t.field")
         span.label {{ t.label }}
         q-input.num.short(v-model="form[t.field]" outlined dense)
