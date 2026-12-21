@@ -108,6 +108,18 @@ func TestClassify(t *testing.T) {
 			wait:  90 * time.Second,
 		},
 		{
+			name:   "a window's own reset, in seconds",
+			status: 429,
+			header: map[string]string{
+				"x-ratelimit-reset-requests-minute":     "20.5",
+				"x-ratelimit-remaining-requests-minute": "3",
+				"x-ratelimit-reset-requests-day":        "3600.5",
+				"x-ratelimit-remaining-requests-day":    "0",
+			},
+			class: RateLimit,
+			wait:  3600*time.Second + 500*time.Millisecond,
+		},
+		{
 			name:   "resets_at",
 			status: 429,
 			body:   `{"error":{"type":"usage_limit_reached","resets_at":1798027200}}`,

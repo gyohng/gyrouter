@@ -2,9 +2,11 @@ package route
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -157,13 +159,22 @@ func fromHeaders(h http.Header, now time.Time) time.Duration {
 		return seconds(v)
 	}
 
-	// The reset of the limit that ran out, the later if both did; else the first given.
+	// The reset of the limit that ran out, the latest if several did; else the first given.
+	// A limit may name its window, x-ratelimit-reset-requests-day, and reset in seconds.
 	var given, out time.Duration
-	for _, limit := range []string{"requests", "tokens"} {
-		d, err := time.ParseDuration(h.Get("x-ratelimit-reset-" + limit))
+	for _, name := range slices.Sorted(maps.Keys(h)) {
+		limit, ok := strings.CutPrefix(strings.ToLower(name), "x-ratelimit-reset-")
+		if !ok {
+			continue
+		}
+
+		v := h.Get(name)
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			d = seconds(v)
+		}
 
 		switch {
-		case err != nil:
 		case h.Get("x-ratelimit-remaining-"+limit) == "0":
 			out = max(out, d)
 		case given == 0:
