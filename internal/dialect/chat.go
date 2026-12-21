@@ -587,6 +587,11 @@ func chatContent(blocks []Block, cacheControl bool) jsontext.Value {
 			p = chatPart{Type: "input_audio", InputAudio: &chatAudio{b.Media.Data, audioFormat(format)}}
 		case "file":
 			p = chatPart{Type: "file", File: &chatFile{b.Media.dataURL(), b.Media.FileID, b.Media.Name}}
+
+			// Chat takes a file only as a PDF: one of words is given as them.
+			if s, ok := b.Media.words(); ok {
+				p = chatPart{Type: "text", Text: strings.TrimPrefix(b.Media.Name+"\n\n"+s, "\n\n")}
+			}
 		case "text":
 		default:
 			continue

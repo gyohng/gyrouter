@@ -3,6 +3,7 @@ package dialect
 import (
 	"cmp"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -457,6 +458,17 @@ func mediaFrom(url string) *Media {
 	mt, _, _ = strings.Cut(mt, ";") // a charset is no part of what the file is
 
 	return &Media{MIME: mt, Data: data}
+}
+
+// words is a file's contents where its type says they are text.
+func (m *Media) words() (string, bool) {
+	if !strings.HasPrefix(m.MIME, "text/") && m.MIME != "application/json" || m.Data == "" {
+		return "", false
+	}
+
+	s, err := base64.StdEncoding.DecodeString(m.Data)
+
+	return string(s), err == nil
 }
 
 // fileMedia is an OpenAI file part: its data, as a data URL or bare base64 as the reference

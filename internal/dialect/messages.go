@@ -2,7 +2,6 @@ package dialect
 
 import (
 	"cmp"
-	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -256,10 +255,8 @@ func sourceOf(m *Media) *messagesSource {
 	}
 
 	// Anthropic takes plain text as words; base64 is for PDFs and images.
-	if m.MIME == "text/plain" {
-		if s, err := base64.StdEncoding.DecodeString(m.Data); err == nil {
-			return &messagesSource{Type: "text", MediaType: m.MIME, Data: string(s)}
-		}
+	if s, ok := m.words(); ok {
+		return &messagesSource{Type: "text", MediaType: "text/plain", Data: s}
 	}
 
 	return &messagesSource{Type: "base64", MediaType: m.MIME, Data: m.Data}

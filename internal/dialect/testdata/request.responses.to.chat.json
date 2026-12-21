@@ -19,11 +19,8 @@
 					}
 				},
 				{
-					"type": "file",
-					"file": {
-						"file_data": "data:text/plain;base64,dGVoIGVuZA==",
-						"filename": "notes.txt"
-					}
+					"type": "text",
+					"text": "notes.txt\n\nteh end"
 				}
 			]
 		},
