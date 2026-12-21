@@ -231,6 +231,25 @@ func TestStatedWaitIsProbed(t *testing.T) {
 	f.expect("one", "a/m b/m", "")
 }
 
+func TestRestore(t *testing.T) {
+	before := newFixture(t)
+	before.fails["a/m"] = &Failure{Class: Quota, Message: "balance has run out"}
+	before.expect("one", "a/m b/m", "")
+
+	cooling, _, _ := before.r.State()
+
+	f := newFixture(t)
+	f.r.Restore(cooling)
+	f.expect("one", "b/m", "") // a run that starts again still leaves a alone
+
+	f.clock = f.clock.Add(5 * time.Minute)
+	f.expect("one", "a/m", "") // probed, and it answered
+
+	if cooling, _, _ := f.r.State(); len(cooling) != 0 {
+		t.Errorf("still cooling: %+v", cooling)
+	}
+}
+
 func TestComboTriesATargetOnce(t *testing.T) {
 	f := newFixture(t)
 	for _, key := range []string{"a/m", "b/m", "c/m"} {

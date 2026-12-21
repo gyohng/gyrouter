@@ -1,5 +1,5 @@
-// Package store keeps what grows: the log of requests, and what the router has learned
-// about its upstreams. Everything else lives in the config file.
+// Package store keeps what grows: the log of requests, what the router has learned about
+// its upstreams, and what it is leaving alone. Everything else lives in the config file.
 package store
 
 import (
@@ -19,6 +19,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/gyohng/gyrouter/internal/quirk"
+	"github.com/gyohng/gyrouter/internal/route"
 )
 
 const schema = `
@@ -53,6 +54,8 @@ CREATE TABLE IF NOT EXISTS bodies (
 );
 
 CREATE TABLE IF NOT EXISTS learned (target TEXT PRIMARY KEY, fixes TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS cooling (key TEXT PRIMARY KEY, state TEXT NOT NULL);
 `
 
 type Store struct {
@@ -304,4 +307,61 @@ func (s *Store) Forget(target string) error {
 	_, err := s.w.Exec(`DELETE FROM learned WHERE target = ?`, target)
 
 	return err
+}
+
+// Cooling is what the router was leaving alone when it last said.
+func (s *Store) Cooling() ([]route.Cooling, error) {
+	rows, err := s.r.Query(`SELECT state FROM cooling`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var all []route.Cooling
+
+	for rows.Next() {
+		var (
+			state []byte
+			c     route.Cooling
+		)
+
+		if err := rows.Scan(&state); err != nil {
+			return nil, err
+		}
+
+		if err := json.Unmarshal(state, &c); err != nil {
+			return nil, fmt.Errorf("cooling: %w", err)
+		}
+
+		all = append(all, c)
+	}
+
+	return all, rows.Err()
+}
+
+// Cool keeps what the router is leaving alone, so that a restart does not forget an
+// account that is out of quota.
+func (s *Store) Cool(all []route.Cooling) error {
+	tx, err := s.w.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM cooling`); err != nil {
+		return err
+	}
+
+	for _, c := range all {
+		state, err := json.Marshal(c)
+		if err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(`INSERT INTO cooling VALUES (?1, CAST(?2 AS TEXT))`, c.Key, state); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
 }

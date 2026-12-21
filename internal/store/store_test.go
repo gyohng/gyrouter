@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/quirk"
+	"github.com/gyohng/gyrouter/internal/route"
 )
 
 func open(t *testing.T, dir string) *Store {
@@ -288,5 +289,27 @@ func TestLearned(t *testing.T) {
 	got, err := s.Learned()
 	if err != nil || len(got) != 1 || fmt.Sprint(got["c1/claude-haiku/messages"]) != fmt.Sprint(later) {
 		t.Errorf("learned %+v, %v", got, err)
+	}
+}
+
+func TestCooling(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+
+	out := route.Cooling{Key: "kimi", Class: route.Quota, Message: "balance has run out", Fails: 3,
+		Until: time.UnixMilli(1798070400000).UTC()}
+
+	if err := s.Cool([]route.Cooling{{Key: "a/m", Class: route.Server}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Cool([]route.Cooling{out}); err != nil {
+		t.Fatal(err)
+	}
+
+	s = written(t, s, dir)
+
+	got, err := s.Cooling()
+	if err != nil || len(got) != 1 || fmt.Sprint(got[0]) != fmt.Sprint(out) {
+		t.Errorf("cooling %+v, %v", got, err)
 	}
 }

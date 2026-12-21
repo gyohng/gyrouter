@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -88,7 +89,25 @@ func run(log *slog.Logger) error {
 	go sweep(kept, cfg, log)
 
 	router := route.New()
-	router.Changed = events.State
+
+	cooling, err := kept.Cooling()
+	if err != nil {
+		return err
+	}
+	router.Restore(cooling)
+
+	var keeping sync.Mutex
+	router.Changed = func() {
+		keeping.Lock()
+		defer keeping.Unlock()
+
+		cooling, _, _ := router.State()
+		if err := kept.Cool(cooling); err != nil {
+			log.Warn("keep cooling", "err", err)
+		}
+
+		events.State()
+	}
 
 	local, err := processes(dir, cfg, log)
 	if err != nil {

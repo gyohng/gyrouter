@@ -477,6 +477,21 @@ func (r *Router) State() (cooling []Cooling, busy map[string]int, answered map[s
 	return cooling, maps.Clone(r.busy), maps.Clone(r.answered)
 }
 
+// Restore takes up the cooldowns a previous run was keeping.
+func (r *Router) Restore(cooling []Cooling) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	now := r.now()
+
+	for _, c := range cooling {
+		r.cooling[c.Key] = &cooldown{
+			until: c.Until, fails: c.Fails, booked: now,
+			class: c.Class, message: c.Message, reset: c.Reset,
+		}
+	}
+}
+
 // Reset ends the cooldown of a target, or of a credential and every target on it.
 func (r *Router) Reset(key string) {
 	r.mu.Lock()
