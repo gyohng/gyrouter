@@ -311,15 +311,20 @@ func when(r *http.Request, name string) time.Time {
 	return time.UnixMilli(ms)
 }
 
-func (s *Server) requests(w http.ResponseWriter, r *http.Request) {
+// picked reads which rows of the log a page asks about; To is now when it is not given.
+func picked(r *http.Request) store.Query {
 	q := r.URL.Query()
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
 
-	rows, err := s.Store.Requests(store.Query{
-		From: when(r, "from"), To: when(r, "to"), Before: before,
+	return store.Query{
+		From: when(r, "from"), To: cmp.Or(when(r, "to"), time.Now()), Before: before,
 		Key: q.Get("key"), Model: q.Get("model"), Credential: q.Get("credential"),
 		Error: q.Get("error"), Outcome: q.Get("outcome"), Text: q.Get("text"),
-	})
+	}
+}
+
+func (s *Server) requests(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.Store.Requests(picked(r))
 	if err != nil {
 		refuse(w, http.StatusInternalServerError, err)
 		return
@@ -374,18 +379,23 @@ func (s *Server) analytics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	to := when(r, "to")
-	if to.IsZero() {
-		to = time.Now()
-	}
-
-	sums, err := s.Store.Analytics(when(r, "from"), to, by, bucket)
+	sums, err := s.Store.Analytics(picked(r), by, bucket)
 	if err != nil {
 		refuse(w, http.StatusBadRequest, err)
 		return
 	}
 
 	reply(w, http.StatusOK, sums)
+}
+
+func (s *Server) speeds(w http.ResponseWriter, r *http.Request) {
+	points, err := s.Store.Speeds(picked(r))
+	if err != nil {
+		refuse(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	reply(w, http.StatusOK, points)
 }
 
 // quota answers with what every tracker shows, by tracker.

@@ -131,6 +131,8 @@ func (s *Store) Close() error {
 // Add queues a finished request for the log. It never waits: logging must not slow a
 // request, so a row that finds the queue full is dropped and counted.
 func (s *Store) Add(r Request) {
+	r.Speed = speed(r.Output, r.TTFT, r.Duration, r.Stream)
+
 	select {
 	case s.queue <- r:
 	default:

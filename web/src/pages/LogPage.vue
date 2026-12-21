@@ -31,6 +31,7 @@ q-page.page
         SparkLine(title="Requests" :value="perMinute(all.requests)" unit="/min" :points="requests")
         SparkLine(title="First byte" :value="secs(all.ttft, 2)" unit="mean" :points="firstByte")
         SparkLine(title="Tokens" :value="perMinute(tokens(all))" unit="/min" :points="spent")
+        SparkLine(title="Speed" :value="rate(all.speed)" unit="tokens/s" :points="speeds")
 
       .tools
         q-tabs(v-model="log.outcome" align="left" :breakpoint="0" dense)
@@ -88,6 +89,7 @@ q-page.page
               .lane.hint
                 span.grow.ellipsis {{ keyName(r.key) }} · {{ where(r).credential }}{{ failure(r) && ` · ${failure(r)}` }}
                 span.n {{ secs(r.duration) }}
+                span.n(v-if="r.speed") {{ rate(r.speed) }}/s
                 span.n {{ dollars(r.cost) }}
 
           table.grid.dense.pick.log(v-else)
@@ -96,12 +98,13 @@ q-page.page
                 th(scope="col" style="width: 2.9%" aria-label="Outcome")
                 th(scope="col" style="width: 7.4%") Time
                 th(scope="col" style="width: 7.5%") Key
-                th(scope="col" style="width: 15%") Model
-                th(scope="col" style="width: 20.1%") Credential → upstream
+                th(scope="col" style="width: 14%") Model
+                th(scope="col" style="width: 16.1%") Credential → upstream
                 th.spare(scope="col" style="width: 8.5%") API
                 th.r(scope="col" style="width: 5.5%") In
                 th.r.spare(scope="col" style="width: 6%") Cached
                 th.r(scope="col" style="width: 5.5%") Out
+                th.r(scope="col" style="width: 5%") Tok/s
                 th.r.spare(scope="col" style="width: 5.8%") TTFB
                 th(scope="col" style="width: 9%") Duration
                 th.r(scope="col" style="width: 6.8%") Cost $
@@ -117,6 +120,7 @@ q-page.page
                 td.spare {{ r.api }}
                 td
                 td.spare
+                td
                 td
                 td.spare
                 td
@@ -151,6 +155,7 @@ q-page.page
                 td.r {{ short(r.input) }}
                 td.r.spare {{ short(r.cacheRead) }}
                 td.r {{ short(r.output) }}
+                td.r {{ rate(r.speed) }}
                 td.r.spare {{ secs(r.ttft, 2) }}
                 td
                   .dur
@@ -190,7 +195,7 @@ import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import RequestPane from '@/components/RequestPane.vue'
 import SparkLine from '@/components/SparkLine.vue'
-import { clock, dollars, secs, share, short, whole } from '@/format'
+import { clock, dollars, rate, secs, share, short, whole } from '@/format'
 import { tokens, total } from '@/stores/analytics'
 import { config, credentialName, keyName } from '@/stores/config'
 import * as logs from '@/stores/log'
@@ -238,7 +243,8 @@ const stretches = computed(() => {
 
 const requests = computed(() => stretches.value.map(s => s.requests)),
   firstByte = computed(() => stretches.value.map(s => s.ttft)),
-  spent = computed(() => stretches.value.map(tokens))
+  spent = computed(() => stretches.value.map(tokens)),
+  speeds = computed(() => stretches.value.map(s => s.speed))
 
 const keys = computed(() => config.keys.map(k => ({ value: k.id, label: k.name }))),
   models = computed(() => config.models.map(m => ({ value: m.id, label: m.id }))),
@@ -319,7 +325,7 @@ onUnmounted(() => {
 .trends
   flex: none
   display: grid
-  grid-template-columns: repeat(3, minmax(0, 1fr))
+  grid-template-columns: repeat(4, minmax(0, 1fr))
   border-bottom: 1px solid var(--line)
 
 .tools

@@ -160,6 +160,8 @@ q-form(@submit="emit('save', form)")
   )
     JsonField(v-model="form.meta.extra")
 
+  ModelSpeed(v-if="saved" :id="item.id")
+
   TrialDialog(v-if="isTesting" :what="{ model: item.id }" @done="isTesting = false")
 </template>
 
@@ -174,6 +176,7 @@ import {
 import EffortMap from '@/components/EffortMap.vue'
 import FoldSection from '@/components/FoldSection.vue'
 import JsonField from '@/components/JsonField.vue'
+import ModelSpeed from '@/components/ModelSpeed.vue'
 import ModelName from '@/components/ModelName.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import TargetList from '@/components/TargetList.vue'

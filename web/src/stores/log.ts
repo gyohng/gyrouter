@@ -27,6 +27,7 @@ export type Request = {
   reasoning: number
   cost: number
   client: string // the address it came from; '' in rows from before that was kept
+  speed: number // output tokens a second; 0 for none
 }
 
 // A request still being answered.
@@ -82,7 +83,9 @@ async function loadSums() {
   const from = since()
   const stretch = `${(WINDOWS[log.window] * 60) / STRETCHES}s`
 
-  sums.value = await fetchSums(from, Date.now(), 'key,model,error', stretch)
+  const only = { key: log.key, model: log.model, credential: log.credential }
+
+  sums.value = await fetchSums(from, Date.now(), 'key,model,error', stretch, only)
   log.from = from
 }
 

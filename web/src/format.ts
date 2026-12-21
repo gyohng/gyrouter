@@ -42,6 +42,11 @@ export function secs(ms: number, places = 1) {
   return ms ? `${(ms / 1000).toFixed(places)}s` : '–'
 }
 
+// 48.6 → "49", 1850.2 → "1,850": tokens a second, or a dash for none
+export function rate(perSecond: number) {
+  return perSecond ? whole(perSecond) : '–'
+}
+
 // 0.0727 → "0.0727": a cost in dollars, or a dash for none
 export function dollars(usd: number, places = 4) {
   return usd ? usd.toFixed(places) : '–'

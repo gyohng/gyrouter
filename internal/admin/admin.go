@@ -71,6 +71,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"GET /api/running":         s.running,
 		"DELETE /api/running/{id}": s.stop,
 		"GET /api/analytics":       s.analytics,
+		"GET /api/speeds":          s.speeds,
 
 		"GET /api/quota":       s.quota,
 		"POST /api/quota/{id}": s.readQuota,

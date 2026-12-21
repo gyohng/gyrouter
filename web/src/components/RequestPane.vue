@@ -34,6 +34,8 @@ section.sec
       dd {{ row.cost ? `$${dollars(row.cost)}` : '–' }}
       dt Duration
       dd {{ secs(row.duration, 2) }}
+      dt Speed
+      dd {{ row.speed ? `${rate(row.speed)} tokens/s` : '–' }}
 
 section.bodies
   .lane
@@ -55,7 +57,7 @@ import { computed, ref } from 'vue'
 import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { copy } from '@/attempt'
-import { clock, dollars, secs, whole } from '@/format'
+import { clock, dollars, rate, secs, whole } from '@/format'
 import { keyName } from '@/stores/config'
 import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
 

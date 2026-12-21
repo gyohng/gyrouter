@@ -32,6 +32,7 @@ type Request struct {
 	Reasoning  int            `json:"reasoning"`  // part of output
 	Cost       float64        `json:"cost"`       // USD, priced when logged
 	Client     string         `json:"client"`     // the address the request came from
+	Speed      float64        `json:"speed"`      // output tokens a second; 0 for none
 
 	Bodies *Bodies `json:"-"` // kept beside the row when bodies are logged
 }
@@ -53,6 +54,28 @@ func (r *Request) fields() []any {
 	}
 }
 
+// timed is how much of a stream after its first byte is enough to time an answer by.
+const timed = 250 // ms
+
+// speed is output tokens a second, over the time the answer took to generate: the stream
+// after its first byte when that is long enough to time, else the whole request.
+func speed(output int, ttft, duration int64, stream bool) float64 {
+	took := duration
+	if stream && duration-ttft >= timed {
+		took = duration - ttft
+	}
+
+	if output == 0 || took <= 0 {
+		return 0
+	}
+
+	return float64(output) * 1000 / float64(took)
+}
+
+// took is speed's time to generate, in SQL.
+var took = fmt.Sprintf(
+	`CASE WHEN stream AND duration - ttft >= %d THEN duration - ttft ELSE duration END`, timed)
+
 // Query picks rows of the log: a window of time, narrowed to one key, model, credential,
 // class of error or outcome, or to the rows that mention a text.
 type Query struct {
@@ -73,8 +96,8 @@ var outcomes = map[string]string{
 	"fellback": "error = '' AND attempts > 1",
 }
 
-// Requests returns up to 300 rows, the newest first.
-func (s *Store) Requests(q Query) ([]Request, error) {
+// where is the query's condition on the requests table, and its arguments.
+func (q Query) where() (string, []any) {
 	where, args := []string{"ts >= ?"}, []any{q.From.UnixMilli()}
 
 	add := func(cond string, vals ...any) {
@@ -111,8 +134,15 @@ func (s *Store) Requests(q Query) ([]Request, error) {
 			like, like, like, like, like)
 	}
 
-	rows, err := s.r.Query(`SELECT id, `+columns+` FROM requests WHERE `+
-		strings.Join(where, " AND ")+` ORDER BY id DESC LIMIT 300`, args...)
+	return strings.Join(where, " AND "), args
+}
+
+// Requests returns up to 300 rows, the newest first.
+func (s *Store) Requests(q Query) ([]Request, error) {
+	where, args := q.where()
+
+	rows, err := s.r.Query(`SELECT id, `+columns+` FROM requests WHERE `+where+
+		` ORDER BY id DESC LIMIT 300`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -126,6 +156,7 @@ func (s *Store) Requests(q Query) ([]Request, error) {
 			return nil, err
 		}
 
+		r.Speed = speed(r.Output, r.TTFT, r.Duration, r.Stream)
 		out = append(out, r)
 	}
 
@@ -153,14 +184,15 @@ type Sum struct {
 	Cost       float64 `json:"cost"`
 	TTFT       float64 `json:"ttft"`     // mean ms, over the requests that were answered
 	Duration   float64 `json:"duration"` // mean ms
+	Speed      float64 `json:"speed"`    // output tokens a second, over the time spent on them
 }
 
 // Groups are the columns analytics can be grouped by.
 var Groups = []string{"key", "model", "served", "credential", "api", "error", "client"}
 
-// Analytics sums the log between two times, grouped by any of Groups and, with a bucket,
-// by stretches of that length. There is no second store to keep in step: it is one query.
-func (s *Store) Analytics(from, to time.Time, by []string, bucket time.Duration) ([]Sum, error) {
+// Analytics sums the rows a query picks, grouped by any of Groups and, with a bucket, by
+// stretches of that length. There is no second store to keep in step: it is one query.
+func (s *Store) Analytics(q Query, by []string, bucket time.Duration) ([]Sum, error) {
 	for _, col := range by {
 		if !slices.Contains(Groups, col) {
 			return nil, fmt.Errorf("cannot group by %q", col)
@@ -171,17 +203,19 @@ func (s *Store) Analytics(from, to time.Time, by []string, bucket time.Duration)
 	// day begins.
 	t := "0"
 	if ms := bucket.Milliseconds(); ms > 0 {
-		t = fmt.Sprintf("(ts - %[1]d) / %[2]d * %[2]d + %[1]d", from.UnixMilli(), ms)
+		t = fmt.Sprintf("(ts - %[1]d) / %[2]d * %[2]d + %[1]d", q.From.UnixMilli(), ms)
 	}
 
 	cols := strings.Join(append([]string{"t"}, by...), ", ")
+	where, args := q.where()
 
 	rows, err := s.r.Query(`SELECT `+t+` AS `+cols+`, COUNT(*), SUM(`+outcomes["failed"]+`),
 			SUM(`+outcomes["fellback"]+`), SUM(input), SUM(output), SUM(cache_read),
 			SUM(cache_write), SUM(reasoning), SUM(cost), COALESCE(AVG(NULLIF(ttft, 0)), 0),
-			AVG(duration)
-		FROM requests WHERE ts >= ? AND ts < ?
-		GROUP BY `+cols+` ORDER BY `+cols, from.UnixMilli(), to.UnixMilli())
+			AVG(duration),
+			COALESCE(SUM(output) * 1000.0 / SUM(CASE WHEN output > 0 THEN `+took+` END), 0)
+		FROM requests WHERE `+where+`
+		GROUP BY `+cols+` ORDER BY `+cols, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +232,8 @@ func (s *Store) Analytics(from, to time.Time, by []string, bucket time.Duration)
 		}
 
 		into = append(into, &sum.Requests, &sum.Errors, &sum.FellBack, &sum.Input, &sum.Output,
-			&sum.CacheRead, &sum.CacheWrite, &sum.Reasoning, &sum.Cost, &sum.TTFT, &sum.Duration)
+			&sum.CacheRead, &sum.CacheWrite, &sum.Reasoning, &sum.Cost, &sum.TTFT, &sum.Duration,
+			&sum.Speed)
 
 		if err := rows.Scan(into...); err != nil {
 			return nil, err
@@ -206,6 +241,57 @@ func (s *Store) Analytics(from, to time.Time, by []string, bucket time.Duration)
 
 		out = append(out, sum)
 	}
+
+	return out, rows.Err()
+}
+
+// Point is the speed of one answer, for drawing how speeds are spread.
+type Point struct {
+	TS         int64   `json:"ts"`
+	Key        string  `json:"key"`
+	Model      string  `json:"model"`
+	Served     string  `json:"served"`
+	Credential string  `json:"credential"`
+	Upstream   string  `json:"upstream"`
+	Client     string  `json:"client"`
+	Speed      float64 `json:"speed"` // output tokens a second
+	TTFT       int64   `json:"ttft"`  // ms
+}
+
+// Speeds returns the speed of each answer a query picks that generated anything, oldest
+// first: the newest 50,000 at most.
+func (s *Store) Speeds(q Query) ([]Point, error) {
+	where, args := q.where()
+
+	rows, err := s.r.Query(`SELECT ts, key, model, served, credential, upstream, client,
+			output, ttft, duration, stream
+		FROM requests WHERE `+where+` AND output > 0 ORDER BY id DESC LIMIT 50000`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []Point
+
+	for rows.Next() {
+		var (
+			p        Point
+			output   int
+			duration int64
+			stream   bool
+		)
+
+		err := rows.Scan(&p.TS, &p.Key, &p.Model, &p.Served, &p.Credential, &p.Upstream,
+			&p.Client, &output, &p.TTFT, &duration, &stream)
+		if err != nil {
+			return nil, err
+		}
+
+		p.Speed = speed(output, p.TTFT, duration, stream)
+		out = append(out, p)
+	}
+
+	slices.Reverse(out)
 
 	return out, rows.Err()
 }

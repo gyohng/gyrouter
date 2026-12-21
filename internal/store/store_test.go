@@ -59,7 +59,7 @@ func TestLog(t *testing.T) {
 	rows := []Request{
 		{TS: at(1), Key: "k1", Model: "fast", Served: "glm/flash", Credential: "c1", Upstream: "glm-flash",
 			API: "chat", Stream: true, Status: 200, Attempts: 2, Trace: jsontext.Value(`[{"note":"moved on"}]`),
-			TTFT: 100, Duration: 300, Input: 10, Output: 20, CacheRead: 5, Reasoning: 4, Cost: 0.25,
+			TTFT: 100, Duration: 600, Input: 10, Output: 20, CacheRead: 5, Reasoning: 4, Cost: 0.25,
 			Bodies: &Bodies{
 				Request:  []byte(`{"image":"` + media + `","headers":{"Authorization": "Bearer abc"}}`),
 				Response: []byte("data: hello\n\n"),
@@ -96,7 +96,7 @@ func TestLog(t *testing.T) {
 		}
 
 		first := rows[0]
-		first.ID, first.Bodies = 1, nil
+		first.ID, first.Bodies, first.Speed = 1, nil, 40 // 20 tokens in the 500ms after the first
 
 		if fmt.Sprint(got[3]) != fmt.Sprint(first) {
 			t.Errorf("read  %+v\nwrote %+v", got[3], first)
@@ -135,14 +135,16 @@ func TestLog(t *testing.T) {
 	})
 
 	t.Run("sums are right", func(t *testing.T) {
-		got, err := s.Analytics(day, day.Add(24*time.Hour), []string{"key", "model"}, 0)
+		all := Query{From: day, To: day.Add(24 * time.Hour)}
+
+		got, err := s.Analytics(all, []string{"key", "model"}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
 
 		want := []Sum{
 			{Group: []string{"k1", "fast"}, Requests: 2, FellBack: 1, Input: 40, Output: 60, CacheRead: 5,
-				Reasoning: 4, Cost: 0.75, TTFT: 200, Duration: 400},
+				Reasoning: 4, Cost: 0.75, TTFT: 200, Duration: 550, Speed: 60},
 			{Group: []string{"k2", "claude/haiku"}, Requests: 1, Duration: 70},
 			{Group: []string{"k2", "fast"}, Requests: 1, Errors: 1, Duration: 50},
 		}
@@ -150,7 +152,12 @@ func TestLog(t *testing.T) {
 			t.Errorf("got  %+v\nwant %+v", got, want)
 		}
 
-		hourly, err := s.Analytics(day, day.Add(24*time.Hour), nil, time.Hour)
+		mine, err := s.Analytics(Query{From: all.From, To: all.To, Key: "k2"}, []string{"model"}, 0)
+		if err != nil || len(mine) != 2 || mine[0].Group[0] != "claude/haiku" {
+			t.Errorf("one key's models: %+v, %v", mine, err)
+		}
+
+		hourly, err := s.Analytics(all, nil, time.Hour)
 		if err != nil || len(hourly) != 3 || hourly[0].T != at(1) || hourly[0].Requests != 2 {
 			t.Errorf("by the hour: %+v, %v", hourly, err)
 		}
@@ -158,13 +165,20 @@ func TestLog(t *testing.T) {
 		// A stretch begins where the window does.
 		late := day.Add(30 * time.Minute)
 
-		shifted, err := s.Analytics(late, day.Add(24*time.Hour), nil, time.Hour)
+		shifted, err := s.Analytics(Query{From: late, To: all.To}, nil, time.Hour)
 		if err != nil || shifted[0].T != late.UnixMilli() {
 			t.Errorf("by the hour, from half past: %+v, %v", shifted, err)
 		}
 
-		if _, err := s.Analytics(day, day, []string{"trace; DROP TABLE requests"}, 0); err == nil {
+		if _, err := s.Analytics(all, []string{"trace; DROP TABLE requests"}, 0); err == nil {
 			t.Error("grouped by something that is no column")
+		}
+	})
+
+	t.Run("speeds are of answers alone, the oldest first", func(t *testing.T) {
+		got, err := s.Speeds(Query{From: day})
+		if err != nil || len(got) != 2 || got[0].Speed != 40 || got[1].Speed != 80 {
+			t.Errorf("speeds %+v, %v", got, err)
 		}
 	})
 

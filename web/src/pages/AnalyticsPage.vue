@@ -27,8 +27,28 @@ q-page.page.narrow
       .lane
         span.hint Metric
         q-btn-toggle.seg(v-model="metric" :options="options(METRICS)" v-bind="SEG")
+      .lane
+        span.hint Only
+        FilterChip(v-model="only.key" label="Key" :options="choices.key")
+        FilterChip(v-model="only.model" label="Model" :options="choices.model")
+        FilterChip(v-model="only.credential" label="Credential" :options="choices.credential")
 
-    section.sec
+    section.sec(v-if="metric === 'speed'")
+      header
+        h2 Speed, tokens a second
+        span.hint While each answer was being written. Pick a row to see its own.
+      SpeedPanel(
+        v-if="points.length"
+        :points="points"
+        :stretches="stretches(span)"
+        :size="span.size"
+        :title="GROUPS[by]"
+        :group="SPEED_UNDER[by]"
+        :label="UNDER[by][1]"
+      )
+      p.dim(v-else) No answer in this range wrote anything.
+
+    section.sec(v-else)
       header
         h2 {{ METRICS[metric] }} per {{ span.size < DAY ? 'hour' : 'day' }}
         .legend
@@ -37,7 +57,7 @@ q-page.page.narrow
             | {{ name }}
       BarChart(:bars="bars" :series="series" :say="say")
 
-    .overflow-auto
+    .overflow-auto(v-if="metric !== 'speed'")
       table.grid.dense(v-if="by === 'pivot'")
         thead
           tr
@@ -62,7 +82,12 @@ q-page.page.narrow
             th(scope="col" style="width: 20%") {{ GROUPS[by] }}
             th.r(v-for="name in FIGURES" :key="name" scope="col") {{ name }}
         tbody
-          tr(v-for="(g, i) in groups" :key="g.id")
+          tr(
+            v-for="(g, i) in groups"
+            :key="g.id"
+            :class="{ pick: by in DRILL }"
+            @click="drill(g.id)"
+          )
             td
               i.key(:class="`s${Math.min(i, 5) + 1}`")
               ModelName(v-if="by === 'model'" :id="g.id")
@@ -81,19 +106,19 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { exportFile } from 'quasar'
 import { symOutlinedDownload } from '@quasar/extras/material-symbols-outlined'
 import BarChart from '@/components/BarChart.vue'
+import FilterChip from '@/components/FilterChip.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
-import { count, dollars, secs, share, short, whole } from '@/format'
-import { fetchSums, split, tokens, total, type Sum } from '@/stores/analytics'
-import { credentialName, folderOf, keyName } from '@/stores/config'
-
-const HOUR = 3_600_000,
-  DAY = 24 * HOUR
+import SpeedPanel from '@/components/SpeedPanel.vue'
+import { count, dollars, rate, secs, share, short, whole } from '@/format'
+import { fetchSpeeds, fetchSums, split, tokens, total } from '@/stores/analytics'
+import type { Point, Sum } from '@/stores/analytics'
+import { config, credentialName, folderOf, keyName } from '@/stores/config'
+import { DAY, RANGES, spanOf, stretches, type Range } from '@/timeline'
 
 const SEG = { unelevated: true, toggleColor: 'white', toggleTextColor: 'dark' }
 
-const RANGES = { today: 'Today', '24h': '24h', '7d': '7d', '30d': '30d', custom: 'Custom' }
-const METRICS = { requests: 'Requests', tokens: 'Tokens', cost: 'Cost' }
+const METRICS = { requests: 'Requests', tokens: 'Tokens', cost: 'Cost', speed: 'Speed' }
 
 const GROUPS = {
   key: 'Key',
@@ -115,40 +140,47 @@ const UNDER: Record<keyof typeof GROUPS, [(s: Sum) => string, (id: string) => st
   client: [s => s.group[3]!, id => id || 'not recorded'],
 }
 
+// The same groupings, for the speed of each answer.
+const SPEED_UNDER: Record<keyof typeof GROUPS, (p: Point) => string> = {
+  key: p => p.key,
+  pivot: p => p.model,
+  model: p => p.model,
+  credential: p => p.credential,
+  folder: p => folderOf(p.model),
+  client: p => p.client,
+}
+
+// A row picked narrows the page to it, and the table turns to what it is made of: a key's
+// models, a model's credentials, a credential's models.
+const DRILL = { key: 'model', model: 'credential', credential: 'model' } as const
+
 // what the CSV has of a group
 const COUNTED = ['requests', 'errors', 'input', 'output', 'cacheRead', 'cacheWrite'] as const
-const COLUMNS = [...COUNTED, 'reasoning', 'cost', 'ttft', 'duration'] as const
+const COLUMNS = [...COUNTED, 'reasoning', 'cost', 'ttft', 'duration', 'speed'] as const
 
 const SPENT = ['Input', 'Cached', 'Output', 'Reasoning']
-const FIGURES = ['Requests', 'Errors', ...SPENT, 'Cost $', 'First byte', 'Duration']
+const FIGURES = ['Requests', 'Errors', ...SPENT, 'Cost $', 'First byte', 'Duration', 'Tok/s']
 
-const day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }),
-  weekday = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' })
-
-const range = ref<keyof typeof RANGES>('7d'),
+const range = ref<Range>('7d'),
   by = ref<keyof typeof GROUPS>('model'),
   metric = ref<keyof typeof METRICS>('cost')
 
 const today = new Date().toLocaleDateString('sv') // 2026-12-20
-const custom = reactive({ from: today, to: today })
+const custom = reactive({ from: today, to: today }),
+  only = reactive({ key: '', model: '', credential: '' })
 
-const sums = shallowRef<Sum[]>([])
+const sums = shallowRef<Sum[]>([]),
+  points = shallowRef<Point[]>([])
 
-// The range as times, and the length of a bar. A day begins at this browser's midnight.
-const span = computed(() => {
-  const now = Date.now(),
-    midnight = new Date().setHours(0, 0, 0, 0)
+// The range as times, and the length of a bar.
+const span = computed(() => spanOf(range.value, custom))
 
-  if (range.value === 'today') return { from: midnight, to: now, size: HOUR }
-  if (range.value === '24h') return { from: now - (now % HOUR) - 23 * HOUR, to: now, size: HOUR }
-  if (range.value === '7d') return { from: midnight - 6 * DAY, to: now, size: DAY }
-  if (range.value === '30d') return { from: midnight - 29 * DAY, to: now, size: DAY }
-
-  const from = new Date(`${custom.from}T00:00`).getTime(),
-    to = new Date(`${custom.to}T00:00`).getTime() + DAY
-
-  return { from, to, size: to - from > 2 * DAY ? DAY : HOUR }
-})
+// What each chip under Only offers.
+const choices = computed(() => ({
+  key: config.keys.map(k => ({ value: k.id, label: k.name })),
+  model: config.models.map(m => ({ value: m.id, label: m.id })),
+  credential: config.credentials.map(c => ({ value: c.id, label: c.name })),
+}))
 
 const all = computed(() => total(sums.value))
 
@@ -158,12 +190,13 @@ function options(labels: Record<string, string>) {
 
 function pick(s: Sum) {
   if (metric.value === 'requests') return s.requests
+  if (metric.value === 'speed') return s.speed
   return metric.value === 'tokens' ? tokens(s) : s.cost
 }
 
 function say(n: number) {
   if (!n) return '–'
-  if (metric.value === 'requests') return whole(n)
+  if (metric.value === 'requests' || metric.value === 'speed') return whole(n)
   return metric.value === 'tokens' ? short(n) : n.toFixed(2)
 }
 
@@ -179,15 +212,10 @@ const groups = computed(() => ranked(...UNDER[by.value]))
 // The pivot has a row for every model and a column for every key.
 const models = computed(() => ranked(...UNDER.model))
 
+// A cell is the total of its sums: a speed does not add up.
 const cells = computed(() => {
-  const at = new Map<string, number>()
-
-  for (const s of sums.value) {
-    const k = `${s.group[1]} ${s.group[0]}`
-    at.set(k, (at.get(k) ?? 0) + pick(s))
-  }
-
-  return at
+  const at = Map.groupBy(sums.value, s => `${s.group[1]} ${s.group[0]}`)
+  return new Map([...at].map(([k, list]) => [k, pick(total(list))]))
 })
 
 function cell(model: string, key: string) {
@@ -211,43 +239,35 @@ const series = computed(() => {
 })
 
 const bars = computed(() => {
-  const { from, to, size } = span.value
   const byStart = Map.groupBy(sums.value, s => s.t)
   const top = groups.value.slice(0, 5).map(g => g.id)
 
-  return Array.from({ length: Math.ceil((to - from) / size) }, (_, i) => {
-    const t = from + i * size
+  return stretches(span.value).map(stretch => {
     const values = series.value.map(() => 0)
 
-    for (const s of byStart.get(t) ?? []) {
+    for (const s of byStart.get(stretch.t) ?? []) {
       const k = top.indexOf(UNDER[by.value][0](s))
       values[k < 0 ? 5 : k]! += pick(s)
     }
 
-    return { t, values, title: title(t), tick: tick(t, i) }
+    return { ...stretch, values }
   })
 })
-
-function title(t: number) {
-  const hour = `${String(new Date(t).getHours()).padStart(2, '0')}:00`
-  return span.value.size < DAY ? `${weekday.format(t)}, ${hour}` : weekday.format(t)
-}
-
-// A label under some of the bars: every fourth hour, every fifth day, and each new month.
-function tick(t: number, i: number) {
-  const d = new Date(t)
-  const isLong = span.value.to - span.value.from > 10 * DAY
-
-  if (span.value.size < DAY) return d.getHours() % 4 ? '' : `${d.getHours()}:00`
-  if (i === 0 || d.getDate() === 1) return day.format(t)
-  return isLong && i % 5 ? '' : String(d.getDate())
-}
 
 function figures(s: Sum) {
   const counts = [whole(s.requests), share(s.errors, s.requests)]
   const spent = [s.input, s.cacheRead, s.output, s.reasoning].map(short)
+  const times = [secs(s.ttft, 2), secs(s.duration), rate(s.speed)]
 
-  return [...counts, ...spent, dollars(s.cost, 2), secs(s.ttft, 2), secs(s.duration)]
+  return [...counts, ...spent, dollars(s.cost, 2), ...times]
+}
+
+function drill(id: string) {
+  if (!(by.value in DRILL)) return
+
+  const was = by.value as keyof typeof DRILL
+  only[was] = id
+  by.value = DRILL[was]
 }
 
 function download() {
@@ -264,10 +284,18 @@ function download() {
 
 async function load() {
   const { from, to, size } = span.value
-  sums.value = await fetchSums(from, to, 'key,model,credential,client', `${size / 1000}s`)
+  const by = 'key,model,credential,client'
+
+  sums.value = await fetchSums(from, to, by, `${size / 1000}s`, only)
 }
 
-watch(span, () => void load(), { immediate: true })
+async function loadSpeeds() {
+  if (metric.value !== 'speed') return
+  points.value = await fetchSpeeds(span.value.from, span.value.to, only)
+}
+
+watch([span, only], () => void load(), { immediate: true })
+watch([span, only, metric], () => void loadSpeeds())
 </script>
 
 <style lang="sass" scoped>

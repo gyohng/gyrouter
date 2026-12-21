@@ -1,0 +1,55 @@
+export const HOUR = 3_600_000,
+  DAY = 24 * HOUR
+
+export const RANGES = { today: 'Today', '24h': '24h', '7d': '7d', '30d': '30d', custom: 'Custom' }
+
+export type Range = keyof typeof RANGES
+
+// A range as times, and the length of a stretch of it.
+export type Span = { from: number; to: number; size: number }
+
+// One stretch of a span: where it starts, what it is called, and its label on an axis.
+export type Stretch = { t: number; title: string; tick: string }
+
+const day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }),
+  weekday = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' })
+
+// A day begins at this browser's midnight; custom dates are both taken whole.
+export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
+  const now = Date.now(),
+    midnight = new Date().setHours(0, 0, 0, 0)
+
+  if (range === 'today') return { from: midnight, to: now, size: HOUR }
+  if (range === '24h') return { from: now - (now % HOUR) - 23 * HOUR, to: now, size: HOUR }
+  if (range === '7d') return { from: midnight - 6 * DAY, to: now, size: DAY }
+  if (range === '30d') return { from: midnight - 29 * DAY, to: now, size: DAY }
+
+  const from = new Date(`${custom.from}T00:00`).getTime(),
+    to = new Date(`${custom.to}T00:00`).getTime() + DAY
+
+  return { from, to, size: to - from > 2 * DAY ? DAY : HOUR }
+}
+
+export function stretches(span: Span): Stretch[] {
+  const { from, to, size } = span
+
+  return Array.from({ length: Math.ceil((to - from) / size) }, (_, i) => {
+    const t = from + i * size
+    return { t, title: title(t, size), tick: tick(t, i, span) }
+  })
+}
+
+function title(t: number, size: number) {
+  const hour = `${String(new Date(t).getHours()).padStart(2, '0')}:00`
+  return size < DAY ? `${weekday.format(t)}, ${hour}` : weekday.format(t)
+}
+
+// A label under some stretches: every fourth hour, every fifth day, and each new month.
+function tick(t: number, i: number, span: Span) {
+  const d = new Date(t)
+  const isLong = span.to - span.from > 10 * DAY
+
+  if (span.size < DAY) return d.getHours() % 4 ? '' : `${d.getHours()}:00`
+  if (i === 0 || d.getDate() === 1) return day.format(t)
+  return isLong && i % 5 ? '' : String(d.getDate())
+}
