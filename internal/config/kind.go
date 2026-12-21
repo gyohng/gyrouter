@@ -2,7 +2,6 @@ package config
 
 import (
 	"cmp"
-	"reflect"
 	"regexp"
 )
 
@@ -16,20 +15,25 @@ func (c *Config) Kind(m *Model) string {
 	return cmp.Or(m.Meta.Kind, KindNamed(m.Targets[0].Model))
 }
 
-// Described is what there is to tell of a model: a combo that says nothing of itself is
-// described as its first member, under its own name.
+// Described is what there is to tell of a model: a combo that says nothing of itself but a
+// name is described as its first member, under its own name.
 func (c *Config) Described(m *Model) (Meta, map[string]string) {
-	own := m
-	for reflect.ValueOf(m.Meta).IsZero() && len(m.Efforts) == 0 && m.Targets[0].Use != "" {
+	name := m.Meta.Name
+	for m.Meta.isBlank() && len(m.Efforts) == 0 && m.Targets[0].Use != "" {
 		m = c.Model(m.Targets[0].Use)
 	}
 
 	meta := m.Meta
-	if m != own {
-		meta.Name = ""
-	}
+	meta.Name = name
 
 	return meta, m.Efforts
+}
+
+// isBlank reports whether there is nothing here but a name. The admin form sends empty lists
+// for what is not filled in.
+func (m Meta) isBlank() bool {
+	return m.Kind == "" && m.Context == 0 && m.MaxOutput == 0 && !m.Reasoning && !m.Tools &&
+		len(m.Input)+len(m.Output)+len(m.Extra) == 0 && m.Price == Price{}
 }
 
 // KindNamed is the kind an upstream's id tells, or "". An image in it is not enough: some

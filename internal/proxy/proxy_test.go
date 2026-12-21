@@ -1173,7 +1173,10 @@ func TestKindUnsaid(t *testing.T) {
 
 		add("vectors", config.Target{Credential: "a", Model: "embed-3"})
 		add("combo", config.Target{Use: "vectors"})
-		add("both", config.Target{Use: "big"})
+		c.Models = append(c.Models, config.Model{
+			ID: "both", Targets: []config.Target{{Use: "big"}},
+			Meta: config.Meta{Input: []string{}, Output: []string{}}, // as the form sends them
+		})
 		c.Models = append(c.Models, config.Model{
 			ID: "big", Targets: []config.Target{{Credential: "a", Model: "m"}},
 			Meta: config.Meta{Name: "Big", Context: 1000}, Efforts: map[string]string{"low": "low"},
