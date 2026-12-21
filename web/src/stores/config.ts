@@ -276,6 +276,12 @@ export async function save<K extends keyof Listed>(kind: K, item: Listed[K]) {
   return id
 }
 
+// reorder stores a list in a new order, given as its ids.
+export async function reorder(kind: keyof Listed, ids: string[]) {
+  await api(`/${kind}`, ids, 'PUT')
+  await loadConfig()
+}
+
 export async function remove(kind: keyof Listed, id: string) {
   await api(`/${kind}/${id}`, undefined, 'DELETE')
   await loadConfig()

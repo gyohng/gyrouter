@@ -45,7 +45,10 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 	}
 }
 
-var errMissing = errors.New("there is no such thing")
+var (
+	errMissing = errors.New("there is no such thing")
+	errOrder   = errors.New("an order names every one, once")
+)
 
 // kind is one of the config's lists of things that carry an id the server gives them.
 type kind[T any] struct {
@@ -74,6 +77,38 @@ func lists[T any](s *Server, mux *http.ServeMux, name string, k kind[T]) {
 
 		s.change(w, &v, func(c *config.Config) error {
 			*k.of(c) = append(*k.of(c), v)
+			return nil
+		})
+	}))
+
+	// The list in a new order: its ids, each once.
+	mux.Handle("PUT /api/"+name, s.session(func(w http.ResponseWriter, r *http.Request) {
+		var ids []string
+		if !read(w, r, &ids) {
+			return
+		}
+
+		s.change(w, struct{}{}, func(c *config.Config) error {
+			all := *k.of(c)
+			sorted := make([]T, 0, len(all))
+			seen := map[string]bool{}
+
+			for _, id := range ids {
+				i := at(c, id)
+				if i < 0 || seen[id] {
+					return errOrder
+				}
+
+				seen[id] = true
+				sorted = append(sorted, all[i])
+			}
+
+			if len(sorted) != len(all) {
+				return errOrder
+			}
+
+			*k.of(c) = sorted
+
 			return nil
 		})
 	}))

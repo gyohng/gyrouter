@@ -542,6 +542,20 @@ func TestQuota(t *testing.T) {
 	if status, _ := d.call("POST", "/api/quota/nothing", "", nil); status != 404 {
 		t.Errorf("reading a tracker that is not there: %d", status)
 	}
+
+	d.ok("PUT", "/api/trackers", fmt.Sprintf(`[%q, %q]`, passing.ID, plan.ID), nil)
+
+	var cfg config.Config
+	d.ok("GET", "/api/config", "", &cfg)
+
+	if got := cfg.Trackers; got[0].ID != passing.ID || got[1].ID != plan.ID {
+		t.Errorf("reordered: %+v", got)
+	}
+
+	twice := fmt.Sprintf(`[%q, %q]`, plan.ID, plan.ID)
+	if status, _ := d.call("PUT", "/api/trackers", twice, nil); status != 400 {
+		t.Errorf("an order with one tracker twice: %d", status)
+	}
 }
 
 // TestProcesses is a credential that is a CLI, seen from the pages: the models it lists,

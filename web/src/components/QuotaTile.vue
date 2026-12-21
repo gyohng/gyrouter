@@ -1,6 +1,18 @@
 <template lang="pug">
 article.box.tile
   header.lane
+    q-icon.grip(
+      :name="symOutlinedDragIndicator"
+      draggable="true"
+      tabindex="0"
+      role="button"
+      aria-label="Move: drag it, or use the arrow keys"
+      @dragstart="emit('lift')"
+      @keydown.left.prevent="emit('step', -1)"
+      @keydown.up.prevent="emit('step', -1)"
+      @keydown.right.prevent="emit('step', 1)"
+      @keydown.down.prevent="emit('step', 1)"
+    )
     h3.ellipsis {{ tracker.name }}
     span.chip(v-if="reading?.plan") {{ reading.plan }}
     q-btn.icon.small.push(flat :icon="symOutlinedEdit" aria-label="Edit" @click="emit('edit')")
@@ -42,6 +54,7 @@ article.box.tile
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
+  symOutlinedDragIndicator,
   symOutlinedEdit,
   symOutlinedRefresh,
   symOutlinedWarning,
@@ -54,7 +67,8 @@ import { now } from '@/stores/state'
 
 // What one tracker last read of its account.
 const props = defineProps<{ tracker: Tracker }>()
-const emit = defineEmits<{ edit: [] }>()
+// lift: it is being dragged; step: an arrow key moves it by one.
+const emit = defineEmits<{ edit: []; lift: []; step: [by: number] }>()
 
 const reading = computed(() => quota.readings[props.tracker.id])
 
@@ -98,6 +112,12 @@ function level(q: Quota) {
 </script>
 
 <style lang="sass" scoped>
+.grip
+  margin-left: -4px
+  font-size: 18px
+  color: var(--ink-4)
+  cursor: grab
+
 .quota
   display: grid
   grid-template-columns: minmax(0, 1fr) auto
