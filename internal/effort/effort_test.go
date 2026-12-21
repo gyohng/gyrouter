@@ -136,6 +136,12 @@ func TestApply(t *testing.T) {
 			want:   `{"reasoning_effort":"high","thinking":{"type":"enabled"}}`,
 		},
 		{
+			name: "thinking asked for with no level is asked for at medium",
+			body: `{"model":"m","reasoning":{"enabled":true}}`, efforts: some,
+			target: Target{Dialect: "chat", Format: "effort"},
+			want:   `{"model":"m","reasoning_effort":"high"}`,
+		},
+		{
 			name: "a level changed mid-conversation is the model's on the pipe too",
 			body: `{"input":[{"role":"user","content":"hi"},` +
 				`{"type":"configuration_update","reasoning":{"effort":"xhigh"}}]}`,

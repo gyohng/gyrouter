@@ -243,11 +243,16 @@ type Choice struct {
 }
 
 // For settles what a model is asked, given what the client asked. The zero Choice says
-// nothing at all, and the upstream's own default applies.
+// nothing at all, and the upstream's own default applies. Thinking asked for without a
+// level is asked for at medium, which an upstream that takes only levels can be told.
 func (in Intent) For(efforts map[string]string) Choice {
 	want := cmp.Or(in.Level, level(efforts["default"]))
+	if want == "" && !in.On {
+		return Choice{}
+	}
+
 	if want == "" {
-		return Choice{On: in.On}
+		want = "medium"
 	}
 
 	ch := Choice{}
