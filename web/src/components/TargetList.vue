@@ -1,6 +1,12 @@
 <template lang="pug">
 .box
-  .target(v-for="(t, i) in targets" :key="i" @dragover.prevent @drop="move(dragged, i)")
+  .target(
+    v-for="(t, i) in targets"
+    :key="i"
+    :class="{ parked: t.parked }"
+    @dragover.prevent
+    @drop="move(dragged, i)"
+  )
     .lane
       q-icon.grip(
         :name="symOutlinedDragIndicator"
@@ -69,6 +75,12 @@
 
       q-btn.icon.small(
         flat
+        :icon="t.parked ? symOutlinedPlayArrow : symOutlinedPause"
+        :aria-label="t.parked ? 'Bring it back' : 'Park: keep it, and do not try it'"
+        @click="t.parked = !t.parked"
+      )
+      q-btn.icon.small(
+        flat
         :icon="symOutlinedClose"
         aria-label="Remove target"
         @click="targets.splice(i, 1)"
@@ -123,6 +135,8 @@ import {
   symOutlinedDragIndicator,
   symOutlinedKeyboardArrowUp,
   symOutlinedKeyboardArrowDown,
+  symOutlinedPause,
+  symOutlinedPlayArrow,
 } from '@quasar/extras/material-symbols-outlined'
 import CompatFields from '@/components/CompatFields.vue'
 import EffortMap from '@/components/EffortMap.vue'
@@ -208,6 +222,9 @@ function learnedBy(t: Target) {
 .target
   + .target
     border-top: 1px solid var(--line)
+
+  &.parked > .lane
+    opacity: 0.5
 
   > .lane
     padding: 8px 8px 0 4px

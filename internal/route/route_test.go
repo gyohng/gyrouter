@@ -31,6 +31,11 @@ func newFixture(t *testing.T) *fixture {
 			return config.Target{Use: name}
 		}
 
+		if rest, ok := strings.CutPrefix(spec, "park:"); ok {
+			credential, model, _ := strings.Cut(rest, "/")
+			return config.Target{Credential: credential, Model: model, Parked: true}
+		}
+
 		credential, model, _ := strings.Cut(spec, "/")
 
 		return config.Target{Credential: credential, Model: model}
@@ -56,20 +61,25 @@ func newFixture(t *testing.T) *fixture {
 		c.Credentials = append(c.Credentials, config.Credential{
 			ID: "narrow", Name: "narrow", Method: "http", APIs: []string{"chat"},
 			BaseURL: "http://upstream.test/v1", Auth: "key", Limit: 1,
+		}, config.Credential{
+			ID: "plan", Name: "plan", Method: "http", APIs: []string{"chat"},
+			BaseURL: "http://upstream.test/v1", Auth: "key", Shared: true,
 		})
 
 		base := c.Policies[0]
 		base.Retries = 0
 		c.Policies = nil
 
-		policies := []string{"default", "round-robin", "sticky", "retrying", "patient", "aside"}
+		policies := []string{
+			"default", "round-robin", "sticky", "least-busy", "retrying", "patient", "aside",
+		}
 
 		for _, id := range policies {
 			p := base
 			p.ID, p.Name = id, id
 
 			switch id {
-			case "round-robin", "sticky":
+			case "round-robin", "sticky", "least-busy":
 				p.Strategy = id
 			case "retrying":
 				p.Retries = 1
@@ -94,6 +104,10 @@ func newFixture(t *testing.T) *fixture {
 			model("limited", "", "narrow/m", "b/m"),
 			model("aside", "aside", "a/m", "b/m"),
 			model("alone", "aside", "a/m"),
+			model("parked", "", "park:a/m", "b/m"),
+			model("least", "least-busy", "a/m", "b/m"),
+			model("planned", "", "plan/m", "b/m"),
+			model("planned-other", "", "plan/other"),
 		}
 
 		return nil
@@ -372,6 +386,41 @@ func TestLimit(t *testing.T) {
 	}
 
 	f.expect("limited", "narrow/m", "")
+}
+
+func TestParked(t *testing.T) {
+	f := newFixture(t)
+	f.expect("parked", "b/m", "")
+}
+
+func TestLeastBusy(t *testing.T) {
+	f := newFixture(t)
+
+	var during string
+
+	f.r.Walk(t.Context(), f.cfg, f.cfg.Model("least"), func() string { return "" },
+		func(ctx context.Context, l Leaf) *Failure {
+			during, _ = f.ask("least")
+			return nil
+		})
+
+	if during != "b/m" {
+		t.Errorf("beside a request on a, the next tried [%s]", during)
+	}
+
+	f.expect("least", "a/m", "") // nothing in flight: the list's order
+}
+
+func TestSharedLimit(t *testing.T) {
+	f := newFixture(t)
+	f.fails["plan/m"] = &Failure{Class: Quota}
+	f.fails["a/m"] = &Failure{Class: Quota}
+
+	f.expect("planned", "plan/m b/m", "")
+	f.expect("planned-other", "", RateLimit) // the plan's quota is every model's
+
+	f.expect("one", "a/m b/m", "")
+	f.expect("other", "a/other", "") // a's limits are each model's own
 }
 
 func TestWait(t *testing.T) {

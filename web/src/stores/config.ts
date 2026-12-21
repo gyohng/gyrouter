@@ -56,6 +56,7 @@ export type Credential = {
   extra: Extra
   compat: Compat
   limit: number
+  shared?: boolean // its quota and rate limits are the account's, not each model's
 }
 
 // A credential with an upstream model name, or another model.
@@ -63,6 +64,7 @@ export type Target = {
   credential?: string
   model?: string
   use?: string
+  parked?: boolean // kept in the list, and not tried
 
   extra: Extra
   compat: Compat

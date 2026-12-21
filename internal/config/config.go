@@ -72,6 +72,9 @@ type Credential struct {
 	Extra   map[string]jsontext.Value `json:"extra,omitempty"`  // by request kind
 	Compat  Compat                    `json:"compat,omitzero"`
 	Limit   int                       `json:"limit,omitzero"` // concurrent requests; 0 is unlimited
+
+	// Its quota and rate limits are the account's, not each model's: one refusal cools them all.
+	Shared bool `json:"shared,omitzero"`
 }
 
 type OAuth struct {
@@ -138,6 +141,7 @@ type Target struct {
 	Credential string `json:"credential,omitzero"`
 	Model      string `json:"model,omitzero"`
 	Use        string `json:"use,omitzero"`
+	Parked     bool   `json:"parked,omitzero"` // kept in the list, and not tried
 
 	Extra   map[string]jsontext.Value `json:"extra,omitempty"`
 	Compat  Compat                    `json:"compat,omitzero"`
@@ -171,7 +175,7 @@ type Price struct {
 type Policy struct {
 	ID        string   `json:"id"`
 	Name      string   `json:"name"`
-	Strategy  string   `json:"strategy"` // failover | round-robin | sticky
+	Strategy  string   `json:"strategy"` // failover | round-robin | sticky | least-busy
 	Retries   int      `json:"retries"`
 	Backoff   Duration `json:"backoff"`
 	Probe     Duration `json:"probe"`

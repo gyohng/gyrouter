@@ -140,13 +140,15 @@ type walk struct {
 // model walks m's targets and reports whether the walk is over.
 func (w *walk) model(ctx context.Context, m *config.Model) bool {
 	policy := w.cfg.Policy(m.Policy)
-	n := len(m.Targets)
-	start := w.r.start(m, policy, w.session)
 
-	for i := range n {
-		t := &m.Targets[(start+i)%n]
+	for _, i := range w.r.order(m, policy, w.session) {
+		t := &m.Targets[i]
 
-		if t.Use != "" {
+		switch {
+		case t.Parked:
+			continue
+
+		case t.Use != "":
 			if w.model(ctx, w.cfg.Model(t.Use)) {
 				return true
 			}
@@ -214,27 +216,42 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	return false
 }
 
-// start is where the policy's strategy begins in m's target list.
-func (r *Router) start(m *config.Model, p *config.Policy, session func() string) int {
+// order is the order the policy's strategy tries m's targets in: the list from where it
+// starts, round to where it began, or, least busy, by the requests each credential has in
+// flight, the list's order among equals.
+func (r *Router) order(m *config.Model, p *config.Policy, session func() string) []int {
 	n := len(m.Targets)
+	start := 0
 
 	switch p.Strategy {
 	case "round-robin":
 		r.mu.Lock()
-		defer r.mu.Unlock()
-
 		r.turn[m.ID]++
-
-		return (r.turn[m.ID] - 1) % n
+		start = (r.turn[m.ID] - 1) % n
+		r.mu.Unlock()
 
 	case "sticky":
 		h := fnv.New32a()
 		h.Write([]byte(session()))
+		start = int(h.Sum32() % uint32(n))
 
-		return int(h.Sum32() % uint32(n))
 	}
 
-	return 0
+	order := make([]int, n)
+	for i := range n {
+		order[i] = (start + i) % n
+	}
+
+	if p.Strategy == "least-busy" {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+
+		slices.SortStableFunc(order, func(a, b int) int {
+			return r.busy[m.Targets[a].Credential] - r.busy[m.Targets[b].Credential]
+		})
+	}
+
+	return order
 }
 
 // claim is one attempt on a leaf: when it began, and the cooldowns it is the probe of.
@@ -384,8 +401,11 @@ func (r *Router) settle(l Leaf, cl *claim, f *Failure) bool {
 		return false
 	}
 
+	// A wrong key is wrong for every model, and a shared limit is every model's.
 	key := l.key()
-	if f.Class == Auth { // the key is wrong for every model
+	limited := f.Class == Quota || f.Class == RateLimit
+
+	if f.Class == Auth || limited && l.Credential.Shared {
 		key = id
 	}
 

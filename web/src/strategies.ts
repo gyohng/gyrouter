@@ -15,4 +15,9 @@ export const strategies = [
     name: 'Sticky',
     says: 'Starts where the session hashes to. A conversation stays on one account, so its prompt cache stays warm.',
   },
+  {
+    id: 'least-busy',
+    name: 'Least busy',
+    says: 'Starts at the target whose account has the fewest requests in flight. Spreads load over accounts with concurrency limits.',
+  },
 ]

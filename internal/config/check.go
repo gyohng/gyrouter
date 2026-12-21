@@ -14,7 +14,7 @@ var (
 	apis       = []string{"chat", "responses", "messages", "completions"}
 	drivers    = []string{"claude", "codex", "agy", "grok"}
 	sandboxes  = []string{"", "auto", "none", "landlock", "bwrap", "docker"}
-	strategies = []string{"failover", "round-robin", "sticky"}
+	strategies = []string{"failover", "round-robin", "sticky", "least-busy"}
 	modelKinds = []string{"", "chat", "embedding", "image", "speech", "transcription"}
 
 	// A name on a tailnet is one DNS label.

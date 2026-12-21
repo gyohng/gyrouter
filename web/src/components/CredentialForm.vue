@@ -121,6 +121,9 @@ q-form(@submit="store")
         span.label Concurrent requests
         NumberInput.short(v-model="form.limit")
         span.hint 0 is unlimited.
+      .field
+        q-toggle(v-model="form.shared" label="Limits are the account's" dense)
+        span.hint A subscription's quota is shared: one refusal cools every model, not just the one.
 
   //- What shapes an HTTP request means nothing to a process.
   template(v-if="!isProcess")

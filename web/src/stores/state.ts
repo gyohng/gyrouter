@@ -190,6 +190,7 @@ export function credentialHealth(id: string): Health {
 const NOTABLE = ['failed', 'cooling', 'busy', 'healthy'] as const
 
 export function targetHealth(t: Target): Health {
+  if (t.parked) return { state: 'out', text: 'Parked' }
   if (t.use) return modelHealth(modelOf(t.use)!)
 
   const key = `${t.credential}/${t.model}`
@@ -210,14 +211,14 @@ function when(time: string) {
   return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${clock(time)}`
 }
 
-// A model answers while one of its targets does.
+// A model answers while one of its targets does; a parked one is not counted.
 export function modelHealth(m: Model): Health {
-  const targets = m.targets.map(targetHealth)
+  const targets = m.targets.filter(t => !t.parked).map(targetHealth)
   const ready = targets.filter(h => h.state === 'healthy').length
   const said = `${ready} of ${targets.length} targets ready`
 
   if (ready) return { state: 'healthy', text: said }
-  return { state: targets[0]!.state, text: said }
+  return { state: targets[0]?.state ?? 'out', text: said }
 }
 
 export function folderHealth(models: Model[]) {
