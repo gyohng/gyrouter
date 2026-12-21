@@ -333,10 +333,16 @@ func (responsesCodec) Render(r *Request, o Options) ([]byte, error) {
 		return nil, err
 	}
 
+	// OpenAI takes no cap under 16 here, and Claude Code asks for a single token as a probe.
+	most := r.MaxTokens
+	if most > 0 {
+		most = max(most, 16)
+	}
+
 	body := responsesBody{
 		Model:             o.Model,
 		ParallelToolCalls: r.Parallel,
-		MaxOutputTokens:   r.MaxTokens,
+		MaxOutputTokens:   most,
 		Temperature:       r.Temperature,
 		TopP:              r.TopP,
 		Stream:            r.Stream,

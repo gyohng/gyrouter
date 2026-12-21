@@ -28,6 +28,8 @@ func TestClassify(t *testing.T) {
 			`"message":"Flagged","metadata":{"reasons":["violence"],"flagged_input":"…"}}}`},
 		{name: "a refused prompt", status: 403, class: Request, body: `{"error":{"code":403,` +
 			`"message":"Refused","metadata":{"error_type":"content_policy_violation"}}}`},
+		{name: "an item stored elsewhere", status: 404, class: Request, body: `{"error":{` +
+			`"type":"invalid_request_error","message":"Item with id 'rs_1' not found."}}`},
 		{name: "a missing image", status: 404, class: Request, body: `{"error":{"code":404,` +
 			`"message":"No image","metadata":{"error_type":"image_not_found"}}}`},
 		{name: "bad gateway", status: 502, class: Server},

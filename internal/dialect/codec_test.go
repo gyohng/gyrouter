@@ -280,6 +280,23 @@ func TestUploadedFile(t *testing.T) {
 	}
 }
 
+func TestSmallCap(t *testing.T) {
+	for asked, want := range map[string]string{
+		`1`: `"max_output_tokens":16`, `100`: `"max_output_tokens":100`,
+	} {
+		r, err := For(Messages).Parse([]byte(`{"max_tokens":` + asked +
+			`,"messages":[{"role":"user","content":"hi"}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		body, err := For(Responses).Render(r, Options{Model: "m"})
+		if err != nil || !strings.Contains(string(body), want) {
+			t.Errorf("a cap of %s went out as %s %v, want %s", asked, body, err, want)
+		}
+	}
+}
+
 func TestFileContents(t *testing.T) {
 	cases := []struct{ from, to, body, want string }{
 		{Chat, Messages, `{"messages":[{"role":"user","content":[` +

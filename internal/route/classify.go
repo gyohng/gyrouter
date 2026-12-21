@@ -58,9 +58,11 @@ var phrases = []struct {
 }
 
 // itself is an error about this one request whatever its status: OpenRouter answers 403 to
-// a prompt that moderation flagged and 404 to an image it cannot fetch.
+// a prompt that moderation flagged and 404 to an image it cannot fetch; OpenAI answers 404 to
+// an item_reference that another project stored.
 var itself = regexp.MustCompile(
-	`"flagged_input"\s*:|"error_type"\s*:\s*"(content_policy_violation|refusal|image_not_found)"`)
+	`"flagged_input"\s*:|"error_type"\s*:\s*"(content_policy_violation|refusal|image_not_found)"` +
+		`|Item with id '[^']*' not found`)
 
 // Classify turns an upstream's refusal into a Failure. A status of 200 is an error that
 // arrived inside a stream.
