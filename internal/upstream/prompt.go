@@ -108,8 +108,11 @@ func lastTurn(r *dialect.Request) []dialect.Block {
 // are mentioned.
 func unheard(r *dialect.Request) string {
 	for _, b := range lastTurn(r) {
-		if b.Kind == "audio" || b.Kind == "video" || b.Kind == "file" {
+		switch {
+		case b.Kind == "audio" || b.Kind == "video" || b.Kind == "file":
 			return b.Kind
+		case b.Kind == "image" && b.Media.FileID != "":
+			return "image by its file_id"
 		}
 	}
 

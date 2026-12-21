@@ -20,7 +20,7 @@ func (p *Local) script(
 ) error {
 	body, err := dialect.For(dialect.Chat).Render(a.Request, dialect.Options{Model: a.Model})
 	if err != nil {
-		return err
+		return Unfit(err.Error())
 	}
 
 	if a.Effort != "" {

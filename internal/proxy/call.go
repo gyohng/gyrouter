@@ -481,7 +481,8 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 }
 
 // spoken is the dialect a credential is asked in when the client's bytes will not do: the
-// client's own if it has it, else the first it lists that can say the request.
+// client's own if it has it, else the first it lists that can say the request. One that
+// refuses it is asked only when none can, so the refusal is heard.
 func (c *call) spoken(cr *config.Credential) string {
 	if c.ep.api != dialect.Completions && slices.Contains(cr.APIs, c.ep.api) {
 		return c.ep.api
@@ -491,18 +492,28 @@ func (c *call) spoken(cr *config.Credential) string {
 	req, _ := c.request()
 	stops := req != nil && len(req.Stop) > 0
 
-	var last string
+	var last, refused string
 	for _, api := range cr.APIs {
-		switch {
-		case api == dialect.Completions:
-		case api == dialect.Responses && stops:
-			last = api
-		default:
-			return api
+		if api == dialect.Completions {
+			continue
 		}
+
+		if req != nil {
+			if _, err := dialect.For(api).Render(req, dialect.Options{}); err != nil {
+				refused = cmp.Or(refused, api)
+				continue
+			}
+		}
+
+		if api == dialect.Responses && stops {
+			last = api
+			continue
+		}
+
+		return api
 	}
 
-	return last
+	return cmp.Or(last, refused)
 }
 
 // piped is the client's body made ready for a target: the model renamed, fitted to what

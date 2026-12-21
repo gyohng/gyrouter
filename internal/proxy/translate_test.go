@@ -319,6 +319,16 @@ func TestStopSequences(t *testing.T) {
 	}
 }
 
+func TestLinkedFile(t *testing.T) {
+	w := newWorld(t, only(dialect.Chat, dialect.Responses))
+	w.post("/v1/messages", `{"model":"one","max_tokens":100,"messages":[{"role":"user","content":[`+
+		`{"type":"document","source":{"type":"url","url":"https://example.com/a.pdf"}}]}]}`)
+
+	if got := w.last().path; got != "/v1/responses" {
+		t.Errorf("a linked file was asked at %s, where it cannot be said", got)
+	}
+}
+
 func TestNoPipe(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) { c.Credentials[0].Compat.NoPipe = true })
 

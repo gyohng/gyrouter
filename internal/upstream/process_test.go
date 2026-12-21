@@ -3,6 +3,7 @@ package upstream
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -562,6 +563,28 @@ func TestUnheard(t *testing.T) {
 				t.Errorf("an unfit request was begun: %q", got)
 			}
 		})
+	}
+}
+
+func TestUploadedImage(t *testing.T) {
+	r, err := dialect.For(dialect.Responses).Parse([]byte(`{"model":"m","input":[` +
+		`{"role":"user","content":[{"type":"input_image","file_id":"file-1"}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p := &Local{Dir: t.TempDir()}
+	for _, cr := range []*config.Credential{
+		{ID: "c1", Name: "claude", Method: "cli", Command: replay(t), Driver: "claude",
+			Env: "REPLAY=claude.jsonl"},
+		{ID: "c2", Name: "script", Method: "script", Command: "cat"},
+	} {
+		a := Ask{Request: r, Model: "m-1", Told: io.Discard, Heard: io.Discard}
+
+		var unfit Unfit
+		if err := p.Run(t.Context(), cr, a, func(dialect.Event) {}); !errors.As(err, &unfit) {
+			t.Errorf("%s was handed an image it cannot open: %v", cr.Name, err)
+		}
 	}
 }
 
