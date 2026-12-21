@@ -111,15 +111,15 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 		}
 	}
 
-	if t.know.OneSampler && o.Has("temperature") {
-		o.Delete("top_p")
-	}
-
 	for _, name := range t.know.Drop {
 		o.Delete(name)
 	}
 
 	extra(o, l, t.to)
+
+	if t.know.OneSampler && o.Has("temperature") {
+		o.Delete("top_p")
+	}
 }
 
 // asSystem gives the developer messages of a chat body the role every endpoint knows.

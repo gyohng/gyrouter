@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"encoding/json/jsontext"
 	"net/http"
 	"strings"
 	"testing"
@@ -293,6 +294,18 @@ func TestLearns(t *testing.T) {
 			complaint: "`temperature` and `top_p` cannot both be specified for this model. " +
 				"Please use only one.",
 			fixed: `{"model":"m","max_tokens":9,"temperature":0.5,` + hi + `}`,
+		},
+		{
+			name: "whoever set the other",
+			edit: func(c *config.Config) {
+				only(dialect.Messages)(c)
+				c.Credentials[0].Extra = map[string]jsontext.Value{
+					"messages": jsontext.Value(`{"temperature":0.5}`),
+				}
+			},
+			path: "/messages", body: `{"model":"one","max_tokens":9,"top_p":0.9,` + hi + `}`,
+			complaint: "`temperature` and `top_p` cannot both be specified for this model.",
+			fixed:     `{"model":"m","max_tokens":9,` + hi + `,"temperature":0.5}`,
 		},
 		{
 			name: "a proof of the calls another model made, which Gemini wants",
