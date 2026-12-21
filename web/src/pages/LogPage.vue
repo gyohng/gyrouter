@@ -438,11 +438,18 @@ onUnmounted(() => {
     flex-basis: 100%
     padding-left: 12px
 
+  // the bar's figures stand in for the trends; the list starts at the top
   .trends
-    grid-template-columns: minmax(0, 1fr)
+    display: none
 
-  .tools > .lane
+  .tools
+    row-gap: 8px
+
+  .tools > .lane, .chips
     flex-basis: 100%
+
+  .chips
+    margin-left: 0
 
   .search
     flex: 1
