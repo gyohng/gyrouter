@@ -587,6 +587,19 @@ func TestUnheard(t *testing.T) {
 	}
 }
 
+func TestTextFile(t *testing.T) {
+	r := parse(t, `{"model":"m","messages":[{"role":"user","content":[{"type":"file",`+
+		`"file":{"file_data":"data:text/csv;base64,YSxiCg==","filename":"t.csv"}}]}]}`)
+
+	if kind := unheard(r); kind != "" {
+		t.Errorf("a text file is unheard, as %s", kind)
+	}
+
+	if f := flatten(r, false); !strings.Contains(f.prompt, "<file name=\"t.csv\">\na,b\n") {
+		t.Errorf("the file is not told: %s", f.prompt)
+	}
+}
+
 func TestUploadedImage(t *testing.T) {
 	r, err := dialect.For(dialect.Responses).Parse([]byte(`{"model":"m","input":[` +
 		`{"role":"user","content":[{"type":"input_image","file_id":"file-1"}]}]}`))

@@ -324,7 +324,8 @@ type outgoing struct {
 // dialect, translated when it speaks another. A target that refuses the request and says
 // what it will not take is asked again without it, and remembered once that works.
 func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failure {
-	if kind := c.untaken(l.Model.Meta.Input); kind != "" {
+	kind, worded := c.untaken(l.Model.Meta.Input)
+	if kind != "" {
 		return refusal("%s takes no %s", l.Model.ID, kind)
 	}
 
@@ -339,7 +340,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 
 	var (
 		generates = c.ep.kind == c.ep.api
-		pipe      = slices.Contains(cr.APIs, c.ep.api)
+		pipe      = slices.Contains(cr.APIs, c.ep.api) && !worded
 		to        = c.ep.kind
 	)
 
@@ -713,15 +714,17 @@ func (c *call) leveled(l route.Leaf) route.Leaf {
 }
 
 // untaken is the first kind of media in a generation request that a model taking only input
-// does not take; "" when it takes them all, or when nobody said what it takes.
-func (c *call) untaken(input []string) string {
+// does not take; "" when it takes them all, or when nobody said what it takes. A text file
+// counts as text, and worded says one must be written out as its words: the model takes
+// no files, so the request is translated, not piped.
+func (c *call) untaken(input []string) (kind string, worded bool) {
 	if len(input) == 0 || c.ep.kind != c.ep.api {
-		return ""
+		return "", false
 	}
 
 	req, err := c.request()
 	if err != nil {
-		return "" // the attempt itself says what is wrong with it
+		return "", false // the attempt itself says what is wrong with it
 	}
 
 	for _, m := range req.Messages {
@@ -737,18 +740,18 @@ func (c *call) untaken(input []string) string {
 				}
 
 				kind := b.Kind
-				if _, ok := b.Media.Words(); ok {
-					kind = "text" // a text file is sent as its words where files are not taken
+				if _, ok := b.Media.Words(); ok && !slices.Contains(input, "file") {
+					kind, worded = "text", true
 				}
 
 				if !slices.Contains(input, kind) {
-					return kind
+					return kind, false
 				}
 			}
 		}
 	}
 
-	return ""
+	return "", worded
 }
 
 var errStopped = errors.New("the request was stopped from gyrouter's log")

@@ -555,6 +555,8 @@ func TestTakes(t *testing.T) {
 
 	const picture = `{"model":%q,"messages":[{"role":"user","content":[` +
 		`{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}}]}]}`
+	const table = `{"model":"blind","messages":[{"role":"user","content":[{"type":"file",` +
+		`"file":{"file_data":"data:text/csv;base64,YSxiCg==","filename":"t.csv"}}]}]}`
 
 	tests := []struct {
 		body   string
@@ -565,9 +567,7 @@ func TestTakes(t *testing.T) {
 		{body: `{"model":"both"}`, status: 200, hits: "a/m"},
 		{body: fmt.Sprintf(picture, "both"), status: 200, hits: "b/see"},
 		{body: fmt.Sprintf(picture, "blind"), status: 400, says: "blind takes no image"},
-		{body: `{"model":"blind","messages":[{"role":"user","content":[{"type":"file",` +
-			`"file":{"file_data":"data:text/csv;base64,YSxiCg==","filename":"t.csv"}}]}]}`,
-			status: 200, hits: "a/m"},
+		{body: table, status: 200, hits: "a/m"},
 	}
 
 	for _, tt := range tests {
@@ -581,6 +581,13 @@ func TestTakes(t *testing.T) {
 		if hits := w.hits(); hits != tt.hits {
 			t.Errorf("%s: asked [%s], want [%s]", tt.body, hits, tt.hits)
 		}
+	}
+
+	// A model that takes no files is given a text file as its words, not as a file part.
+	w.post("/v1/chat/completions", table)
+	sent := w.last().body
+	if strings.Contains(sent, "file_data") || !strings.Contains(sent, "a,b") {
+		t.Errorf("upstream got %s", sent)
 	}
 }
 

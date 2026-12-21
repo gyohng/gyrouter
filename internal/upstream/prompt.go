@@ -148,8 +148,12 @@ func blocksOf(messages []dialect.Message) []dialect.Block {
 func unheard(r *dialect.Request) string {
 	for _, b := range lastTurn(r) {
 		switch {
-		case b.Kind == "audio" || b.Kind == "video" || b.Kind == "file":
+		case b.Kind == "audio" || b.Kind == "video":
 			return b.Kind
+		case b.Kind == "file":
+			if _, ok := b.Media.Words(); !ok {
+				return b.Kind
+			}
 		case b.Kind == "image" && b.Media.FileID != "":
 			return "image by its file_id"
 		}
@@ -192,7 +196,16 @@ func said(r *dialect.Request, m dialect.Message) string {
 				called(r, b.Result.ID), said(r, dialect.Message{Blocks: b.Result.Said()}))
 			parts = append(parts, result)
 
-		case "image", "audio", "video", "file":
+		case "file":
+			s, ok := b.Media.Words()
+			if !ok {
+				parts = append(parts, "[file]")
+				continue
+			}
+
+			parts = append(parts, fmt.Sprintf("<file name=%q>\n%s\n</file>", b.Media.Name, s))
+
+		case "image", "audio", "video":
 			parts = append(parts, "["+b.Kind+"]")
 		}
 	}
