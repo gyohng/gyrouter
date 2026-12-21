@@ -22,7 +22,7 @@ q-layout(view="lHh LpR lFf")
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import * as sym from '@quasar/extras/material-symbols-outlined'
@@ -44,6 +44,34 @@ const pages = [
 ]
 
 const isPhone = computed(() => Screen.width <= 760)
+
+// ⌘S or Ctrl+S saves what is open, a dialog before the page; / goes to the page's search.
+function shortcut(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+    e.preventDefault()
+
+    const submit = (within: string) =>
+      document.querySelector<HTMLButtonElement>(`${within} [type=submit]`)
+
+    const save = submit('.q-dialog') ?? submit('.q-page')
+    save?.click()
+    return
+  }
+
+  const isTyping = e.target instanceof Element && e.target.closest('input, textarea')
+  if (e.key !== '/' || isTyping) return
+
+  const search = document.querySelector<HTMLInputElement>(
+    '.q-page input[placeholder^="Find"], .q-page input[placeholder="Search"]'
+  )
+  if (!search) return
+
+  e.preventDefault()
+  search.focus()
+}
+
+onMounted(() => window.addEventListener('keydown', shortcut))
+onUnmounted(() => window.removeEventListener('keydown', shortcut))
 
 async function leave() {
   await signOut()
