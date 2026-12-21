@@ -280,6 +280,29 @@ func TestUploadedFile(t *testing.T) {
 	}
 }
 
+func TestFileContents(t *testing.T) {
+	cases := []struct{ from, to, body, want string }{
+		{Chat, Messages, `{"messages":[{"role":"user","content":[` +
+			`{"type":"file","file":{"file_data":"JVBERi0=","filename":"a.pdf"}}]}]}`,
+			`"source":{"type":"base64","media_type":"application/pdf","data":"JVBERi0="}`},
+		{Messages, Chat, `{"messages":[{"role":"user","content":[{"type":"document",` +
+			`"source":{"type":"content","content":[{"type":"text","text":"Clause one."}]}}]}]}`,
+			`"content":"Clause one."`},
+	}
+
+	for _, c := range cases {
+		r, err := For(c.from).Parse([]byte(c.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		out, err := For(c.to).Render(r, Options{Model: "m"})
+		if err != nil || !strings.Contains(string(out), c.want) {
+			t.Errorf("%s to %s: the file's contents are lost: %s %v", c.from, c.to, out, err)
+		}
+	}
+}
+
 func TestFailedResult(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"model":"m","max_tokens":10,"messages":[` +
 		`{"role":"user","content":"run it"},` +

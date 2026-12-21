@@ -6,6 +6,8 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"mime"
+	"path"
 	"strings"
 
 	"github.com/gyohng/gyrouter/internal/effort"
@@ -81,6 +83,23 @@ type chatFile struct {
 	FileData string `json:"file_data,omitzero"`
 	FileID   string `json:"file_id,omitzero"`
 	Filename string `json:"filename,omitzero"`
+}
+
+// media is a file as it came: a data URL, or bare base64 as the reference has it, of the
+// type its name tells.
+func (f *chatFile) media() *Media {
+	m := mediaFrom(f.FileData)
+	if m.URL != "" {
+		mt, _, _ := strings.Cut(mime.TypeByExtension(path.Ext(f.Filename)), ";")
+		m = &Media{MIME: cmp.Or(mt, "application/pdf"), Data: f.FileData}
+	}
+
+	m.Name, m.FileID = f.Filename, f.FileID
+	if m.FileID != "" {
+		m.Vendor = "OpenAI"
+	}
+
+	return m
 }
 
 type chatTool struct {
@@ -303,10 +322,7 @@ func chatBlocks(content jsontext.Value) []Block {
 		case p.InputAudio != nil:
 			b.Kind, b.Media = "audio", &Media{MIME: "audio/" + p.InputAudio.Format, Data: p.InputAudio.Data}
 		case p.File != nil:
-			b.Kind, b.Media = "file", mediaFrom(p.File.FileData)
-			if b.Media.Name, b.Media.FileID = p.File.Filename, p.File.FileID; b.Media.FileID != "" {
-				b.Media.Vendor = "OpenAI"
-			}
+			b.Kind, b.Media = "file", p.File.media()
 		case p.Type != "text" && p.Type != "":
 			continue
 		}

@@ -59,11 +59,12 @@ type messagesBlock struct {
 }
 
 type messagesSource struct {
-	Type      string `json:"type"` // base64 | url | text | file
-	MediaType string `json:"media_type,omitzero"`
-	Data      string `json:"data,omitzero"`
-	URL       string `json:"url,omitzero"`
-	FileID    string `json:"file_id,omitzero"`
+	Type      string         `json:"type"` // base64 | url | text | file | content
+	MediaType string         `json:"media_type,omitzero"`
+	Data      string         `json:"data,omitzero"`
+	URL       string         `json:"url,omitzero"`
+	FileID    string         `json:"file_id,omitzero"`
+	Content   jsontext.Value `json:"content,omitzero"` // the client's own blocks
 }
 
 type messagesTool struct {
@@ -179,6 +180,11 @@ func messagesBlocks(content jsontext.Value, r *Request) []Block {
 		case "image":
 			b.Media = w.Source.media()
 		case "document":
+			if w.Source != nil && w.Source.Type == "content" {
+				blocks = append(blocks, messagesBlocks(w.Source.Content, r)...)
+				continue
+			}
+
 			b.Kind, b.Media = "file", w.Source.media()
 			b.Media.Name = w.Title
 
