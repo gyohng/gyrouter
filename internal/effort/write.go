@@ -126,6 +126,12 @@ func (in Intent) replace(o *shallow.Object, ch Choice) {
 			budget = min(budget, limit-1)
 		}
 
+		// Anthropic's least budget is 1024: a cap with no room for it leaves thinking off.
+		if in.Field == "thinking.budget_tokens" && budget < 1024 {
+			o.Delete("thinking")
+			return
+		}
+
 		if budget != in.Budget && budget > 0 {
 			set(o, in.Field, budget)
 		}

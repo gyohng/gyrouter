@@ -183,6 +183,12 @@ func TestApply(t *testing.T) {
 			want: `{"max_tokens":500}`,
 		},
 		{
+			name:    "no room under a cap for the least budget, on the pipe either",
+			body:    `{"max_tokens":1024,"thinking":{"type":"enabled","budget_tokens":8000}}`,
+			efforts: some, target: Target{Dialect: "messages"},
+			want: `{"max_tokens":1024}`,
+		},
+		{
 			name: "off, for a model that cannot stop thinking",
 			body: `{"model":"m","enable_thinking":false}`, efforts: some,
 			target: Target{Dialect: "chat", Format: "qwen"},
