@@ -52,7 +52,7 @@ type supported struct {
 }
 
 func describe(cfg *config.Config, m *config.Model) jsontext.Value {
-	meta := m.Meta
+	meta, efforts := cfg.Described(m)
 
 	folder := "gyrouter"
 	if i := strings.LastIndex(m.ID, "/"); i > 0 {
@@ -107,7 +107,7 @@ func describe(cfg *config.Config, m *config.Model) jsontext.Value {
 	levels := map[string]any{"supported": true}
 
 	for _, level := range effort.Levels {
-		if _, listed := m.Efforts[level]; listed {
+		if _, listed := efforts[level]; listed {
 			e.ThinkingLevels = append(e.ThinkingLevels, level)
 			levels[level] = supported{true}
 		}

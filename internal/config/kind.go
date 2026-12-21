@@ -2,6 +2,7 @@ package config
 
 import (
 	"cmp"
+	"reflect"
 	"regexp"
 )
 
@@ -13,6 +14,22 @@ func (c *Config) Kind(m *Model) string {
 	}
 
 	return cmp.Or(m.Meta.Kind, KindNamed(m.Targets[0].Model))
+}
+
+// Described is what there is to tell of a model: a combo that says nothing of itself is
+// described as its first member, under its own name.
+func (c *Config) Described(m *Model) (Meta, map[string]string) {
+	own := m
+	for reflect.ValueOf(m.Meta).IsZero() && len(m.Efforts) == 0 && m.Targets[0].Use != "" {
+		m = c.Model(m.Targets[0].Use)
+	}
+
+	meta := m.Meta
+	if m != own {
+		meta.Name = ""
+	}
+
+	return meta, m.Efforts
 }
 
 // KindNamed is the kind an upstream's id tells, or "". An image in it is not enough: some

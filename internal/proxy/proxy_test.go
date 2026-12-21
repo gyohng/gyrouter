@@ -1173,6 +1173,11 @@ func TestKindUnsaid(t *testing.T) {
 
 		add("vectors", config.Target{Credential: "a", Model: "embed-3"})
 		add("combo", config.Target{Use: "vectors"})
+		add("both", config.Target{Use: "big"})
+		c.Models = append(c.Models, config.Model{
+			ID: "big", Targets: []config.Target{{Credential: "a", Model: "m"}},
+			Meta: config.Meta{Name: "Big", Context: 1000}, Efforts: map[string]string{"low": "low"},
+		})
 		add("ears", config.Target{Credential: "a", Model: "whisper-1"})
 	})
 	cfg := w.file.Snapshot()
@@ -1183,6 +1188,12 @@ func TestKindUnsaid(t *testing.T) {
 			Model: m, Target: &m.Targets[0],
 			Credential: cfg.Credential("a"), Policy: cfg.Policy(""),
 		})
+	}
+
+	if entry := string(describe(cfg, cfg.Model("both"))); strings.Contains(entry, "Big") ||
+		!strings.Contains(entry, `"context_length":1000`) ||
+		!strings.Contains(entry, `"thinking_levels":["low"]`) {
+		t.Errorf("a combo is not described as its first member: %s", entry)
 	}
 
 	entry := string(describe(cfg, cfg.Model("combo")))
