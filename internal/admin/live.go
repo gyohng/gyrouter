@@ -261,21 +261,22 @@ func (s *Server) test(w http.ResponseWriter, r *http.Request) {
 
 // alone is an upstream's model with one credential to reach it: as a model here that uses it
 // has it set up, its kind and effort levels too, or else bare.
-func alone(cfg *config.Config, credential, upstream string) *config.Model {
+func alone(cfg *config.Config, credential, name string) *config.Model {
 	for _, m := range cfg.Models {
 		for _, t := range m.Targets {
-			if t.Credential == credential && t.Model == upstream {
+			if t.Credential == credential && t.Model == name {
 				t.Parked = false
 				return &config.Model{
-					ID: upstream, Targets: []config.Target{t}, Efforts: m.Efforts, Meta: m.Meta,
+					ID: name, Targets: []config.Target{t}, Efforts: m.Efforts, Meta: m.Meta,
 				}
 			}
 		}
 	}
 
-	return &config.Model{ID: upstream, Targets: []config.Target{
-		{Credential: credential, Model: upstream},
-	}}
+	bare := &config.Model{ID: name, Targets: []config.Target{{Credential: credential, Model: name}}}
+	bare.Meta.Kind = upstream.KindOf(name, "")
+
+	return bare
 }
 
 func (s *Server) upstreamModels(w http.ResponseWriter, r *http.Request) {

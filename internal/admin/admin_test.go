@@ -430,6 +430,11 @@ func TestLive(t *testing.T) {
 		}
 	}
 
+	speech := fmt.Sprintf(`{"credential":%q,"upstream":"tts-1"}`, a)
+	if status, _ := d.call("POST", "/api/test", speech, nil); status != 400 {
+		t.Errorf("the test of an upstream's speech model: %d", status)
+	}
+
 	d.ok("GET", "/api/state", "", &state)
 
 	if state.Version != "test" || len(state.Cooling) != 1 || state.Cooling[0].Key != a+"/bad" ||
@@ -527,7 +532,7 @@ func TestAlone(t *testing.T) {
 		t.Errorf("the target tried is not the one asked for: %+v", m.Targets)
 	}
 
-	if m := alone(cfg, "b", "embed"); m.Meta.Kind != "" || m.Targets[0].Credential != "b" {
+	if m := alone(cfg, "b", "embed"); m.Efforts != nil || m.Targets[0].Credential != "b" {
 		t.Errorf("another credential's model is taken for it: %+v", m)
 	}
 }
