@@ -81,6 +81,7 @@ q-page.page.narrow
           tr
             th(scope="col" style="width: 20%") {{ GROUPS[by] }}
             th.r(v-for="name in FIGURES" :key="name" scope="col") {{ name }}
+            th(v-if="by in DRILL" scope="col" style="width: 44px" aria-label="Log")
         tbody
           tr(
             v-for="(g, i) in groups"
@@ -93,10 +94,19 @@ q-page.page.narrow
               ModelName(v-if="by === 'model'" :id="g.id")
               template(v-else) {{ g.name }}
             td.r(v-for="(v, n) in figures(g.sum)" :key="n") {{ v }}
+            td.r(v-if="by in DRILL")
+              q-btn.icon.small(
+                flat
+                :icon="symOutlinedReceiptLong"
+                :to="{ path: '/log', query: { [by]: g.id } }"
+                aria-label="Its requests in the log"
+                @click.stop
+              )
         tfoot
           tr
             td {{ groups.length }} in all
             td.r(v-for="(v, n) in figures(all)" :key="n") {{ v }}
+            td(v-if="by in DRILL")
 
     .empty(v-if="!sums.length") Nothing came through in this range.
 </template>
@@ -104,7 +114,10 @@ q-page.page.narrow
 <script setup lang="ts">
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { exportFile } from 'quasar'
-import { symOutlinedDownload } from '@quasar/extras/material-symbols-outlined'
+import {
+  symOutlinedDownload,
+  symOutlinedReceiptLong,
+} from '@quasar/extras/material-symbols-outlined'
 import BarChart from '@/components/BarChart.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import ModelName from '@/components/ModelName.vue'

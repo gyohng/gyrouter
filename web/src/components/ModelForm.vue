@@ -10,6 +10,13 @@ q-form(@submit="emit('save', form)")
     .lane.push
       q-btn(:icon="symOutlinedPlayArrow" label="Test" :disable="!saved" @click="isTesting = true")
       q-btn.icon(
+        v-if="saved"
+        flat
+        :icon="symOutlinedReceiptLong"
+        :to="{ path: '/log', query: { model: item.id } }"
+        aria-label="Its requests in the log"
+      )
+      q-btn.icon(
         flat
         :icon="symOutlinedFileCopy"
         aria-label="Duplicate"
@@ -172,6 +179,7 @@ import {
   symOutlinedDelete,
   symOutlinedFileCopy,
   symOutlinedPlayArrow,
+  symOutlinedReceiptLong,
 } from '@quasar/extras/material-symbols-outlined'
 import EffortMap from '@/components/EffortMap.vue'
 import FoldSection from '@/components/FoldSection.vue'

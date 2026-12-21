@@ -273,8 +273,14 @@ function bar(ms: number) {
   return `${Math.min(Math.max(Math.round(ms / 1000), 1), 38)}px`
 }
 
+// The filters live in the address as well, so a filtered log can be linked to and kept.
+const FILTERS = ['key', 'model', 'credential', 'outcome', 'text'] as const
+
+for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
+
 function select(id?: number) {
-  void router.replace({ query: id ? { id } : {} })
+  const set = FILTERS.filter(f => log[f]).map(f => [f, log[f]])
+  void router.replace({ query: { ...Object.fromEntries(set), ...(id && { id }) } })
 }
 
 function stop(id: number) {
@@ -295,7 +301,11 @@ async function older(_: number, done: () => void) {
 }
 
 const picked = () => [log.window, log.outcome, log.key, log.model, log.credential, log.text]
-watch(picked, () => void logs.loadLog())
+
+watch(picked, () => {
+  void logs.loadLog()
+  select(selected.value?.id)
+})
 
 // The running requests' durations count up.
 let tick = 0
