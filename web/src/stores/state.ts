@@ -145,15 +145,25 @@ export function upstreamModels(credential: string) {
 // A limit lifts on its own, so its target is cooling; anything else has failed.
 export const LIMITS = ['quota', 'rate_limit', 'overloaded']
 
+// What went wrong, in words; the glyph beside it already says cooling or failed.
+const REASONS: Record<string, string> = {
+  quota: 'Out of quota',
+  rate_limit: 'Rate limited',
+  overloaded: 'Overloaded',
+  auth: 'Key refused',
+  not_found: 'No such model upstream',
+  server: 'Upstream error',
+  network: 'Unreachable',
+}
+
 function cooled(c: Cooling): Health {
-  const kind = LIMITS.includes(c.class) ? 'cooling' : 'failed'
   const left = Date.parse(c.until) - now.value
   const next = left > 0 ? `next try in ${span(left)}` : 'the next request tries it'
-  const lifts = c.reset ? ` · limit lifts ${clock(c.reset)}` : ''
+  const until = c.reset ? ` until ${clock(c.reset)}` : ''
 
   return {
-    state: kind,
-    text: `${kind} · ${c.class.replace('_', ' ')} · ${next}${lifts}`,
+    state: LIMITS.includes(c.class) ? 'cooling' : 'failed',
+    text: `${REASONS[c.class] ?? c.class}${until}, ${next}`,
     cooling: c,
   }
 }
@@ -162,13 +172,13 @@ function working(credential: string): Health {
   const n = state.busy[credential] ?? 0
   const limit = credentialOf(credential)?.limit
 
-  if (limit && n >= limit) return { state: 'busy', text: `busy · ${n} of ${limit}` }
-  return { state: 'healthy', text: n ? `healthy · ${n} in flight` : 'healthy' }
+  if (limit && n >= limit) return { state: 'busy', text: `Busy, ${n} of ${limit} in flight` }
+  return { state: 'healthy', text: n ? `Healthy, ${n} in flight` : 'Healthy' }
 }
 
 export function credentialHealth(id: string): Health {
   const c = credentialOf(id)
-  if (c?.auth === 'oauth' && !c.oauth?.expires) return { state: 'out', text: 'signed out' }
+  if (c?.auth === 'oauth' && !c.oauth?.expires) return { state: 'out', text: 'Signed out' }
 
   const own = state.cooling.find(c => c.key === id)
   const cooling = own ?? state.cooling.find(c => c.key.startsWith(`${id}/`))
@@ -189,7 +199,7 @@ export function targetHealth(t: Target): Health {
   const health = working(t.credential!),
     at = state.answered[key]
 
-  return at ? { ...health, text: `${health.text} · answered ${when(at)}` } : health
+  return at ? { ...health, text: `${health.text}, answered ${when(at)}` } : health
 }
 
 // A time today is its clock; an older one carries its day.
