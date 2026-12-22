@@ -56,6 +56,29 @@ func TestUnthink(t *testing.T) {
 	}
 }
 
+func TestHoistTools(t *testing.T) {
+	const body = `{"tools":[{"type":"function","function":{"name":"a"}},` +
+		`{"type":"function","function":{"name":"b"}}],"messages":[{"role":"user","content":"hi"},` +
+		`{"role":"system","tools":[{"type":"function","function":{"name":"a","description":"new"}}]},` +
+		`{"role":"system","content":"More.","tools":[{"type":"function","function":{"name":"c"}}]}]}`
+
+	o, _ := shallow.Parse([]byte(body))
+	HoistTools(o)
+
+	const want = `{"tools":[{"type":"function","function":{"name":"b"}},` +
+		`{"type":"function","function":{"name":"a","description":"new"}},` +
+		`{"type":"function","function":{"name":"c"}}],"messages":[{"role":"user","content":"hi"},` +
+		`{"role":"system","content":"More."}]}`
+	if got := string(o.Bytes()); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+
+	r, err := For(Chat).Parse([]byte(body))
+	if err != nil || len(r.Tools) != 3 || len(r.Messages) != 2 {
+		t.Errorf("read as %+v, %v", r, err)
+	}
+}
+
 func TestWordFiles(t *testing.T) {
 	for _, tt := range []struct{ name, body, want string }{
 		{

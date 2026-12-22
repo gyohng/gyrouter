@@ -105,6 +105,10 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 			o.Rename("max_completion_tokens", "max_tokens")
 		}
 
+		if !isKimi(l.Credential.BaseURL) {
+			dialect.HoistTools(o)
+		}
+
 		if t.compat.NoDeveloper {
 			o.Set("messages", asSystem(o.Get("messages")))
 		}
@@ -131,6 +135,10 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 	if t.know.OneSampler && o.Has("temperature") {
 		o.Delete("top_p")
 	}
+}
+
+func isKimi(url string) bool {
+	return strings.Contains(url, "kimi.com") || strings.Contains(url, "moonshot")
 }
 
 // asSystem gives the developer messages of a chat body the role every endpoint knows.

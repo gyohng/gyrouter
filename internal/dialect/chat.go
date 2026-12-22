@@ -180,6 +180,8 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 		return nil, errors.New("the body has to be a JSON object")
 	}
 
+	HoistTools(o)
+
 	r := &Request{From: Chat}
 
 	var (

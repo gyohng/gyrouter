@@ -162,6 +162,60 @@ func unthink(o *shallow.Object, key string, all bool) bool {
 	return true
 }
 
+// HoistTools moves the tools that system messages of a chat body bring along the
+// conversation to the top, where every vendor reads them: only Kimi takes them in a message.
+func HoistTools(o *shallow.Object) {
+	var messages, left []jsontext.Value
+	if !bytes.Contains(o.Get("messages"), []byte(`"tools"`)) ||
+		json.Unmarshal(o.Get("messages"), &messages) != nil {
+		return
+	}
+
+	var tools []jsontext.Value
+	_ = json.Unmarshal(o.Get("tools"), &tools)
+
+	found := false
+
+	for _, m := range messages {
+		message, err := shallow.Parse(m)
+		if err != nil || message.Text("role") != "system" || !message.Has("tools") {
+			left = append(left, m)
+			continue
+		}
+
+		var more []jsontext.Value
+		_ = json.Unmarshal(message.Get("tools"), &more)
+
+		for _, tool := range more {
+			same := func(old jsontext.Value) bool { return toolName(old) == toolName(tool) }
+			tools = append(slices.DeleteFunc(tools, same), tool)
+		}
+
+		found = true
+		message.Delete("tools")
+
+		if message.Get("content").Kind() == '[' || message.Text("content") != "" {
+			left = append(left, message.Bytes())
+		}
+	}
+
+	if found {
+		o.Set("tools", raw(tools))
+		o.Set("messages", raw(left))
+	}
+}
+
+func toolName(tool jsontext.Value) string {
+	var t chatTool
+	_ = json.Unmarshal(tool, &t)
+
+	if t.Custom != nil {
+		return t.Custom.Name
+	}
+
+	return t.Function.Name
+}
+
 // ShortCalls gives the tool calls of a chat message, or the one it answers, the ids Mistral
 // takes: nine letters and digits, the same for a call and its result.
 func ShortCalls(message *shallow.Object) bool {
