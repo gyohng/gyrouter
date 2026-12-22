@@ -136,7 +136,7 @@ const route = useRoute(),
   router = useRouter()
 
 const models = computed(() => {
-  const talks = config.models.filter(m => !config.kinds[m.id])
+  const talks = config.models.filter(m => (config.kinds[m.id] || 'chat') === 'chat')
   return talks.map(m => m.id)
 })
 

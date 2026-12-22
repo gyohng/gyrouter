@@ -54,7 +54,7 @@ export async function* ask(asked: Asked, session: string, signal: AbortSignal) {
     rest = lines.pop()!
 
     for (const line of lines) {
-      if (line.startsWith('data: {')) yield JSON.parse(line.slice(6)) as ChatEvent
+      if (/^data: ?\{/.test(line)) yield JSON.parse(line.slice(5)) as ChatEvent
     }
   }
 }

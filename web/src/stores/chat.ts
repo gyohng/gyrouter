@@ -73,44 +73,71 @@ async function keep(chat: Chat) {
 }
 
 export async function say(chat: Chat, text: string) {
-  chat.title ||= text.trim().split('\n')[0]!.slice(0, 80)
-  chat.turns.push({ role: 'user', text })
+  const [line] = text.trim().split('\n')
+  chat.title ||= [...line!].slice(0, 80).join('') // by character, not to cut an emoji in two
 
-  await answer(chat)
+  await answer(chat, { role: 'user', text })
 }
 
 // retry asks for the last answer again, of the model now chosen.
 export async function retry(chat: Chat) {
-  if (chat.turns.at(-1)?.role === 'assistant') chat.turns.pop()
-
   await answer(chat)
 }
 
-async function answer(chat: Chat) {
+async function answer(chat: Chat, question?: Turn) {
   const { id, model, effort } = chat
-  const asked: Asked = { model, stream: true, input: said(chat.turns) }
-
-  // A model that does not reason may refuse to be asked for a summary of it.
-  if (effort || modelOf(model)?.meta.reasoning) {
-    asked.reasoning = { ...(effort && { effort }), summary: 'auto' }
-  }
+  const turn = reactive<Turn>({ role: 'assistant', text: '', model, effort })
+  let was: Turn | undefined
 
   const stop = new AbortController()
   chats.running.set(id, { chat, stop })
 
-  chat.turns.push({ role: 'assistant', text: '', model, effort })
-  const turn = chat.turns.at(-1)!
-
   try {
-    await keep(chat)
+    await catchUp(chat)
+
+    if (question) chat.turns.push(question)
+    else if (chat.turns.at(-1)?.role === 'assistant') was = chat.turns.pop()
+
+    const asked: Asked = { model, stream: true, input: said(chat.turns) }
+
+    // A model that does not reason may refuse to be asked for a summary of it.
+    if (effort || modelOf(model)?.meta.reasoning) {
+      asked.reasoning = { ...(effort && { effort }), summary: 'auto' }
+    }
+
+    chat.turns.push(turn)
+    if (!was) await keep(chat)
+
     await listen(turn, ask(asked, id, stop.signal))
   } catch (e) {
     if (!stop.signal.aborted) turn.error = (e as Error).message
   }
 
+  // The answer there was gives way only to another.
+  const isBack = was?.text && !turn.text
+  if (isBack) chat.turns.splice(-1, 1, was!)
+
   // Deleted while it was being answered, it stays deleted.
   if (!chats.running.delete(id)) return
+
   await keep(chat)
+  if (isBack && turn.error) throw new Error(turn.error)
+}
+
+// A chat may have gone on in another tab or on another device since it was opened here. With
+// the server out of reach it is asked as it stands, and the failure shows there.
+async function catchUp(chat: Chat) {
+  try {
+    await loadChats()
+
+    const there = chats.list.find(c => c.id === chat.id)
+    if (!there || there.updated <= chat.updated) return
+
+    const { turns, updated } = await api<Chat>(`/chats/${chat.id}`)
+    Object.assign(chat, { turns, updated })
+  } catch {
+    return
+  }
 }
 
 // What is sent of a chat: the words of both sides, without the thinking or the failures.
