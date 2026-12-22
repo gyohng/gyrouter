@@ -28,3 +28,11 @@ test('a change is told field by field', () => {
 test('a field emptied and one never set are the same', () => {
   expect(diff({ a: 1, extra: {} }, { a: 1, note: '', efforts: {}, parked: false })).toEqual([])
 })
+
+test('but in extra JSON a zero is a zero', () => {
+  const [change] = diff(
+    { extra: { chat: { top_p: 1 } } },
+    { extra: { chat: { top_p: 1, seed: 0 } } }
+  )
+  expect(change).toEqual({ path: 'extra chat seed', was: undefined, now: 0 })
+})

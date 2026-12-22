@@ -100,7 +100,10 @@ async function keep(chat: Chat) {
 export async function keepSystem(chat: Chat) {
   if (!chat.updated || chats.running.has(chat.id)) return
 
+  const { system } = chat
   await catchUp(chat)
+
+  Object.assign(chat, { system })
   await keep(chat)
 }
 
@@ -206,8 +209,8 @@ async function catchUp(chat: Chat) {
   const there = chats.list.find(c => c.id === chat.id)
   if (!there || there.updated === chat.updated) return false
 
-  const { turns, updated } = await api<Chat>(`/chats/${chat.id}`)
-  Object.assign(chat, { turns, updated })
+  const { turns, updated, system } = await api<Chat>(`/chats/${chat.id}`)
+  Object.assign(chat, { turns, updated, system })
   return true
 }
 

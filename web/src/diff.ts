@@ -2,7 +2,7 @@
 export type Change = { path: string; was: unknown; now: unknown }
 
 // What is zero, empty or missing is one and the same here: not set.
-export function isUnset(v: unknown) {
+function isUnset(v: unknown) {
   if (typeof v === 'object' && v !== null) return !Object.keys(v).length
   return !v
 }
@@ -13,13 +13,16 @@ function isNested(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null
 }
 
-export function diff(was: unknown, now: unknown, path = ''): Change[] {
-  if ((isUnset(was) && isUnset(now)) || JSON.stringify(was) === JSON.stringify(now)) return []
+// Inside extra JSON, which is sent as it is written, a zero is a zero.
+export function diff(was: unknown, now: unknown, path = '', isLiteral = false): Change[] {
+  if (!isLiteral && isUnset(was) && isUnset(now)) return []
+  if (JSON.stringify(was) === JSON.stringify(now)) return []
   if (!isNested(was) || !isNested(now)) return [{ path, was, now }]
 
+  const isInside = isLiteral || path.endsWith('extra')
   const steps = [...new Set([...Object.keys(was), ...Object.keys(now)])]
   return steps.flatMap(s => {
     const step = Array.isArray(now) ? String(Number(s) + 1) : s
-    return diff(was[s], now[s], path ? `${path} ${step}` : step)
+    return diff(was[s], now[s], path ? `${path} ${step}` : step, isInside)
   })
 }

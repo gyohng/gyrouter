@@ -37,6 +37,7 @@ import GyroMark from '@/components/GyroMark.vue'
 import JumpDialog from '@/components/JumpDialog.vue'
 import { shell, signOut } from '@/stores/session'
 import { state } from '@/stores/state'
+import { mayLeave } from '@/unsaved'
 
 const router = useRouter()
 
@@ -91,6 +92,8 @@ onMounted(() => window.addEventListener('keydown', shortcut))
 onUnmounted(() => window.removeEventListener('keydown', shortcut))
 
 async function leave() {
+  if (!(await mayLeave())) return
+
   await signOut()
   await router.push('/login')
 }

@@ -1,8 +1,10 @@
 <template lang="pug">
 q-input.num(
   :model-value="text"
+  :rules="[isNumber]"
   inputmode="decimal"
   placeholder="0"
+  hide-bottom-space
   outlined
   dense
   @update:model-value="take"
@@ -16,6 +18,10 @@ import { ref, watch } from 'vue'
 // The text is the field's own while it says the number: "1." is on its way to 1.5.
 const model = defineModel<number>()
 const text = ref(model.value ? String(model.value) : '')
+
+function isNumber(s: string) {
+  return Number(s) >= 0 || 'A plain number: 1000, 0.5'
+}
 
 watch(model, n => {
   if (n !== (Number(text.value) || 0)) text.value = n ? String(n) : ''

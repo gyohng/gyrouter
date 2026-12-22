@@ -168,7 +168,7 @@ export function describe(m: Model, l: Listed) {
   meta.maxOutput = l.maxOutput ?? meta.maxOutput
   meta.input = l.input ?? meta.input
   meta.output = l.output ?? meta.output
-  meta.reasoning = l.reasoning ?? meta.reasoning
+  meta.reasoning = l.reasoning ?? (!!l.efforts || meta.reasoning)
   meta.tools = l.tools ?? meta.tools
   Object.assign(meta.price, l.price)
 

@@ -6,7 +6,7 @@
   span.hint(v-else) Not saved yet
 
   .lane.push
-    q-btn(v-if="changes.length" label="Discard" @click="emit('discard')")
+    q-btn(v-if="changes.length" label="Discard" @click="discard")
     q-btn(type="submit" color="dark" label="Save" title="⌘S")
 
   dl(v-if="isOpen && changes.length")
@@ -23,20 +23,19 @@ import {
   symOutlinedKeyboardArrowDown,
   symOutlinedKeyboardArrowUp,
 } from '@quasar/extras/material-symbols-outlined'
-import { isUnset, type Change } from '@/diff'
+import type { Change } from '@/diff'
 import { count, masked } from '@/format'
-import { changes } from '@/unsaved'
+import { changes, discard } from '@/unsaved'
 
 // The foot of an editor's form: there while something is not saved, and what that is.
 defineProps<{ isNew: boolean }>()
-const emit = defineEmits<{ discard: [] }>()
 
 const isOpen = ref(false)
 
 function told({ path }: Change, v: unknown) {
-  if (isUnset(v) && v !== false) return 'unset'
-
   const text = typeof v === 'string' ? v : JSON.stringify(v)
+
+  if (!text || text === '[]' || text === '{}') return 'unset'
   return path === 'key' ? masked(text) : text
 }
 </script>

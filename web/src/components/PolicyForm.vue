@@ -76,7 +76,7 @@ q-form(@submit="store")
         :to="{ path: '/models', query: { model: m.id } }"
       ) {{ m.id }}
 
-  SaveBar(:is-new="!item.id" @discard="emit('discard')")
+  SaveBar(:is-new="!item.id")
 </template>
 
 <script setup lang="ts">
@@ -124,7 +124,7 @@ const TIMES = [
 
 // The policy to edit; one without an id is made. The form is its own copy from then on.
 const props = defineProps<{ item: Policy }>()
-const emit = defineEmits<{ saved: [id: string]; discard: []; copy: [Policy] }>()
+const emit = defineEmits<{ saved: [id: string]; copy: [Policy] }>()
 
 const form = edit(props.item)
 
@@ -135,12 +135,13 @@ const users = computed(() =>
 )
 
 async function store() {
+  const sent = clone(form)
   let id = ''
 
-  const done = async () => (id = await save('policies', form))
+  const done = async () => (id = await save('policies', sent))
   if (!(await attempt(done, `${form.name} saved`))) return
 
-  markSaved()
+  markSaved(form, sent)
   emit('saved', id)
 }
 

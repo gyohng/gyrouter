@@ -78,7 +78,6 @@ q-page.page
         :folder="folder ?? ''"
         @save="store"
         @copy="start"
-        @discard="discard"
       )
 
   ImportDialog(v-if="isImporting" @done="isImporting = false")
@@ -99,11 +98,11 @@ import PageBar from '@/components/PageBar.vue'
 import { attempt } from '@/attempt'
 import { count, short } from '@/format'
 import { useAskedNew, useSelection } from '@/selection'
-import { config, folderOf, newModel, policyOf, saveModel, type Model } from '@/stores/config'
+import { clone, config, folderOf, newModel, policyOf, saveModel, type Model } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
 import { markSaved } from '@/unsaved'
 
-const { editing, key, select, start, discard } = useSelection(() => config.models, 'model')
+const { editing, key, select, start } = useSelection(() => config.models, 'model')
 useAskedNew(() => void start(newModel()))
 
 const find = ref(''),
@@ -139,11 +138,13 @@ function isIn(path: string, id: string) {
   return folderOf(id) === path || (path !== '' && id.startsWith(`${path}/`))
 }
 
-async function store(m: Model) {
+async function store(form: Model) {
+  const m = clone(form)
+
   const done = () => saveModel(m, editing.value?.id)
   if (!(await attempt(done, `${m.id} saved`))) return
 
-  markSaved()
+  markSaved(form, m)
   await select(m.id)
 }
 

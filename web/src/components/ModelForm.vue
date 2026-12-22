@@ -183,7 +183,7 @@ q-form(@submit="emit('save', form)" @keydown.meta.enter="test" @keydown.ctrl.ent
 
   ModelSpeed(v-if="saved" :id="item.id")
 
-  SaveBar(:is-new="!item.id" @discard="emit('discard')")
+  SaveBar(:is-new="!item.id")
 
   TrialDialog(v-if="isTesting" :what="{ model: item.id }" @done="isTesting = false")
 </template>
@@ -241,7 +241,7 @@ const MEDIA = [
 // is gone before it could say what it became.
 // folder: the one on show, where a new model is filed to begin with
 const props = defineProps<{ item: Model; folder?: string }>()
-const emit = defineEmits<{ save: [Model]; discard: []; copy: [Model] }>()
+const emit = defineEmits<{ save: [Model]; copy: [Model] }>()
 
 const form = edit(begun(clone(props.item)))
 
@@ -259,12 +259,16 @@ function begun(m: Model) {
 
 // What is found is laid over the form, there to be saved or discarded.
 async function discover() {
-  const { credential, model } = legs.value[0]!.target
+  const first = () => legs.value[0]?.target,
+    { credential, model } = first()!
 
   isAsking.value = true
   await attempt(async () => {
     const found = await upstreamModel(credential!, model!),
       was = JSON.stringify(form)
+
+    // The target was changed meanwhile: this is about another model.
+    if (first()?.credential !== credential || first()?.model !== model) return
 
     describe(form, found)
     if (JSON.stringify(form) === was) Notify.create({ message: 'Nothing new: it is all here' })

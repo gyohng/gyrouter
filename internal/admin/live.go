@@ -333,7 +333,8 @@ func (s *Server) upstreamModel(w http.ResponseWriter, r *http.Request) {
 
 	failed := cmp.Or(s.Catalog.Describe(ctx, cr, found), unlisted)
 
-	if m := found[0]; m.Context == 0 && len(m.Efforts) == 0 && len(m.Input) == 0 {
+	if m := found[0]; m.Name == "" && m.Context == 0 && m.MaxOutput == 0 && len(m.Efforts) == 0 &&
+		len(m.Input) == 0 {
 		refuse(w, http.StatusNotFound, cmp.Or(failed, fmt.Errorf(
 			"neither %s nor models.dev says anything of %s", cr.Name, name)))
 

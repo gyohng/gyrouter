@@ -1,7 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Screen } from 'quasar'
-import { mayLeave } from '@/unsaved'
+import { discards, mayLeave } from '@/unsaved'
 
 // The one of a page's things that is open in its editor: the one the URL names, or one that
 // is being made and has not been saved yet.
@@ -21,7 +21,10 @@ export function useSelection<T extends { id: string }>(all: () => T[], param: st
   })
 
   // What a form is made anew for: another thing, another draft, or the same as it was saved.
-  const key = computed(() => `${draft.value ? '' : editing.value?.id} ${drafts.value}`)
+  const key = computed(() => {
+    const id = draft.value ? '' : editing.value?.id
+    return `${id} ${drafts.value} ${discards.value}`
+  })
 
   async function select(id?: string) {
     if (!draft.value && id === editing.value?.id) return
@@ -38,11 +41,7 @@ export function useSelection<T extends { id: string }>(all: () => T[], param: st
     drafts.value++
   }
 
-  function discard() {
-    drafts.value++
-  }
-
-  return { editing, key, select, start, discard }
+  return { editing, key, select, start }
 }
 
 // ?new in the address, as the jump list sends it, begins a new one once. It is dropped first:

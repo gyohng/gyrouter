@@ -1,4 +1,4 @@
-import { computed, onUnmounted, reactive, shallowRef } from 'vue'
+import { computed, onUnmounted, reactive, ref, shallowRef } from 'vue'
 import { confirmed } from '@/attempt'
 import { diff } from '@/diff'
 import { count } from '@/format'
@@ -24,9 +24,17 @@ export function edit<T extends object>(item: T) {
   return copy
 }
 
-// markSaved takes the form as it stands for what is saved.
-export function markSaved() {
-  saved.value = form.value && clone(form.value)
+// markSaved takes what was sent of a form for what is saved: more may have been typed since.
+export function markSaved(copy: object, sent: object) {
+  if (form.value === copy) saved.value = sent
+}
+
+// discard has the form made anew, from the thing as it was.
+export const discards = ref(0)
+
+export function discard() {
+  form.value = undefined
+  discards.value++
 }
 
 // mayLeave asks before unsaved changes are lost.
@@ -36,7 +44,7 @@ export async function mayLeave() {
   const lost = count(changes.value.length, 'unsaved change')
   if (!(await confirmed(`Leave and lose ${lost}?`, 'Discard'))) return false
 
-  markSaved()
+  discard()
   return true
 }
 

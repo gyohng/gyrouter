@@ -6,7 +6,7 @@ q-page.page
 
   .split(:class="{ editing: !isListing }")
     nav.pane(aria-label="Chats")
-      header.head(v-if="chats.list.length > 5")
+      header.head(v-if="chats.list.length > 5 || seek")
         q-input.grow(v-model="seek" placeholder="Find a chat" outlined dense)
           template(#prepend)
             q-icon(:name="symOutlinedSearch")

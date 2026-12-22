@@ -173,7 +173,7 @@ q-form(@submit="store")
 
   TerminalPane(v-if="isAtTerminal" :credential="item.id" @done="isAtTerminal = false")
 
-  SaveBar(:is-new="!item.id" @discard="emit('discard')")
+  SaveBar(:is-new="!item.id")
 
   TrialDialog(v-if="trial" :what="trial" @done="trial = null")
   SignInDialog(
@@ -230,7 +230,7 @@ const HEADERS = 'One Name: value per line, sent on every request. {key} and {mod
 // The credential to edit; one without an id is made. The form is its own copy from then on.
 // importing: the credential was just made, and its models are the next thing to pick.
 const props = defineProps<{ item: Credential; importing?: boolean }>()
-const emit = defineEmits<{ saved: [id: string]; discard: []; copy: [Credential] }>()
+const emit = defineEmits<{ saved: [id: string]; copy: [Credential] }>()
 
 const form = edit(props.item)
 
@@ -249,12 +249,13 @@ const extras = computed(() => Object.keys(form.extra))
 const set = computed(() => quirks(form.compat))
 
 async function store() {
+  const sent = clone(form)
   let id = ''
 
-  const done = async () => (id = await save('credentials', form))
+  const done = async () => (id = await save('credentials', sent))
   if (!(await attempt(done, `${form.name} saved`))) return
 
-  markSaved()
+  markSaved(form, sent)
   emit('saved', id)
 }
 

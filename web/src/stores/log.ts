@@ -110,12 +110,17 @@ export async function requestOf(id: string) {
   return found
 }
 
-// The request of the admin's own that began at a moment.
+// The request of the admin's own that began at a moment. One that has just ended takes a
+// moment to be written.
 export async function requestAt(began: number) {
-  const [found] = await api<Request[]>(`/requests?key=admin&from=${began}&to=${began + 1}`)
-  if (!found) throw new Error('The log no longer has it.')
+  for (let tries = 0; tries < 3; tries++) {
+    if (tries) await new Promise(done => setTimeout(done, 300))
 
-  return found
+    const [found] = await api<Request[]>(`/requests?key=admin&from=${began}&to=${began + 1}`)
+    if (found) return found
+  }
+
+  throw new Error('The log no longer has it.')
 }
 
 // The bodies of a request, or none of them where nothing is kept.
