@@ -56,7 +56,7 @@ const editing = ref<Tracker>(),
   width = ref(0)
 
 // Each tile keeps to its column, however tall the others get as they are read.
-const columns = computed(() => Math.max(Math.floor((width.value - 24) / 376), 1))
+const columns = computed(() => Math.max(Math.floor((width.value - 24) / 356), 1))
 
 // A new tracker is for the first credential that has none.
 function blank(): Tracker {

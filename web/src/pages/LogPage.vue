@@ -540,6 +540,14 @@ onUnmounted(() => {
 
 // a narrow table keeps what tells one request from another
 @container (max-width: 960px)
+  // the search gets a line of its own, and all of it
+  .tools
+    row-gap: 6px
+    padding-block: 6px
+
+    > .lane
+      max-width: none
+
   .spare
     display: none
 
