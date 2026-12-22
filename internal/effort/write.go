@@ -353,6 +353,10 @@ func write(o *shallow.Object, format string, ch Choice, t Target, listed, counte
 
 	case "template":
 		set(o, "chat_template_kwargs.enable_thinking", !off)
+
+		if !off && listed && ch.Literal != "" {
+			o.SetValue("reasoning_effort", ch.Literal)
+		}
 	}
 }
 

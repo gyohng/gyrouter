@@ -403,6 +403,12 @@ func TestApply(t *testing.T) {
 			want:   `{"chat_template_kwargs":{"x":1,"enable_thinking":false}}`,
 		},
 		{
+			name: "with the level beside it for a model that lists its own",
+			body: `{"reasoning_effort":"medium"}`, efforts: some,
+			target: Target{Dialect: "chat", Format: "template"},
+			want:   `{"chat_template_kwargs":{"enable_thinking":true},"reasoning_effort":"high"}`,
+		},
+		{
 			name:   "an upstream that takes no spelling gets none",
 			body:   `{"reasoning_effort":"high","thinking":{"type":"enabled"}}`,
 			target: Target{Dialect: "chat", Format: "off"},
