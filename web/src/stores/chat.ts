@@ -114,11 +114,12 @@ export async function keepSystem(chat: Chat) {
   await keep(chat)
 }
 
-export async function say(chat: Chat, text: string) {
+// say asks a question, after what was said or, edited, in place of the last one and its answer.
+export async function say(chat: Chat, text: string, isEdited = false) {
   const question: Turn = { role: 'user', text }
 
   try {
-    await answer(chat, question)
+    await answer(chat, question, isEdited)
   } finally {
     // What could not be said is there to be sent again: in its chat, or if that was not yet
     // begun, in the new one there is now.
@@ -141,7 +142,11 @@ export async function retry(chat: Chat) {
   await answer(chat)
 }
 
-async function answer(chat: Chat, question?: Turn) {
+export function lastQuestion(chat: Chat) {
+  return chat.turns.findLastIndex(t => t.role === 'user')
+}
+
+async function answer(chat: Chat, question?: Turn, isEdited = false) {
   const { id, model, effort } = chat
   const turn = reactive<Turn>({ role: 'assistant', text: '', model, effort })
   let was: Turn | undefined,
@@ -153,7 +158,8 @@ async function answer(chat: Chat, question?: Turn) {
   // Until the chat is known to be up to date here, nothing of it is changed or saved.
   try {
     const isNews = await catchUp(chat)
-    if (isNews && !question) throw new Error('This chat went on elsewhere. Here it is now.')
+    if (isNews && (!question || isEdited))
+      throw new Error('This chat went on elsewhere. Here it is now.')
   } catch (e) {
     chats.running.delete(id)
     throw e
@@ -166,6 +172,11 @@ async function answer(chat: Chat, question?: Turn) {
   }
 
   try {
+    if (isEdited) {
+      chat.turns.splice(lastQuestion(chat))
+      if (!chat.turns.length) chat.title = ''
+    }
+
     if (question) {
       chat.title ||= titled(question.text)
       chat.turns.push(question)

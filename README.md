@@ -19,8 +19,9 @@ go build -o gyrouter .
 GYROUTER_PASSWORD=change-me ./gyrouter
 ```
 
-Open http://localhost:8080. Clients use `http://localhost:8080/v1` with a key made on the
-Endpoint page.
+Open http://localhost:8080, add a credential and import its models. The Endpoint page makes the
+key and has a snippet for each client: OpenAI-style ones take `http://localhost:8080/v1`,
+Anthropic-style ones the address without `/v1`.
 
 | Variable | Default | |
 |---|---|---|

@@ -43,16 +43,25 @@ q-page.page
           ChatTurn(
             v-for="(t, i) in chat.turns"
             :key="`${chat.id} ${i}`"
+            :class="{ replaced: isEditing && i >= lastQuestion(chat) }"
             :turn="t"
             :running="isRunning && i === chat.turns.length - 1"
           )
             .push(v-if="!isRunning || i < chat.turns.length - 1")
               q-btn.small(
-                v-if="i === chat.turns.length - 1 && !isOpening"
+                v-if="i === chat.turns.length - 1 && !isOpening && !isEditing"
                 flat
                 :icon="symOutlinedRefresh"
                 :label="t.model === chat.model ? 'Retry' : `Retry with ${chat.model}`"
                 @click="attempt(() => retry(chat))"
+              )
+              q-btn.small(
+                v-if="i === chat.turns.length - 1 && !isOpening && !isEditing"
+                flat
+                :icon="symOutlinedEdit"
+                label="Edit"
+                title="Change the question and ask again"
+                @click="edit"
               )
               q-btn.small(
                 v-if="t.began"
@@ -103,6 +112,7 @@ q-page.page
           outlined
           dense
           @keydown.enter.exact="enter"
+          @keydown.esc="unedit"
         )
         .lane
           q-btn.icon(
@@ -162,6 +172,9 @@ q-page.page
             :disable="!text.trim() || !chat.model || isOpening"
             @click="send"
           )
+        .row.no-wrap.items-center(v-if="isEditing")
+          p.hint.grow Sent, this takes the place of your last question and its answer.
+          q-btn.small(label="Cancel" @click="unedit")
         p.hint(v-if="trouble") {{ trouble }}
 </template>
 
@@ -174,6 +187,7 @@ import {
   symOutlinedArrowUpward,
   symOutlinedContentCopy,
   symOutlinedDelete,
+  symOutlinedEdit,
   symOutlinedForum,
   symOutlinedReceiptLong,
   symOutlinedRefresh,
@@ -187,7 +201,7 @@ import GyroMark from '@/components/GyroMark.vue'
 import PageBar from '@/components/PageBar.vue'
 import { ago } from '@/format'
 import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
-import { retry, say, stopChat, type Chat } from '@/stores/chat'
+import { lastQuestion, retry, say, stopChat, type Chat } from '@/stores/chat'
 import { byName, config, LEVELS, modelOf } from '@/stores/config'
 import { requestAt } from '@/stores/log'
 import { modelHealth, now, targetHealth } from '@/stores/state'
@@ -204,6 +218,7 @@ const models = computed(() => {
 const chat = ref<Chat>(newChat(models.value[0])),
   find = ref(''),
   seek = ref(''),
+  isEditing = ref(false), // the last question, to ask it again
   isDirecting = ref(false), // writing the system prompt
   isListing = ref(false) // on a phone, where the list and the chat take turns
 
@@ -274,6 +289,7 @@ async function show(id?: string) {
   if (route.query.id !== id) return
 
   chat.value = next
+  isEditing.value = false
   isAtEnd = true
   field.value?.focus()
 }
@@ -311,6 +327,22 @@ function search(typed: string, done: (change: () => void) => void) {
   done(() => (find.value = typed === chat.value.model ? '' : typed.toLowerCase()))
 }
 
+let unsent = '' // what stood in the field before a question was edited there
+
+function edit() {
+  unsent = text.value
+  text.value = chat.value.turns[lastQuestion(chat.value)]!.text
+  isEditing.value = true
+  field.value?.focus()
+}
+
+function unedit() {
+  if (!isEditing.value) return
+
+  text.value = unsent
+  isEditing.value = false
+}
+
 function enter(e: KeyboardEvent) {
   e.preventDefault()
   send()
@@ -318,14 +350,16 @@ function enter(e: KeyboardEvent) {
 
 function send() {
   const to = chat.value,
-    said = text.value
+    said = text.value,
+    isEdited = isEditing.value
 
   if (!said.trim() || !to.model || isRunning.value || isOpening.value) return
 
   text.value = ''
+  isEditing.value = false
   isAtEnd = true
   void router.replace({ query: { id: to.id } })
-  void attempt(() => say(to, said))
+  void attempt(() => say(to, said, isEdited))
 }
 
 // An answer is followed as it grows, unless one has scrolled up to read.
@@ -389,6 +423,9 @@ function keepUp() {
   max-width: 800px
   margin: 0 auto
   padding: 24px 20px
+
+.replaced
+  opacity: 0.45
 
 .composer
   flex: none
