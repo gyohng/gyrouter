@@ -96,16 +96,22 @@ q-form(:inert="isHeld" @submit="keep")
               q-item-section.dim(v-if="!isUser(m) && m.policy" side) {{ policyOf(m).name }}
     .chips
       router-link.chip.big(
-        v-for="m in users"
+        v-for="m in isWhole ? users : users.slice(0, 40)"
         :key="m.id"
         :to="{ path: '/models', query: { model: m.id } }"
       ) {{ m.id }}
+      button.chip.big.off(
+        v-if="!isWhole && users.length > 40"
+        type="button"
+        @click="isWhole = true"
+      )
+        | {{ users.length - 40 }} more
 
   SaveBar(:is-new="!item.id")
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import {
   symOutlinedCheck,
   symOutlinedDelete,
@@ -172,7 +178,8 @@ const form = edit(props.item)
 
 const isDefault = computed(() => props.item.id === DEFAULT_POLICY)
 
-const users = computed(() => modelsByName.value.filter(isUser))
+const users = computed(() => modelsByName.value.filter(isUser)),
+  isWhole = ref(false) // every user is shown, however many
 
 // A policy tells most where there are several targets to choose among.
 const choices = computed(() => {

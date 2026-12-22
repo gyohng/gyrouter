@@ -35,7 +35,7 @@ q-page.page
           @click="folder = f.path"
         )
           i.st(:class="f.health")
-          span {{ f.path || 'Top level' }}
+          span.ellipsis(:title="f.path") {{ f.path || 'Top level' }}
           span.count {{ f.count }}
 
     section.pane.list(:class="{ ruled: hasPolicies }" aria-label="Models")

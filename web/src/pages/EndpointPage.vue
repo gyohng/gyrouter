@@ -53,7 +53,18 @@ q-page.page.narrow
           )
         label.field
           span.label Model
-          q-select(v-model="model" :options="models.toSorted(byName)" options-dense outlined dense)
+          q-select(
+            v-model="model"
+            :options="found"
+            input-debounce="0"
+            use-input
+            fill-input
+            hide-selected
+            options-dense
+            outlined
+            dense
+            @filter="search"
+          )
       .lane
         q-tabs.grow(v-model="client" align="left" outside-arrows :breakpoint="0" dense)
           q-tab(v-for="c in clients" :key="c.name" :name="c.name" :label="c.name")
@@ -158,6 +169,7 @@ import { now, state } from '@/stores/state'
 
 const keyID = ref<string>(),
   model = ref<string>(),
+  find = ref(''), // among the models
   client = ref(clients.find(c => c.name === localStorage.getItem('client'))?.name ?? 'Claude Code')
 
 const shown = reactive(new Set<string>())
@@ -202,6 +214,15 @@ const models = computed(() =>
     .map(m => m.id)
     .filter(id => !key.value || allows(key.value, id))
 )
+const found = computed(() =>
+  models.value.toSorted(byName).filter(id => id.toLowerCase().includes(find.value))
+)
+
+function search(typed: string, done: (change: () => void) => void) {
+  // Opened, the list is whole: what stands in the field is the choice, not a search.
+  done(() => (find.value = typed === model.value ? '' : typed.toLowerCase()))
+}
+
 // The snippet is for another machine: any URL but this page's, where there is one.
 const base = computed(() => (urls.value[1] ?? urls.value[0]!).url)
 const secret = computed(() => key.value?.key ?? 'YOUR_KEY')
