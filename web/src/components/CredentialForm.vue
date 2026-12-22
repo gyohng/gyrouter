@@ -202,7 +202,7 @@ q-form(:inert="isHeld" @submit="keep")
     :name="item.name"
     @done="isSigningIn = false"
   )
-  ImportDialog(v-if="isImporting" :from="item.id" @done="isImporting = false")
+  ImportDialog(v-if="isImporting" :from="item.id" @done="listed")
 </template>
 
 <script setup lang="ts">
@@ -242,7 +242,7 @@ import {
   usersOf,
   type Credential,
 } from '@/stores/config'
-import { credentialHealth, reset } from '@/stores/state'
+import { credentialHealth, isKeyRefused, reset } from '@/stores/state'
 import { edit, isHeld, store } from '@/unsaved'
 
 // The terminal brings its emulator along, so it is fetched when first opened.
@@ -311,6 +311,15 @@ function offerKey() {
 
 onMounted(offerKey)
 
+// A list that did not come is asked for again once what was wrong with the credential is saved.
+let isMending = false
+
+function listed(refusal: string) {
+  isImporting.value = false
+  isMending = !!refusal
+  if (isKeyRefused(refusal)) keyField.value?.select()
+}
+
 function tried() {
   trial.value = null
   offerKey()
@@ -326,6 +335,7 @@ async function keep() {
   if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
 
   emit('saved', id)
+  isImporting.value = isMending
   if (isNewKey && (await attempt(() => reset(id)))) test()
 }
 

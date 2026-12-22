@@ -3,7 +3,7 @@ q-dialog(
   :model-value="true"
   :maximized="Screen.width <= 760"
   @before-hide="isGone = true"
-  @hide="emit('done')"
+  @hide="emit('done', refusal)"
 )
   .dialog
     q-form(@submit="store")
@@ -31,7 +31,9 @@ q-dialog(
             span.label Into the folder
             q-input(v-model="folder" placeholder="the top level" outlined dense)
 
-        p.hint(v-if="refusal") {{ refusal }}
+        .note(v-if="refusal")
+          q-icon(:name="symOutlinedBlock")
+          span {{ refusal }}
         .lane(v-else-if="!listed")
           q-spinner(size="18px")
           span.dim Asking the upstream what it has.
@@ -70,9 +72,24 @@ q-dialog(
               span.hint {{ has(item.id) ? 'here already' : about(item) }}
 
       footer
-        span.hint.grow Each one ticked becomes a model with this one target.
+        span.hint.grow
+          template(v-if="!refusal") Each one ticked becomes a model with this one target.
         q-btn(v-close-popup label="Cancel")
         q-btn(
+          v-if="refusal && !isKeyRefused(refusal)"
+          color="dark"
+          label="Try again"
+          @click="list"
+        )
+        q-btn(
+          v-else-if="refusal"
+          v-close-popup
+          color="dark"
+          label="Change the key"
+          :to="from === credential ? undefined : `/credentials?id=${credential}`"
+        )
+        q-btn(
+          v-else
           type="submit"
           color="dark"
           :label="ticked.length ? `Import ${ticked.length}` : 'Import'"
@@ -85,7 +102,11 @@ q-dialog(
 import { computed, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Screen } from 'quasar'
-import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
+import {
+  symOutlinedBlock,
+  symOutlinedClose,
+  symOutlinedSearch,
+} from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
 import { short } from '@/format'
 import {
@@ -99,11 +120,11 @@ import {
   usersOf,
 } from '@/stores/config'
 import { type Model } from '@/stores/config'
-import { describe, upstreamModels, type Listed } from '@/stores/state'
+import { describe, isKeyRefused, upstreamModels, type Listed } from '@/stores/state'
 
 // The credential to list first; otherwise the newest that no model uses yet.
 const props = defineProps<{ from?: string }>()
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ done: [refusal: string] }>()
 
 const router = useRouter()
 
@@ -213,7 +234,7 @@ async function store() {
   if (!isStored) return
 
   if (isFirst && !isGone.value) void router.push('/') // where the snippet to paste is
-  emit('done')
+  emit('done', '')
 }
 
 void list()

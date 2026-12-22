@@ -156,6 +156,11 @@ export function upstreamModels(credential: string) {
   return api<Listed[]>(`/credentials/${credential}/models`)
 }
 
+// Whether the list did not come for want of the right key.
+export function isKeyRefused(refusal: string) {
+  return /answered 40[13]\b/.test(refusal)
+}
+
 export function upstreamModel(credential: string, name: string) {
   return api<Listed>(`/credentials/${credential}/model?name=${encodeURIComponent(name)}`)
 }
