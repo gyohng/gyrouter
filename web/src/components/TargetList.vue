@@ -51,6 +51,12 @@
           dense
           @update:model-value="offer(t)"
         )
+          template(#option="{ itemProps, opt }")
+            q-item(v-bind="itemProps")
+              q-item-section
+                span.state
+                  i.st(:class="credentialHealth(opt.id).state")
+                  | {{ opt.name }}
         q-select.grow(
           :ref="el => fields.set(t, el as QSelect)"
           :model-value="t.model"
@@ -160,6 +166,7 @@ import NumberInput from '@/components/NumberInput.vue'
 import { attempt } from '@/attempt'
 import { config, credentialOf, kindsOf, modelOf, type Efforts, type Target } from '@/stores/config'
 import {
+  credentialHealth,
   forget,
   reset,
   state,
@@ -187,9 +194,13 @@ const others = computed(() => config.models.map(m => m.id).filter(id => id !== p
 const lists = new Map<string, Listed[]>()
 const early = new Set<Target>() // named before their list came
 
+const offered = new Set<Target>() // given a credential, and not yet asked for a model
+
 const opened = ref('') // the name in the field when it was entered: no search, the list is whole
 
-async function suggest(t: Target, typed: string, done: (apply: () => void) => void) {
+type Done = (apply: () => void, then?: (field: QSelect) => void) => void
+
+async function suggest(t: Target, typed: string, done: Done) {
   const id = t.credential ?? ''
 
   if (!lists.has(id)) {
@@ -205,7 +216,17 @@ async function suggest(t: Target, typed: string, done: (apply: () => void) => vo
 
   const q = typed === opened.value ? '' : typed.toLowerCase()
   const names = lists.get(id)!.map(l => l.id)
-  done(() => (found.value = names.filter(m => m.toLowerCase().includes(q))))
+  const show = () => (found.value = names.filter(m => m.toLowerCase().includes(q)))
+
+  // Another account is mostly there for the same model.
+  const same = offered.delete(t) && names.find(n => targets.value.some(o => o.model === n))
+  if (!same || t.model) return done(show)
+
+  pick(t, same)
+  done(show, field => {
+    field.updateInputValue(same, true) // which it does not do by itself while it loads
+    field.hidePopup()
+  })
 }
 
 // The levels a target's model was listed with, if it is a family of one model for each.
@@ -246,6 +267,7 @@ const fields = new WeakMap<Target, QSelect>()
 async function offer(t: Target) {
   if (t.model) return
 
+  offered.add(t)
   await nextTick()
   fields.get(t)!.showPopup()
 }
