@@ -113,6 +113,10 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 			o.Set("messages", without(o.Get("messages"), t.know.DropSaid))
 		}
 
+		if t.know.ShortCalls {
+			o.Set("messages", each(o.Get("messages"), dialect.ShortCalls))
+		}
+
 		if t.know.Signed {
 			dialect.Sign(o)
 		}

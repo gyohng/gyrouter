@@ -714,6 +714,15 @@ func plainID(id string) string {
 	return standIn(id)
 }
 
+// nineID is an id Mistral takes: nine letters and digits.
+func nineID(id string) string {
+	if len(id) == 9 && plainID(id) == id && !strings.ContainsAny(id, "_-") {
+		return id
+	}
+
+	return hashed(id)[:9]
+}
+
 func standIn(id string) string { return "call_" + hashed(id) }
 
 func hashed(s string) string {

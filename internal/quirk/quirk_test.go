@@ -162,6 +162,12 @@ func TestTeach(t *testing.T) {
 			what:   "thinking stripped: its signature belongs to another account",
 		},
 
+		{
+			name:      "mistral's tool call ids",
+			complaint: "Tool call id was call_abc_123 but must be a-z, A-Z, 0-9, with a length of 9.",
+			learns:    Learned{ShortCalls: true}, what: "shortCalls: tool call ids of nine characters",
+		},
+
 		{name: "what decides the answer is never dropped", complaint: "tools.0.strict: Extra inputs are not permitted"},
 		{name: "nor what a message says", complaint: "Invalid value: messages[0].content"},
 		{name: "nor is the model", complaint: "The model 'x' is not supported"},

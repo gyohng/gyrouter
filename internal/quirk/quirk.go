@@ -21,6 +21,7 @@ type Learned struct {
 	NoDeveloper bool     `json:"noDeveloper,omitzero"`
 	Signed      bool     `json:"signed,omitzero"`     // takes a tool call only with a proof
 	OneSampler  bool     `json:"oneSampler,omitzero"` // takes temperature or top_p, not both
+	ShortCalls  bool     `json:"shortCalls,omitzero"` // takes tool call ids of nine characters
 	Drop        []string `json:"drop,omitempty"`      // top-level parameters it will not take
 	DropSaid    []string `json:"dropSaid,omitempty"`  // fields of a message it will not take
 	Levels      []string `json:"levels,omitempty"`    // the effort levels it has
@@ -188,6 +189,16 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 	},
 
 	func(l *Learned, said string, _ *shallow.Object) string {
+		if !nineLong.MatchString(said) || l.ShortCalls {
+			return ""
+		}
+
+		l.ShortCalls = true
+
+		return "shortCalls: tool call ids of nine characters"
+	},
+
+	func(l *Learned, said string, _ *shallow.Object) string {
 		if !noSignature.MatchString(said) || l.Signed {
 			return ""
 		}
@@ -265,6 +276,7 @@ var (
 		`(adaptive|output_config)\W.*(unknown|unrecognized|not supported|not permitted|` +
 			`unexpected|does not match)|should be 'enabled' or 'disabled'`)
 	oneSampler   = regexp.MustCompile(`temperature\W+and\W+top_p\W+cannot both be`)
+	nineLong     = regexp.MustCompile(`tool call id was .* with a length of 9`)
 	noSignature  = regexp.MustCompile(`missing an? \W*thought_?signature`)
 	badSignature = regexp.MustCompile(
 		`signature.*(invalid|not valid|does not match|could not be verified)|invalid\W+signature|` +

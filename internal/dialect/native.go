@@ -162,6 +162,31 @@ func unthink(o *shallow.Object, key string, all bool) bool {
 	return true
 }
 
+// ShortCalls gives the tool calls of a chat message, or the one it answers, the ids Mistral
+// takes: nine letters and digits, the same for a call and its result.
+func ShortCalls(message *shallow.Object) bool {
+	if id := message.Text("tool_call_id"); id != "" {
+		message.SetValue("tool_call_id", nineID(id))
+		return true
+	}
+
+	var calls []jsontext.Value
+	if json.Unmarshal(message.Get("tool_calls"), &calls) != nil || len(calls) == 0 {
+		return false
+	}
+
+	for i, c := range calls {
+		if call, err := shallow.Parse(c); err == nil {
+			call.SetValue("id", nineID(call.Text("id")))
+			calls[i] = call.Bytes()
+		}
+	}
+
+	message.Set("tool_calls", raw(calls))
+
+	return true
+}
+
 // Sign gives the calls in a chat body that another model made the stand-in Google documents
 // for them, as Gemini takes no call back without a proof. Of calls made together only the
 // first has one.

@@ -262,6 +262,17 @@ func TestLearns(t *testing.T) {
 				`"content":"Hello"},{"role":"user","content":"and?"}]}`,
 		},
 		{
+			name: "the tool call ids Mistral takes",
+			path: "/chat/completions",
+			body: `{"model":"one","messages":[{"role":"user","content":"hi"},{"role":"assistant",` +
+				`"tool_calls":[{"id":"call_1"},{"id":"aB3dE6gH9"}]},{"role":"tool","tool_call_id":"call_1"},` +
+				`{"role":"tool","tool_call_id":"aB3dE6gH9"}]}`,
+			complaint: "Tool call id was call_1 but must be a-z, A-Z, 0-9, with a length of 9.",
+			fixed: `{"model":"m","messages":[{"role":"user","content":"hi"},{"role":"assistant",` +
+				`"tool_calls":[{"id":"970624995"},{"id":"aB3dE6gH9"}]},{"role":"tool","tool_call_id":"970624995"},` +
+				`{"role":"tool","tool_call_id":"aB3dE6gH9"}]}`,
+		},
+		{
 			name:      "the levels it has",
 			path:      "/chat/completions",
 			body:      `{"model":"one","reasoning_effort":"xhigh",` + hi + `}`,

@@ -18,6 +18,7 @@ export type Learned = {
   thinking?: string
   maxTokens?: string
   noDeveloper?: boolean
+  shortCalls?: boolean
   drop?: string[]
   dropSaid?: string[]
   levels?: string[]
