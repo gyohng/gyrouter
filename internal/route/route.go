@@ -78,8 +78,21 @@ func New() *Router {
 func (r *Router) Walk(
 	ctx context.Context, cfg *config.Config, m *config.Model, session func() string, try Try,
 ) *Failure {
-	policy := cfg.Policy(m.Policy)
 	w := &walk{r: r, cfg: cfg, session: session, try: try, tried: map[string]bool{}}
+	return w.run(ctx, m)
+}
+
+// Insist is Walk for a test: once nothing free has answered, it asks what is cooling down
+// too. An answer ends the cooldown, as a probe's does.
+func (r *Router) Insist(
+	ctx context.Context, cfg *config.Config, m *config.Model, session func() string, try Try,
+) *Failure {
+	w := &walk{r: r, cfg: cfg, session: session, try: try, tried: map[string]bool{}, insists: true}
+	return w.run(ctx, m)
+}
+
+func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
+	r, policy := w.r, w.cfg.Policy(m.Policy)
 	w.most = policy.Attempts
 
 	var deadline time.Time
@@ -92,6 +105,11 @@ func (r *Router) Walk(
 
 		// Nothing else answered: what was probed aside may be back.
 		if w.joined(ctx) {
+			continue
+		}
+
+		if w.insists && !w.forced {
+			w.forced, w.inline = true, true
 			continue
 		}
 
@@ -150,6 +168,9 @@ type walk struct {
 
 	aside  []chan struct{} // probes the walk started beside it, closed as each ends
 	inline bool            // they have been waited for: a target still due is probed here
+
+	insists bool // it asks cooling targets too, before it gives up
+	forced  bool // and has come to that
 }
 
 // model walks m's targets and reports whether the walk is over.
@@ -183,7 +204,7 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 		return false
 	}
 
-	claim, until := w.r.take(l)
+	claim, until := w.r.take(l, w.forced)
 	if claim == nil {
 		if w.soonest.IsZero() || until.Before(w.soonest) {
 			w.soonest = until
@@ -371,8 +392,8 @@ const glance = 100 * time.Millisecond
 
 // take claims a leaf for one attempt. It is not free while its target or credential cools
 // down, while another request is probing either, or while the credential is at its limit;
-// until then says when to look again.
-func (r *Router) take(l Leaf) (*claim, time.Time) {
+// until then says when to look again. Forced, it does not wait for a cooldown to run out.
+func (r *Router) take(l Leaf, forced bool) (*claim, time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -383,7 +404,7 @@ func (r *Router) take(l Leaf) (*claim, time.Time) {
 	for _, c := range cools {
 		switch {
 		case c == nil:
-		case now.Before(c.until):
+		case now.Before(c.until) && !forced:
 			return nil, c.until
 		case c.probing:
 			return nil, now.Add(glance)

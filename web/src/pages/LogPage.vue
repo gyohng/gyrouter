@@ -370,6 +370,9 @@ function step(e: KeyboardEvent) {
   const by = STEPS[e.key]
   if (!by || (at < 0 && e.key.startsWith('Arrow'))) return
 
+  // The arrows have moved in the list already: what is open follows.
+  if (e.defaultPrevented) return (document.activeElement as HTMLElement).click()
+
   e.preventDefault()
 
   const next = rows.value[Math.min(Math.max(at + by, 0), rows.value.length - 1)]

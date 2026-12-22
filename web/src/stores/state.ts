@@ -147,20 +147,9 @@ export function forget(learned: string) {
 
 export type Tried = { model: string } | { credential: string; upstream: string }
 
-// test asks again even what is left alone for now: where nothing else could answer, its
-// cooldown is ended first.
-export async function test(what: Tried) {
-  const targets = 'model' in what ? modelOf(what.model)!.targets.filter(t => !t.parked) : [what]
-  const held = targets.map(waits)
-  if (held.every(keys => keys.length)) await Promise.all(held.flat().map(reset))
-
+// test asks even what is cooling down, when nothing else answers.
+export function test(what: Tried) {
   return api<Trial>('/test', what)
-}
-
-// The cooldowns that keep a target from being asked.
-function waits(t: { credential?: string; model?: string; upstream?: string }) {
-  const keys = [t.credential, `${t.credential}/${t.model ?? t.upstream}`]
-  return state.cooling.map(c => c.key).filter(key => keys.includes(key))
 }
 
 export function upstreamModels(credential: string) {

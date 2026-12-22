@@ -1,7 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Screen } from 'quasar'
-import { discards, mayLeave } from '@/unsaved'
+import { changes, discards, mayLeave } from '@/unsaved'
 
 // The one of a page's things that is open in its editor: the one the URL names, or one that
 // is being made and has not been saved yet.
@@ -19,8 +19,9 @@ export function useSelection<T extends { id: string }>(
   const editing = computed(() => {
     if (draft.value) return draft.value
 
-    // With room for both panes, the first is open to begin with.
-    const first = opensFirst() ? all()[0] : undefined
+    // With room for both panes, the first is open to begin with. A tablet turned upright has
+    // no such room, but keeps what is being edited.
+    const first = opensFirst() || changes.value.length ? all()[0] : undefined
     return all().find(x => x.id === route.query[param]) ?? first
   })
 

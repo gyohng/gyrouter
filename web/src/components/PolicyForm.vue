@@ -120,6 +120,7 @@ import { count } from '@/format'
 import { strategies } from '@/strategies'
 import {
   assign,
+  clone,
   config,
   DEFAULT_POLICY,
   policyOf,

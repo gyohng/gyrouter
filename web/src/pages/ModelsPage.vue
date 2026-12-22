@@ -229,7 +229,7 @@ async function keep(form: Model) {
 
 // The model that is open stays open under its new name.
 async function rename(path: string) {
-  if (!(await mayLeave())) return
+  if (isHeld.value || !(await mayLeave())) return
 
   const to = await asked(`Rename ${path} to`, path, 'Rename')
   if (!to || to === path) return

@@ -42,6 +42,7 @@ type call struct {
 	stream     bool            // the client asked for a stream
 	wantsUsage bool            // and for the usage chunk that closes a chat stream
 	level      string          // the effort the model's name carried, as in glm-5(high)
+	isTest     bool            // it asks even what is cooling down
 
 	session func() string                    // the conversation it belongs to, found once
 	request func() (*dialect.Request, error) // the body in no dialect's terms, read once
@@ -177,7 +178,12 @@ func (c *call) run(m *config.Model) {
 
 	status := http.StatusOK
 
-	f := c.s.Router.Walk(c.r.Context(), c.cfg, m, c.session, c.attempt)
+	walk := c.s.Router.Walk
+	if c.isTest {
+		walk = c.s.Router.Insist
+	}
+
+	f := walk(c.r.Context(), c.cfg, m, c.session, c.attempt)
 	if f != nil && f.Class != route.Cancelled && c.estimated() {
 		f = nil
 	}
@@ -244,7 +250,8 @@ type Trial struct {
 var admin = &config.Key{ID: "admin", Name: "admin", Enabled: true}
 
 // Try sends one small prompt to a model — one from the config, or one made up to test a
-// credential — the way a client's request would go, the log included.
+// credential — the way a client's request would go, the log included. What is cooling down is
+// asked too when nothing else answers.
 func (s *Server) Try(ctx context.Context, m *config.Model) Trial {
 	kind, body := "chat", `{"model":%q,"messages":[{"role":"user","content":"Say hello."}]}`
 
@@ -257,7 +264,7 @@ func (s *Server) Try(ctx context.Context, m *config.Model) Trial {
 	heard := &recorder{header: http.Header{}}
 	r, _ := http.NewRequestWithContext(ctx, http.MethodPost, ep.path, nil)
 
-	c := &call{s: s, ep: ep, w: heard, r: r, cfg: cfg, key: admin, began: time.Now()}
+	c := &call{s: s, ep: ep, w: heard, r: r, cfg: cfg, key: admin, began: time.Now(), isTest: true}
 	c.body = fmt.Appendf(nil, body, m.ID)
 	c.fields, _ = shallow.Parse(c.body)
 

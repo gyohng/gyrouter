@@ -144,9 +144,17 @@ func newFixture(t *testing.T) *fixture {
 
 // ask walks the model and returns the targets attempted, in order, and how it ended.
 func (f *fixture) ask(model string) (string, *Failure) {
+	return f.askBy(f.r.Walk, model)
+}
+
+type walker func(
+	context.Context, *config.Config, *config.Model, func() string, Try,
+) *Failure
+
+func (f *fixture) askBy(walk walker, model string) (string, *Failure) {
 	var trail []string
 
-	end := f.r.Walk(f.t.Context(), f.cfg, f.cfg.Model(model), func() string { return "" },
+	end := walk(f.t.Context(), f.cfg, f.cfg.Model(model), func() string { return "" },
 		func(ctx context.Context, l Leaf) *Failure {
 			trail = append(trail, l.key())
 
@@ -189,6 +197,34 @@ func TestFailover(t *testing.T) {
 	f.clock = f.clock.Add(2 * time.Second)
 	delete(f.fails, "a/m")
 	f.expect("one", "a/m", "")
+}
+
+func TestInsist(t *testing.T) {
+	f := newFixture(t)
+	insist := func(model, trail string, answers bool) {
+		t.Helper()
+
+		got, end := f.askBy(f.r.Insist, model)
+		if got != trail || (end == nil) != answers {
+			t.Fatalf("a test of %s tried [%s] and ended %+v", model, got, end)
+		}
+	}
+
+	f.fails["a/m"] = &Failure{Class: Quota}
+	insist("one", "a/m b/m", true)
+	insist("one", "b/m", true) // what is free answers, and what cools is left alone
+
+	f.fails["b/m"], f.fails["c/m"] = &Failure{Class: Quota}, &Failure{Class: Quota}
+	f.expect("two", "b/m c/m", Quota)
+	f.expect("combo", "", RateLimit)
+	insist("combo", "a/m b/m c/m", false)
+
+	delete(f.fails, "a/m")
+	insist("combo", "a/m", true)
+	f.expect("two", "", RateLimit) // the ones it did not come to are cooling still
+
+	f.expect("one", "a/m", "")
+	insist("alone", "a/m", true)
 }
 
 func TestAnswered(t *testing.T) {
@@ -563,7 +599,7 @@ func TestWaitForBusy(t *testing.T) {
 	m := f.cfg.Model("waits")
 	m.Targets[0].Credential = narrow.ID
 
-	claim, _ := f.r.take(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow})
+	claim, _ := f.r.take(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow}, false)
 	time.AfterFunc(600*time.Millisecond, func() {
 		f.r.give(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow}, claim, nil)
 	})
