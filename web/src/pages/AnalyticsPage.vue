@@ -84,16 +84,17 @@ q-page.page.narrow
       table.grid.dense(v-else)
         thead
           tr
-            th(scope="col" style="width: 20%") {{ GROUPS[by] }}
-            th.r(
-              v-for="f in FIGURES"
-              :key="f.name"
+            th(
+              v-for="(name, i) in ['', ...FIGURES.map(f => f.name)]"
+              :key="name"
+              :class="{ r: i }"
+              :style="{ width: i ? undefined : '20%' }"
               scope="col"
-              :aria-sort="f.name !== order.by ? 'none' : order.isUp ? 'ascending' : 'descending'"
+              :aria-sort="name !== order.by ? 'none' : order.isUp ? 'ascending' : 'descending'"
             )
-              button.order(type="button" @click="arrange(f.name)")
-                | {{ f.name }}
-                span(v-if="f.name === order.by") {{ order.isUp ? ' ↑' : ' ↓' }}
+              button.order(type="button" @click="arrange(name)")
+                | {{ name || GROUPS[by] }}
+                span(v-if="name === order.by") {{ order.isUp ? ' ↑' : ' ↓' }}
             th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
         tbody
           tr(v-for="g in lines" :key="g.id" :class="{ pick: by in DRILL }" @click="drill(g.id)")
@@ -136,6 +137,7 @@ import { grouped } from '@/grouped'
 import { fetchSpeeds, fetchSums, split, tokens, total } from '@/stores/analytics'
 import type { Point, Sum } from '@/stores/analytics'
 import {
+  byName,
   config,
   credentialName,
   credentialsByName,
@@ -311,18 +313,21 @@ const bars = computed(() => {
 })
 
 // The table goes by the metric on the chart until a column is picked; picked again, it turns.
-const order = reactive({ by: '', isUp: false })
+// The names are the column '', and begin at A.
+const order = reactive({ by: undefined as string | undefined, isUp: false })
 
 function arrange(name: string) {
-  order.isUp = name === order.by && !order.isUp
+  order.isUp = name === order.by ? !order.isUp : !name
   order.by = name
 }
 
 const lines = computed(() => {
+  const sign = order.isUp ? 1 : -1
+  if (order.by === '') return groups.value.toSorted((a, b) => sign * byName(a.name, b.name))
+
   const picked = FIGURES.find(f => f.name === order.by)
   if (!picked) return groups.value
 
-  const sign = order.isUp ? 1 : -1
   return groups.value.toSorted((a, b) => sign * (picked.of(a.sum) - picked.of(b.sum)))
 })
 
@@ -335,14 +340,14 @@ function drill(id: string) {
 }
 
 function download() {
-  const lines = groups.value.map(g => {
+  const rows = lines.value.map(g => {
     const name = `"${g.name.replaceAll('"', '""')}"`
     const figures = COLUMNS.map(c => (c === 'cost' ? g.sum.cost.toFixed(4) : Math.round(g.sum[c])))
 
     return [name, ...figures].join(',')
   })
 
-  const csv = [`group,${COLUMNS.join(',')}`, ...lines].join('\n')
+  const csv = [`group,${COLUMNS.join(',')}`, ...rows].join('\n')
   exportFile(`gyrouter-${by.value}-${range.value}.csv`, csv, 'text/csv')
 }
 
@@ -360,7 +365,7 @@ async function loadSpeeds() {
 
 watch([span, only], () => void load(), { immediate: true })
 watch([span, only, metric], () => void loadSpeeds())
-watch(metric, () => (order.by = ''))
+watch(metric, () => (order.by = undefined))
 </script>
 
 <style lang="sass" scoped>

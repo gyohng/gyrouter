@@ -43,7 +43,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { config } from '@/stores/config'
+import { modelsByName } from '@/stores/config'
 
 type Node = {
   key: string // the pattern a tick stores
@@ -69,7 +69,7 @@ const all = computed(() => flat(nodes.value))
 const ticked = computed(() => all.value.filter(isTicked).map(n => n.key))
 
 function nodesIn(prefix: string, isCovered: boolean): Node[] {
-  const inside = config.models.filter(m => m.id.startsWith(prefix))
+  const inside = modelsByName.value.filter(m => m.id.startsWith(prefix))
   const tails = inside.map(m => m.id.slice(prefix.length))
   const folders = new Set(tails.filter(t => t.includes('/')).map(t => t.split('/')[0]!))
 

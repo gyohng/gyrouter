@@ -175,7 +175,7 @@ func (s *Store) Count() (n int, err error) {
 
 // Answered is when each target last answered, by "<credential>/<upstream model>".
 func (s *Store) Answered() (map[string]time.Time, error) {
-	rows, err := s.r.Query(`SELECT credential || '/' || upstream, MAX(ts) FROM requests
+	rows, err := s.r.Query(`SELECT credential || '/' || upstream, MAX(ts + duration) FROM requests
 		WHERE credential != '' AND error = '' GROUP BY credential, upstream`)
 	if err != nil {
 		return nil, err

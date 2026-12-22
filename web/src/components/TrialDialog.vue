@@ -1,5 +1,5 @@
 <template lang="pug">
-q-dialog(:model-value="true" @hide="emit('done')")
+q-dialog(:model-value="true" @show="begin" @hide="emit('done')")
   .dialog
     header
       h1 Test
@@ -7,24 +7,26 @@ q-dialog(:model-value="true" @hide="emit('done')")
       q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
 
     .body
-      form.lane(v-if="'credential' in what" @submit.prevent="run")
+      form.lane(v-if="'credential' in what" @submit.prevent="run" @focusout.capture="left")
         q-select.grow(
           ref="field"
-          v-model="upstream"
+          :model-value="picked"
           :loading="isListing"
+          :readonly="isRunning"
           :options="found"
           aria-label="Upstream model"
           placeholder="the upstream's name for a model"
           input-debounce="0"
           new-value-mode="add-unique"
           use-input
+          disable-tab-selection
           fill-input
           hide-selected
           options-dense
           outlined
           dense
           @filter="suggest"
-          @update:model-value="run"
+          @update:model-value="pick"
           @input-value="upstream = $event"
           @focus="opened = upstream"
         )
@@ -80,11 +82,12 @@ const trial = ref<Trial>(),
   isWhole = ref(false),
   isRunning = ref(false),
   isListing = ref(false),
-  upstream = ref('upstream' in props.what ? props.what.upstream : ''),
+  picked = ref('upstream' in props.what ? props.what.upstream : ''),
+  upstream = ref(picked.value), // the name to test, picked or only typed
   opened = ref(''), // the name in the field when it was entered
   found = ref<string[]>([])
 
-let names: string[] | undefined // what the upstream says it has, asked once
+let names: Promise<string[]> | undefined // what the upstream says it has, asked once
 
 const isOK = computed(() => trial.value!.status < 400)
 
@@ -110,7 +113,20 @@ const said = computed(() => {
   return vector ? `${vector.length} numbers` : json.value?.choices?.[0]?.message?.content
 })
 
+// What is typed stands when the field is left, which would clear it. The list is a part of it.
+function left(e: FocusEvent) {
+  const to = e.relatedTarget as Element | null
+  if (!to?.closest('.q-menu')) picked.value = upstream.value
+}
+
+function pick(name: string) {
+  picked.value = upstream.value = name
+  void run()
+}
+
 async function run() {
+  if (isRunning.value) return
+
   isRunning.value = true
   trial.value = undefined
   refusal.value = ''
@@ -126,37 +142,46 @@ async function run() {
   }
 }
 
-// list asks the upstream what it has. That it will not say is an answer of its own.
+// list asks the upstream what it has. That it will not say is an answer of its own, unless a
+// test is giving a better one. A family listed as one, its effort in the name, is asked by the
+// first of its levels.
 async function list(credential: string) {
   isListing.value = true
 
   try {
-    names = (await upstreamModels(credential)).map(l => l.id)
+    const listed = await upstreamModels(credential)
+    return listed.map(l => l.id.replace('{effort}', l.efforts?.[0] ?? ''))
   } catch (e) {
-    names = []
-    refusal.value = (e as Error).message
+    if (!isBegun()) refusal.value = (e as Error).message
+    return []
   } finally {
     isListing.value = false
   }
 }
 
+function isBegun() {
+  return isRunning.value || !!trial.value
+}
+
 async function suggest(typed: string, done: (apply: () => void) => void) {
   if (!('credential' in props.what)) return
-  if (!names) await list(props.what.credential)
+  const all = await (names ??= list(props.what.credential))
 
   // Opened, the list is whole: what stands in the field is the choice, not a search.
   const q = typed === opened.value ? '' : typed.toLowerCase()
-  done(() => (found.value = names!.filter(m => m.toLowerCase().includes(q))))
+  done(() => (found.value = all.filter(m => m.toLowerCase().includes(q))))
 }
 
-// With no name to go by, the list is what is needed first.
-async function begin(credential: string) {
-  await list(credential)
-  if (names?.length) field.value?.showPopup()
+// With no name to go by, the list is what is needed first. It opens once the dialog has: not
+// before is the field one to focus.
+async function begin() {
+  if (!('credential' in props.what) || upstream.value) return
+
+  const all = await (names ??= list(props.what.credential))
+  if (all.length && !isBegun()) field.value?.showPopup()
 }
 
 if ('model' in props.what || upstream.value) void run()
-else void begin(props.what.credential)
 </script>
 
 <style lang="sass" scoped>

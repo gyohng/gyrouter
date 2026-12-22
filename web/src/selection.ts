@@ -20,10 +20,12 @@ export function useSelection<T extends { id: string }>(
   const editing = computed(() => {
     if (draft.value) return draft.value
 
-    // With room for both panes, the first is open to begin with. A tablet turned upright has
-    // no such room, but keeps what was being edited.
-    const first = opensFirst() ? all()[0] : all().find(x => x.id === touched.value)
-    return all().find(x => x.id === route.query[param]) ?? first
+    // With room for both panes, the first is open to begin with. Once edited it stays, though
+    // another comes before it or a tablet is turned upright.
+    const named = (id: unknown) => all().find(x => x.id === id)
+    const first = opensFirst() ? all()[0] : undefined
+
+    return named(route.query[param]) ?? named(touched.value) ?? first
   })
 
   // What a form is made anew for: another thing, another draft, or the same as it was saved.

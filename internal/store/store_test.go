@@ -84,7 +84,7 @@ func TestLog(t *testing.T) {
 	s = written(t, s, dir)
 
 	answered, err := s.Answered()
-	if err != nil || len(answered) != 1 || answered["c1/glm-flash"].UnixMilli() != at(1) {
+	if err != nil || len(answered) != 1 || answered["c1/glm-flash"].UnixMilli() != at(1)+600 {
 		t.Errorf("answered %v, %v", answered, err)
 	}
 
