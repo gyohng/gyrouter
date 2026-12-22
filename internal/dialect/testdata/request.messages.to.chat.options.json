@@ -119,6 +119,9 @@
 					"type": "object",
 					"properties": {}
 				}
+			},
+			"cache_control": {
+				"type": "ephemeral"
 			}
 		}
 	],

@@ -124,6 +124,7 @@ type chatTool struct {
 			} `json:"grammar"`
 		} `json:"format,omitzero"`
 	} `json:"custom,omitzero"` // a tool that takes free text
+	CacheControl *cacheControl `json:"cache_control,omitzero"`
 }
 
 type chatFormat struct {
@@ -227,7 +228,7 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 			switch {
 			case t.Type == "function":
 				r.Tools = append(r.Tools, Tool{Name: f.Name, Description: f.Description,
-					Schema: f.Parameters, Strict: f.Strict})
+					Schema: f.Parameters, Strict: f.Strict, Cache: cacheOf(t.CacheControl)})
 			case t.Type == "custom" && c != nil:
 				g := c.Format.Grammar
 				r.Tools = append(r.Tools, Tool{Name: c.Name, Custom: true,
@@ -477,6 +478,10 @@ func (chatCodec) Render(r *Request, o Options) ([]byte, error) {
 		tool := chatTool{Type: "function"}
 		tool.Function.Name, tool.Function.Description = t.Name, t.Description
 		tool.Function.Parameters, tool.Function.Strict = t.Parameters(), t.Strict
+
+		if o.Compat.CacheControl {
+			tool.CacheControl = cacheMark(t.Cache)
+		}
 
 		body.Tools = append(body.Tools, tool)
 	}

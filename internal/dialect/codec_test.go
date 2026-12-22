@@ -635,6 +635,24 @@ func TestMarkedResult(t *testing.T) {
 	}
 }
 
+// Pi marks its last tool for caching.
+func TestMarkedTool(t *testing.T) {
+	const mark = `"cache_control":{"type":"ephemeral"}`
+
+	r, err := For(Chat).Parse([]byte(`{"messages":[{"role":"user","content":"hi"}],` +
+		`"tools":[{"type":"function","function":{"name":"f"},` + mark + `}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, to := range []string{Chat, Messages} {
+		o := Options{Model: "m", Compat: config.Compat{CacheControl: true}}
+		if body, _ := For(to).Render(r, o); strings.Count(string(body), mark) != 1 {
+			t.Errorf("to %s: %s", to, body)
+		}
+	}
+}
+
 // An image sent without a caption may come with an empty one.
 func TestEmptyCaption(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"max_tokens":9,"messages":[{"role":"user","content":[` +
