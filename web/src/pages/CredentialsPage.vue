@@ -3,10 +3,18 @@ q-page.page
   PageBar(title="Credentials")
     span.dim.ellipsis.gt-xs {{ summary }}
     q-btn.small(
+      v-if="askable.length > 1"
+      flat
+      :label="shown.length < config.credentials.length ? 'Test these' : 'Test all'"
+      title="Says hello by each, to a model that is used here"
+      :loading="isTryingAll"
+      @click="tryAgain(askable)"
+    )
+    q-btn.small(
       v-if="ailing || isAiling"
       flat
       :aria-pressed="isAiling"
-      :label="isAiling ? 'Show all' : `${ailing} need a look`"
+      :label="isAiling ? 'Show all' : `${ailing} ${ailing === 1 ? 'needs' : 'need'} a look`"
       @click="isAiling = !isAiling"
     )
 
@@ -31,7 +39,7 @@ q-page.page
       table.grid.pick
         thead
           tr
-            th(scope="col" style="width: 34%") Name
+            th(scope="col") Name
             th.gt-xs(scope="col") Points at
             th(scope="col" style="width: 112px") State
             th.r.gt-xs(scope="col" style="width: 64px") Used
@@ -44,10 +52,11 @@ q-page.page
           )
             td
               .lane
-                i.st(:class="credentialHealth(c.id).state")
+                i.st(:class="isAsked(c) ? 'busy turning' : credentialHealth(c.id).state")
                 span.ellipsis {{ c.name }}
             td.dim.ellipsis.gt-xs(:title="c.command || c.baseURL") {{ c.command || hostOf(c.baseURL) }}
-            td(:title="credentialHealth(c.id).text") {{ brief(credentialHealth(c.id)) }}
+            td(:title="credentialHealth(c.id).text")
+              | {{ isAsked(c) ? 'Asking' : brief(credentialHealth(c.id)) }}
             td.r.gt-xs {{ usersOf(c.id).length }}
       .empty(v-if="config.credentials.length && !shown.length")
         | {{ find ? 'Nothing by that name.' : 'None needs a look now.' }}
@@ -77,9 +86,10 @@ import CredentialForm from '@/components/CredentialForm.vue'
 import PageBar from '@/components/PageBar.vue'
 import PresetGrid from '@/components/PresetGrid.vue'
 import { count } from '@/format'
+import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { useAsked, useSelection } from '@/selection'
 import { config, credentialsByName, usersOf, type Credential } from '@/stores/config'
-import { credentialHealth, reason, type Health } from '@/stores/state'
+import { credentialHealth, reason, state, type Health } from '@/stores/state'
 import { vWalk } from '@/walk'
 
 const { editing, key, select, start } = useSelection(() => credentialsByName.value, 'id')
@@ -98,12 +108,28 @@ const shown = computed(() => {
   return isAiling.value ? named.filter(isUnwell) : named
 })
 
+// What to ask each one listed for: what is cooling down there, or else any model in use.
+const askable = computed(() =>
+  shown.value.flatMap(({ id }) => {
+    const cooling = state.cooling.map(c => c.key).filter(key => isOf(id, key))
+    return (cooling.length ? cooling : [id]).filter(canAsk)
+  })
+)
+
 const ailing = computed(() => config.credentials.filter(isUnwell).length)
 
 const summary = computed(() => {
   const all = config.credentials
   return `${count(all.length, 'credential')} · ${all.filter(isWell).length} healthy`
 })
+
+function isOf(id: string, key: string) {
+  return key.split('/')[0] === id
+}
+
+function isAsked({ id }: Credential) {
+  return [...retrying].some(key => isOf(id, key))
+}
 
 // One busy at its limit is only at work.
 function isWell(c: Credential) {
