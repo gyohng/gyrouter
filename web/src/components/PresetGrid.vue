@@ -9,12 +9,12 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
     .body
       q-input(
         v-model="find"
-        placeholder="Find a preset, or paste a key"
+        placeholder="Find a preset, or paste a key or a URL"
         outlined
         dense
         autofocus
         @keydown.enter.prevent="pickFirst"
-        @paste="takeKey"
+        @paste="take"
       )
         template(#prepend)
           q-icon(:name="symOutlinedSearch")
@@ -37,7 +37,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
 import { computed, ref } from 'vue'
 import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
-import { fresh, groups, isKey, ownerOf, type Preset } from '@/presets'
+import { fresh, fromURL, groups, isKey, ownerOf, type Preset } from '@/presets'
 import type { Credential } from '@/stores/config'
 
 const emit = defineEmits<{ pick: [Credential]; done: [] }>()
@@ -69,8 +69,16 @@ function takesKey(p: Preset) {
   return !!p.apis && !p.oauth
 }
 
-function takeKey(e: ClipboardEvent) {
-  const text = e.clipboardData?.getData('text').trim() ?? ''
+function take(e: ClipboardEvent) {
+  const text = e.clipboardData?.getData('text').trim() ?? '',
+    pointed = fromURL(text)
+
+  if (pointed) {
+    e.preventDefault()
+    emit('pick', { ...pointed, key: key.value })
+    return
+  }
+
   if (!isKey(text)) return
 
   e.preventDefault()

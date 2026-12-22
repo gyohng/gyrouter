@@ -267,6 +267,33 @@ export function ownerOf(key: string) {
   return groups.flatMap(g => g.presets).find(p => p.keys?.test(key))
 }
 
+// What a request adds to a base URL.
+const REQUEST = /(\/(chat\/completions|completions|responses|messages|models))?\/*$/
+
+// fromURL is the credential an address starts: its preset's, or a custom one. The address may be a
+// bare host, or have the path of a request on its end.
+export function fromURL(address: string): Credential | undefined {
+  if (!/^https?:/.test(address) || !URL.canParse(address)) return
+
+  const baseURL = address.replace(REQUEST, ''),
+    { host, hostname, pathname } = new URL(baseURL),
+    isBare = pathname === '/'
+
+  const all = groups.flatMap(g => g.presets),
+    preset = all
+      .filter(p => p.baseURL && !p.oauth)
+      .find(p => (isBare ? new URL(p.baseURL!).host === host : p.baseURL === baseURL))
+
+  if (preset) return fresh(preset)
+
+  return {
+    ...fresh(all.find(p => p.baseURL === '')!),
+    name: unused(hostname, config.credentials),
+    apis: baseURL.includes('/anthropic') ? ['messages'] : ['chat'],
+    baseURL: isBare ? `${baseURL}/v1` : baseURL,
+  }
+}
+
 // How each CLI signs in where there is no browser beside it.
 const LOGINS: Record<string, string> = {
   claude: 'claude auth login',

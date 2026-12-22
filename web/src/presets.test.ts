@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { isKey, known, ownerOf } from '@/presets'
+import { fromURL, isKey, known, ownerOf } from '@/presets'
 import { newCredential, unused } from '@/stores/config'
 
 const at = (baseURL: string, apis: string[], compat = {}) =>
@@ -10,7 +10,9 @@ test('an endpoint is known by its host and dialect, until its quirks are set', (
   expect(at('https://api.z.ai/api/anthropic/v1', ['messages'])).toBeUndefined()
 
   expect(at('https://api.groq.com/openai/v1', ['chat'])).toBe('Groq')
-  expect(at('https://api.groq.com/openai/v1', ['chat'], { thinking: 'effort' })).toBeUndefined()
+  expect(
+    at('https://api.groq.com/openai/v1', ['chat'], { thinking: 'effort' })
+  ).toBeUndefined()
 
   expect(at('https://llm.example.net/v1', ['chat'])).toBeUndefined()
   expect(at('', ['chat'])).toBeUndefined()
@@ -37,4 +39,23 @@ test('a pasted key tells whose it is, where it can', () => {
 
   expect(isKey(`sk-${rest}`)).toBe(true)
   expect(isKey('OpenRouter')).toBe(false)
+})
+
+test('a pasted address starts its preset, or a custom one', () => {
+  const start = (address: string) => {
+    const c = fromURL(address)
+    return c && [c.name, c.baseURL, c.apis[0]]
+  }
+
+  expect(start('https://api.groq.com')).toEqual(['Groq', 'https://api.groq.com/openai/v1', 'chat'])
+  expect(start('https://api.deepseek.com/v1/chat/completions')?.[0]).toBe('DeepSeek')
+  expect(start('http://localhost:11434/')?.[0]).toBe('Ollama')
+
+  expect(start('http://spark:8000')).toEqual(['spark', 'http://spark:8000/v1', 'chat'])
+  expect(start('https://api.z.ai/api/anthropic/v1/messages')).toEqual([
+    'api.z.ai',
+    'https://api.z.ai/api/anthropic/v1',
+    'messages',
+  ])
+  expect(start('spark')).toBeUndefined()
 })
