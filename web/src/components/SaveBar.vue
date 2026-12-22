@@ -26,6 +26,7 @@ import {
 import type { Change } from '@/diff'
 import { count, masked } from '@/format'
 import { changes, discard } from '@/unsaved'
+import { written } from '@/yaml'
 
 // The foot of an editor's form: there while something is not saved, and what that is.
 defineProps<{ isNew: boolean }>()
@@ -33,10 +34,15 @@ defineProps<{ isNew: boolean }>()
 const isOpen = ref(false)
 
 function told({ path }: Change, v: unknown) {
-  const text = typeof v === 'string' ? v : JSON.stringify(v)
+  if (v === undefined || ['""', '[]', '{}'].includes(JSON.stringify(v))) return 'unset'
+  if (path === 'key') return masked(v as string)
 
-  if (!text || text === '[]' || text === '{}') return 'unset'
-  return path === 'key' ? masked(text) : text
+  if (typeof v === 'string') return v
+  if (Array.isArray(v) && typeof v[0] !== 'object') return v.join(', ')
+
+  // More than one line begins on a line of its own.
+  const text = written(v)
+  return text.includes('\n') ? `\n${text}` : text
 }
 </script>
 
@@ -72,6 +78,7 @@ dt
 
 dd
   overflow-wrap: anywhere
+  white-space: pre-wrap
 
 del
   color: var(--ink-3)

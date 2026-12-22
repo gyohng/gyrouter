@@ -161,7 +161,7 @@ q-form(:inert="isHeld" @submit="keep")
       template(#said)
         span.chip(v-for="h in headers" :key="h") {{ h }}
 
-    FoldSection(title="Extra JSON" :hint="EXTRA" :open="extras.length > 0")
+    FoldSection(title="Extra fields" :hint="EXTRA" :open="extras.length > 0")
       ExtraFields(v-model="form.extra" :kinds="kindsOf(form)")
       template(#said)
         span.chip(v-for="k in extras" :key="k") {{ k }}

@@ -180,7 +180,7 @@ q-form(
     q-checkbox(v-model="form.hidden" label="Hidden: routable, but absent from /v1/models" dense)
 
   FoldSection(
-    title="Extra JSON"
+    title="Extra fields"
     hint="Merged into this model's entry in /v1/models."
     :open="!!form.meta.extra"
   )

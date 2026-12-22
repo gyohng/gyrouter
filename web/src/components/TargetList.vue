@@ -99,7 +99,7 @@
       //- What shapes an HTTP request means nothing to a process.
       template(v-if="credentialOf(t.credential)?.method === 'http'")
         .field
-          span.label Extra JSON
+          span.label Extra fields
           ExtraFields(v-model="t.extra" :kinds="kindsOf(credentialOf(t.credential))")
           span.hint Merged after the credential's own. A value overrides the client's; null removes the field.
 

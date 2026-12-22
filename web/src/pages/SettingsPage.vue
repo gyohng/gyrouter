@@ -66,8 +66,8 @@ q-page.page.narrow
           span.name From 9router
           q-btn(:icon="symOutlinedUpload" label="Choose a backup" @click="backup!.click()")
           span.hint Adds its API connections, models, combos and keys. A Grok account comes signed out; Codex and Claude accounts are reached through their CLI instead.
-        input(ref="file" type="file" accept=".json,application/json" hidden @change="replace")
-        input(ref="backup" type="file" accept=".json,application/json" hidden @change="add")
+        input(ref="file" type="file" accept=".json,.yaml,.yml" hidden @change="replace")
+        input(ref="backup" type="file" accept=".json,.yaml,.yml" hidden @change="add")
 
     aside.pane(aria-label="This instance")
       section.sec
@@ -150,6 +150,7 @@ import { bytes, count, span } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
 import { instance, now, state, type Cert, type Instance } from '@/stores/state'
+import { read } from '@/yaml'
 
 const SERVES = { http: 'HTTP', https: 'HTTPS', acme: 'ACME, redirect' }
 
@@ -198,7 +199,7 @@ async function replace(e: Event) {
 
   if (!(await confirmed(`Replace the whole config with ${chosen.name}?`, 'Replace'))) return
 
-  const imported = async () => importConfig(JSON.parse(await chosen.text()))
+  const imported = async () => importConfig(read(await chosen.text()))
   if (await attempt(imported, 'Config replaced')) Object.assign(form, clone(config.settings))
 }
 
@@ -214,7 +215,7 @@ async function add(e: Event) {
 
   const added = async () => {
     const current = await exportConfig()
-    left = fromNineRouter(JSON.parse(await chosen.text()) as Backup, current)
+    left = fromNineRouter(read(await chosen.text()) as Backup, current)
     await importConfig(current)
   }
 

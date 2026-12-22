@@ -3,28 +3,31 @@ q-input.mono(
   :model-value="text"
   :rules="[problem]"
   type="textarea"
-  placeholder="a JSON object"
+  placeholder="YAML or JSON"
   hide-bottom-space
   autogrow
   outlined
   dense
   @update:model-value="take"
 )
+  template(v-if="text" #append)
+    q-btn.small(flat :label="isRaw ? 'Show YAML' : 'Show JSON'" @click="isRaw = !isRaw")
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { isRaw, read, written } from '@/yaml'
 
-// A JSON object typed as text; an empty field is no object at all. What was typed reaches
+// An object typed as YAML or JSON; an empty field is no object at all. What was typed reaches
 // the model only while it parses, and the rule keeps a form from being saved while it
 // does not.
 const model = defineModel<Record<string, unknown>>()
-const text = ref(model.value ? JSON.stringify(model.value, null, 2) : '')
+const text = ref(model.value ? written(model.value) : '')
 
 function parsed(s: string) {
   if (!s.trim()) return undefined
 
-  const v: unknown = JSON.parse(s)
+  const v = read(s)
   if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new Error('not an object')
 
   return v as Record<string, unknown>
@@ -35,9 +38,18 @@ function problem(s: string) {
     parsed(s)
     return true
   } catch (e) {
-    return `This has to be a JSON object: ${(e as Error).message}`
+    return `This has to be an object in YAML or JSON: ${(e as Error).message}`
   }
 }
+
+// The text is written anew where the object was changed from elsewhere, or is to be shown the
+// other way; not while it is being typed, nor while it says nothing yet.
+watch([model, isRaw], ([now], [, wasRaw]) => {
+  if (problem(text.value) !== true) return
+
+  const isTyped = JSON.stringify(parsed(text.value)) === JSON.stringify(now)
+  if (!isTyped || isRaw.value !== wasRaw) text.value = now ? written(now) : ''
+})
 
 function take(v: string | number | null) {
   text.value = String(v ?? '')

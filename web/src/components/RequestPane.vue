@@ -41,12 +41,17 @@ section.sec
       dd {{ row.speed ? `${rate(row.speed)} tokens/s` : '–' }}
 
 section.bodies
-  .lane
-    q-tabs.grow(v-model="tab" align="left" :breakpoint="0" dense)
-      q-tab(v-for="(label, name) in BODIES" :key="name" :name="name" :label="label")
+  q-tabs(v-model="tab" align="left" :breakpoint="0" dense)
+    q-tab(v-for="(label, name) in BODIES" :key="name" :name="name" :label="label")
+  .lane(v-if="shown")
+    q-btn.small(
+      v-if="json"
+      flat
+      :label="isRaw ? 'Show YAML' : 'Show JSON'"
+      @click="isRaw = !isRaw"
+    )
     q-btn.small(v-if="curl" flat label="Copy as curl" @click="copy(curl, 'curl')")
-    q-btn.icon.small(
-      v-if="shown"
+    q-btn.icon.small.push(
       flat
       :icon="symOutlinedContentCopy"
       aria-label="Copy body"
@@ -64,6 +69,7 @@ import { copy } from '@/attempt'
 import { clock, dollars, rate, secs, whole } from '@/format'
 import { keyName } from '@/stores/config'
 import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
+import { isRaw, written } from '@/yaml'
 
 const BODIES = {
   request: 'Received',
@@ -99,17 +105,16 @@ const verdict = computed(() => {
   return attempts > 1 ? `${status} after falling back` : `${status} answered`
 })
 
-const shown = computed(() => {
-  const text = bodies.value?.[tab.value]
-  if (!text) return ''
-
-  // What is JSON reads better spread out; a stream stays as it came.
+// What the body on show holds, if it is JSON; a stream is not, and stays as it came.
+const json = computed(() => {
   try {
-    return JSON.stringify(JSON.parse(text), null, 2)
+    return JSON.parse(bodies.value?.[tab.value] ?? '') as unknown
   } catch {
-    return text
+    return undefined
   }
 })
+
+const shown = computed(() => (json.value ? written(json.value) : bodies.value?.[tab.value]))
 
 // The key stays out of it: the shell supplies it.
 const curl = computed(() => {
@@ -118,9 +123,9 @@ const curl = computed(() => {
   if (!path || !body) return ''
 
   const auth = `-H "Authorization: Bearer $GYROUTER_KEY"`,
-    json = `-H 'Content-Type: application/json'`
+    type = `-H 'Content-Type: application/json'`
 
-  return `curl ${location.origin}${path} ${auth} ${json} -d '${body.replaceAll("'", "'\\''")}'`
+  return `curl ${location.origin}${path} ${auth} ${type} -d '${body.replaceAll("'", "'\\''")}'`
 })
 
 async function load() {
