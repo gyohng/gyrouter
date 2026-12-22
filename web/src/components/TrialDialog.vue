@@ -22,6 +22,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
           dense
           @filter="suggest"
           @input-value="upstream = $event"
+          @focus="opened = upstream"
         )
         q-btn(type="submit" label="Test" :disable="!upstream" :loading="isRunning")
 
@@ -61,6 +62,7 @@ const trial = ref<Trial>(),
   refusal = ref(''),
   isRunning = ref(false),
   upstream = ref('upstream' in props.what ? props.what.upstream : ''),
+  opened = ref(''), // the name in the field when it was entered
   found = ref<string[]>([])
 
 let names: string[] | undefined // what the upstream says it has, asked once
@@ -96,7 +98,7 @@ async function suggest(typed: string, done: (apply: () => void) => void) {
   names ??= (await upstreamModels(props.what.credential).catch(() => [])).map(l => l.id)
 
   // Opened, the list is whole: what stands in the field is the choice, not a search.
-  const q = typed === upstream.value ? '' : typed.toLowerCase()
+  const q = typed === opened.value ? '' : typed.toLowerCase()
   done(() => (found.value = names!.filter(m => m.toLowerCase().includes(q))))
 }
 

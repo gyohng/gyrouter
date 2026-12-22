@@ -67,7 +67,9 @@
           dense
           @filter="(typed, done) => suggest(t, typed, done)"
           @input-value="pick(t, $event)"
-          @update:model-value="choose(t, $event)"
+          @update:model-value="pick(t, $event)"
+          @focus="opened = t.model ?? ''"
+          @popup-hide="settle(t)"
         )
         q-btn.icon.small(
           flat
@@ -185,6 +187,8 @@ const others = computed(() => config.models.map(m => m.id).filter(id => id !== p
 const lists = new Map<string, Listed[]>()
 const early = new Set<Target>() // named before their list came
 
+const opened = ref('') // the name in the field when it was entered: no search, the list is whole
+
 async function suggest(t: Target, typed: string, done: (apply: () => void) => void) {
   const id = t.credential ?? ''
 
@@ -199,7 +203,7 @@ async function suggest(t: Target, typed: string, done: (apply: () => void) => vo
     }
   }
 
-  const q = typed.toLowerCase()
+  const q = typed === opened.value ? '' : typed.toLowerCase()
   const names = lists.get(id)!.map(l => l.id)
   done(() => (found.value = names.filter(m => m.toLowerCase().includes(q))))
 }
@@ -223,8 +227,16 @@ function pick(t: Target, model: string) {
   if (!lists.has(t.credential ?? '')) early.add(t)
 }
 
-function choose(t: Target, model: string) {
-  pick(t, model)
+// The arrow keys try one name after another on the way to a choice: it is made once the list
+// closes on one the upstream has.
+const settled = new WeakMap<Target, string>()
+
+function settle(t: Target) {
+  const isListed = lists.get(t.credential ?? '')?.some(l => l.id === t.model)
+  const name = `${t.credential}/${t.model}`
+  if (!isListed || settled.get(t) === name) return
+
+  settled.set(t, name)
   emit('named', t)
 }
 

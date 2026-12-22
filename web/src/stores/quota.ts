@@ -70,12 +70,17 @@ export function readAgain(id: string) {
   return read(id, () => api<Reading>(`/quota/${id}`, {}))
 }
 
+const turns: Record<string, number> = {}
+
+// Of two readings under way the later asked for counts, whichever comes first.
 async function read(id: string, ask: () => Promise<Reading>) {
+  const turn = (turns[id] = (turns[id] ?? 0) + 1)
   quota.reading[id] = true
 
   try {
-    quota.readings[id] = await ask()
+    const got = await ask()
+    if (turn === turns[id]) quota.readings[id] = got
   } finally {
-    quota.reading[id] = false
+    if (turn === turns[id]) quota.reading[id] = false
   }
 }

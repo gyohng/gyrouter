@@ -254,8 +254,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if set.PrivateAdmin && !isNear(r) {
-		err := errors.New("that would lock you out: turn it on from this machine or your tailnet")
-		refuse(w, http.StatusBadRequest, err)
+		refuse(w, http.StatusBadRequest, errLockout)
 		return
 	}
 
@@ -299,6 +298,11 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
 	var next config.Config
 	if !read(w, r, &next) {
+		return
+	}
+
+	if next.Settings.PrivateAdmin && !isNear(r) {
+		refuse(w, http.StatusBadRequest, errLockout)
 		return
 	}
 

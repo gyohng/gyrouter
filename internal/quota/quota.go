@@ -68,6 +68,7 @@ type Reader struct {
 
 	mu      sync.Mutex
 	read    map[string]Reading // by tracker
+	asked   map[string]int     // by tracker: how often it was read
 	headers map[string]seen    // by credential: what its latest response said of limits
 }
 
@@ -128,6 +129,15 @@ func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credent
 		return windows(r.Local.Windows(cr.ID))
 	}
 
+	r.mu.Lock()
+	if r.asked == nil {
+		r.read, r.asked = map[string]Reading{}, map[string]int{}
+	}
+
+	r.asked[t.ID]++
+	turn := r.asked[t.ID]
+	r.mu.Unlock()
+
 	// The reading is kept for whoever looks next, so it goes on when the page is left.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 	defer cancel()
@@ -164,11 +174,10 @@ func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credent
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if r.read == nil {
-		r.read = map[string]Reading{}
+	// One asked for later may be of a tracker edited since, and may have come first.
+	if turn == r.asked[t.ID] {
+		r.read[t.ID] = got
 	}
-
-	r.read[t.ID] = got
 
 	return got
 }

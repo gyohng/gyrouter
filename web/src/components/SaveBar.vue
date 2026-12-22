@@ -7,7 +7,7 @@
 
   .lane.push
     q-btn(v-if="changes.length" label="Discard" @click="discard")
-    q-btn(type="submit" color="dark" label="Save" title="⌘S")
+    q-btn(type="submit" color="dark" label="Save" title="⌘S" :loading="isBusy")
 
   dl(v-if="isOpen && changes.length")
     template(v-for="c in changes" :key="c.path")
@@ -29,7 +29,8 @@ import { changes, discard } from '@/unsaved'
 import { written } from '@/yaml'
 
 // The foot of an editor's form: there while something is not saved, and what that is.
-defineProps<{ isNew: boolean }>()
+// isBusy: more is about to be filled in.
+defineProps<{ isNew: boolean; isBusy?: boolean }>()
 
 const isOpen = ref(false)
 

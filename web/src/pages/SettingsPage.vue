@@ -3,7 +3,7 @@ q-page.page.narrow
   PageBar(title="Settings")
     span.dim.ellipsis Saved as you change them
 
-  q-form.split.stacked(ref="fields" @submit="store")
+  q-form.split.stacked(@submit="store")
     section.pane(aria-label="Settings" @change="store")
       section.sec
         header
@@ -157,21 +157,21 @@ import {
   symOutlinedDownload,
   symOutlinedUpload,
 } from '@quasar/extras/material-symbols-outlined'
-import { Notify, QForm } from 'quasar'
+import { Notify } from 'quasar'
 import NumberInput from '@/components/NumberInput.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, confirmed } from '@/attempt'
 import { bytes, count, span } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
+import type { Settings } from '@/stores/config'
 import { instance, now, state, type Cert, type Instance } from '@/stores/state'
 import { read } from '@/yaml'
 
 const SERVES = { http: 'HTTP', https: 'HTTPS', acme: 'ACME, redirect' }
 
 const file = useTemplateRef('file'),
-  backup = useTemplateRef('backup'),
-  fields = useTemplateRef<QForm>('fields')
+  backup = useTemplateRef('backup')
 
 const form = reactive(clone(config.settings))
 
@@ -193,13 +193,35 @@ function validity({ until, by }: Cert) {
   return until < now.value ? `Expired on ${day}.` : `Valid until ${day}. ${renews[by]}`
 }
 
-// A switch is saved at once, a field when it is left. What is refused goes back as it was.
-async function store() {
-  if (JSON.stringify(form) === JSON.stringify(config.settings)) return
-  if (!(await fields.value!.validate())) return
+const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-  const isStored = await attempt(() => saveSettings(form), 'Saved')
-  if (!isStored) Object.assign(form, clone(config.settings))
+let isStoring = false
+
+// A switch is saved at once, a field when it is left. What changes during a save is saved
+// after it.
+async function store() {
+  if (isStoring || isSame(form, config.settings)) return
+  isStoring = true
+
+  let now: Settings
+  do {
+    const sent = (now = clone(form))
+    if (await attempt(() => saveSettings(sent), 'Saved')) continue
+
+    takeBack(sent)
+    now = config.settings
+  } while (!isSame(form, now))
+
+  isStoring = false
+}
+
+// What was refused goes back as it was; what was changed since stays.
+function takeBack(sent: Settings) {
+  const was = clone(config.settings)
+
+  for (const k of Object.keys(sent) as (keyof Settings)[]) {
+    if (isSame(form[k], sent[k])) Object.assign(form, { [k]: was[k] })
+  }
 }
 
 async function change() {

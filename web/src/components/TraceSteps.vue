@@ -23,8 +23,7 @@ import { config, modelOf } from '@/stores/config'
 import { LIMITS, reason, type Step } from '@/stores/state'
 
 // The attempts a request took, in order: where each went and how it ended.
-// model is the one asked for, whose target a step was.
-const props = defineProps<{ steps: Step[]; model?: string }>()
+defineProps<{ steps: Step[] }>()
 
 // A step names its credential, as it was called then.
 function idOf(name: string) {
@@ -34,13 +33,13 @@ function idOf(name: string) {
 // Where a failure that will not pass by itself is put right.
 function fix(s: Step) {
   const id = idOf(s.credential),
-    model = props.model
+    { model } = s
 
   if (s.class === 'auth' && id) {
     return { label: 'Change the key', to: { path: '/credentials', query: { id } } }
   }
 
-  if (s.class === 'not_found' && model && modelOf(model)) {
+  if (s.class === 'not_found' && modelOf(model)) {
     return { label: 'Change the target', to: { path: '/models', query: { model } } }
   }
 }

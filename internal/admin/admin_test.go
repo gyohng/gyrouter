@@ -268,6 +268,11 @@ func TestPrivate(t *testing.T) {
 		t.Errorf("turned on from elsewhere: %d", status)
 	}
 
+	backup := `{"settings":` + private + `}`
+	if status := elsewhere("POST", "/api/import", backup); status != http.StatusBadRequest {
+		t.Errorf("imported from elsewhere: %d", status)
+	}
+
 	d.ok("PUT", "/api/settings", private, nil)
 	if status := elsewhere("GET", "/api/config", ""); status != http.StatusNotFound {
 		t.Errorf("from elsewhere: %d", status)

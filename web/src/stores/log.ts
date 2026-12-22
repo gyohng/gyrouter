@@ -80,26 +80,38 @@ function picked(more: Record<string, number> = {}) {
   return new URLSearchParams(set.map(([k, v]) => [k, String(v)]))
 }
 
+// An answer to filters changed since is not shown.
+let rowsTurn = 0,
+  sumsTurn = 0
+
 async function loadSums() {
+  const turn = ++sumsTurn
   const from = since()
   const stretch = `${(WINDOWS[log.window] * 60) / STRETCHES}s`
 
   const only = { key: log.key, model: log.model, credential: log.credential }
 
-  sums.value = await fetchSums(from, Date.now(), 'key,model,error', stretch, only)
+  const got = await fetchSums(from, Date.now(), 'key,model,error', stretch, only)
+  if (turn !== sumsTurn) return
+
+  sums.value = got
   log.from = from
 }
 
 export async function loadLog() {
+  const turn = ++rowsTurn
   const [got] = await Promise.all([api<Request[]>(`/requests?${picked()}`), loadSums()])
+  if (turn !== rowsTurn) return
 
   rows.value = got
   log.hasOlder = got.length === PAGE
 }
 
 export async function loadOlder() {
-  const before = rows.value.at(-1)!.id
+  const turn = rowsTurn,
+    before = rows.value.at(-1)!.id
   const got = await api<Request[]>(`/requests?${picked({ before })}`)
+  if (turn !== rowsTurn) return
 
   rows.value = [...rows.value, ...got]
   log.hasOlder = got.length === PAGE

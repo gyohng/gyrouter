@@ -16,7 +16,7 @@ header.head
 
 section.sec
   h2 Trace
-  TraceSteps(:steps="row.trace" :model="row.model")
+  TraceSteps(:steps="row.trace")
 
 section.sec(v-if="isCounted")
   h2 Tokens and cost

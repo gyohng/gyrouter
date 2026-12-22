@@ -5,6 +5,7 @@ package admin
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"log/slog"
 	"net/http"
 	"sync/atomic"
@@ -143,6 +144,9 @@ func (s *Server) Private(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+var errLockout = errors.New(
+	"a private admin UI would lock you out here: turn it on from this machine or your tailnet")
 
 func isNear(r *http.Request) bool {
 	return proxy.Local(r) || tailnet.IsPeer(r)

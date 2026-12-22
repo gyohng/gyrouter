@@ -27,7 +27,7 @@ section.now(v-else)
     i.st(:class="cooled(c).state")
     router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
     span.dim.grow.ellipsis(:title="c.message") {{ cooled(c).text }}
-    q-btn.small(label="Try now" @click="retry(c.key)")
+    q-btn.small(:label="canTry(c.key) ? 'Try now' : 'Reset'" @click="retry(c.key)")
 
   .row(v-for="c in signedOut" :key="c.id")
     i.st.out
@@ -45,7 +45,7 @@ import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
 import { money, rate, short, whole } from '@/format'
 import { fetchSums, tokens, total, type Sum } from '@/stores/analytics'
-import { config, usedAt } from '@/stores/config'
+import { config, usedAt, type Target } from '@/stores/config'
 import { cooled, cooledName, credentialHealth, reset, state } from '@/stores/state'
 import { HOUR, spanOf, stretches } from '@/timeline'
 
@@ -117,12 +117,21 @@ function credential(id: string) {
   return { path: '/credentials', query: { id } }
 }
 
+// A hello tells nothing of a model for images or speech: its next request is the test.
+function canTry(key: string) {
+  const isOf = (t: Target) => `${t.credential}/${t.model}` === key
+  const user = config.models.find(m => m.targets.some(isOf))
+
+  return !user || ['', 'chat', 'embedding'].includes(config.kinds[user.id] ?? '')
+}
+
 // What was left alone is let go and asked something at once: it answers, or is left alone again.
 async function retry(key: string) {
   const [credential, ...model] = key.split('/')
   const upstream = model.join('/') || usedAt(credential!)
 
-  if (await attempt(() => reset(key))) trial.value = { credential: credential!, upstream }
+  if (!(await attempt(() => reset(key))) || !canTry(key)) return
+  trial.value = { credential: credential!, upstream }
 }
 
 async function load() {

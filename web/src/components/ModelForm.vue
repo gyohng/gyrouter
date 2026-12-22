@@ -1,10 +1,5 @@
 <template lang="pug">
-q-form(
-  :inert="isHeld"
-  @submit="emit('save', form)"
-  @keydown.meta.enter="test"
-  @keydown.ctrl.enter="test"
-)
+q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.enter="test")
   header.head
     button.id(v-if="item.id" type="button" title="Copy the id" @click="copy(item.id, 'Model id')")
       ModelName(:id="item.id")
@@ -188,7 +183,7 @@ q-form(
 
   ModelSpeed(v-if="saved" :id="item.id")
 
-  SaveBar(:is-new="!item.id")
+  SaveBar(:is-new="!item.id" :is-busy="isAsking")
 
   TrialDialog(v-if="isTesting" :what="{ model: item.id }" @done="isTesting = false")
 </template>
@@ -292,30 +287,44 @@ async function discover() {
   }
 }
 
-// What was filled in for the target a new model began with. Another target replaces it, but
-// not what the operator wrote.
-let id = form.id,
-  told = about()
-
-function about() {
-  return JSON.stringify([form.meta, form.efforts])
-}
+// A new model is filled in from the target it begins with, and again from another picked in
+// its place. What the operator wrote meanwhile, or before, stays.
+let given = { id: form.id, meta: clone(form.meta), efforts: clone(form.efforts) },
+  turn = 0
 
 async function begin(t: Target) {
   if (props.item.id || form.targets[0] !== t) return
 
-  if (form.id === id) {
-    id = filed(props.folder || folderFor(t.credential!), t.model!)
-    form.id = id
+  const { credential, model } = t
+  const fresh = clone(props.item)
+  fresh.id = filed(props.folder || folderFor(credential!), model!)
+  if (form.id === given.id) form.id = fresh.id
+  given.id = fresh.id
+
+  const mine = ++turn
+  isAsking.value = true
+  // One its upstream does not list is described by hand.
+  const found = await upstreamModel(credential!, model!).catch(() => undefined)
+
+  if (mine !== turn) return // another was picked meanwhile, and is asked about by itself
+  isAsking.value = false
+  if (t.credential !== credential || t.model !== model) return
+
+  if (found) describe(fresh, found)
+  lay(form.meta, given.meta, fresh.meta)
+  lay(form, { efforts: given.efforts }, { efforts: fresh.efforts })
+  given = clone(fresh)
+}
+
+// lay replaces what is still as it was given.
+function lay<T extends object>(over: T, was: Partial<T>, now: Partial<T>) {
+  for (const k of Object.keys(now) as (keyof T)[]) {
+    if (JSON.stringify(over[k]) === JSON.stringify(was[k])) Object.assign(over, { [k]: now[k] })
   }
+}
 
-  if (about() !== told) return
-
-  const { meta, efforts } = clone(props.item)
-  Object.assign(form, { meta, efforts })
-
-  await learn().catch(() => {}) // a model its upstream does not list is described by hand
-  told = about()
+function keep() {
+  if (!isAsking.value) emit('save', form)
 }
 
 function test() {
