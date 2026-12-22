@@ -1,12 +1,12 @@
 <template lang="pug">
 section.sec(:class="{ shut: !isOpen }")
-  header
+  //- The button is there for the keyboard; its click is the header's.
+  header(@click="isOpen = !isOpen")
     q-btn.icon.small(
       flat
       :icon="isOpen ? symOutlinedKeyboardArrowDown : symOutlinedChevronRight"
       :aria-expanded="isOpen"
       :aria-label="`${isOpen ? 'Hide' : 'Show'} ${title}`"
-      @click="isOpen = !isOpen"
     )
     h2 {{ title }}
     span.hint {{ hint }}
@@ -29,6 +29,15 @@ const isOpen = ref(props.open)
 </script>
 
 <style lang="sass" scoped>
-header > .q-btn
-  margin-left: -6px
+.sec
+  padding-top: 10px
+
+.shut
+  padding-bottom: 10px
+
+header
+  cursor: pointer
+
+  > .q-btn
+    margin-left: -6px
 </style>
