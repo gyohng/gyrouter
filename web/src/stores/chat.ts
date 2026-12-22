@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import { ask, type Asked, type ChatEvent } from '@/api/chat'
 import { api } from '@/api/http'
 import { modelOf } from '@/stores/config'
@@ -30,12 +30,23 @@ export type Chat = Listed & { system?: string; turns: Turn[] }
 // The question as it was and its place in the chat, and the draft that the edit put aside.
 type Edit = { question: string; at: number; unsent: string }
 
+// What is being written outlives a reload of the page.
+const written = JSON.parse(sessionStorage.getItem('drafts') ?? '[]') as [string, string][]
+
 export const chats = reactive({
   list: [] as Listed[],
-  drafts: new Map<string, string>(), // what is being written, by chat
+  drafts: new Map(written), // what is being written, by chat
   edits: new Map<string, Edit>(), // whose draft is the last question, changed
   running: new Map<string, { chat: Chat; stop: AbortController }>(),
 })
+
+watch(
+  () => [...chats.drafts].map(([id, text]) => [id, chats.edits.get(id)?.unsent ?? text]),
+  drafts => {
+    const kept = drafts.filter(([, text]) => text)
+    sessionStorage.setItem('drafts', JSON.stringify(kept))
+  }
+)
 
 export async function loadChats() {
   chats.list = await api<Listed[]>('/chats')
@@ -59,8 +70,12 @@ export function newChat(first = ''): Chat {
     ready = known.find(c => modelHealth(modelOf(c.model)!).state === 'healthy'),
     { model, effort } = ready ?? known[0] ?? { model: first, effort: '' }
 
+  // The first after a reload takes up the draft that was in no chat yet.
+  const begun = [...chats.drafts.keys()].find(id => !chats.list.some(c => c.id === id)),
+    id = (!blank && begun) || Date.now().toString(36)
+
   blank = reactive({
-    id: Date.now().toString(36),
+    id,
     title: '',
     model,
     effort,
