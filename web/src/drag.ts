@@ -49,7 +49,7 @@ export const vDrag: Directive<HTMLElement, Move> = {
       document.addEventListener('selectstart', stop, { signal })
       grip.addEventListener('pointermove', carry, { signal })
       grip.addEventListener('pointerup', drop, { signal })
-      grip.addEventListener('pointercancel', letGo, { signal })
+      grip.addEventListener('lostpointercapture', letGo, { signal })
     })
   },
 }

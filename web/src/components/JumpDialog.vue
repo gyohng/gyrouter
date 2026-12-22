@@ -52,6 +52,7 @@ const PARTS = [
   ['/settings', 'Public URL', 'public-url', 'address domain'],
   ['/settings', 'Keep requests for', 'keep-requests', 'log days history'],
   ['/settings', 'Keep bodies', 'keep-bodies', 'log'],
+  ['/settings', 'Bodies kept', 'bodies-kept', 'log'],
   ['/settings', 'Export the config', 'export', 'backup download'],
   ['/settings', 'Import a config', 'import', 'backup restore upload'],
   ['/settings', 'Import from 9router', 'from-9router', 'backup'],
