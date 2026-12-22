@@ -653,6 +653,28 @@ func TestMarkedTool(t *testing.T) {
 	}
 }
 
+// It marks its last tool result too, on the part inside, and says how long to keep the cache.
+func TestCacheAsPiAsks(t *testing.T) {
+	r, err := For(Chat).Parse([]byte(`{"prompt_cache_retention":"24h","messages":[` +
+		`{"role":"user","content":"hi"},{"role":"assistant","tool_calls":[` +
+		`{"id":"c","type":"function","function":{"name":"f","arguments":"{}"}}]},` +
+		`{"role":"tool","tool_call_id":"c","content":[` +
+		`{"type":"text","text":"ok","cache_control":{"type":"ephemeral"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for to, want := range map[string]string{
+		Messages:  `"content":"ok","cache_control":{"type":"ephemeral"}`,
+		Responses: `"prompt_cache_retention":"24h"`,
+	} {
+		body, _ := For(to).Render(r, Options{Model: "m"})
+		if !strings.Contains(string(body), want) {
+			t.Errorf("to %s: %s", to, body)
+		}
+	}
+}
+
 // Azure may state the encrypted content of its reasoning only in the event that ends a stream.
 // A client hands it back last, and it has to go upstream first.
 func TestLateProof(t *testing.T) {

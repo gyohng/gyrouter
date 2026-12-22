@@ -49,6 +49,10 @@ type Request struct {
 	CacheKey string        // the client's own prompt_cache_key
 	User     string        // chat and responses name the end user alike; it stays between them
 
+	// How long OpenAI keeps the cache, as the client wrote it. This too stays between the two.
+	CacheFor     string
+	CacheOptions jsontext.Value
+
 	From  string          // the dialect it was parsed from
 	Extra *shallow.Object // top-level fields with no name here; they go back only to From
 	Notes []string        // what was left behind on the way, for the request's trace

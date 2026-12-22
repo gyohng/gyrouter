@@ -203,6 +203,8 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 	take(o, "stream", &r.Stream)
 	take(o, "user", &r.User)
 	take(o, "prompt_cache_key", &r.CacheKey)
+	take(o, "prompt_cache_retention", &r.CacheFor)
+	take(o, "prompt_cache_options", &r.CacheOptions)
 	take(o, "parallel_tool_calls", &r.Parallel)
 
 	if take(o, "stream_options", &options) {
@@ -272,7 +274,13 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 			r.Messages = append(r.Messages, Message{Role: "assistant", Name: m.Name, Blocks: m.blocks()})
 
 		case "tool", "function":
-			result := Block{Kind: "result", Result: &Result{ID: m.ToolCallID, Blocks: chatBlocks(m.Content)}}
+			said := chatBlocks(m.Content)
+			result := Block{Kind: "result", Result: &Result{ID: m.ToolCallID, Blocks: said}}
+
+			// A mark on the last part of a result is a mark on the result.
+			if n := len(said); n > 0 {
+				result.Cache, said[n-1].Cache = said[n-1].Cache, ""
+			}
 
 			// Results that follow one another are one turn.
 			if n := len(r.Messages); n > 0 && r.Messages[n-1].isResults() {
@@ -418,6 +426,8 @@ type chatBody struct {
 	ResponseFormat      *chatFormat    `json:"response_format,omitzero"`
 	User                string         `json:"user,omitzero"`
 	PromptCacheKey      string         `json:"prompt_cache_key,omitzero"`
+	CacheRetention      string         `json:"prompt_cache_retention,omitzero"`
+	CacheOptions        jsontext.Value `json:"prompt_cache_options,omitzero"`
 }
 
 type streamOptions struct {
@@ -452,6 +462,8 @@ func (chatCodec) Render(r *Request, o Options) ([]byte, error) {
 		Stream:            r.Stream,
 		User:              r.User,
 		PromptCacheKey:    cacheKey(r, o),
+		CacheRetention:    r.CacheFor,
+		CacheOptions:      r.CacheOptions,
 	}
 
 	if o.Compat.MaxTokens == "max_completion_tokens" {

@@ -31,6 +31,8 @@ type responsesBody struct {
 	Store             bool            `json:"store"`
 	Text              *responsesText  `json:"text,omitzero"`
 	PromptCacheKey    string          `json:"prompt_cache_key,omitzero"`
+	CacheRetention    string          `json:"prompt_cache_retention,omitzero"`
+	CacheOptions      jsontext.Value  `json:"prompt_cache_options,omitzero"`
 	User              string          `json:"user,omitzero"`
 }
 
@@ -125,6 +127,8 @@ func (responsesCodec) Parse(body []byte) (*Request, error) {
 	take(o, "stream", &r.Stream)
 	take(o, "user", &r.User)
 	take(o, "prompt_cache_key", &r.CacheKey)
+	take(o, "prompt_cache_retention", &r.CacheFor)
+	take(o, "prompt_cache_options", &r.CacheOptions)
 	take(o, "parallel_tool_calls", &r.Parallel)
 
 	if take(o, "instructions", &instructions) {
@@ -418,6 +422,8 @@ func (responsesCodec) Render(r *Request, o Options) ([]byte, error) {
 		TopP:              r.TopP,
 		Stream:            r.Stream,
 		PromptCacheKey:    cacheKey(r, o),
+		CacheRetention:    r.CacheFor,
+		CacheOptions:      r.CacheOptions,
 		User:              r.User,
 		Input:             []responsesItem{},
 	}
