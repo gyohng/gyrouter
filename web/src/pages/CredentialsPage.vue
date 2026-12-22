@@ -31,9 +31,9 @@ q-page.page
       table.grid.pick
         thead
           tr
-            th(scope="col" style="width: 36%") Name
+            th(scope="col" style="width: 34%") Name
             th.gt-xs(scope="col") Points at
-            th(scope="col" style="width: 26%") State
+            th(scope="col" style="width: 112px") State
             th.r.gt-xs(scope="col" style="width: 64px") Used
         tbody(v-walk)
           tr(
@@ -46,7 +46,7 @@ q-page.page
               .lane
                 i.st(:class="credentialHealth(c.id).state")
                 span.ellipsis {{ c.name }}
-            td.dim.ellipsis.gt-xs {{ c.command || hostOf(c.baseURL) }}
+            td.dim.ellipsis.gt-xs(:title="c.command || c.baseURL") {{ c.command || hostOf(c.baseURL) }}
             td(:title="credentialHealth(c.id).text") {{ brief(credentialHealth(c.id)) }}
             td.r.gt-xs {{ usersOf(c.id).length }}
       .empty(v-if="config.credentials.length && !shown.length")
