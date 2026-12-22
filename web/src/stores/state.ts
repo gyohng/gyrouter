@@ -20,6 +20,7 @@ export type Learned = {
   noDeveloper?: boolean
   shortCalls?: boolean
   freeTools?: boolean
+  thoughts?: boolean
   drop?: string[]
   dropSaid?: string[]
   levels?: string[]

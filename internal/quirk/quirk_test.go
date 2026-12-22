@@ -179,6 +179,17 @@ func TestTeach(t *testing.T) {
 			learns: Learned{FreeTools: true}, what: "freeTools: a forced tool goes without thinking",
 		},
 		{
+			name:      "deepseek's thinking, wanted back",
+			complaint: "The `reasoning_content` in the thinking mode must be passed back to the API.",
+			learns:    Learned{Thoughts: true}, what: "thoughts: every reply goes back with its thinking",
+		},
+		{
+			name: "and kimi's",
+			complaint: "thinking is enabled but reasoning_content is missing in assistant tool call " +
+				"message at index 2",
+			learns: Learned{Thoughts: true}, what: "thoughts: every reply goes back with its thinking",
+		},
+		{
 			name:      "mistral's tool call ids",
 			complaint: "Tool call id was call_abc_123 but must be a-z, A-Z, 0-9, with a length of 9.",
 			learns:    Learned{ShortCalls: true}, what: "shortCalls: tool call ids of nine characters",

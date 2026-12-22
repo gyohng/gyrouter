@@ -80,6 +80,24 @@ func TestHoistTools(t *testing.T) {
 	}
 }
 
+func TestRethink(t *testing.T) {
+	for _, tt := range []struct{ message, want string }{
+		{`{"role":"assistant","content":"Hi"}`,
+			`{"role":"assistant","content":"Hi","reasoning_content":" "}`},
+		{`{"role":"assistant","content":null,"reasoning":"Hm."}`,
+			`{"role":"assistant","content":null,"reasoning":"Hm.","reasoning_content":"Hm."}`},
+		{`{"role":"assistant","reasoning_content":"Hm."}`, ""},
+		{`{"role":"user","content":"Hi"}`, ""},
+	} {
+		o, _ := shallow.Parse([]byte(tt.message))
+
+		changed := Rethink(o)
+		if got := string(o.Bytes()); changed != (tt.want != "") || got != cmp.Or(tt.want, tt.message) {
+			t.Errorf("changed %v: %s", changed, got)
+		}
+	}
+}
+
 func TestLinkFiles(t *testing.T) {
 	const words = `{"type":"text","text":"Sum it up."}`
 

@@ -307,6 +307,15 @@ func TestLearns(t *testing.T) {
 				`"tool_choice":"required",` + hi + `,"thinking":{"type":"disabled"}}`,
 		},
 		{
+			name: "that it wants thinking back with every reply",
+			path: "/chat/completions",
+			body: `{"model":"one","messages":[{"role":"user","content":"hi"},{"role":"assistant",` +
+				`"content":"Hello"},{"role":"user","content":"and?"}]}`,
+			complaint: "The `reasoning_content` in the thinking mode must be passed back to the API.",
+			fixed: `{"model":"m","messages":[{"role":"user","content":"hi"},{"role":"assistant",` +
+				`"content":"Hello","reasoning_content":" "},{"role":"user","content":"and?"}]}`,
+		},
+		{
 			name:      "the levels it has",
 			path:      "/chat/completions",
 			body:      `{"model":"one","reasoning_effort":"xhigh",` + hi + `}`,

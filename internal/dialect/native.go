@@ -2,6 +2,7 @@ package dialect
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"slices"
@@ -237,6 +238,20 @@ func ShortCalls(message *shallow.Object) bool {
 	}
 
 	message.Set("tool_calls", raw(calls))
+
+	return true
+}
+
+// Rethink gives a reply in a chat body its thinking under the name DeepSeek and Kimi look for,
+// and reports whether it had to. One that came without, as from another model, gets a blank:
+// Kimi takes an empty string for none.
+func Rethink(message *shallow.Object) bool {
+	var m chatMessage
+	if json.Unmarshal(message.Bytes(), &m) != nil || m.Role != "assistant" || m.ReasoningContent != "" {
+		return false
+	}
+
+	message.SetValue("reasoning_content", cmp.Or(m.thought(), " "))
 
 	return true
 }

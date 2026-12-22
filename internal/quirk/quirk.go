@@ -23,6 +23,7 @@ type Learned struct {
 	OneSampler  bool     `json:"oneSampler,omitzero"` // takes temperature or top_p, not both
 	ShortCalls  bool     `json:"shortCalls,omitzero"` // takes tool call ids of nine characters
 	FreeTools   bool     `json:"freeTools,omitzero"`  // thinks only when no tool is forced
+	Thoughts    bool     `json:"thoughts,omitzero"`   // wants thinking back with every reply
 	Drop        []string `json:"drop,omitempty"`      // top-level parameters it will not take
 	DropSaid    []string `json:"dropSaid,omitempty"`  // fields of a message it will not take
 	Levels      []string `json:"levels,omitempty"`    // the effort levels it has
@@ -200,6 +201,16 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 	},
 
 	func(l *Learned, said string, _ *shallow.Object) string {
+		if !thoughts.MatchString(said) || l.Thoughts {
+			return ""
+		}
+
+		l.Thoughts = true
+
+		return "thoughts: every reply goes back with its thinking"
+	},
+
+	func(l *Learned, said string, _ *shallow.Object) string {
 		if !longID.MatchString(said) || l.ShortCalls {
 			return ""
 		}
@@ -288,6 +299,7 @@ var (
 			`unexpected|does not match)|should be 'enabled' or 'disabled'`)
 	oneSampler = regexp.MustCompile(`temperature\W+and\W+top_p\W+cannot both be`)
 	freeTools  = regexp.MustCompile(`tool_choice.*thinking|thinking.*tool_choice`)
+	thoughts   = regexp.MustCompile(`reasoning_content.*(must be passed back|is missing)`)
 	longID     = regexp.MustCompile(
 		`tool call id was .* with a length of 9|tool_call(_id|s\W+\d+\W+id)\W+string too long`)
 	noSignature  = regexp.MustCompile(`missing an? \W*thought_?signature`)
