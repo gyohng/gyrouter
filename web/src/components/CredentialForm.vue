@@ -113,7 +113,7 @@ q-form(:inert="isHeld" @submit="keep")
         label.field.span2
           span.label Base URL
           q-input(v-model="form.baseURL" placeholder="https://" outlined dense)
-          span.hint Used as typed: gyrouter adds #[span.mono {{ path }}] and nothing else.
+          span.hint(v-if="form.baseURL") Requests go to #[span.mono {{ whole }}]
         .field.span2
           span.label Dialects
           .lane.dialects(v-for="(apis, vendor) in DIALECTS" :key="vendor")
@@ -258,7 +258,7 @@ import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { count } from '@/format'
-import { known, loginOf, type Preset } from '@/presets'
+import { baseOf, keyOf, known, loginOf, type Preset } from '@/presets'
 import { leave, useAsked } from '@/selection'
 import {
   clone,
@@ -274,7 +274,7 @@ import {
   type Credential,
 } from '@/stores/config'
 import { credentialHealth, isKeyRefused, reset } from '@/stores/state'
-import { edit, isHeld, store } from '@/unsaved'
+import { changes, discard, edit, isHeld, store } from '@/unsaved'
 
 // The terminal brings its emulator along, so it is fetched when first opened.
 const TerminalPane = defineAsyncComponent(() => import('@/components/TerminalPane.vue'))
@@ -315,7 +315,15 @@ const isShown = ref(false),
 
 const isSignedIn = computed(() => !!props.item.oauth?.expires)
 const health = computed(() => credentialHealth(props.item.id))
-const path = computed(() => PATHS[form.apis[0] ?? 'chat'] ?? `/${form.apis[0]}`)
+
+// Where a request goes, as the server puts it together: the query of a base stays at the end.
+const whole = computed(() => {
+  const [base, query] = baseOf(form.baseURL).split('?')
+  const path = PATHS[form.apis[0] ?? 'chat'] ?? `/${form.apis[0]}`
+
+  return [base + path, query].filter(Boolean).join('?')
+})
+
 const headers = computed(() => form.headers.split('\n').filter(h => h.trim()))
 const extras = computed(() => Object.keys(form.extra))
 const set = computed(() => quirks(form.compat))
@@ -372,6 +380,9 @@ function listed(refusal: string) {
   isImporting.value = false
   isMending = !!refusal
   if (isKeyRefused(refusal)) keyField.value?.select()
+
+  // The import may have put the address right, which this form does not have yet.
+  if (form.baseURL !== props.item.baseURL && !changes.value.length) discard()
 }
 
 function tried() {
@@ -385,6 +396,10 @@ watch(isAtTerminal, isOpen => {
 
 async function keep() {
   let id = ''
+  if (!isProcess.value) {
+    Object.assign(form, { key: keyOf(form.key), baseURL: baseOf(form.baseURL) })
+  }
+
   const isNewKey = isRefused.value && form.key !== props.item.key
 
   const send = async (sent: Credential) => (id = await save('credentials', sent))

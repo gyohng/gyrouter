@@ -305,6 +305,24 @@ export function fromURL(text: string): Credential | undefined {
   }
 }
 
+// baseOf is a base URL as it was meant: whole, and without the path of a request or of the list,
+// which gyrouter adds itself.
+export function baseOf(text: string) {
+  const said = text.trim(),
+    scheme = /^[\w.-]+:\d+(\/|$)/.test(said) ? 'http://' : 'https://',
+    address = !said || /^https?:/.test(said) ? said : scheme + said
+
+  return address.replace(
+    /(\/chat\/completions|\/(completions|responses|messages|models))?\/*(?=\?|$)/,
+    ''
+  )
+}
+
+// keyOf is a key without what came along when it was copied.
+export function keyOf(text: string) {
+  return text.replace(/^\s*Bearer\s+/i, '').replace(/^["'\s]+|["'\s]+$/g, '')
+}
+
 // How each CLI signs in where there is no browser beside it.
 const LOGINS: Record<string, string> = {
   claude: 'claude auth login',

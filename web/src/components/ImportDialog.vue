@@ -40,6 +40,7 @@ q-dialog(
           q-icon(:name="symOutlinedBlock")
           span
             SaidText(:text="refusal")
+            div(v-if="isRootless") Most servers have their API under /v1, which its base URL does not.
         .lane(v-else-if="!listed")
           q-spinner(size="18px")
           span.dim Asking the upstream what it has.
@@ -85,13 +86,14 @@ q-dialog(
         q-btn(v-close-popup label="Cancel")
         q-btn(
           v-if="refusal && !isKeyRefused(refusal)"
-          color="dark"
+          :color="isRootless ? undefined : 'dark'"
           label="Try again"
           @click="list"
         )
-        q-btn(v-else-if="refusal" v-close-popup color="dark" v-bind="mending(credential)")
+        q-btn(v-if="isRootless" color="dark" label="Add /v1" @click="addRoot")
+        q-btn(v-if="isKeyRefused(refusal)" v-close-popup color="dark" v-bind="mending(credential)")
         q-btn(
-          v-else
+          v-if="!refusal"
           type="submit"
           color="dark"
           :label="ticked.length ? `Import ${ticked.length}` : 'Import'"
@@ -117,6 +119,7 @@ import {
   clone,
   config,
   credentialName,
+  credentialOf,
   credentialsByName,
   filed,
   folderFor,
@@ -124,6 +127,7 @@ import {
   newModel,
   newTarget,
   peersOf,
+  save,
   usersOf,
 } from '@/stores/config'
 import { type Model, type Target } from '@/stores/config'
@@ -185,6 +189,20 @@ async function list() {
   } catch (e) {
     if (mine === asked) refusal.value = (e as Error).message
   }
+}
+
+// Nothing is found at a bare host, as https://llm.example.net.
+const isRootless = computed(
+  () =>
+    /answered 404\b/.test(refusal.value) &&
+    /^https?:\/\/[^/?]+\/?$/.test(credentialOf(credential.value)?.baseURL ?? '')
+)
+
+async function addRoot() {
+  const at = credentialOf(credential.value)!
+  const rooted = { ...clone(at), baseURL: `${at.baseURL.replace(/\/$/, '')}/v1` }
+
+  if (await attempt(() => save('credentials', rooted))) await list()
 }
 
 // All of what the search shows, or none of it; what it hides stays as it was.

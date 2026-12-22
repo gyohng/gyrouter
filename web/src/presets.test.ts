@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { fromURL, isKey, known, ownerOf } from '@/presets'
+import { baseOf, keyOf, fromURL, isKey, known, ownerOf } from '@/presets'
 import { newCredential, unused } from '@/stores/config'
 
 const at = (baseURL: string, apis: string[], compat = {}) =>
@@ -63,4 +63,24 @@ test('a pasted address starts its preset, or a custom one', () => {
   expect(start('api.example.com/v1')?.[1]).toBe('https://api.example.com/v1')
   expect(start('spark')).toBeUndefined()
   expect(start('0a1b2c.secret')).toBeUndefined()
+})
+
+test('a base URL is made whole, and rid of what gyrouter adds', () => {
+  const cases = {
+    '': '',
+    ' https://api.x.ai/v1/ ': 'https://api.x.ai/v1',
+    'https://api.x.ai/v1/chat/completions': 'https://api.x.ai/v1',
+    'https://api.anthropic.com/v1/messages': 'https://api.anthropic.com/v1',
+    'https://a.example/v1/models/?version=2': 'https://a.example/v1?version=2',
+    'https://a.example/v1/chat': 'https://a.example/v1/chat',
+    'api.x.ai/v1': 'https://api.x.ai/v1',
+    'spark:8000/v1': 'http://spark:8000/v1',
+  }
+
+  for (const [typed, base] of Object.entries(cases)) expect(baseOf(typed)).toBe(base)
+})
+
+test('a key loses what was copied with it', () => {
+  for (const said of ['abc-1', ' abc-1\n', '"abc-1"', 'Bearer abc-1'])
+    expect(keyOf(said)).toBe('abc-1')
 })
