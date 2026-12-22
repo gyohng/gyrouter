@@ -93,10 +93,16 @@ async function answer(chat: Chat, question?: Turn) {
   const stop = new AbortController()
   chats.running.set(id, { chat, stop })
 
+  // Until the chat is known to be up to date here, nothing of it is changed or saved.
   try {
     const isNews = await catchUp(chat)
     if (isNews && !question) throw new Error('This chat went on elsewhere. Here it is now.')
+  } catch (e) {
+    chats.running.delete(id)
+    throw e
+  }
 
+  try {
     if (question) chat.turns.push(question)
     else if (chat.turns.at(-1)?.role === 'assistant') was = chat.turns.pop()
 
@@ -125,22 +131,17 @@ async function answer(chat: Chat, question?: Turn) {
   if (failure && !question) throw new Error(failure)
 }
 
-// A chat may have gone on in another tab or on another device since it was opened here. With
-// the server out of reach it is asked as it stands, and the failure shows there. It answers
-// whether there was news.
+// A chat may have gone on in another tab or on another device since it was opened here.
+// catchUp answers whether it had.
 async function catchUp(chat: Chat) {
-  try {
-    await loadChats()
+  await loadChats()
 
-    const there = chats.list.find(c => c.id === chat.id)
-    if (!there || there.updated <= chat.updated) return false
+  const there = chats.list.find(c => c.id === chat.id)
+  if (!there || there.updated <= chat.updated) return false
 
-    const { turns, updated } = await api<Chat>(`/chats/${chat.id}`)
-    Object.assign(chat, { turns, updated })
-    return true
-  } catch {
-    return false
-  }
+  const { turns, updated } = await api<Chat>(`/chats/${chat.id}`)
+  Object.assign(chat, { turns, updated })
+  return true
 }
 
 // What is sent of a chat: the words of both sides, without the thinking or the failures.

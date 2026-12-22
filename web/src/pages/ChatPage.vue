@@ -211,17 +211,22 @@ function enter(e: KeyboardEvent) {
   if (e.isComposing) return // the end of a word in Japanese or Chinese, not of the message
 
   e.preventDefault()
-  send()
+  void send()
 }
 
-function send() {
-  const said = text.value.trim()
-  if (!said || !chat.value.model || isRunning.value) return
+async function send() {
+  const to = chat.value,
+    said = text.value.trim()
+
+  if (!said || !to.model || isRunning.value) return
 
   text.value = ''
   isAtEnd = true
-  void attempt(() => say(chat.value, said))
-  void router.replace({ query: { id: chat.value.id } })
+  void router.replace({ query: { id: to.id } })
+  await attempt(() => say(to, said))
+
+  // What could not be said is there to be sent again.
+  if (!to.turns.some(t => t.text === said)) text.value ||= said
 }
 
 // An answer is followed as it grows, unless one has scrolled up to read.
