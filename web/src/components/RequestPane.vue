@@ -44,7 +44,15 @@ section.sec(v-if="isCounted")
 
 section.bodies
   q-tabs(v-model="tab" align="left" :breakpoint="0" dense)
+    q-tab(v-if="words" name="words" label="In words")
     q-tab(v-for="(label, name) in BODIES" :key="name" :name="name" :label="label")
+  template(v-if="tab === 'words' && words")
+    p.asked(v-if="words.asked") {{ words.asked }}
+    MarkdownText(v-if="words.text" :text="words.text")
+    p.call(v-for="(c, i) in words.calls" :key="i")
+      b {{ c.name }}
+      |
+      | {{ c.input }}
   .lane(v-if="shown")
     q-btn.small(
       v-if="json"
@@ -60,15 +68,17 @@ section.bodies
       @click="copy(shown, 'Body')"
     )
   pre.code.grow(v-if="shown") {{ shown }}
-  p.dim(v-else-if="bodies") {{ tab in bodies ? 'Nothing went this way.' : 'No bodies are kept of this request.' }}
+  p.dim(v-else-if="bodies && tab !== 'words'") {{ tab in bodies ? 'Nothing went this way.' : 'No bodies are kept of this request.' }}
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
+import MarkdownText from '@/components/MarkdownText.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { copy } from '@/attempt'
 import { clock, dollars, rate, secs, whole } from '@/format'
+import { answered, asked } from '@/said'
 import { keyName } from '@/stores/config'
 import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
 import { reason } from '@/stores/state'
@@ -76,7 +86,7 @@ import { isRaw, written } from '@/yaml'
 
 const BODIES = {
   request: 'Received',
-  sent: 'Sent upstream',
+  sent: 'Sent',
   received: 'Answered',
   response: 'Returned',
 }
@@ -97,7 +107,7 @@ const PATHS: Record<string, string> = {
 const props = defineProps<{ row: Request }>()
 const emit = defineEmits<{ close: [] }>()
 
-const tab = ref<keyof Bodies>('request'),
+const tab = ref<keyof Bodies | 'words'>('request'),
   bodies = ref<Partial<Bodies>>()
 
 const isCounted = computed(() => {
@@ -113,16 +123,25 @@ const verdict = computed(() => {
   return attempts > 1 ? `${status} after falling back` : `${status} answered`
 })
 
+const words = computed(() => {
+  const question = asked(bodies.value?.request),
+    answer = answered(bodies.value?.response)
+
+  return answer.text || answer.calls.length ? { asked: question, ...answer } : undefined
+})
+
+const body = computed(() => (tab.value === 'words' ? undefined : bodies.value?.[tab.value]))
+
 // What the body on show holds, if it is JSON; a stream is not, and stays as it came.
 const json = computed(() => {
   try {
-    return JSON.parse(bodies.value?.[tab.value] ?? '') as unknown
+    return JSON.parse(body.value ?? '') as unknown
   } catch {
     return undefined
   }
 })
 
-const shown = computed(() => (json.value ? written(json.value) : bodies.value?.[tab.value]))
+const shown = computed(() => (json.value ? written(json.value) : body.value))
 
 // The key stays out of it: the shell supplies it.
 const curl = computed(() => {
@@ -142,6 +161,7 @@ async function load() {
   // Of a failure, what the upstream said comes first, or what gyrouter did in its place.
   if (props.row.error) tab.value = got.received ? 'received' : 'response'
   bodies.value = got
+  if (!props.row.error && words.value) tab.value = 'words'
 }
 
 void load()
@@ -152,8 +172,15 @@ void load()
   gap: 12px
   padding: 16px 20px 20px
 
+// three lines, where a dialog's own head has one
+.head
+  height: auto
+
 .cols
   gap: 24px
+
+.kv
+  align-content: start
 
 .bodies
   flex: 1
@@ -162,6 +189,27 @@ void load()
   gap: 10px
   min-height: 280px
   padding: 4px 20px 20px
+
+  // five of them fit the rail
+  :deep(.q-tab + .q-tab)
+    margin-left: 16px
+
+.asked
+  flex: none
+  max-height: 180px
+  padding: 8px 14px
+  border-radius: var(--radius-lg)
+  background: var(--well)
+  font-size: 14px
+  line-height: 22px
+  white-space: pre-wrap
+  overflow-wrap: anywhere
+  overflow-y: auto
+
+.call
+  font: 12px/18px var(--mono)
+  color: var(--ink-2)
+  overflow-wrap: anywhere
 
 .code
   white-space: pre-wrap

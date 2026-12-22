@@ -13,7 +13,7 @@ ol.trace
       .chips
         span.chip {{ s.class ? reason(s.class) : 'ok' }}
         span.chip(v-if="s.status") {{ s.status }}
-        span.chip {{ s.ms }} ms
+        span.chip {{ s.ms < 1000 ? `${s.ms} ms` : secs(s.ms, 2) }}
         span.chip(v-if="s.via") as {{ s.via }}
         span.chip(v-if="s.wait") back in {{ s.wait }}
         span.chip(v-for="l in s.learned" :key="l") learned: {{ l }}
@@ -21,6 +21,7 @@ ol.trace
 </template>
 
 <script setup lang="ts">
+import { secs } from '@/format'
 import { config, modelOf } from '@/stores/config'
 import { LIMITS, reason, type Step } from '@/stores/state'
 
