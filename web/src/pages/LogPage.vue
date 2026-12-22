@@ -172,7 +172,9 @@ q-page.page
 
         .empty(v-if="!rows.length && !busy.length")
           span {{ isFiltered ? `No request in the last ${log.window} is like that.` : `No requests in the last ${log.window}.` }}
-          q-btn(v-if="isFiltered" outline label="Clear the filters" @click="clear")
+          .lane
+            q-btn(v-if="log.window !== '30d'" label="Look back 30d" @click="log.window = '30d'")
+            q-btn(v-if="isFiltered" label="Clear the filters" @click="clear")
 
     aside.pane.rail(v-if="!isNarrow" aria-label="Selected request")
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")

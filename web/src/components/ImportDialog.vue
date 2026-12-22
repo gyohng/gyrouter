@@ -62,7 +62,9 @@ q-dialog(
               @click="tick"
             )
 
+          .box.found.empty(v-if="find && !shown.length") Nothing by that name.
           q-virtual-scroll.box.found(
+            v-else
             v-slot="{ item }"
             :items="shown"
             :virtual-scroll-item-size="28"

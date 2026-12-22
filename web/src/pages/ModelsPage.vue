@@ -131,6 +131,9 @@ q-page.page
             td(v-if="hasPolicies") {{ policyOf(m).name }}
             td.r.gt-xs.context {{ short(told(m).context) }}
             td.r.gt-xs.price {{ price(m) }}
+      .empty(v-if="find && !shown.length")
+        | Nothing by that name{{ folder ? ` in ${folder}` : '' }}.
+        q-btn(v-if="named.length" label="Look in all folders" @click="folder = null")
 
     section.pane(aria-label="Model editor")
       q-btn.back(flat :icon="symOutlinedArrowBack" label="Models" @click="select()")
@@ -201,12 +204,14 @@ const folders = computed(() => {
   })
 })
 
-const shown = computed(() => {
-  const q = find.value.toLowerCase(),
-    f = folder.value
+const named = computed(() => {
+  const q = find.value.toLowerCase()
+  return modelsByName.value.filter(m => `${m.id} ${m.meta.name}`.toLowerCase().includes(q))
+})
 
-  const said = (m: Model) => `${m.id} ${m.meta.name}`.toLowerCase()
-  return modelsByName.value.filter(m => (f === null || isIn(f, m.id)) && said(m).includes(q))
+const shown = computed(() => {
+  const f = folder.value
+  return f === null ? named.value : named.value.filter(m => isIn(f, m.id))
 })
 
 // The last of a folder's models takes it along.

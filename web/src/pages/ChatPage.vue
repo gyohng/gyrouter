@@ -35,7 +35,7 @@ q-page.page
             :aria-label="`Delete ${c.title}`"
             @click.stop="drop(c.id, c.title)"
           )
-      .empty(v-if="!chats.list.length") Your chats are kept here.
+      .empty(v-if="!sought.length") {{ seek ? 'Nothing by that name.' : 'Your chats are kept here.' }}
 
     section.pane.talk(aria-label="Chat" :class="{ fresh: !chat.turns.length }")
       .turns(

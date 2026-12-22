@@ -49,6 +49,8 @@ q-page.page
             td.dim.ellipsis.gt-xs {{ c.command || hostOf(c.baseURL) }}
             td(:title="credentialHealth(c.id).text") {{ brief(credentialHealth(c.id)) }}
             td.r.gt-xs {{ usersOf(c.id).length }}
+      .empty(v-if="config.credentials.length && !shown.length")
+        | {{ find ? 'Nothing by that name.' : 'None needs a look now.' }}
 
     section.pane(aria-label="Credential")
       q-btn.back(flat :icon="symOutlinedArrowBack" label="Credentials" @click="select()")
