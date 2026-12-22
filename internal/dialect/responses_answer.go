@@ -415,6 +415,10 @@ func (w *responsesWriter) end() []byte {
 
 	status := "completed"
 
+	if w.kind == "reasoning" && w.item["encrypted_content"] == nil {
+		w.item["encrypted_content"] = unsigned
+	}
+
 	switch {
 	case w.kind == "message":
 		w.item["content"] = []any{textPart(said)}

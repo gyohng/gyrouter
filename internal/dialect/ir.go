@@ -673,7 +673,8 @@ func proof(signature, origin, through string) string {
 
 // unsigned is the mark of thinking that came without a proof. A messages client may take
 // thinking with an empty signature for cut short and send it back as text, and DeepSeek
-// refuses a conversation whose thinking does not come back.
+// refuses a conversation whose thinking does not come back. Over Responses, OpenAI would look
+// for an item it never made.
 const unsigned = "gy:" + Chat + ":"
 
 func unproof(marked, through string) (signature, origin string) {

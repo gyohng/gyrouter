@@ -8,6 +8,7 @@
 	"object": "response",
 	"output": [
 		{
+			"encrypted_content": "gy:chat:",
 			"id": "rs_02",
 			"summary": [
 				{
