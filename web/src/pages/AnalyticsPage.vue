@@ -125,7 +125,11 @@ q-page.page
     .empty(v-else-if="failure")
       | {{ failure }}
       q-btn(label="Try again" @click="load")
-    .empty(v-else-if="!sums.length") Nothing came through in this range.
+    .empty(v-else-if="!sums.length")
+      span Nothing {{ isFiltered ? 'like that ' : '' }}came through in this range.
+      .lane
+        q-btn(v-if="range !== '30d'" label="Look back 30d" @click="range = '30d'")
+        q-btn(v-if="isFiltered" label="Clear the filters" @click="clear")
 </template>
 
 <script setup lang="ts">
@@ -231,6 +235,12 @@ const range = ref<Range>('7d'),
 const today = new Date().toLocaleDateString('sv') // 2026-12-20
 const custom = reactive({ from: today, to: today }),
   only = reactive({ key: '', model: '', credential: '' })
+
+const isFiltered = computed(() => Object.values(only).some(Boolean))
+
+function clear() {
+  Object.assign(only, { key: '', model: '', credential: '' })
+}
 
 // What is on show is in the address, for Back and a reload to find it again.
 const view = computed(() => {
