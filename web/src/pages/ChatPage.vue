@@ -133,12 +133,19 @@ q-page.page
             outlined
             dense
           )
-          q-btn(v-if="isRunning" :icon="symOutlinedStop" label="Stop" @click="stopChat(chat.id)")
+          q-btn(
+            v-if="isRunning"
+            :icon="symOutlinedStop"
+            label="Stop"
+            aria-label="Stop"
+            @click="stopChat(chat.id)"
+          )
           q-btn(
             v-else
             color="dark"
             :icon="symOutlinedArrowUpward"
             label="Send"
+            aria-label="Send"
             :disable="!text.trim() || !chat.model || isOpening"
             @click="send"
           )
@@ -387,13 +394,13 @@ function keepUp() {
   .column
     padding-inline: 12px
 
-  // the model on a line of its own, the effort beside Send under it
-  .composer .lane
-    flex-wrap: wrap
+  // all on one line: Send is its arrow
+  .composer .lane :deep(.q-btn .block)
+    display: none !important // as Quasar's own .block is
 
-    > .grow
-      flex-basis: calc(100% - 60px)
+  .composer .lane :deep(.q-btn .on-left)
+    margin: 0
 
   .effort
-    flex: 1 0 120px
+    width: 124px
 </style>

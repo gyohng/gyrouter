@@ -29,7 +29,7 @@ q-page.page.narrow
                     @click="copy(u.url, 'URL')"
                   )
         p.hint OpenAI-style clients take the URL with #[span.mono /v1] on the end; Anthropic-style clients take it bare.
-      TailscaleTile
+      TailscaleTile(v-if="isWide")
 
     section.sec(v-if="config.models.length")
       header
@@ -88,7 +88,7 @@ q-page.page.narrow
               td
                 .lane
                   span.mono {{ shown.has(k.id) ? k.key : masked(k.key) }}
-                  q-btn.icon.small(
+                  q-btn.icon.small.gt-xs(
                     flat
                     :icon="shown.has(k.id) ? symOutlinedVisibilityOff : symOutlinedVisibility"
                     :aria-label="`Reveal the key of ${k.name}`"
@@ -122,12 +122,16 @@ q-page.page.narrow
                   @click="edit(k)"
                 )
 
+    section.sec(v-if="!isWide")
+      TailscaleTile
+
   //- a key just made is the one the snippet is for: Copy is all that is left
   KeyDialog(v-if="editing" :item="editing" @made="keyID = $event" @done="editing = null")
 </template>
 
 <script setup lang="ts">
 import { computed, reactive, ref, watchEffect } from 'vue'
+import { Screen } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedContentCopy,
@@ -154,6 +158,10 @@ const shown = reactive(new Set<string>())
 const editing = ref<Key | null>(null)
 
 useAsked(edit)
+
+// Tailscale sits beside the URLs where there is room, and after what is needed more often
+// where there is not.
+const isWide = computed(() => Screen.width > 1100)
 
 const urls = computed(() => {
   const rows = [{ name: 'This page', url: location.origin, reach: 'How this browser got here' }]
@@ -265,4 +273,7 @@ async function enable(k: Key, enabled: boolean) {
   .keys
     min-width: 0
     table-layout: auto
+
+    .mono
+      white-space: nowrap
 </style>

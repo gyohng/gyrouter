@@ -880,6 +880,14 @@ button.chip
     .q-btn
       padding: 0 7px
 
+  // what a section says of itself goes under its title and buttons
+  .sec > header
+    flex-wrap: wrap
+
+    > .hint
+      order: 1
+      flex-basis: 100%
+
   .cols, .cols.c3, .cols.c4
     grid-template-columns: minmax(0, 1fr)
 

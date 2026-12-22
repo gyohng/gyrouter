@@ -40,4 +40,8 @@ header
 
   > .q-btn
     margin-left: -6px
+
+@media (max-width: 760px)
+  .shut .hint
+    display: none
 </style>

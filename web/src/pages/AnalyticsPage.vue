@@ -352,8 +352,9 @@ watch([span, only, metric], () => void loadSpeeds())
   vertical-align: -1px
 
 @media (max-width: 760px)
-  .sec > header
-    flex-wrap: wrap
+  .sec > header > .hint
+    order: 0
+    flex-basis: auto
 
   .legend
     margin-left: 0
