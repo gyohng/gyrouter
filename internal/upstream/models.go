@@ -97,7 +97,14 @@ func listed(body []byte) ([]Listed, error) {
 		} `json:"top_provider"` // OpenRouter
 
 		Capabilities struct {
-			Effort map[string]jsontext.Value `json:"effort"`
+			Effort   map[string]jsontext.Value `json:"effort"`
+			Thinking struct {
+				Types struct {
+					Disabled struct {
+						Supported bool `json:"supported"`
+					} `json:"disabled"`
+				} `json:"types"`
+			} `json:"thinking"`
 		} `json:"capabilities"` // Anthropic: a level is listed with "supported": true
 		ThinkEfforts struct {
 			Valid []string `json:"valid_efforts"`
@@ -129,6 +136,12 @@ func listed(body []byte) ([]Listed, error) {
 				has.Supported {
 				m.Efforts = append(m.Efforts, level)
 			}
+		}
+
+		// Levels listed without none are a model that cannot stop thinking.
+		if e.Capabilities.Thinking.Types.Disabled.Supported && len(m.Efforts) > 0 &&
+			!slices.Contains(m.Efforts, "none") {
+			m.Efforts = slices.Insert(m.Efforts, 0, "none")
 		}
 
 		out = append(out, m)

@@ -21,6 +21,15 @@ func TestListed(t *testing.T) {
 				200000, 64000, []string{"low", "medium"}, ""}},
 		},
 		{
+			name: "Anthropic, where thinking can be switched off",
+			body: `{"data":[{"id":"claude-opus-5","capabilities":{"effort":{"low":{"supported":true}},` +
+				`"thinking":{"types":{"disabled":{"supported":true}}}}},` +
+				`{"id":"claude-opus-5-6","capabilities":{"effort":{"low":{"supported":true}},` +
+				`"thinking":{"types":{"disabled":{"supported":false}}}}}]}`,
+			want: []Listed{{ID: "claude-opus-5", Efforts: []string{"none", "low"}},
+				{ID: "claude-opus-5-6", Efforts: []string{"low"}}},
+		},
+		{
 			name: "OpenAI, which says nothing but the name",
 			body: `{"object":"list","data":[{"id":"gpt-5.4-mini","object":"model","owned_by":"system"},` +
 				`{"id":"gpt-5.4","object":"model"}]}`,
