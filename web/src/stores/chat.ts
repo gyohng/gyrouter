@@ -103,8 +103,8 @@ export async function say(chat: Chat, text: string) {
     // begun, in the new one there is now.
     if (!chat.turns.includes(question)) {
       const { id } = chat.updated ? chat : blank!
-      const since = chats.drafts.get(id)
-      chats.drafts.set(id, since ? `${text}\n\n${since}` : text)
+      const since = [...new Set([chat.id, id])].map(i => chats.drafts.get(i))
+      chats.drafts.set(id, [text, ...since].filter(Boolean).join('\n\n'))
     }
   }
 }
