@@ -40,11 +40,16 @@ export async function openChat(id: string) {
   return chats.running.get(id)?.chat ?? reactive(await api<Chat>(`/chats/${id}`))
 }
 
-// A new chat goes on with the model last used, and is kept from its first message.
+// A new chat goes on with the model last used, and is kept from its first message. One left
+// with a draft in it is come back to.
+let blank: Chat | undefined
+
 export function newChat(first = ''): Chat {
+  if (blank && !blank.turns.length && chats.drafts.get(blank.id)) return blank
+
   const { model = '', effort = '' } = chats.list[0] ?? {}
 
-  return reactive({
+  blank = reactive({
     id: Date.now().toString(36),
     title: '',
     model: modelOf(model) ? model : first,
@@ -52,6 +57,8 @@ export function newChat(first = ''): Chat {
     updated: 0,
     turns: [],
   })
+
+  return blank
 }
 
 export async function dropChat(id: string) {
