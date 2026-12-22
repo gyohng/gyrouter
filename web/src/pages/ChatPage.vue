@@ -224,7 +224,7 @@ import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
 import { isEditing, lastQuestion, retry, say, stopChat, type Chat } from '@/stores/chat'
 import { byName, config, LEVELS, modelOf } from '@/stores/config'
 import { requestAt } from '@/stores/log'
-import { modelHealth, now, targetHealth } from '@/stores/state'
+import { isReady, modelHealth, now, targetHealth } from '@/stores/state'
 import { vWalk } from '@/walk'
 
 const route = useRoute(),
@@ -279,7 +279,7 @@ const trouble = computed(() => {
   if (!model || isRunning.value) return ''
 
   const health = modelHealth(model)
-  if (health.state === 'healthy') return ''
+  if (isReady(health)) return ''
 
   const first = model.targets.find(t => !t.parked)
   return first ? targetHealth(first).text : health.text

@@ -260,7 +260,11 @@ export function credentialHealth(id: string): Health {
 }
 
 // The first that is the case decides the glyph of a group.
-const NOTABLE = ['failed', 'cooling', 'busy', 'healthy'] as const
+const NOTABLE = ['failed', 'cooling', 'busy', 'healthy', 'untried'] as const
+
+export function isReady({ state }: Health) {
+  return state === 'healthy' || state === 'untried'
+}
 
 export function targetHealth(t: Target): Health {
   if (t.parked) return { state: 'out', text: 'Parked' }
@@ -273,7 +277,8 @@ export function targetHealth(t: Target): Health {
   const health = working(t.credential!),
     at = state.answered[key]
 
-  return at ? { ...health, text: `${health.text}, answered ${when(at)}` } : health
+  if (at) return { ...health, text: `${health.text}, answered ${when(at)}` }
+  return health.state === 'healthy' ? { state: 'untried', text: 'No answer yet' } : health
 }
 
 // A time today is its clock; an older one carries its day.
@@ -290,11 +295,11 @@ export function modelHealth(m: Model): Health {
   if (!targets.length) return { state: 'out', text: 'Every target is parked' }
   if (targets.length === 1) return targets[0]!
 
-  const ready = targets.filter(h => h.state === 'healthy').length
-  const said = `${ready} of ${targets.length} targets ready`
+  const ready = targets.filter(isReady)
+  const said = `${ready.length} of ${targets.length} targets ready`
 
-  if (ready) return { state: 'healthy', text: said }
-  return { state: targets[0]!.state, text: said }
+  const first = ready.find(h => h.state === 'healthy') ?? ready[0] ?? targets[0]!
+  return { state: first.state, text: said }
 }
 
 export function folderHealth(models: Model[]) {

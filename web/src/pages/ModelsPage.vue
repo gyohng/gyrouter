@@ -169,6 +169,7 @@ import { asked, attempt, confirmed } from '@/attempt'
 import { count, short } from '@/format'
 import { folder, useAsked, useSelection } from '@/selection'
 import {
+  byName,
   config,
   folderOf,
   modelsByName,
@@ -195,7 +196,7 @@ const find = ref(''),
 useAsked(() => (isImporting.value = true), 'import')
 
 const folders = computed(() => {
-  const paths = [...new Set(config.models.map(m => folderOf(m.id)))].sort()
+  const paths = [...new Set(config.models.map(m => folderOf(m.id)))].sort(byName)
   if (paths[0] === '') paths.push(paths.shift()!) // the top level goes last
 
   return paths.map(path => {
@@ -237,9 +238,9 @@ const hasPolicies = computed(() => config.models.some(m => m.policy))
 
 const summary = computed(() => {
   const combos = config.models.filter(m => m.targets.some(t => t.use)).length
-  const said = [count(config.models.length, 'model'), count(combos, 'combo')]
+  const said = [count(config.models.length, 'model'), combos && count(combos, 'combo')]
 
-  return [...said, count(config.credentials.length, 'credential')].join(' · ')
+  return [...said, count(config.credentials.length, 'credential')].filter(Boolean).join(' · ')
 })
 
 // A folder holds what is filed under it, however deep; the top level, only what has no folder.
