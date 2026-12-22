@@ -76,10 +76,9 @@ section.bodies
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
-import MarkdownText from '@/components/MarkdownText.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { copy } from '@/attempt'
 import { clock, dollars, rate, secs, whole } from '@/format'
@@ -89,6 +88,9 @@ import { config, keyName, modelOf } from '@/stores/config'
 import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
 import { reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
+
+// It brings a highlighter of code with it, which the rest of the log does without.
+const MarkdownText = defineAsyncComponent(() => import('@/components/MarkdownText.vue'))
 
 const BODIES = {
   request: 'Received',
