@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"path"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
@@ -240,6 +241,84 @@ func (s *Server) deleteModel(w http.ResponseWriter, r *http.Request) {
 		}
 
 		c.Models = slices.Delete(c.Models, i, i+1)
+
+		return nil
+	})
+}
+
+// renameFolder files a folder's models, however deep, under another name, and what names them
+// follows. A key's glob follows too, so a name in use is refused: the key would reach the
+// models already there.
+func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		To string `json:"to"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+
+	was, now := r.PathValue("path")+"/", in.To+"/"
+
+	s.change(w, struct{}{}, func(c *config.Config) error {
+		if in.To == "" || in.To != path.Clean(in.To) {
+			return errPath
+		}
+
+		for _, m := range c.Models {
+			if strings.HasPrefix(m.ID, now) && !strings.HasPrefix(m.ID, was) {
+				return fmt.Errorf("there is a folder %s already", in.To)
+			}
+		}
+
+		moved := 0
+		move := func(name *string) {
+			if rest, ok := strings.CutPrefix(*name, was); ok {
+				*name = now + rest
+				moved++
+			}
+		}
+
+		for i := range c.Models {
+			move(&c.Models[i].ID)
+		}
+
+		if moved == 0 {
+			return errMissing
+		}
+
+		for _, m := range c.Models {
+			for j := range m.Targets {
+				move(&m.Targets[j].Use)
+			}
+		}
+
+		for _, k := range c.Keys {
+			for j, pattern := range k.Models {
+				name, denies := strings.CutPrefix(pattern, "!")
+				move(&name)
+
+				if denies {
+					name = "!" + name
+				}
+				k.Models[j] = name
+			}
+		}
+
+		return nil
+	})
+}
+
+// deleteFolder deletes every model in a folder, or none where one is still used outside it.
+func (s *Server) deleteFolder(w http.ResponseWriter, r *http.Request) {
+	s.change(w, struct{}{}, func(c *config.Config) error {
+		n := len(c.Models)
+		c.Models = slices.DeleteFunc(c.Models, func(m config.Model) bool {
+			return strings.HasPrefix(m.ID, r.PathValue("path")+"/")
+		})
+
+		if len(c.Models) == n {
+			return errMissing
+		}
 
 		return nil
 	})

@@ -334,6 +334,17 @@ export async function removeModel(id: string) {
   await loadConfig()
 }
 
+// A folder is renamed with all that is in it, and what names its models follows.
+export async function renameFolder(path: string, to: string) {
+  await api(`/folders/${pathOf(path)}`, { to }, 'PUT')
+  await loadConfig()
+}
+
+export async function removeFolder(path: string) {
+  await api(`/folders/${pathOf(path)}`, undefined, 'DELETE')
+  await loadConfig()
+}
+
 // addModels makes several models; a refusal leaves the ones before it made.
 export async function addModels(models: Model[]) {
   try {

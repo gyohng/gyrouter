@@ -7,6 +7,22 @@ q-page.page
     section.pane.folders(aria-label="Folders")
       header.head
         h2 Folders
+        template(v-if="folder")
+          q-btn.icon.small.push(
+            flat
+            :icon="symOutlinedEdit"
+            :title="`Rename ${folder}`"
+            aria-label="Rename the folder"
+            @click="rename(folder)"
+          )
+          q-btn.icon.small(
+            flat
+            text-color="negative"
+            :icon="symOutlinedDelete"
+            :title="`Delete ${folder}`"
+            aria-label="Delete the folder"
+            @click="drop(folder)"
+          )
       nav.tree(aria-label="Folders")
         a(:aria-current="folder === null || undefined" @click="folder = null")
           i.st
@@ -88,18 +104,30 @@ import { computed, ref } from 'vue'
 import {
   symOutlinedAdd,
   symOutlinedArrowBack,
+  symOutlinedDelete,
   symOutlinedDownload,
+  symOutlinedEdit,
   symOutlinedSearch,
 } from '@quasar/extras/material-symbols-outlined'
 import ImportDialog from '@/components/ImportDialog.vue'
 import ModelForm from '@/components/ModelForm.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
+import { asked, attempt, confirmed } from '@/attempt'
 import { count, short } from '@/format'
 import { useAsked, useSelection } from '@/selection'
-import { config, folderOf, newModel, policyOf, saveModel, type Model } from '@/stores/config'
+import {
+  config,
+  folderOf,
+  newModel,
+  policyOf,
+  removeFolder,
+  renameFolder,
+  saveModel,
+  type Model,
+} from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
-import { store } from '@/unsaved'
+import { mayLeave, store } from '@/unsaved'
 
 const { editing, key, select, start } = useSelection(() => config.models, 'model')
 useAsked(() => void start(newModel()))
@@ -147,6 +175,27 @@ async function keep(form: Model) {
     was = editing.value?.id ?? ''
 
   if (await store(form, was, m => saveModel(m, was), `${id} saved`)) await select(id)
+}
+
+// The model that is open stays open under its new name.
+async function rename(path: string) {
+  if (!(await mayLeave())) return
+
+  const to = await asked(`Rename ${path} to`, path, 'Rename')
+  if (!to || to === path) return
+
+  const open = editing.value?.id ?? ''
+  if (!(await attempt(() => renameFolder(path, to), `${path} is ${to} now`))) return
+
+  folder.value = to
+  if (isIn(path, open)) await select(to + open.slice(path.length))
+}
+
+async function drop(path: string) {
+  const inside = config.models.filter(m => isIn(path, m.id)).length
+  if (!(await confirmed(`Delete ${path} and its ${count(inside, 'model')}?`, 'Delete'))) return
+
+  if (await attempt(() => removeFolder(path), `${path} deleted`)) folder.value = null
 }
 
 function price(m: Model) {

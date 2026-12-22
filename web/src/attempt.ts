@@ -18,6 +18,21 @@ export async function copy(text: string, what: string) {
   await attempt(() => navigator.clipboard.writeText(text), `${what} copied`)
 }
 
+// asked asks for a line of text, beginning from the one there is; nothing is no answer.
+export function asked(message: string, model: string, ok: string) {
+  return new Promise<string | undefined>(resolve => {
+    const dialog = Dialog.create({
+      message,
+      prompt: { model, isValid: said => said.trim() !== '', outlined: true, dense: true },
+      cancel: true,
+      ok: { label: ok, color: 'dark' },
+    })
+
+    dialog.onOk((said: string) => resolve(said.trim()))
+    dialog.onDismiss(() => resolve(undefined))
+  })
+}
+
 // confirmed asks before something that cannot be taken back.
 export function confirmed(message: string, ok: string) {
   return new Promise<boolean>(resolve => {

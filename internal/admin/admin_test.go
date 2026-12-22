@@ -354,6 +354,63 @@ func TestEntities(t *testing.T) {
 	}
 }
 
+func TestFolders(t *testing.T) {
+	d := newDesk(t)
+	target := fmt.Sprintf(`"targets":[{"credential":%q,"model":"good"}]`, d.account("first"))
+
+	for _, id := range []string{"old/one", "old/deep/two", "older/three", "taken/four"} {
+		d.ok("POST", "/api/models", fmt.Sprintf(`{"id":%q,%s}`, id, target), nil)
+	}
+	d.ok("POST", "/api/models", `{"id":"fast","targets":[{"use":"old/deep/two"}]}`, nil)
+	d.ok("POST", "/api/keys", `{"name":"k","enabled":true,"models":["old/*","!old/deep/*","old/one"]}`, nil)
+
+	for _, tt := range []struct {
+		method, path, body string
+		status             int
+		says               string
+	}{
+		{"PUT", "/api/folders/old", `{"to":"taken"}`, 400, "a folder taken already"},
+		{"PUT", "/api/folders/old", `{"to":""}`, 400, "a model id is a path"},
+		{"PUT", "/api/folders/old", `{"to":"a//b"}`, 400, "a model id is a path"},
+		{"PUT", "/api/folders/ol", `{"to":"new"}`, 404, "no such"},
+		{"DELETE", "/api/folders/old", ``, 400, `uses model "old/deep/two"`},
+		{"DELETE", "/api/folders/ol", ``, 404, "no such"},
+	} {
+		status, said := d.call(tt.method, tt.path, tt.body, nil)
+		if status != tt.status || !strings.Contains(said, tt.says) {
+			t.Errorf("%s %s %s: %d %q", tt.method, tt.path, tt.body, status, said)
+		}
+	}
+
+	// into itself, and out again
+	d.ok("PUT", "/api/folders/old", `{"to":"old/deep"}`, nil)
+	d.ok("PUT", "/api/folders/old/deep", `{"to":"new"}`, nil)
+
+	ids := func() (ids []string) {
+		for _, m := range d.s.Config.Snapshot().Models {
+			ids = append(ids, m.ID)
+		}
+		return ids
+	}
+
+	c := d.s.Config.Snapshot()
+	if got := fmt.Sprint(ids()); got != "[new/one new/deep/two older/three taken/four fast]" {
+		t.Errorf("filed as %s", got)
+	}
+
+	names := append(c.Keys[0].Models, c.Models[4].Targets[0].Use)
+	if got := fmt.Sprint(names); got != "[new/* !new/deep/* new/one new/deep/two]" {
+		t.Errorf("what names them says %s", got)
+	}
+
+	d.ok("DELETE", "/api/models/fast", "", nil)
+	d.ok("DELETE", "/api/folders/new", "", nil)
+
+	if got := fmt.Sprint(ids()); got != "[older/three taken/four]" {
+		t.Errorf("left are %s", got)
+	}
+}
+
 func TestExportImport(t *testing.T) {
 	d := newDesk(t)
 	d.account("first")
