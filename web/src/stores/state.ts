@@ -287,11 +287,14 @@ function when(time: string | number) {
 // A model answers while one of its targets does; a parked one is not counted.
 export function modelHealth(m: Model): Health {
   const targets = m.targets.filter(t => !t.parked).map(targetHealth)
+  if (!targets.length) return { state: 'out', text: 'Every target is parked' }
+  if (targets.length === 1) return targets[0]!
+
   const ready = targets.filter(h => h.state === 'healthy').length
   const said = `${ready} of ${targets.length} targets ready`
 
   if (ready) return { state: 'healthy', text: said }
-  return { state: targets[0]?.state ?? 'out', text: said }
+  return { state: targets[0]!.state, text: said }
 }
 
 export function folderHealth(models: Model[]) {

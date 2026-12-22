@@ -4,7 +4,7 @@ q-page.page
     .figs.gt-sm(:class="{ stale: isReading || failure }")
       span
         b {{ whole(all.requests) }}
-        | requests
+        | {{ all.requests === 1 ? 'request' : 'requests' }}
       span
         b {{ share(all.errors, all.requests) }}
         | errors

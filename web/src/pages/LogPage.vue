@@ -4,10 +4,10 @@ q-page.page
     .figs(:class="{ stale: isStale }")
       span
         b {{ whole(all.requests) }}
-        | requests
+        | {{ all.requests === 1 ? 'request' : 'requests' }}
       span
         b {{ whole(all.errors) }}
-        | errors · {{ share(all.errors, all.requests) }}
+        | {{ all.errors === 1 ? 'error' : 'errors' }} · {{ share(all.errors, all.requests) }}
       span.gt-sm
         b {{ short(all.input + all.cacheRead + all.cacheWrite) }}
         | in

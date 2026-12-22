@@ -276,10 +276,13 @@ const found = computed(() =>
 // it answers here it may be busy with just that.
 const trouble = computed(() => {
   const model = modelOf(chat.value.model)
-  if (!model || isRunning.value || modelHealth(model).state === 'healthy') return ''
+  if (!model || isRunning.value) return ''
+
+  const health = modelHealth(model)
+  if (health.state === 'healthy') return ''
 
   const first = model.targets.find(t => !t.parked)
-  return first ? targetHealth(first).text : 'Every target is parked'
+  return first ? targetHealth(first).text : health.text
 })
 
 // The levels the model lists, or every one where it lists none.
