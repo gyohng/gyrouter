@@ -7,11 +7,14 @@ import {
   NavigationFailureType,
   type RouteRecordRaw,
 } from 'vue-router'
+import { Notify } from 'quasar'
+import { AWAY } from '@/api/http'
 import { attempt } from '@/attempt'
 import { remember } from '@/recent'
 import { loadChats } from '@/stores/chat'
 import { config } from '@/stores/config'
 import { enter } from '@/stores/session'
+import { state } from '@/stores/state'
 import { mayLeave } from '@/unsaved'
 
 // Without its list the page opens all the same, and says why.
@@ -39,13 +42,20 @@ const routes: RouteRecordRaw[] = [
   { path: '/:rest(.*)*', redirect: '/' },
 ]
 
-// A tab opened before an upgrade asks for pages the server no longer has, and reloads for the
-// new ones — once: a second failure within seconds is left to show.
+let heading = '/' // the page last asked for
+
+// A tab opened before an upgrade asks for pages the server no longer has, and loads the one
+// asked for anew — once: a second failure within seconds is told, and so is a server that is
+// away, as there would be nothing to load.
 window.addEventListener('vite:preloadError', () => {
-  if (Date.now() - Number(sessionStorage.getItem('reloaded')) < 10_000) return
+  const isTried = Date.now() - Number(sessionStorage.getItem('reloaded')) < 10_000
+  if (isTried || !state.live) {
+    Notify.create({ type: 'negative', message: AWAY })
+    return
+  }
 
   sessionStorage.setItem('reloaded', String(Date.now()))
-  window.location.reload()
+  window.location.assign(heading)
 })
 
 export default defineRouter(() => {
@@ -53,6 +63,7 @@ export default defineRouter(() => {
 
   router.beforeEach(mayLeave)
   router.beforeEach(async to => {
+    heading = to.fullPath
     if (to.path === '/login' || config.loaded) return true
 
     try {
