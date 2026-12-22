@@ -43,7 +43,7 @@ var kept = []string{
 }
 
 // keptSaid are the fields a message is made of.
-var keptSaid = []string{"role", "content", "tool_calls", "tool_call_id"}
+var keptSaid = []string{"role", "content", "tool_calls", "tool_call_id", "audio"}
 
 // Teach reads a complaint about a body that was sent: what l becomes with its lesson in
 // it, the lesson in a few words, and whether there was one l did not hold already.
@@ -273,6 +273,11 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 			// was sent: a quoted word may as well be a model or a value.
 			name, _, _ := strings.Cut(strings.NewReplacer("[", ".", "/", ".").Replace(m[1]), ".")
 			if !sent.Has(name) || slices.Contains(kept, name) || slices.Contains(l.Drop, name) {
+				continue
+			}
+
+			// Only an answer in text can do without it.
+			if name == "modalities" && string(sent.Get(name)) != `["text"]` {
 				continue
 			}
 

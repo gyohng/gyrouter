@@ -9,9 +9,9 @@ import (
 
 func TestTeach(t *testing.T) {
 	sent, _ := shallow.Parse([]byte(`{"model":"m","messages":[{"role":"assistant","content":"4",` +
-		`"reasoning_content":"Easy.","name":"n"}],"tools":[],"max_tokens":1,` +
+		`"reasoning_content":"Easy.","name":"n","audio":{"id":"a"}}],"tools":[],"max_tokens":1,` +
 		`"temperature":0.2,"seed":1,"prompt_cache_key":"k","stream_options":{},"reasoning_effort":"low",` +
-		`"stop_sequences":["END"],"thread":{"type":"create"},"audio":{}}`))
+		`"stop_sequences":["END"],"thread":{"type":"create"},"audio":{},"modalities":["text","audio"]}`))
 
 	tests := []struct {
 		name      string
@@ -220,6 +220,8 @@ func TestTeach(t *testing.T) {
 		{name: "a feature it lacks is not a parameter", complaint: "This model does not support image input"},
 		{name: "nor is a thread", complaint: "thread: Extra inputs are not permitted"},
 		{name: "nor is audio", complaint: "Unknown parameter: 'audio'."},
+		{name: "nor what asks for it", complaint: "Unknown parameter: 'modalities'."},
+		{name: "nor an answer in it", complaint: "messages.0.audio: property 'messages.0.audio' is unsupported"},
 		{name: "nor is a word that was never sent", complaint: "'o3' does not support streaming"},
 	}
 
@@ -236,5 +238,13 @@ func TestTeach(t *testing.T) {
 				t.Errorf("learned %+v, %q\n   want %+v, %q", got, what, want, tt.what)
 			}
 		})
+	}
+}
+
+func TestTextAlone(t *testing.T) {
+	sent, _ := shallow.Parse([]byte(`{"modalities":["text"]}`))
+
+	if _, what, _ := (Learned{}).Teach("Unknown parameter: 'modalities'.", sent); what != "drops modalities" {
+		t.Errorf("learned %q", what)
 	}
 }
