@@ -229,4 +229,15 @@ async function drop() {
   > span
     display: grid
     gap: 2px
+
+// two icons fit beside the name, so it is the hint that goes beneath
+@media (max-width: 760px)
+  .head
+    > .hint
+      order: 1
+      flex-basis: 100%
+
+    > .lane
+      order: 0
+      flex-basis: auto
 </style>

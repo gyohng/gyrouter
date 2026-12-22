@@ -27,10 +27,10 @@ q-page.page
       table.grid.pick
         thead
           tr
-            th(scope="col" style="width: 30%") Name
-            th.gt-xs(scope="col" style="width: 27%") Points at
-            th(scope="col" style="width: 32%") State
-            th.r.gt-xs(scope="col" style="width: 11%") Used
+            th(scope="col" style="width: 36%") Name
+            th.gt-xs(scope="col") Points at
+            th(scope="col" style="width: 26%") State
+            th.r.gt-xs(scope="col" style="width: 64px") Used
         tbody(v-walk)
           tr(
             v-for="c in shown"
@@ -144,5 +144,5 @@ function begin(c: Credential) {
 
 <style lang="sass" scoped>
 .split
-  grid-template-columns: minmax(360px, 620px) minmax(0, 1fr)
+  grid-template-columns: min(620px, 44%) minmax(0, 1fr)
 </style>

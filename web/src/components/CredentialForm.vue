@@ -2,15 +2,15 @@
 q-form(:inert="isHeld" @submit="keep")
   header.head
     h3 {{ item.name || 'New credential' }}
-    span.state.dim(v-if="item.id")
+    template(v-if="item.id")
       i.st(:class="health.state")
-      | {{ health.text }}
+      span.dim {{ health.text }}
 
     .lane.push
       q-btn(:icon="symOutlinedPlayArrow" label="Test" :disable="!item.id" @click="test")
       q-btn(
         :icon="symOutlinedDownload"
-        label="Import models"
+        label="Import"
         :disable="!item.id"
         @click="isImporting = true"
       )

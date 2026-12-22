@@ -289,6 +289,19 @@ h3
   border-bottom: 1px solid var(--line)
   background: var(--paper)
 
+  // the buttons stay whole: what is said gives way first, then the name
+  > h3, > .dim
+    min-width: 0
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+
+  > .dim
+    flex: 1 1 0
+
+  > .lane
+    flex: none
+
   .model
     font-size: 15px
     letter-spacing: -0.008em
@@ -304,6 +317,9 @@ h3
     align-items: center
     gap: 8px
     min-height: 24px
+
+    > h2
+      flex: none
 
 // the way back to the list, where only one pane fits
 .back
@@ -901,6 +917,10 @@ button.chip
       order: 1
       flex-basis: 100%
       flex-wrap: wrap
+
+      // a word says enough where every button has to fit one line
+      .q-btn:not(.icon) .q-icon
+        display: none
 
       + .q-btn
         margin-left: auto

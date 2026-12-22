@@ -468,8 +468,12 @@ onUnmounted(() => {
   padding: 0 12px 0 20px
   border-bottom: 1px solid var(--line)
 
+  > .lane
+    flex: 1 1 170px
+    max-width: 240px
+
 .search
-  width: 200px
+  flex: 1
 
 .scroll th
   position: sticky
@@ -587,10 +591,8 @@ onUnmounted(() => {
 
   .tools > .lane, .chips
     flex-basis: 100%
+    max-width: none
 
   .chips
     margin-left: 0
-
-  .search
-    flex: 1
 </style>
