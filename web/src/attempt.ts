@@ -1,4 +1,4 @@
-import { Dialog, Notify } from 'quasar'
+import { copyToClipboard, Dialog, Notify } from 'quasar'
 
 // attempt runs what the user asked for and says how it went: the server's refusal in its
 // own words, or the given word that it is done. It answers whether it went through.
@@ -15,7 +15,12 @@ export async function attempt(action: () => Promise<unknown>, done?: string) {
 }
 
 export async function copy(text: string, what: string) {
-  await attempt(() => navigator.clipboard.writeText(text), `${what} copied`)
+  const put = () =>
+    copyToClipboard(text).catch(() => {
+      throw new Error('The browser did not let it be copied')
+    })
+
+  await attempt(put, `${what} copied`)
 }
 
 // asked asks for a line of text, beginning from the one there is; nothing is no answer.

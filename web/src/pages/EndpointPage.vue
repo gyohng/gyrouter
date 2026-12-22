@@ -35,10 +35,7 @@ q-page.page.narrow
       header
         h2 Use it
       .cols.use
-        .field(v-if="!keys.length")
-          span.label Key
-          q-btn(:icon="symOutlinedAdd" label="New key" @click="edit()")
-        label.field(v-else)
+        label.field(v-if="keys.length")
           span.label Key
           q-select(
             v-model="keyID"
@@ -71,8 +68,9 @@ q-page.page.narrow
         q-btn.small(
           :icon="symOutlinedContentCopy"
           :disable="!model"
-          label="Copy"
-          @click="copy(snippet(secret), 'Snippet')"
+          :color="key ? undefined : 'dark'"
+          :label="key ? 'Copy' : 'Make a key and copy'"
+          @click="copySnippet"
         )
       pre.code {{ snippet(masked(secret)) }}
       p.hint Copy fills in the whole key. gyrouter never writes into another tool's config: you paste, it stays yours.
@@ -164,7 +162,17 @@ import { masked, short, span, whole } from '@/format'
 import { useAsked } from '@/selection'
 import { clients } from '@/snippets'
 import { fetchSpent } from '@/stores/analytics'
-import { allows, byName, config, modelOf, newKey, save, told, type Key } from '@/stores/config'
+import {
+  allows,
+  byName,
+  config,
+  modelOf,
+  newKey,
+  save,
+  told,
+  unused,
+  type Key,
+} from '@/stores/config'
 import { now, state } from '@/stores/state'
 
 const keyID = ref<string>(),
@@ -298,6 +306,14 @@ onUnmounted(() => withdraw())
 
 function reveal(id: string) {
   if (!shown.delete(id)) shown.add(id)
+}
+
+// With no key yet, one is made for the client that the snippet is for.
+async function copySnippet() {
+  const made = { ...newKey(), name: unused(client.value, config.keys) }
+  if (!key.value && !(await attempt(() => save('keys', made)))) return
+
+  await copy(snippet(secret.value), 'Snippet')
 }
 
 function edit(item = newKey()) {
