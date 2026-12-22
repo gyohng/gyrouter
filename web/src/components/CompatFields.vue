@@ -3,7 +3,7 @@
   .cols.c3
     label.field(v-for="c in CHOICES" :key="c.key")
       span.label {{ c.label }}
-      q-select.mono(
+      q-select(
         :model-value="compat[c.key] ?? ''"
         :options="c.options"
         emit-value

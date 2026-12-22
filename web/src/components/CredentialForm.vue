@@ -61,7 +61,7 @@ q-form(:inert="isHeld" @submit="keep")
 
       label.field.span2
         span.label Base URL
-        q-input.mono(v-model="form.baseURL" placeholder="https://" outlined dense)
+        q-input(v-model="form.baseURL" placeholder="https://" outlined dense)
         span.hint Used as typed: gyrouter adds #[span.mono {{ path }}] and nothing else.
 
       .field
@@ -114,7 +114,7 @@ q-form(:inert="isHeld" @submit="keep")
 
       label.field
         span.label Outbound proxy
-        q-input.mono(v-model="form.proxy" placeholder="none" outlined dense)
+        q-input(v-model="form.proxy" placeholder="none" outlined dense)
         span.hint Optional. A URL this credential's requests leave through.
       label.field
         span.label Concurrent requests
@@ -135,16 +135,16 @@ q-form(:inert="isHeld" @submit="keep")
       .cols
         label.field.span2
           span.label Device URL
-          q-input.mono(v-model="form.oauth.deviceURL" placeholder="https://" outlined dense)
+          q-input(v-model="form.oauth.deviceURL" placeholder="https://" outlined dense)
         label.field.span2
           span.label Token URL
-          q-input.mono(v-model="form.oauth.tokenURL" placeholder="https://" outlined dense)
+          q-input(v-model="form.oauth.tokenURL" placeholder="https://" outlined dense)
         label.field
           span.label Client ID
-          q-input.mono(v-model="form.oauth.clientID" outlined dense)
+          q-input(v-model="form.oauth.clientID" outlined dense)
         label.field
           span.label Scope
-          q-input.mono(v-model="form.oauth.scope" placeholder="none" outlined dense)
+          q-input(v-model="form.oauth.scope" placeholder="none" outlined dense)
       template(#said)
         span.chip {{ form.oauth.deviceURL.split('/')[2] }}
 

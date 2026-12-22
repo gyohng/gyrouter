@@ -47,13 +47,7 @@ q-form(
     .cols.c4
       label.field.span2
         span.label Id
-        q-input.mono(
-          v-model="form.id"
-          placeholder="folder/name"
-          :autofocus="!item.id"
-          outlined
-          dense
-        )
+        q-input(v-model="form.id" placeholder="folder/name" :autofocus="!item.id" outlined dense)
         span.hint The name clients ask for. A path files it in a folder.
       label.field
         span.label Display name

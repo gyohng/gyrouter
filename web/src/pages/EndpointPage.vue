@@ -18,7 +18,7 @@ q-page.page.narrow
             tbody
               tr(v-for="u in urls" :key="u.url")
                 td {{ u.name }}
-                td.mono {{ u.url }}
+                td {{ u.url }}
                 td.dim.gt-xs {{ u.reach }}
                 td.r
                   q-btn.icon.small(
@@ -49,7 +49,7 @@ q-page.page.narrow
           )
         label.field
           span.label Model
-          q-select.mono(v-model="model" :options="models" options-dense outlined dense)
+          q-select(v-model="model" :options="models" options-dense outlined dense)
       .lane
         q-tabs.grow(v-model="client" align="left" :breakpoint="0" dense)
           q-tab(v-for="c in clients" :key="c.name" :name="c.name" :label="c.name")

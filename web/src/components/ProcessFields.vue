@@ -9,7 +9,7 @@ section.sec
       q-input(v-model="form.name" :autofocus="!form.id" outlined dense)
     label.field(v-if="form.method === 'cli'")
       span.label Driver
-      q-select.mono(v-model="form.driver" :options="DRIVERS" options-dense outlined dense)
+      q-select(v-model="form.driver" :options="DRIVERS" options-dense outlined dense)
       span.hint Whose CLI it is: how it is started, and how what it prints is read.
     label.field(v-if="form.method === 'acp'")
       span.label Speaks
@@ -34,7 +34,7 @@ section.sec
       span.hint {{ COMMAND[form.method] }}
     label.field
       span.label Home directory
-      q-input.mono(v-model="form.dir" placeholder="its own, in the data directory" outlined dense)
+      q-input(v-model="form.dir" placeholder="its own, in the data directory" outlined dense)
       span.hint The process's HOME, and so its own login and settings.
 
     label.field.span2
@@ -51,7 +51,7 @@ section.sec
 
     label.field
       span.label Sandbox
-      q-select.mono(
+      q-select(
         :model-value="form.sandbox || 'auto'"
         :options="['auto', ...Object.keys(SANDBOXES)]"
         options-dense
@@ -62,7 +62,7 @@ section.sec
       span.hint {{ confined }}
     label.field(v-if="form.sandbox === 'docker'")
       span.label Image
-      q-input.mono(v-model="form.image" outlined dense)
+      q-input(v-model="form.image" outlined dense)
       span.hint What the container is made from. It has to hold the program.
     label.field
       span.label Concurrent requests

@@ -107,7 +107,7 @@ q-page.page
             :aria-expanded="isDirecting"
             @click="isDirecting = !isDirecting"
           )
-          q-select.mono.grow(
+          q-select.grow(
             v-model="chat.model"
             :options="found"
             :disable="isOpening"

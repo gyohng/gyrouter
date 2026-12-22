@@ -21,7 +21,7 @@
       span.ord {{ i + 1 }}
 
       template(v-if="t.use !== undefined")
-        q-select.mono.grow(
+        q-select.grow(
           v-model="t.use"
           :options="others"
           aria-label="Model"
@@ -49,7 +49,7 @@
           outlined
           dense
         )
-        q-select.mono.grow(
+        q-select.grow(
           :model-value="t.model"
           :options="found"
           aria-label="Upstream model"

@@ -26,7 +26,7 @@ q-page.page.narrow
           h2 Address
         .set
           span.name Public URL
-          q-input.mono(
+          q-input(
             v-model="form.publicURL"
             aria-label="Public URL"
             placeholder="https://llm.example.net"

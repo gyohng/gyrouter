@@ -10,7 +10,7 @@
   template(v-if="state.tailscale.state === 'off'")
     p.hint Puts gyrouter on your tailnet as a node of its own, approved once from a link.
     .lane
-      q-input.mono.grow(v-model="hostname" aria-label="Hostname" outlined dense)
+      q-input.grow(v-model="hostname" aria-label="Hostname" outlined dense)
       q-btn(label="Turn on" color="dark" @click="turnOn")
 
   .lane.dim(v-else-if="isWaiting")

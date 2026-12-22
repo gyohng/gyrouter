@@ -8,7 +8,7 @@
         :aria-pressed="l in efforts"
         @click="toggle(l)"
       ) {{ l }}
-      q-input.mono(
+      q-input(
         :model-value="efforts[l] ?? sent(l)"
         :disable="!(l in efforts)"
         :aria-label="`${l} sends`"
@@ -18,7 +18,7 @@
       )
     div
       span.label Default
-      q-select.mono(
+      q-select(
         :model-value="efforts.default ?? ''"
         :options="defaults"
         hide-dropdown-icon

@@ -24,7 +24,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
             )
           label.field
             span.label Into the folder
-            q-input.mono(v-model="folder" placeholder="the top level" outlined dense)
+            q-input(v-model="folder" placeholder="the top level" outlined dense)
 
         p.hint(v-if="refusal") {{ refusal }}
         .lane(v-else-if="!listed")

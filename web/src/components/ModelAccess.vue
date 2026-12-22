@@ -27,7 +27,7 @@
 
     label.field
       span.label Stores
-      q-select.mono(
+      q-select(
         v-model="patterns"
         multiple
         use-chips
