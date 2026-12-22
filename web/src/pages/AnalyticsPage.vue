@@ -57,9 +57,9 @@ q-page.page
         :series="series"
         :say="say"
       )
-      div(v-else-if="points.length" :class="{ stale: isReading || failure }")
+      div(v-else-if="speeds.points.length" :class="{ stale: isReading || failure }")
         SpeedPanel(
-          :points="points"
+          v-bind="speeds"
           :stretches="stretches(span)"
           :size="span.size"
           :title="GROUPS[by]"
@@ -146,7 +146,7 @@ import { count, dollars, money, rate, secs, share, short, whole } from '@/format
 import { grouped } from '@/grouped'
 import { arranged, type Order } from '@/order'
 import { fetchSpeeds, fetchSums, split, tokens, total } from '@/stores/analytics'
-import type { Point, Sum } from '@/stores/analytics'
+import type { Point, Speeds, Sum } from '@/stores/analytics'
 import {
   config,
   credentialName,
@@ -158,6 +158,8 @@ import {
 import { DAY, RANGES, spanOf, stretches, type Range } from '@/timeline'
 
 const SEG = { unelevated: true, toggleColor: 'white', toggleTextColor: 'dark' }
+
+const NONE: Speeds = { each: 1, points: [] }
 
 const METRICS = { requests: 'Requests', tokens: 'Tokens', cost: 'Cost', speed: 'Speed' }
 
@@ -257,7 +259,7 @@ function show(asked: LocationQuery) {
 show(route.query)
 
 const sums = shallowRef<Sum[]>([]),
-  points = shallowRef<Point[]>([]),
+  speeds = shallowRef<Speeds>(NONE),
   isReading = ref(false),
   failure = ref('') // why it could not be read
 
@@ -415,18 +417,19 @@ async function load() {
   failure.value = ''
 
   try {
-    const [got, speeds] = await Promise.all([
+    const [got, fast] = await Promise.all([
       fetchSums(from, to, 'key,model,credential,client', `${size / 1000}s`, only),
-      metric.value === 'speed' ? fetchSpeeds(from, to, only) : [],
+      metric.value === 'speed' ? fetchSpeeds(from, to, only) : NONE,
     ])
     if (asked !== turn) return
 
     sums.value = got
-    points.value = speeds
+    speeds.value = fast
   } catch (e) {
     if (asked !== turn) return
 
-    sums.value = points.value = []
+    sums.value = []
+    speeds.value = NONE
     failure.value = (e as Error).message
   } finally {
     if (asked === turn) isReading.value = false

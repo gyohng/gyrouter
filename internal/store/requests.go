@@ -86,7 +86,7 @@ type Query struct {
 	Outcome string // one of outcomes
 
 	ID     int64 // this row alone; 0 for any
-	Before int64 // rows older than this id; 0 for the newest
+	Before int64 // rows that come after this one, the newest first; 0 for the first of them
 }
 
 // outcomes are the ways a request ends that the log can be narrowed to. One that fell back
@@ -114,7 +114,7 @@ func (q Query) where() (string, []any) {
 	}
 
 	if q.Before > 0 {
-		add("id < ?", q.Before)
+		add("(ts, id) < (SELECT ts, id FROM requests WHERE id = ?)", q.Before)
 	}
 
 	for col, v := range map[string]string{
@@ -147,7 +147,7 @@ func (s *Store) Requests(q Query) ([]Request, error) {
 	where, args := q.where()
 
 	rows, err := s.r.Query(`SELECT id, `+columns+` FROM requests WHERE `+where+
-		` ORDER BY id DESC LIMIT 300`, args...)
+		` ORDER BY ts DESC, id DESC LIMIT 300`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -296,20 +296,34 @@ type Point struct {
 	TTFT       int64   `json:"ttft"`  // ms
 }
 
+// Speeds are the speeds of answers, or of one in so many of them.
+type Speeds struct {
+	Each   int     `json:"each"`
+	Points []Point `json:"points"`
+}
+
+const drawn = 20_000 // points, about: more of them draw the same picture
+
 // Speeds returns the speed of each answer a query picks that generated anything, oldest
-// first: the newest 50,000 at most.
-func (s *Store) Speeds(q Query) ([]Point, error) {
+// first. Of very many it takes one in so many, spread over all of them.
+func (s *Store) Speeds(q Query) (*Speeds, error) {
 	where, args := q.where()
+	where += " AND output > 0"
+
+	var n int
+	if err := s.r.QueryRow(`SELECT COUNT(*) FROM requests WHERE `+where, args...).Scan(&n); err != nil {
+		return nil, err
+	}
+
+	out := Speeds{Each: n/drawn + 1, Points: []Point{}}
 
 	rows, err := s.r.Query(`SELECT ts, key, model, served, credential, upstream, client,
 			output, ttft, duration, stream
-		FROM requests WHERE `+where+` AND output > 0 ORDER BY id DESC LIMIT 50000`, args...)
+		FROM requests WHERE `+where+` AND id % ? = 0 ORDER BY ts, id`, append(args, out.Each)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-
-	var out []Point
 
 	for rows.Next() {
 		var (
@@ -326,10 +340,8 @@ func (s *Store) Speeds(q Query) ([]Point, error) {
 		}
 
 		p.Speed = speed(output, p.TTFT, duration, stream)
-		out = append(out, p)
+		out.Points = append(out.Points, p)
 	}
 
-	slices.Reverse(out)
-
-	return out, rows.Err()
+	return &out, rows.Err()
 }

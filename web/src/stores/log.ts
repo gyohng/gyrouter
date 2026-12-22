@@ -93,9 +93,12 @@ function picked(more: Record<string, number> = {}) {
 let rowsTurn = 0,
   sumsTurn = 0
 
+let took = 0 // ms, to read the sums
+
 async function loadSums() {
   const turn = ++sumsTurn
-  const from = since()
+  const began = Date.now(),
+    from = since()
   const stretch = `${(WINDOWS[log.window] * 60) / STRETCHES}s`
 
   const only = { key: log.key, model: log.model, credential: log.credential }
@@ -103,16 +106,21 @@ async function loadSums() {
   const got = await fetchSums(from, Date.now(), 'key,model,error', stretch, only)
   if (turn !== sumsTurn) return
 
+  took = Date.now() - began
   sums.value = got
   log.from = from
 }
 
-export async function loadLog() {
+// The sums are of every outcome, error and text, and stay as they are when only those change.
+export async function loadLog(isSummed = false) {
   const turn = ++rowsTurn
   Object.assign(log, { isReading: true, failure: '' })
 
   try {
-    const [got] = await Promise.all([api<Request[]>(`/requests?${picked()}`), loadSums()])
+    const [got] = await Promise.all([
+      api<Request[]>(`/requests?${picked()}`),
+      isSummed || loadSums(),
+    ])
     if (turn !== rowsTurn) return
 
     rows.value = got
@@ -203,13 +211,18 @@ export function arrived(e: MessageEvent<string>) {
   if (!log.isOpen || log.isPaused) return
   if (log.failure) return void loadLog()
 
-  if (isPicked(r)) rows.value = [r, ...rows.value]
+  // Its place is by when it began, as in what the server hands out.
+  if (isPicked(r)) rows.value = [r, ...rows.value].sort((a, b) => b.ts - a.ts || b.id - a.id)
 
-  // The sums follow a moment later, once for however many arrived together.
-  refresh ||= window.setTimeout(() => {
-    refresh = 0
-    void loadSums()
-  }, 1500)
+  // The sums follow a moment later, once for however many arrived together, and the later the
+  // longer they take.
+  refresh ||= window.setTimeout(
+    () => {
+      refresh = 0
+      void loadSums()
+    },
+    1500 + 10 * took
+  )
 }
 
 export async function loadRunning() {

@@ -47,12 +47,15 @@ export type Point = {
   ttft: number // ms
 }
 
-// The speed of every answer between two times that generated anything, oldest first.
+export type Speeds = { each: number; points: Point[] }
+
+// The speed of the answers between two times that generated anything, oldest first: of every
+// one, or of one in each so many.
 export function fetchSpeeds(from: number, to: number, only: Only = {}) {
   const q = new URLSearchParams({ from: String(from), to: String(to) })
   for (const [k, v] of Object.entries(only)) if (v) q.set(k, v)
 
-  return api<Point[]>(`/speeds?${q}`)
+  return api<Speeds>(`/speeds?${q}`)
 }
 
 // What each key with tokens for a day has used of them, by its id.

@@ -6,6 +6,7 @@ SpeedMap(
   :size="size"
   :range="range"
 )
+p.hint(v-if="each > 1") Drawn from one answer in {{ each }}.
 
 .overflow-auto
   table.grid.dense.pick.flush
@@ -48,6 +49,7 @@ const FIGURES = { Answers: 'n', '10%': 'p10', Median: 'p50', '90%': 'p90', TTFB:
 // Speeds over time above, and below how each group's are spread, in tokens a second. A group
 // picked from the table narrows the map to its own.
 const props = defineProps<{
+  each: number // the points are of one answer in so many
   points: Point[]
   stretches: Stretch[]
   size: number

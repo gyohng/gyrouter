@@ -479,13 +479,13 @@ func (s *Server) analytics(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) speeds(w http.ResponseWriter, r *http.Request) {
-	points, err := s.Store.Speeds(picked(r))
+	speeds, err := s.Store.Speeds(picked(r))
 	if err != nil {
 		refuse(w, http.StatusInternalServerError, err)
 		return
 	}
 
-	reply(w, http.StatusOK, points)
+	reply(w, http.StatusOK, speeds)
 }
 
 // readQuota answers with what a tracker shows: GET is content with a fresh reading, POST asks anew.

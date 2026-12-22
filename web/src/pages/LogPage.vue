@@ -446,18 +446,13 @@ async function older(_: number, done: () => void) {
   }
 }
 
-const picked = () => [
-  log.window,
-  log.outcome,
-  log.key,
-  log.model,
-  log.credential,
-  log.error,
-  log.text,
-]
+const summed = () => [log.window, log.key, log.model, log.credential],
+  picked = () => [...summed(), log.outcome, log.error, log.text]
 
-watch(picked, () => {
-  void logs.loadLog()
+watch(picked, (_, was) => {
+  const isSummed = !log.failure && summed().every((v, i) => v === was[i])
+
+  void logs.loadLog(isSummed)
   void select(selected.value?.id)
 })
 

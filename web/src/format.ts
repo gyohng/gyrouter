@@ -27,7 +27,7 @@ export function ago(ms: number) {
 
 // 1 → "1 model", 3 → "3 models"
 export function count(n: number, one: string, many = `${one}s`) {
-  return `${n} ${n === 1 ? one : many}`
+  return `${whole(n)} ${n === 1 ? one : many}`
 }
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })

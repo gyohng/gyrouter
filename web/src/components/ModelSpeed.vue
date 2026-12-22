@@ -11,8 +11,8 @@ section.sec
       toggle-text-color="dark"
     )
   SpeedPanel(
-    v-if="points.length"
-    :points="points"
+    v-if="speeds.points.length"
+    v-bind="speeds"
     :stretches="stretches(span)"
     :size="span.size"
     title="Target"
@@ -25,7 +25,7 @@ section.sec
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import SpeedPanel from '@/components/SpeedPanel.vue'
-import { fetchSpeeds, type Point } from '@/stores/analytics'
+import { fetchSpeeds, type Speeds } from '@/stores/analytics'
 import { credentialName } from '@/stores/config'
 import { spanOf, stretches, type Range } from '@/timeline'
 
@@ -34,7 +34,7 @@ const RANGES = ['24h', '7d', '30d'].map(r => ({ label: r, value: r }))
 const props = defineProps<{ id: string }>()
 
 const range = ref<Range>('7d'),
-  points = shallowRef<Point[]>([])
+  speeds = shallowRef<Speeds>({ each: 1, points: [] })
 
 const span = computed(() => spanOf(range.value))
 
@@ -47,7 +47,7 @@ function name(group: string) {
 }
 
 async function load() {
-  points.value = await fetchSpeeds(span.value.from, span.value.to, { model: props.id })
+  speeds.value = await fetchSpeeds(span.value.from, span.value.to, { model: props.id })
 }
 
 watch(span, () => void load(), { immediate: true })

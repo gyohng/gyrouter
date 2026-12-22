@@ -184,7 +184,7 @@ func TestLog(t *testing.T) {
 
 	t.Run("speeds are of answers alone, the oldest first", func(t *testing.T) {
 		got, err := s.Speeds(Query{From: day})
-		if err != nil || len(got) != 2 || got[0].Speed != 40 || got[1].Speed != 80 {
+		if err != nil || len(got.Points) != 2 || got.Points[0].Speed != 40 || got.Points[1].Speed != 80 {
 			t.Errorf("speeds %+v, %v", got, err)
 		}
 	})
