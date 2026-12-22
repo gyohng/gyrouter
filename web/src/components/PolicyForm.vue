@@ -78,6 +78,22 @@ q-form(:inert="isHeld" @submit="keep")
     header
       h2 Used by
       span.hint {{ count(users.length, 'model') }}
+      q-btn.small.push(v-if="config.policies.length > 1" label="Choose models")
+        q-menu(anchor="bottom right" self="top right")
+          q-list(dense)
+            q-item(
+              v-for="m in choices"
+              :key="m.id"
+              clickable
+              role="menuitemcheckbox"
+              :aria-checked="isUser(m)"
+              :disable="isDefault && isUser(m)"
+              @click="turn(m)"
+            )
+              q-item-section(side)
+                q-icon(:name="isUser(m) ? symOutlinedCheck : undefined" size="16px")
+              q-item-section {{ m.id }}
+              q-item-section.dim(v-if="!isUser(m) && m.policy" side) {{ policyOf(m).name }}
     .chips
       router-link.chip.big(
         v-for="m in users"
@@ -90,7 +106,11 @@ q-form(:inert="isHeld" @submit="keep")
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { symOutlinedDelete, symOutlinedFileCopy } from '@quasar/extras/material-symbols-outlined'
+import {
+  symOutlinedCheck,
+  symOutlinedDelete,
+  symOutlinedFileCopy,
+} from '@quasar/extras/material-symbols-outlined'
 import CooldownLine from '@/components/CooldownLine.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import SaveBar from '@/components/SaveBar.vue'
@@ -98,7 +118,17 @@ import StrategyPicture from '@/components/StrategyPicture.vue'
 import { attempt, confirmed } from '@/attempt'
 import { count } from '@/format'
 import { strategies } from '@/strategies'
-import { clone, config, DEFAULT_POLICY, remove, save, type Policy } from '@/stores/config'
+import {
+  clone,
+  config,
+  DEFAULT_POLICY,
+  policyOf,
+  remove,
+  save,
+  saveModel,
+  type Model,
+  type Policy,
+} from '@/stores/config'
 import { edit, isHeld, store } from '@/unsaved'
 
 const COOLING = [
@@ -140,9 +170,23 @@ const form = edit(props.item)
 
 const isDefault = computed(() => props.item.id === DEFAULT_POLICY)
 
-const users = computed(() =>
-  config.models.filter(m => (m.policy || DEFAULT_POLICY) === props.item.id)
-)
+const users = computed(() => config.models.filter(isUser))
+
+// A policy tells most where there are several targets to choose among.
+const choices = computed(() => {
+  const isWide = (m: Model) => m.targets.length > 1
+  return [...config.models.filter(isWide), ...config.models.filter(m => !isWide(m))]
+})
+
+function isUser(m: Model) {
+  return (m.policy || DEFAULT_POLICY) === props.item.id
+}
+
+// turn puts a model on this policy, or back on the default one.
+function turn(m: Model) {
+  const policy = isUser(m) || isDefault.value ? '' : props.item.id
+  void attempt(() => saveModel({ ...clone(m), policy }, m.id))
+}
 
 async function keep() {
   let id = ''
