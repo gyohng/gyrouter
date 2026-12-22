@@ -51,9 +51,7 @@ export function useSelection<T extends { id: string }>(
 
   // Where a form takes the place of the list, opening it is a step, and Back returns to the list.
   function enter(query: LocationQueryRaw) {
-    // One that was deleted is still in the address.
-    const isStep = !editing.value && !route.query[param] && !opensFirst()
-    return isStep ? router.push({ query }) : router.replace({ query })
+    return editing.value || opensFirst() ? router.replace({ query }) : router.push({ query })
   }
 
   async function select(id?: string) {

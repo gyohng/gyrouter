@@ -112,6 +112,7 @@ q-form(:inert="isHeld" @submit="keep")
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   symOutlinedCheck,
   symOutlinedDelete,
@@ -123,6 +124,7 @@ import SaveBar from '@/components/SaveBar.vue'
 import StrategyPicture from '@/components/StrategyPicture.vue'
 import { attempt, confirmed } from '@/attempt'
 import { count } from '@/format'
+import { leave } from '@/selection'
 import { strategies } from '@/strategies'
 import {
   assign,
@@ -173,6 +175,7 @@ const PATIENCE = [
 // The policy to edit; one without an id is made. The form is its own copy from then on.
 const props = defineProps<{ item: Policy }>()
 const emit = defineEmits<{ saved: [id: string]; copy: [Policy] }>()
+const router = useRouter()
 
 const form = edit(props.item)
 
@@ -212,7 +215,8 @@ async function drop() {
 
   if (!(await confirmed(`Delete ${name}?${toll}`, 'Delete'))) return
 
-  await attempt(() => remove('policies', id), `${name} deleted`)
+  const isGone = await attempt(() => remove('policies', id), `${name} deleted`)
+  if (isGone) await leave(router, {})
 }
 </script>
 

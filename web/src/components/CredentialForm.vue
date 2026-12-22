@@ -210,6 +210,7 @@ q-form(:inert="isHeld" @submit="keep")
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import type { QInput } from 'quasar'
 import {
   symOutlinedContentCopy,
@@ -234,6 +235,7 @@ import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { known, loginOf, type Preset } from '@/presets'
+import { leave } from '@/selection'
 import {
   clone,
   config,
@@ -271,6 +273,7 @@ const HEADERS = 'One Name: value per line, sent on every request. {key} and {mod
 // isNew: it was just made. What comes next is its models, or, for a CLI, signing it in.
 const props = defineProps<{ item: Credential; isNew?: boolean }>()
 const emit = defineEmits<{ saved: [id: string]; copy: [Credential] }>()
+const router = useRouter()
 
 const form = edit(props.item)
 
@@ -363,7 +366,8 @@ async function drop() {
 
   if (!(await confirmed(`Delete ${name}?${tollOf(id)}${tile}`, 'Delete'))) return
 
-  await attempt(() => remove('credentials', props.item.id), `${props.item.name} deleted`)
+  const isGone = await attempt(() => remove('credentials', id), `${name} deleted`)
+  if (isGone) await leave(router, {})
 }
 </script>
 

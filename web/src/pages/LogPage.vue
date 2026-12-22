@@ -455,7 +455,7 @@ onUnmounted(() => {
   --width: 1760px
 
 .split.wide
-  grid-template-columns: minmax(0, 1fr) 380px
+  grid-template-columns: minmax(0, 1fr) max(380px, 28%)
 
 .col
   display: flex

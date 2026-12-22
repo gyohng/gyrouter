@@ -189,6 +189,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Notify } from 'quasar'
 import {
   symOutlinedAdd,
@@ -209,6 +210,7 @@ import TargetList from '@/components/TargetList.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { short } from '@/format'
+import { leave } from '@/selection'
 import { strategies } from '@/strategies'
 import {
   clone,
@@ -245,6 +247,7 @@ const MEDIA = [
 // folder: the one on show, where a new model is filed to begin with
 const props = defineProps<{ item: Model; folder?: string }>()
 const emit = defineEmits<{ save: [Model]; copy: [Model] }>()
+const router = useRouter()
 
 const form = edit(begun(clone(props.item)))
 
@@ -396,7 +399,8 @@ async function drop() {
   const { id } = props.item
   if (!(await confirmed(`Delete ${id}?${tollOf('', [id])}`, 'Delete'))) return
 
-  await attempt(() => removeModel(id), `${id} deleted`)
+  const isGone = await attempt(() => removeModel(id), `${id} deleted`)
+  if (isGone) await leave(router, {})
 }
 </script>
 
