@@ -451,6 +451,21 @@ a.chip:hover, button.chip:hover
     overflow: hidden
     text-overflow: ellipsis
 
+  // of an id too long for its cell the folder is cut, and the name only after it
+  .model
+    display: inline-flex
+    max-width: 100%
+
+    > *
+      overflow: hidden
+      text-overflow: ellipsis
+
+    > span
+      flex-shrink: 1000
+
+  .key + .model
+    max-width: calc(100% - 20px)
+
   &.dense
     th, td
       padding: 0 6px
