@@ -9,6 +9,7 @@ import (
 	"hash/fnv"
 	"maps"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"sync"
@@ -265,6 +266,9 @@ func (r *Router) order(
 
 	case "weighted":
 		start = r.weigh(m, live)
+
+	case "random":
+		start = rand.IntN(n)
 
 	case "sticky":
 		h := fnv.New32a()

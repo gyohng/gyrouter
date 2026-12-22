@@ -127,7 +127,7 @@ func TestCheck(t *testing.T) {
 		}, "itself"},
 		{"unknown policy", func(c *Config) { c.Models[0].Policy = "gone" }, "policy"},
 		{"default policy deleted", func(c *Config) { c.Policies = nil }, "default policy"},
-		{"bad strategy", func(c *Config) { c.Policies[0].Strategy = "random" }, "strategy"},
+		{"bad strategy", func(c *Config) { c.Policies[0].Strategy = "astrology" }, "strategy"},
 		{"duplicate key", func(c *Config) {
 			c.Keys = []Key{{ID: "k1", Name: "a", Key: "gy-1"}, {ID: "k2", Name: "b", Key: "gy-1"}}
 		}, "same value"},

@@ -30,6 +30,12 @@ export const strategies: Strategy[] = [
     lands: '12131121',
   },
   {
+    id: 'random',
+    name: 'Random',
+    says: 'Starts at any target, by chance. For clients whose requests come in a pattern that taking turns would fall in step with.',
+    lands: '31132123',
+  },
+  {
     id: 'sticky',
     name: 'Sticky',
     says: 'Starts where the session hashes to. A conversation stays on one account, so its prompt cache stays warm.',

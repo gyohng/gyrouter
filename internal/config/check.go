@@ -14,7 +14,7 @@ var (
 	apis       = []string{"chat", "responses", "messages", "completions"}
 	drivers    = []string{"claude", "codex", "agy", "grok"}
 	sandboxes  = []string{"", "auto", "none", "landlock", "bwrap", "docker"}
-	strategies = []string{"failover", "round-robin", "weighted", "sticky", "least-busy"}
+	strategies = []string{"failover", "round-robin", "weighted", "random", "sticky", "least-busy"}
 	modelKinds = []string{"", "chat", "embedding", "image", "speech", "transcription"}
 
 	// Vendors whose terms forbid signing in to their API through a proxy: they are reached

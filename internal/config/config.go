@@ -176,7 +176,7 @@ type Price struct {
 type Policy struct {
 	ID        string   `json:"id"`
 	Name      string   `json:"name"`
-	Strategy  string   `json:"strategy"` // failover | round-robin | weighted | sticky | least-busy
+	Strategy  string   `json:"strategy"` // failover | round-robin | weighted | random | sticky | least-busy
 	Retries   int      `json:"retries"`
 	Attempts  int      `json:"attempts,omitzero"` // the most targets a request tries; 0 for all
 	Backoff   Duration `json:"backoff"`

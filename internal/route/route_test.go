@@ -71,7 +71,7 @@ func newFixture(t *testing.T) *fixture {
 		c.Policies = nil
 
 		policies := []string{
-			"default", "round-robin", "weighted", "sticky", "least-busy", "retrying", "patient", "aside",
+			"default", "round-robin", "weighted", "random", "sticky", "least-busy", "retrying", "patient", "aside",
 			"brief",
 		}
 
@@ -80,7 +80,7 @@ func newFixture(t *testing.T) *fixture {
 			p.ID, p.Name = id, id
 
 			switch id {
-			case "round-robin", "weighted", "sticky", "least-busy":
+			case "round-robin", "weighted", "random", "sticky", "least-busy":
 				p.Strategy = id
 			case "retrying":
 				p.Retries = 1
@@ -103,6 +103,7 @@ func newFixture(t *testing.T) *fixture {
 			model("spread", "round-robin", "a/m", "b/m", "c/m"),
 			model("spread-parked", "round-robin", "park:a/m", "b/m", "c/m"),
 			model("weighted", "weighted", "a/m", "park:b/other", "b/m", "c/m"),
+			model("random", "random", "a/m", "park:b/other", "b/m", "c/m"),
 			model("stuck", "sticky", "a/m", "b/m", "c/m"),
 			model("stubborn", "retrying", "a/m", "b/m"),
 			model("waits", "patient", "a/m"),
@@ -296,6 +297,26 @@ func TestWeighted(t *testing.T) {
 	// What fails falls to the next in the list, whatever its weight.
 	f.fails["a/m"] = &Failure{Class: Request}
 	f.expect("weighted", "a/m b/m", "")
+}
+
+func TestRandom(t *testing.T) {
+	f := newFixture(t)
+	started := map[string]int{}
+
+	for range 300 {
+		trail, _ := f.ask("random")
+		started[trail]++
+	}
+
+	for _, key := range []string{"a/m", "b/m", "c/m"} {
+		if started[key] < 50 {
+			t.Errorf("of 300 requests %d started at %s", started[key], key)
+		}
+	}
+
+	if len(started) != 3 {
+		t.Errorf("requests started at %v", started)
+	}
 }
 
 func TestSticky(t *testing.T) {
