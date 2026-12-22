@@ -32,13 +32,22 @@ var formats = map[string][]string{
 // Apply settles what a request asks of a model and writes it into the outgoing body.
 func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	ch := in.For(efforts)
-	if formats[t.Dialect] == nil || ch == (Choice{}) && t.Format != "off" {
+	if formats[t.Dialect] == nil {
+		return
+	}
+
+	isGoogle := t.Google && t.Format != "off"
+	if !isGoogle {
+		withoutGoogle(o)
+	}
+
+	if ch == (Choice{}) && t.Format != "off" {
 		return
 	}
 
 	// A thinking_config that names no level asks for the thoughts, or for as much as Gemini
 	// likes, and the model's default beside it would be refused.
-	if t.Google && in.Field == "" && bytes.Contains(o.Get("extra_body"), []byte("thinking_config")) {
+	if isGoogle && in.Field == "" && bytes.Contains(o.Get("extra_body"), []byte("thinking_config")) {
 		return
 	}
 
@@ -59,7 +68,7 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 
 	// Gemini shows its thoughts only beside its own spelling, but not every model of it takes
 	// a budget of 0.
-	if t.Google && in.Level != "none" {
+	if isGoogle && in.Level != "none" {
 		isTaken = isTaken || in.Field == googleLevel || in.Field == googleBudget
 	}
 
