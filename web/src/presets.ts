@@ -283,7 +283,7 @@ export function fromURL(address: string): Credential | undefined {
   const { origin, host, hostname, pathname } = new URL(address),
     path = pathname.replace(/(\/models)?\/*$/, ''),
     [api, end = ''] = Object.entries(REQUESTS).find(([, end]) => path.endsWith(end)) ?? [],
-    baseURL = origin + (path ? path.slice(0, path.length - end.length) : '/v1')
+    baseURL = origin + (pathname === '/' ? '/v1' : path.slice(0, path.length - end.length))
 
   const all = groups.flatMap(g => g.presets),
     preset = all
