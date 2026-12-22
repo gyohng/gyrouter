@@ -97,7 +97,7 @@ async function store() {
 
 // The name a new key is given is there to be typed over.
 function offer(e: Event) {
-  if (!form.id) (e.target as HTMLInputElement).select()
+  if (!form.id && form.name === props.item.name) (e.target as HTMLInputElement).select()
 }
 
 async function drop() {

@@ -82,7 +82,7 @@ q-page.page
         q-btn.push(:icon="symOutlinedAdd" label="New key" @click="edit()")
       p.hint(v-if="!config.keys.length") {{ keyless }}
       .scroll(v-else)
-        table.grid.flush.keys
+        table.grid.flush.pick.keys
           thead
             tr
               th(scope="col" style="width: 14%") Name
@@ -92,10 +92,10 @@ q-page.page
               th(scope="col" style="width: 68px") Enabled
               th(scope="col" style="width: 5%" aria-label="Edit")
           tbody
-            tr(v-for="k in config.keys" :key="k.id")
+            tr(v-for="k in config.keys" :key="k.id" @click="edit(k)")
               td
                 b {{ k.name }}
-              td
+              td.own(@click.stop)
                 .lane
                   span.mono {{ shown.has(k.id) ? k.key : masked(k.key) }}
                   q-btn.icon.small(
@@ -122,7 +122,7 @@ q-page.page
                     title="Tokens, since the server's midnight"
                   ) {{ used(k) }}
               td.dim.gt-xs(v-if="hasNotes") {{ k.note }}
-              td
+              td.own(@click.stop)
                 q-toggle(
                   :model-value="k.enabled"
                   :aria-label="`${k.name} enabled`"
@@ -134,7 +134,7 @@ q-page.page
                   flat
                   :icon="symOutlinedEdit"
                   :aria-label="`Edit ${k.name}`"
-                  @click="edit(k)"
+                  @click.stop="edit(k)"
                 )
 
     section.sec(v-if="!isWide")
@@ -351,6 +351,10 @@ async function enable(k: Key, enabled: boolean) {
 
 .keys
   min-width: 860px
+
+  // the key and the switch are not for opening the row
+  .own
+    cursor: auto
 
   .chips
     padding-block: 6px

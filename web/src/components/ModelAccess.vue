@@ -66,7 +66,7 @@ const choices = [
 const isLimited = ref(patterns.value.length > 0)
 
 // The folders with a tick inside are open to begin with, or it would not be seen.
-const expanded = ref(patterns.value.flatMap(foldersOf))
+const expanded = ref([...new Set(patterns.value.flatMap(foldersOf))])
 
 const nodes = computed(() => nodesIn('', false))
 const all = computed(() => flat(nodes.value))

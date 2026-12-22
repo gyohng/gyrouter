@@ -407,7 +407,7 @@ function follow() {
 
 function keepUp() {
   const el = turns.value!
-  if (el.scrollHeight <= el.clientHeight) isAtEnd.value = true
+  if (el.scrollHeight - el.scrollTop - el.clientHeight <= 1) isAtEnd.value = true
   if (isAtEnd.value) toEnd()
 }
 

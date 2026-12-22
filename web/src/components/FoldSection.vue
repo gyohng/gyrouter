@@ -10,8 +10,9 @@ section.sec(:class="{ shut: !isOpen }")
     )
     h2 {{ title }}
     span.hint {{ hint }}
-    .chips.push(v-if="!isOpen")
-      slot(name="said")
+    .chips.push
+      slot(v-if="!isOpen" name="said")
+      slot(name="tool")
   slot(v-if="isOpen")
 </template>
 
@@ -22,7 +23,8 @@ import {
   symOutlinedKeyboardArrowDown,
 } from '@quasar/extras/material-symbols-outlined'
 
-// A section of a form that can be folded away; `said` shows what it holds while it is.
+// A section of a form that can be folded away; `said` shows what it holds while it is,
+// and `tool` a button for it either way.
 const props = defineProps<{ title: string; hint?: string; open?: boolean }>()
 
 const isOpen = ref(props.open)

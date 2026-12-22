@@ -172,8 +172,8 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
     q-checkbox(v-model="form.hidden" label="Hidden: routable, but absent from /v1/models" dense)
     template(#said)
       span.chip(v-for="s in said" :key="s") {{ s }}
+    template(v-if="!isChat" #tool)
       q-btn.small(
-        v-if="!isChat"
         :icon="symOutlinedTravelExplore"
         label="Discover"
         title="Fill in from the upstream's own list and models.dev"

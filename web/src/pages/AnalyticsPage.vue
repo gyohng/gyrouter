@@ -101,6 +101,7 @@ q-page.page
             td.r(v-for="f in FIGURES" :key="f.name") {{ f.say(g.sum) }}
             td.r(v-if="by in DRILL")
               q-btn.icon.small(
+                v-if="g.id"
                 flat
                 :icon="symOutlinedReceiptLong"
                 :to="{ path: '/log', query: narrowed(g.id) }"
