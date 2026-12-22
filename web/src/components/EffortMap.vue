@@ -93,7 +93,7 @@ function setDefault(l: string) {
 <style lang="sass" scoped>
 .effort
   display: grid
-  grid-template-columns: repeat(8, minmax(0, 1fr))
+  grid-template-columns: repeat(8, minmax(min-content, 1fr))
   gap: 8px
 
   > div
@@ -105,8 +105,10 @@ function setDefault(l: string) {
     font: 500 12px/24px var(--sans)
     color: var(--ink-2)
 
+  // as wide as its column, which only the level's name can widen
   .q-field
-    width: 100%
+    width: 0
+    min-width: 100%
 
   :deep(.q-field__control)
     padding: 0 4px 0 8px

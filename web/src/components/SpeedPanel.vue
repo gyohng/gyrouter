@@ -1,5 +1,11 @@
 <template lang="pug">
-SpeedMap(:points="shown" :stretches="stretches" :size="size" :range="range")
+SpeedMap(
+  v-if="points.length >= ENOUGH"
+  :points="shown"
+  :stretches="stretches"
+  :size="size"
+  :range="range"
+)
 
 .overflow-auto
   table.grid.dense.pick.flush
@@ -49,6 +55,9 @@ const props = defineProps<{
   group: (p: Point) => string
   label: (id: string) => string
 }>()
+
+// Fewer answers make no pattern, and the table says all there is.
+const ENOUGH = 10
 
 const picked = ref(''),
   order = ref<Order>({ by: 'Answers', isUp: false })

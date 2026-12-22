@@ -119,7 +119,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
       )
       span.hint.grow {{ strategy?.says }}
 
-  section.sec
+  section.sec(v-if="isChat")
     header
       h2 Effort
       span.hint The levels this model takes, and the literal each one sends upstream.
@@ -127,7 +127,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         :icon="symOutlinedTravelExplore"
         label="Discover"
         title="Fill in effort and metadata from the upstream's own list and models.dev"
-        :disable="!legs[0]?.target.credential || !legs[0].target.model"
+        :disable="!canAsk"
         :loading="isAsking"
         @click="discover"
       )
@@ -172,6 +172,15 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
     q-checkbox(v-model="form.hidden" label="Hidden: routable, but absent from /v1/models" dense)
     template(#said)
       span.chip(v-for="s in said" :key="s") {{ s }}
+      q-btn.small(
+        v-if="!isChat"
+        :icon="symOutlinedTravelExplore"
+        label="Discover"
+        title="Fill in from the upstream's own list and models.dev"
+        :disable="!canAsk"
+        :loading="isAsking"
+        @click.stop="discover"
+      )
 
   FoldSection(
     title="Extra fields"
@@ -180,7 +189,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
   )
     JsonField(v-model="form.meta.extra")
 
-  ModelSpeed(v-if="saved" :id="item.id")
+  ModelSpeed(v-if="saved && isChat" :id="item.id")
 
   SaveBar(:is-new="!item.id" :is-busy="isAsking")
 
@@ -281,6 +290,17 @@ async function learn() {
     isAsking.value = false
   }
 }
+
+// Only what writes an answer thinks about it, and does so at a speed.
+const isChat = computed(() => {
+  const kind = form.meta.kind || config.kinds[props.item.id] || 'chat'
+  return kind === 'chat'
+})
+
+const canAsk = computed(() => {
+  const target = legs.value[0]?.target
+  return !!target?.credential && !!target.model
+})
 
 async function discover() {
   const was = JSON.stringify(form)

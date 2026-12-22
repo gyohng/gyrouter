@@ -107,7 +107,7 @@ q-page.page
             th(scope="col") Model
             th(scope="col" style="width: 66px") Targets
             th(v-if="hasPolicies" scope="col" style="width: 17%") Policy
-            th.r.gt-xs.context(scope="col" style="width: 66px") Context
+            th.r.gt-xs.context(scope="col" style="width: 78px") Context
             th.r.gt-xs.price(scope="col" style="width: 106px" title="In / out, per million tokens") $ per 1M
         tbody(v-walk)
           tr(
@@ -274,7 +274,7 @@ function price(m: Model) {
   --width: 1440px
 
 .split
-  grid-template-columns: 184px minmax(0, 1fr) minmax(0, 640px)
+  grid-template-columns: 184px minmax(400px, 1fr) minmax(0, 640px)
 
 td .chip
   margin-left: 6px
@@ -287,9 +287,15 @@ td .chip
   .price, .ruled .context
     display: none
 
+  .grid .context
+    padding-right: 20px
+
 @container (max-width: 565px)
   .ruled .price
     display: none
+
+  .ruled .grid .context
+    padding-right: 20px
 
 @container (max-width: 340px)
   .context
@@ -305,7 +311,7 @@ td .chip
 
 @media (max-width: 1200px)
   .split
-    grid-template-columns: minmax(0, 1fr) minmax(0, 640px)
+    grid-template-columns: minmax(400px, 1fr) minmax(0, 640px)
 
   .folders
     display: none
