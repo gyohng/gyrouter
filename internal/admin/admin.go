@@ -99,8 +99,9 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	}
 
 	lists(s, mux, "credentials", kind[config.Credential]{
-		of: func(c *config.Config) *[]config.Credential { return &c.Credentials },
-		id: func(v *config.Credential) *string { return &v.ID },
+		of:   func(c *config.Config) *[]config.Credential { return &c.Credentials },
+		id:   func(v *config.Credential) *string { return &v.ID },
+		name: func(v *config.Credential) string { return v.Name },
 
 		// A credential's tokens are the server's own: the form never saw them.
 		keep: func(old, v *config.Credential) {
@@ -124,8 +125,9 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	}
 
 	lists(s, mux, "keys", kind[config.Key]{
-		of: func(c *config.Config) *[]config.Key { return &c.Keys },
-		id: func(v *config.Key) *string { return &v.ID },
+		of:   func(c *config.Config) *[]config.Key { return &c.Keys },
+		id:   func(v *config.Key) *string { return &v.ID },
+		name: func(v *config.Key) string { return v.Name },
 
 		fresh: value,
 		keep:  func(_, v *config.Key) { value(v) },

@@ -17,6 +17,9 @@ type Config struct {
 	Keys        []Key        `json:"keys"`
 	Trackers    []Tracker    `json:"trackers"`
 
+	// Names of deleted keys and credentials by id: the log has only the id.
+	Gone map[string]string `json:"gone"`
+
 	// Lookups over the lists above, built by check.
 	credentials map[string]*Credential
 	models      map[string]*Model

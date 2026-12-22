@@ -352,6 +352,10 @@ func TestEntities(t *testing.T) {
 	if len(cfg.Models)+len(cfg.Keys)+len(cfg.Credentials) != 0 {
 		t.Errorf("left over: %+v", cfg)
 	}
+
+	if cfg.Gone[key.ID] != key.Name || cfg.Gone[a] == "" {
+		t.Errorf("the log has no names for what was deleted: %v", cfg.Gone)
+	}
 }
 
 func TestFolders(t *testing.T) {

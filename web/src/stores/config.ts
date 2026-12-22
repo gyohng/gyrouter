@@ -160,6 +160,7 @@ export const config = reactive({
   policies: [] as Policy[],
   keys: [] as Key[],
   trackers: [] as Tracker[],
+  gone: {} as Record<string, string>, // the names of deleted keys and credentials
   kinds: {} as Record<string, string>, // what each model is for, worked out where not set
   combos: {} as Record<string, Meta>, // what clients are told of them: often a member's
 })
@@ -429,12 +430,16 @@ export function credentialOf(id?: string) {
 }
 
 // The log names keys and credentials by id, and either may be gone from the config by now.
+function goneName(id: string) {
+  return config.gone[id] ? `${config.gone[id]} (deleted)` : id
+}
+
 export function credentialName(id: string) {
-  return credentialOf(id)?.name ?? id
+  return credentialOf(id)?.name ?? goneName(id)
 }
 
 export function keyName(id: string) {
-  return config.keys.find(k => k.id === id)?.name ?? id
+  return config.keys.find(k => k.id === id)?.name ?? goneName(id)
 }
 
 export function modelOf(id?: string) {

@@ -77,6 +77,7 @@ type kind[T any] struct {
 	id    func(*T) *string
 	fresh func(*T)        // what a new one is given beside its id
 	keep  func(old, v *T) // what the browser never saw, carried over on a save
+	name  func(*T) string // what the log goes on calling a deleted one
 }
 
 // lists registers making, saving and deleting for one kind.
@@ -163,6 +164,14 @@ func lists[T any](s *Server, mux *http.ServeMux, name string, k kind[T]) {
 			i := at(c, r.PathValue("id"))
 			if i < 0 {
 				return errMissing
+			}
+
+			if k.name != nil {
+				if c.Gone == nil {
+					c.Gone = map[string]string{}
+				}
+
+				c.Gone[r.PathValue("id")] = k.name(&(*k.of(c))[i])
 			}
 
 			*k.of(c) = slices.Delete(*k.of(c), i, i+1)
