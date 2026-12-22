@@ -163,6 +163,7 @@ import NowPanel from '@/components/NowPanel.vue'
 import TailscaleTile from '@/components/TailscaleTile.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, copy } from '@/attempt'
+import { fits } from '@/find'
 import { count, masked, money, short, span, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { useAsked } from '@/selection'
@@ -231,13 +232,11 @@ const models = computed(() =>
     .map(m => m.id)
     .filter(id => !key.value || allows(key.value, id))
 )
-const found = computed(() =>
-  models.value.toSorted(byName).filter(id => id.toLowerCase().includes(find.value))
-)
+const found = computed(() => models.value.toSorted(byName).filter(id => fits(id, find.value)))
 
 function search(typed: string, done: (change: () => void) => void) {
   // Opened, the list is whole: what stands in the field is the choice, not a search.
-  done(() => (find.value = typed === model.value ? '' : typed.toLowerCase()))
+  done(() => (find.value = typed === model.value ? '' : typed))
 }
 
 // The snippet is for another machine: any URL but this page's, where there is one.

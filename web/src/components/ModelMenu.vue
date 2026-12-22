@@ -19,6 +19,7 @@ q-menu(ref="menu" @show="field?.focus()" @hide="find = ''")
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { QInput, QMenu } from 'quasar'
+import { fits } from '@/find'
 import type { Model } from '@/stores/config'
 import { modelHealth } from '@/stores/state'
 
@@ -30,10 +31,7 @@ const find = ref(''),
   field = ref<QInput>(),
   menu = ref<QMenu>()
 
-const found = computed(() => {
-  const q = find.value.toLowerCase()
-  return props.models.filter(m => m.id.toLowerCase().includes(q))
-})
+const found = computed(() => props.models.filter(m => fits(m.id, find.value)))
 
 function pick(id: string) {
   menu.value?.hide()

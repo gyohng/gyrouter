@@ -66,6 +66,7 @@ import { computed, ref, watch } from 'vue'
 import { QSelect } from 'quasar'
 import { symOutlinedClose } from '@quasar/extras/material-symbols-outlined'
 import TraceSteps from '@/components/TraceSteps.vue'
+import { fits } from '@/find'
 import { test, upstreamModels, type Trial, type Tried } from '@/stores/state'
 import { written } from '@/yaml'
 
@@ -168,8 +169,8 @@ async function suggest(typed: string, done: (apply: () => void) => void) {
   const all = await (names ??= list(props.what.credential))
 
   // Opened, the list is whole: what stands in the field is the choice, not a search.
-  const q = typed === opened.value ? '' : typed.toLowerCase()
-  done(() => (found.value = all.filter(m => m.toLowerCase().includes(q))))
+  const q = typed === opened.value ? '' : typed
+  done(() => (found.value = all.filter(m => fits(m, q))))
 }
 
 // With no name to go by, the list is what is needed first. It opens once the dialog has: not

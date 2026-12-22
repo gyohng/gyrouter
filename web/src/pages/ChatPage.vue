@@ -230,6 +230,7 @@ import ChatTurn from '@/components/ChatTurn.vue'
 import GyroMark from '@/components/GyroMark.vue'
 import ModelMenu from '@/components/ModelMenu.vue'
 import PageBar from '@/components/PageBar.vue'
+import { fits } from '@/find'
 import { ago } from '@/format'
 import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
 import { flip, isEditing, lastQuestion, retry, say, stopChat, type Chat } from '@/stores/chat'
@@ -257,8 +258,7 @@ const turns = ref<HTMLElement>(),
   field = ref<QInput>()
 
 const sought = computed(() => {
-  const q = seek.value.toLowerCase()
-  return chats.list.filter(c => `${c.title} ${c.model}`.toLowerCase().includes(q))
+  return chats.list.filter(c => fits(`${c.title} ${c.model}`, seek.value))
 })
 
 const isRunning = computed(() => chats.running.has(chat.value.id))
@@ -279,7 +279,7 @@ const isOpening = computed(() => {
   return id ? id !== chat.value.id : chat.value.turns.length > 0
 })
 
-const found = computed(() => models.value.filter(id => id.toLowerCase().includes(find.value)))
+const found = computed(() => models.value.filter(id => fits(id, find.value)))
 
 // Why the model may not answer: what its first target says, when none of them is ready. While
 // it answers here it may be busy with just that.
@@ -361,7 +361,7 @@ async function drop(id: string, title: string) {
 
 function search(typed: string, done: (change: () => void) => void) {
   // Opened, the list is whole: what stands in the field is the choice, not a search.
-  done(() => (find.value = typed === chat.value.model ? '' : typed.toLowerCase()))
+  done(() => (find.value = typed === chat.value.model ? '' : typed))
 }
 
 function edit() {

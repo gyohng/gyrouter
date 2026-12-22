@@ -90,6 +90,7 @@ import {
 import CredentialForm from '@/components/CredentialForm.vue'
 import PageBar from '@/components/PageBar.vue'
 import PresetGrid from '@/components/PresetGrid.vue'
+import { fits } from '@/find'
 import { count } from '@/format'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { useAsked, useSelection } from '@/selection'
@@ -107,8 +108,7 @@ const find = ref(''),
 useAsked(() => (isPicking.value = true))
 
 const shown = computed(() => {
-  const q = find.value.toLowerCase()
-  const named = credentialsByName.value.filter(c => c.name.toLowerCase().includes(q))
+  const named = credentialsByName.value.filter(c => fits(c.name, find.value))
 
   return isAiling.value ? named.filter(isUnwell) : named
 })

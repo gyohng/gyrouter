@@ -1,7 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
 import { clock, span } from '@/format'
-import { config, credentialName, credentialOf, modelOf } from '@/stores/config'
+import { byName, config, credentialName, credentialOf, modelOf } from '@/stores/config'
 import type { Meta, Model, Settings, Target } from '@/stores/config'
 
 // A target, or a whole credential, that the router is leaving alone.
@@ -167,8 +167,9 @@ export function test(what: Tried) {
   return api<Trial>('/test', what)
 }
 
-export function upstreamModels(credential: string) {
-  return api<Listed[]>(`/credentials/${credential}/models`)
+export async function upstreamModels(credential: string) {
+  const listed = await api<Listed[]>(`/credentials/${credential}/models`)
+  return listed.sort((a, b) => byName(a.id, b.id))
 }
 
 // Whether the list did not come for want of the right key.

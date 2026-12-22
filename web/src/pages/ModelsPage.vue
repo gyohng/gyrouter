@@ -227,6 +227,7 @@ import ModelForm from '@/components/ModelForm.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import { asked, attempt, confirmed } from '@/attempt'
+import { fits } from '@/find'
 import { count, short } from '@/format'
 import { folder, useAsked, useSelection } from '@/selection'
 import {
@@ -272,8 +273,7 @@ const folders = computed(() => {
 })
 
 const named = computed(() => {
-  const q = find.value.toLowerCase()
-  return modelsByName.value.filter(m => `${m.id} ${m.meta.name}`.toLowerCase().includes(q))
+  return modelsByName.value.filter(m => fits(`${m.id} ${m.meta.name}`, find.value))
 })
 
 const shown = computed(() => {

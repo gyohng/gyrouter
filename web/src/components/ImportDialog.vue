@@ -113,6 +113,7 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import SaidText from '@/components/SaidText.vue'
 import { attempt } from '@/attempt'
+import { fits } from '@/find'
 import { count, short } from '@/format'
 import {
   addModels,
@@ -157,9 +158,7 @@ const peers = computed(() => peersOf(credential.value))
 
 // What is not here yet comes first.
 const shown = computed(() => {
-  const q = find.value.toLowerCase()
-  const found = listed.value!.filter(l => l.id.toLowerCase().includes(q))
-
+  const found = listed.value!.filter(l => fits(l.id, find.value))
   return [...found.filter(l => !has(l.id)), ...found.filter(l => has(l.id))]
 })
 

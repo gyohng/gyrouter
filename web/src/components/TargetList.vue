@@ -167,6 +167,7 @@ import NumberInput from '@/components/NumberInput.vue'
 import SaidText from '@/components/SaidText.vue'
 import { vDrag } from '@/drag'
 import { attempt } from '@/attempt'
+import { fits } from '@/find'
 import {
   credentialOf,
   credentialsByName,
@@ -228,9 +229,9 @@ async function suggest(t: Target, typed: string, done: Done, abort: () => void) 
 
   if ((t.credential ?? '') !== id) return abort() // another was picked meanwhile
 
-  const q = typed === opened.value ? '' : typed.toLowerCase()
+  const q = typed === opened.value ? '' : typed
   const names = lists.get(id)!.map(l => l.id)
-  const show = () => (found.value = names.filter(m => m.toLowerCase().includes(q)))
+  const show = () => (found.value = names.filter(m => fits(m, q)))
 
   // Another account is mostly there for the same model.
   const same = offered.delete(t) && names.find(n => targets.value.some(o => o.model === n))
