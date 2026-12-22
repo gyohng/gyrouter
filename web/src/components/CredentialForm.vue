@@ -72,8 +72,9 @@ q-form(:inert="isHeld" @submit="keep")
       label.field(v-else :class="{ span2: form.oauth }")
         span.label Key
         q-input.mono(
+          ref="keyField"
           v-model="form.key"
-          :autofocus="!item.id && !!form.preset"
+          :autofocus="isRefused || (!item.id && !!form.preset)"
           :type="isShown ? 'text' : 'password'"
           placeholder="none, for a server that asks for none"
           autocomplete="off"
@@ -93,6 +94,7 @@ q-form(:inert="isHeld" @submit="keep")
               aria-label="Copy"
               @click="copy(form.key, 'Key')"
             )
+        span.hint(v-if="isRefused") Refused by the upstream: {{ health.cooling?.message }}
 
   //- What shapes an HTTP request means nothing to a process.
   template(v-if="!isProcess")
@@ -193,7 +195,7 @@ q-form(:inert="isHeld" @submit="keep")
 
   SaveBar(:is-new="!item.id")
 
-  TrialDialog(v-if="trial" :what="trial" @done="trial = null")
+  TrialDialog(v-if="trial" :what="trial" @done="tried")
   SignInDialog(
     v-if="isSigningIn"
     :credential="item.id"
@@ -204,8 +206,8 @@ q-form(:inert="isHeld" @submit="keep")
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import { Notify } from 'quasar'
+import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { Notify, type QInput } from 'quasar'
 import {
   symOutlinedContentCopy,
   symOutlinedDelete,
@@ -238,7 +240,7 @@ import {
   usersOf,
   type Credential,
 } from '@/stores/config'
-import { credentialHealth } from '@/stores/state'
+import { credentialHealth, reset } from '@/stores/state'
 import { edit, isHeld, store } from '@/unsaved'
 
 // The terminal brings its emulator along, so it is fetched when first opened.
@@ -297,13 +299,32 @@ const bounds = computed(() => {
 // A hosted preset leaves only the key to give; a server of one's own has an address to check.
 const isFilled = !props.item.id && form.baseURL.startsWith('https://')
 
+// A key the upstream refused is there to be pasted over.
+const keyField = useTemplateRef<QInput>('keyField')
+const isRefused = computed(() => health.value.cooling?.class === 'auth')
+
+function offerKey() {
+  if (isRefused.value) keyField.value?.select()
+}
+
+onMounted(offerKey)
+
+function tried() {
+  trial.value = null
+  offerKey()
+}
+
 watch(isAtTerminal, () => (isSigningUp.value = false))
 
 async function keep() {
   let id = ''
+  const isNewKey = isRefused.value && form.key !== props.item.key
 
   const send = async (sent: Credential) => (id = await save('credentials', sent))
-  if (await store(form, props.item.id, send, `${form.name} saved`)) emit('saved', id)
+  if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
+
+  emit('saved', id)
+  if (isNewKey && (await attempt(() => reset(id)))) test()
 }
 
 // The quirks become the preset's; extra JSON already written here stays.

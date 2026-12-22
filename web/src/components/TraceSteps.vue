@@ -7,7 +7,7 @@ ol.trace
         router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
           b {{ s.credential }}
         span.dim.ellipsis {{ s.upstream }}
-        q-btn.small.push(v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
+        q-btn.small.push(v-close-popup v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
       .chips
         span.chip {{ s.class ? reason(s.class) : 'ok' }}
         span.chip(v-if="s.status") {{ s.status }}

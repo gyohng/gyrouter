@@ -27,7 +27,12 @@ section.now(v-else)
     i.st(:class="cooled(c).state")
     router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
     span.dim.grow.ellipsis(:title="c.message") {{ cooled(c).text }}
-    q-btn.small(:label="canTry(c.key) ? 'Try now' : 'Reset'" @click="retry(c.key)")
+    q-btn.small(
+      v-if="c.class === 'auth'"
+      :label="isHTTP(c.key) ? 'Change the key' : 'Sign in'"
+      :to="credential(c.key.split('/')[0]!)"
+    )
+    q-btn.small(v-else :label="canTry(c.key) ? 'Try now' : 'Reset'" @click="retry(c.key)")
 
   .row(v-for="c in signedOut" :key="c.id")
     i.st.out
@@ -45,7 +50,7 @@ import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
 import { money, rate, short, whole } from '@/format'
 import { fetchSums, tokens, total, type Sum } from '@/stores/analytics'
-import { config, usedAt, type Target } from '@/stores/config'
+import { config, credentialOf, usedAt, type Target } from '@/stores/config'
 import { cooled, cooledName, credentialHealth, reset, state } from '@/stores/state'
 import { HOUR, spanOf, stretches } from '@/timeline'
 
@@ -115,6 +120,11 @@ const trends = computed(() => {
 
 function credential(id: string) {
   return { path: '/credentials', query: { id } }
+}
+
+function isHTTP(key: string) {
+  const c = credentialOf(key.split('/')[0])
+  return c?.method === 'http' && c.auth !== 'oauth'
 }
 
 // A hello tells nothing of a model for images or speech: its next request is the test.
