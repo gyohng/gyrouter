@@ -13,20 +13,27 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
         outlined
         dense
         autofocus
-        @keydown.enter.prevent="pickFirst"
-        @paste="take"
+        @keydown.enter.prevent="enter"
+        @paste="paste"
       )
         template(#prepend)
           q-icon(:name="symOutlinedSearch")
 
       p(v-if="key") Whose key is it? The form opens with it filled in.
 
-      .field.loose(v-for="g in shown" :key="g.title")
-        h2 {{ g.title }}
-        .presets
-          button.preset(v-for="p in g.presets" :key="p.name" type="button" @click="pick(p)")
-            b {{ p.name }}
-            span {{ p.says }}
+      button.preset(v-if="typed" type="button" @click="enter")
+        b {{ typed.name }}
+        span {{ typed.baseURL }}
+
+      template(v-else)
+        p(v-if="isUnknown") No preset by that name. Any endpoint will do, by its URL.
+
+        .field.loose(v-for="g in shown" :key="g.title")
+          h2 {{ g.title }}
+          .presets
+            button.preset(v-for="p in g.presets" :key="p.name" type="button" @click="pick(p)")
+              b {{ p.name }}
+              span {{ p.says }}
 
     footer
       span.hint.grow A preset only fills the form. Everything it fills stays editable.
@@ -45,20 +52,27 @@ const emit = defineEmits<{ pick: [Credential]; done: [] }>()
 const find = ref(''),
   key = ref('') // pasted, and not known by its looks
 
-const shown = computed(() => {
-  const q = find.value.toLowerCase()
+const typed = computed(() => fromURL(find.value.trim()))
+
+function named(q: string) {
   const some = groups.map(g => ({
     title: g.title,
     presets: g.presets.filter(p => p.name.toLowerCase().includes(q) && (!key.value || takesKey(p))),
   }))
 
   return some.filter(g => g.presets.length)
-})
+}
 
-// Enter takes the first that is left: "deep", Enter, and the form is open.
-function pickFirst() {
-  const p = shown.value[0]?.presets[0]
-  if (p) pick(p)
+const found = computed(() => named(find.value.trim().toLowerCase())),
+  isUnknown = computed(() => !found.value.length)
+
+// What is no preset's name may still be one of the last group's: a custom one.
+const shown = computed(() => (isUnknown.value ? named('').slice(-1) : found.value))
+
+// Enter takes what is typed as if it were pasted, or else the first that is left: "deep",
+// Enter, and the form is open.
+function enter() {
+  if (!take(find.value.trim())) pick(shown.value[0]!.presets[0]!)
 }
 
 function pick(p: Preset) {
@@ -69,24 +83,27 @@ function takesKey(p: Preset) {
   return !!p.apis && !p.oauth
 }
 
-function take(e: ClipboardEvent) {
-  const text = e.clipboardData?.getData('text').trim() ?? '',
-    pointed = fromURL(text)
+function paste(e: ClipboardEvent) {
+  if (take(e.clipboardData?.getData('text').trim() ?? '')) e.preventDefault()
+}
 
+// take makes use of a URL or a key, and tells whether the text was one.
+function take(text: string) {
+  const pointed = fromURL(text)
   if (pointed) {
-    e.preventDefault()
     emit('pick', { ...pointed, key: key.value })
-    return
+    return true
   }
 
-  if (!isKey(text)) return
+  if (!isKey(text)) return false
 
-  e.preventDefault()
   find.value = ''
   key.value = text
 
   const owner = ownerOf(text)
   if (owner) pick(owner)
+
+  return true
 }
 </script>
 

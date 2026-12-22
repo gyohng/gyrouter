@@ -139,6 +139,8 @@ import { describe, isKeyRefused, upstreamModels, type Listed } from '@/stores/st
 const props = defineProps<{ from?: string }>()
 const emit = defineEmits<{ done: [refusal: string] }>()
 
+const HANDFUL = 6 // models, most often all wanted
+
 const router = useRouter()
 
 const unused = config.credentials.findLast(c => !usersOf(c.id).length)
@@ -185,7 +187,7 @@ async function list() {
     if (mine !== asked) return
 
     listed.value = models
-    if (fresh.value.length === 1) tick()
+    if (fresh.value.length === 1 || models.length <= HANDFUL) tick()
   } catch (e) {
     if (mine === asked) refusal.value = (e as Error).message
   }

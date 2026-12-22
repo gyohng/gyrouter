@@ -277,7 +277,12 @@ const REQUESTS = {
 
 // fromURL is the credential an address starts: its preset's, or a custom one. The address may be a
 // bare host, or have the path of a request on its end, which tells the dialect, or of the list.
-export function fromURL(address: string): Credential | undefined {
+// Without a scheme a port or a path tells it from a name: spark:8000, api.example.com/v1.
+export function fromURL(text: string): Credential | undefined {
+  let address = text
+  if (/^[\w.-]+:\d+(\/|$)/.test(text)) address = `http://${text}`
+  else if (/^[\w-]+(\.[\w-]+)+\//.test(text)) address = `https://${text}`
+
   if (!/^https?:/.test(address) || !URL.canParse(address)) return
 
   const { origin, host, hostname, pathname } = new URL(address),

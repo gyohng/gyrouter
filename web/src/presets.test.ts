@@ -59,5 +59,8 @@ test('a pasted address starts its preset, or a custom one', () => {
   expect(start('http://spark:8000/chat/completions?v=1')?.[1]).toBe('http://spark:8000')
   expect(start('http://spark:8000/models')?.[1]).toBe('http://spark:8000')
   expect(start('http://spark:8000/v1/responses')?.[2]).toBe('responses')
+  expect(start('localhost:11434')?.[0]).toBe('Ollama')
+  expect(start('api.example.com/v1')?.[1]).toBe('https://api.example.com/v1')
   expect(start('spark')).toBeUndefined()
+  expect(start('0a1b2c.secret')).toBeUndefined()
 })
