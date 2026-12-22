@@ -708,6 +708,27 @@ func TestLateProof(t *testing.T) {
 	}
 }
 
+// A vendor names the thinking of a Chat answer as it likes.
+func TestThoughtUnderAnyName(t *testing.T) {
+	for _, name := range []string{"reasoning_content", "reasoning", "reasoning_text"} {
+		said := `{"role":"assistant","` + name + `":"Hm."}`
+
+		got := For(Chat).Reader().Read(Frame{Data: []byte(`{"choices":[{"delta":` + said + `}]}`)})
+		if len(got) != 2 || got[1].Kind != "thinking" || got[1].Text != "Hm." {
+			t.Errorf("streamed %s read as %+v", name, got)
+		}
+
+		r, err := For(Chat).Parse([]byte(`{"messages":[` + said + `]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if b := r.Messages[0].Blocks; len(b) != 1 || b[0].Kind != "thinking" || b[0].Text != "Hm." {
+			t.Errorf("%s in a message read as %+v", name, b)
+		}
+	}
+}
+
 // An image sent without a caption may come with an empty one.
 func TestEmptyCaption(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"max_tokens":9,"messages":[{"role":"user","content":[` +

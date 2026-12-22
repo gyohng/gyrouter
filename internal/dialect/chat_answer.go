@@ -126,7 +126,7 @@ func (rd *chatReader) Read(f Frame) []Event {
 func (rd *chatReader) delta(d *chatMessage) []Event {
 	var events []Event
 
-	if thought := cmp.Or(d.ReasoningContent, str(d.Reasoning)); thought != "" {
+	if thought := d.thought(); thought != "" {
 		events = append(events, Event{Kind: "thinking", Text: thought})
 	}
 

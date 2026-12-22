@@ -21,7 +21,8 @@ type chatMessage struct {
 	Content          jsontext.Value `json:"content,omitzero"` // text, parts, or null
 	Refusal          string         `json:"refusal,omitzero"`
 	ReasoningContent string         `json:"reasoning_content,omitzero"`
-	Reasoning        jsontext.Value `json:"reasoning,omitzero"` // text, where a vendor names it so
+	Reasoning        jsontext.Value `json:"reasoning,omitzero"`      // text, where a vendor names it so
+	ReasoningText    string         `json:"reasoning_text,omitzero"` // Copilot's name for it
 	ReasoningDetails []chatProof    `json:"reasoning_details,omitempty"`
 	ToolCalls        []chatCall     `json:"tool_calls,omitempty"`
 	ToolCallID       string         `json:"tool_call_id,omitzero"`
@@ -352,11 +353,16 @@ func chatBlocks(content jsontext.Value) []Block {
 	return blocks
 }
 
+// thought is the thinking of a message, by whichever name the vendor gives it.
+func (m chatMessage) thought() string {
+	return cmp.Or(m.ReasoningContent, str(m.Reasoning), m.ReasoningText)
+}
+
 // blocks is an assistant message as thinking, then text, then tool calls.
 func (m chatMessage) blocks() []Block {
 	var blocks []Block
 
-	said := cmp.Or(m.ReasoningContent, str(m.Reasoning))
+	said := m.thought()
 
 	for _, p := range m.ReasoningDetails {
 		origin := Chat
