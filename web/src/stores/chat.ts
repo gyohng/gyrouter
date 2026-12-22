@@ -27,6 +27,7 @@ export type Chat = Listed & { turns: Turn[] }
 
 export const chats = reactive({
   list: [] as Listed[],
+  drafts: new Map<string, string>(), // what is being written, by chat
   running: new Map<string, { chat: Chat; stop: AbortController }>(),
 })
 

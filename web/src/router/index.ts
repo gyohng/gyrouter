@@ -1,5 +1,6 @@
 import { defineRouter } from '#q-app'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { loadChats } from '@/stores/chat'
 import { config } from '@/stores/config'
 import { enter } from '@/stores/session'
 
@@ -13,7 +14,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'models', component: () => import('@/pages/ModelsPage.vue') },
       { path: 'credentials', component: () => import('@/pages/CredentialsPage.vue') },
       { path: 'policies', component: () => import('@/pages/PoliciesPage.vue') },
-      { path: 'chat', component: () => import('@/pages/ChatPage.vue') },
+      { path: 'chat', component: () => import('@/pages/ChatPage.vue'), beforeEnter: loadChats },
       { path: 'log', component: () => import('@/pages/LogPage.vue') },
       { path: 'analytics', component: () => import('@/pages/AnalyticsPage.vue') },
       { path: 'quota', component: () => import('@/pages/QuotaPage.vue') },

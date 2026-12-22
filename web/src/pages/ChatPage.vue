@@ -35,7 +35,7 @@ q-page.page
           )
             .push(v-if="!isRunning || i < chat.turns.length - 1")
               q-btn.small(
-                v-if="i === chat.turns.length - 1"
+                v-if="i === chat.turns.length - 1 && !isOpening"
                 flat
                 :icon="symOutlinedRefresh"
                 label="Retry"
@@ -119,17 +119,7 @@ import {
 import { attempt, confirmed, copy } from '@/attempt'
 import ChatTurn from '@/components/ChatTurn.vue'
 import PageBar from '@/components/PageBar.vue'
-import {
-  chats,
-  dropChat,
-  loadChats,
-  newChat,
-  openChat,
-  retry,
-  say,
-  stopChat,
-  type Chat,
-} from '@/stores/chat'
+import { chats, dropChat, newChat, openChat, retry, say, stopChat, type Chat } from '@/stores/chat'
 import { config, LEVELS, modelOf } from '@/stores/config'
 
 const route = useRoute(),
@@ -141,7 +131,6 @@ const models = computed(() => {
 })
 
 const chat = ref<Chat>(newChat(models.value[0])),
-  text = ref(''),
   find = ref(''),
   isListing = ref(false) // on a phone, where the list and the chat take turns
 
@@ -151,6 +140,16 @@ const turns = ref<HTMLElement>(),
 let isAtEnd = true
 
 const isRunning = computed(() => chats.running.has(chat.value.id))
+
+// Each chat has its own draft, which can be written before the chat has come.
+const text = computed({
+  get: () => chats.drafts.get(draftID()) ?? '',
+  set: said => void chats.drafts.set(draftID(), said),
+})
+
+function draftID() {
+  return String(route.query.id ?? chat.value.id)
+}
 
 // Until the chat picked has come, the one before it is still shown, and is not to be written to.
 const isOpening = computed(() => {
@@ -180,9 +179,6 @@ watch(efforts, offered => {
 // The chat the address names, or a new one.
 async function show(id?: string) {
   if (route.path !== '/chat' || id === chat.value.id) return
-
-  // A new chat is there at once, unless the model last used is still to be learned.
-  if (id || !chats.list.length) await loadChats()
 
   const next = id ? await openChat(id) : newChat(models.value[0])
   if (route.query.id !== id) return
@@ -238,7 +234,8 @@ async function send() {
 
   // What could not be said is there to be sent again.
   if (to.turns.length > before) return
-  text.value = text.value ? `${said}\n\n${text.value}` : said
+  const since = chats.drafts.get(to.id)
+  chats.drafts.set(to.id, since ? `${said}\n\n${since}` : said)
 }
 
 // An answer is followed as it grows, unless one has scrolled up to read.
