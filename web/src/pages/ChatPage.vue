@@ -166,6 +166,11 @@ const efforts = computed(() => {
   ]
 })
 
+// A level the model now chosen does not list is not offered, nor kept.
+watch(efforts, offered => {
+  if (!offered.some(o => o.value === chat.value.effort)) chat.value.effort = ''
+})
+
 // The chat the address names, or a new one.
 async function show(id?: string) {
   if (route.path !== '/chat' || id === chat.value.id) return
