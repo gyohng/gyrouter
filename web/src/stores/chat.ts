@@ -111,7 +111,7 @@ export async function say(chat: Chat, text: string) {
 
 // A chat goes by its first line, cut by character: half an emoji is not text.
 function titled(text: string) {
-  const [line] = text.split('\n')
+  const [line] = text.trim().split('\n')
   return [...line!].slice(0, 80).join('')
 }
 

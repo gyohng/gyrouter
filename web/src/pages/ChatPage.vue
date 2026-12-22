@@ -222,9 +222,9 @@ function enter(e: KeyboardEvent) {
 
 function send() {
   const to = chat.value,
-    said = text.value.trim()
+    said = text.value
 
-  if (!said || !to.model || isRunning.value || isOpening.value) return
+  if (!said.trim() || !to.model || isRunning.value || isOpening.value) return
 
   text.value = ''
   isAtEnd = true
