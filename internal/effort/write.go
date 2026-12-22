@@ -1,6 +1,7 @@
 package effort
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -32,6 +33,12 @@ var formats = map[string][]string{
 func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	ch := in.For(efforts)
 	if formats[t.Dialect] == nil || ch == (Choice{}) && t.Format != "off" {
+		return
+	}
+
+	// A thinking_config that names no level asks for the thoughts, or for as much as Gemini
+	// likes, and the model's default beside it would be refused.
+	if t.Google && in.Field == "" && bytes.Contains(o.Get("extra_body"), []byte("thinking_config")) {
 		return
 	}
 

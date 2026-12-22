@@ -169,6 +169,14 @@ func TestApply(t *testing.T) {
 				`"include_thoughts":true}}}}`,
 		},
 		{
+			name: "with no level, which leaves the default to Gemini",
+			body: `{"extra_body":{"google":{"thinking_config":{"thinking_budget":-1,` +
+				`"include_thoughts":true}}}}`, efforts: map[string]string{"low": "low", "default": "low"},
+			target: Target{Dialect: "chat", Format: "effort", Google: true},
+			want: `{"extra_body":{"google":{"thinking_config":{"thinking_budget":-1,` +
+				`"include_thoughts":true}}}}`,
+		},
+		{
 			name:   "switched off there",
 			body:   `{"extra_body":{"google":{"thinking_config":{"thinking_budget":0}}}}`,
 			target: Target{Dialect: "chat", Format: "effort", Google: true},
