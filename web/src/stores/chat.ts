@@ -161,9 +161,15 @@ async function answer(chat: Chat, question?: Turn) {
   if (was?.text && (failure || !turn.text)) chat.turns.splice(-1, 1, was)
 
   // Deleted while it was being answered, it stays deleted.
-  if (!chats.running.delete(id)) return
+  if (!chats.running.has(id)) return
 
-  await keep(chat)
+  // It runs until it is saved, for the save of a next answer not to overtake this one.
+  try {
+    await keep(chat)
+  } finally {
+    chats.running.delete(id)
+  }
+
   if (failure && !question) throw new Error(failure)
 }
 
