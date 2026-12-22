@@ -5,6 +5,7 @@ q-page.page
       span
         b {{ whole(all.requests) }}
         | {{ all.requests === 1 ? 'request' : 'requests' }}
+        em(v-if="was" :title="since") {{ against(all.requests, was.requests) }}
       span
         b {{ share(all.errors, all.requests) }}
         | errors
@@ -14,6 +15,7 @@ q-page.page
       span
         b {{ money(all.cost) }}
         | at list prices
+        em(v-if="was?.cost" :title="since") {{ against(all.cost, was.cost) }}
     q-btn-toggle.seg(v-model="range" :options="options(RANGES)" v-bind="SEG")
 
   .pane
@@ -146,7 +148,7 @@ import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import SortHead from '@/components/SortHead.vue'
 import SpeedPanel from '@/components/SpeedPanel.vue'
-import { count, dollars, money, rate, secs, share, short, whole } from '@/format'
+import { against, count, dollars, moment, money, rate, secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { arranged, type Order } from '@/order'
 import { added, addedSpeeds, fetchSpeeds, fetchSums } from '@/stores/analytics'
@@ -162,7 +164,7 @@ import {
   modelsByName,
 } from '@/stores/config'
 import type { Request } from '@/stores/log'
-import { DAY, RANGES, spanOf, stretches, type Range } from '@/timeline'
+import { before, DAY, RANGES, spanOf, stretches, type Range } from '@/timeline'
 
 const SEG = { unelevated: true, toggleColor: 'white', toggleTextColor: 'dark' }
 
@@ -302,6 +304,15 @@ const choices = computed(() => ({
 }))
 
 const all = computed(() => total(sums.value))
+
+// The same stretch of time before this one, or nothing where the log may not go back to its
+// start: that would make any traffic look like growth.
+const was = shallowRef<Sum>()
+
+const since = computed(() => {
+  const { from, to } = before(span.value)
+  return `Against ${moment(from)} to ${moment(to)}`
+})
 
 const per = computed(() => {
   if (metric.value === 'speed')
@@ -444,6 +455,7 @@ async function load(isSummed = false) {
 
   isReading.value = true
   failure.value = ''
+  if (!isSummed) void compare(asked)
 
   try {
     const [[got, fast], more] = await caughtUp(until =>
@@ -465,6 +477,14 @@ async function load(isSummed = false) {
   } finally {
     if (asked === turn) isReading.value = false
   }
+}
+
+async function compare(asked: number) {
+  const earlier = before(span.value)
+  const got = await fetchSums({ span: earlier, by: [] }, only, 0).catch(() => [])
+  if (asked !== turn) return
+
+  was.value = got.some(s => s.t === earlier.from) ? total(got) : undefined
 }
 
 // What is on show is counted on, request by request, and read again as the hour or day turns.
@@ -515,7 +535,11 @@ watch(
 .grid
   min-width: 980px
 
-// beside the ranges there is no room for them
+// beside the ranges there is no room for all of them
+@media (max-width: 1199px)
+  .figs em
+    display: none
+
 @media (min-width: 761px) and (max-width: 900px)
   .figs
     display: none

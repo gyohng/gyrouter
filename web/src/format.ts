@@ -70,6 +70,15 @@ export function share(part: number, all: number) {
   return `${((part / (all || 1)) * 100).toFixed(1)}%`
 }
 
+// 120 against 100 → "+20%", 88 → "−12%", and 420 → "×4.2"
+export function against(now: number, was: number) {
+  const times = now / was
+  if (times >= 3) return `×${times < 10 ? times.toFixed(1) : whole(times)}`
+
+  const percent = Math.round((times - 1) * 100)
+  return percent < 0 ? `−${-percent}%` : `+${percent}%`
+}
+
 // 14336 → "14.0 KiB"
 export function bytes(n: number) {
   const unit = Math.min(Math.floor(Math.log2(n || 1) / 10), 3)

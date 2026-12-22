@@ -42,6 +42,14 @@ export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
   return { from: midnight, to: midnight + hours * HOUR, size: HOUR }
 }
 
+// As much of the time before a span as has passed of the span itself, starting as many whole
+// days earlier, and in quarters.
+export function before({ from, to }: Span): Span {
+  const back = Math.ceil((to - from) / DAY) * DAY,
+    passed = Math.min(Date.now(), to) - from
+  return { from: from - back, to: from - back + passed, size: back / 4 }
+}
+
 export function stretches(span: Span): Stretch[] {
   const { from, to, size } = span
 
