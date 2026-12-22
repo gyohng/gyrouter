@@ -32,7 +32,9 @@ section.now(v-else)
   .row(v-for="c in state.cooling" :key="c.key")
     i.st(:class="cooled(c).state")
     router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
-    span.dim.grow.ellipsis(:title="c.message") {{ cooled(c).text }}
+    span.dim {{ cooled(c).text }}
+    span.hint.quoted.grow
+      SaidText(:text="c.message")
     q-btn.small(v-if="remedy(c)" v-bind="remedy(c)")
     q-btn.small(
       v-else
@@ -50,6 +52,7 @@ section.now(v-else)
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { symOutlinedCheck } from '@quasar/extras/material-symbols-outlined'
+import SaidText from '@/components/SaidText.vue'
 import SparkLine from '@/components/SparkLine.vue'
 import { attempt } from '@/attempt'
 import { money, rate, short, whole } from '@/format'
@@ -194,6 +197,9 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
   padding: 0 20px
   border-top: 1px solid var(--line)
 
+  > .dim
+    white-space: nowrap
+
 .steps
   display: grid
   gap: 8px
@@ -230,7 +236,7 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
   color: var(--healthy)
 
 // what is wrong, under what it is wrong with
-@media (max-width: 760px)
+@media (max-width: 1100px)
   .row
     display: grid
     grid-template-columns: auto minmax(0, 1fr) auto
@@ -240,6 +246,9 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
     > .dim
       grid-area: 2 / 2
       white-space: normal
+
+    > .hint
+      grid-area: 3 / 2 / auto / span 2
 
     > .q-btn
       grid-area: 1 / 3 / span 2

@@ -105,7 +105,10 @@
 
     .why(v-if="health[i]")
       i.st(:class="health[i].state")
-      span {{ health[i].text }}
+      div
+        | {{ health[i].text }}
+        .hint.quoted(v-if="health[i].cooling")
+          SaidText(:text="health[i].cooling!.message")
       q-btn.small.push(v-if="isRefused(t, health[i])" v-bind="mending(t.credential)")
       q-btn.small.push(
         v-else-if="health[i].cooling"
@@ -161,6 +164,7 @@ import CompatFields from '@/components/CompatFields.vue'
 import EffortMap from '@/components/EffortMap.vue'
 import ExtraFields from '@/components/ExtraFields.vue'
 import NumberInput from '@/components/NumberInput.vue'
+import SaidText from '@/components/SaidText.vue'
 import { vDrag } from '@/drag'
 import { attempt } from '@/attempt'
 import {
@@ -412,6 +416,10 @@ function learnedBy(t: Target) {
   font-size: 12px
   line-height: 16px
   color: var(--ink-2)
+
+  .st
+    align-self: flex-start
+    margin-top: 3px
 
 .more
   display: grid

@@ -17,6 +17,8 @@ a.cooling(v-if="state.cooling.length")
         .grow
           router-link.ellipsis(v-close-popup :to="`/credentials?id=${c.key.split('/')[0]}`") {{ cooledName(c.key) }}
           .dim {{ cooled(c).text }}
+          .hint.quoted
+            SaidText(:text="c.message")
         q-btn.small(v-if="remedy(c)" v-close-popup v-bind="remedy(c)")
         q-btn.small(
           v-else
@@ -28,6 +30,7 @@ a.cooling(v-if="state.cooling.length")
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import SaidText from '@/components/SaidText.vue'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { cooled, cooledName, failures, remedy, state } from '@/stores/state'
 
@@ -38,7 +41,7 @@ const waiting = computed(() => state.cooling.filter(c => !remedy(c)).map(c => c.
 
 <style lang="sass" scoped>
 .menu
-  width: 360px
+  width: 420px
   padding: 12px 14px
 
   header
@@ -53,6 +56,10 @@ const waiting = computed(() => state.cooling.filter(c => !remedy(c)).map(c => c.
   gap: 10px
   padding: 8px 0
   border-top: 1px solid var(--line)
+
+  .st
+    align-self: flex-start
+    margin-top: 5px
 
   .dim
     font-size: 12px
