@@ -90,7 +90,8 @@ async function keep(chat: Chat) {
 
   chat.updated = (await saved).updated
 
-  await loadChats()
+  // The chat is safe by now: a list that did not come is no reason to stop.
+  await loadChats().catch(() => {})
 }
 
 export async function say(chat: Chat, text: string) {
