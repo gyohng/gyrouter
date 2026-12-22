@@ -37,9 +37,18 @@ export function useSelection<T extends { id: string }>(all: () => T[], param: st
   async function start(item: T) {
     if (!(await mayLeave())) return
 
+    // Without a name in the address, a jump to any other thing changes it, and is noticed.
     draft.value = item
     drafts.value++
+    void router.replace({ query: {} })
   }
+
+  watch(
+    () => route.query[param],
+    id => {
+      if (id) draft.value = null
+    }
+  )
 
   return { editing, key, select, start }
 }

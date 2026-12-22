@@ -1,9 +1,9 @@
 <template lang="pug">
 q-page.page.narrow
   PageBar(title="Settings")
-    q-btn(color="dark" label="Save" :disable="!isChanged" @click="store")
+    q-btn(color="dark" label="Save" :disable="!isChanged" type="submit" form="settings")
 
-  .split.stacked
+  q-form#settings.split.stacked(@submit="store")
     section.pane(aria-label="Settings")
       section.sec
         header

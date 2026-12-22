@@ -1,5 +1,5 @@
 import { computed, onUnmounted, reactive, ref, shallowRef } from 'vue'
-import { confirmed } from '@/attempt'
+import { attempt, confirmed } from '@/attempt'
 import { diff } from '@/diff'
 import { count } from '@/format'
 import { clone } from '@/stores/config'
@@ -24,9 +24,28 @@ export function edit<T extends object>(item: T) {
   return copy
 }
 
-// markSaved takes what was sent of a form for what is saved: more may have been typed since.
-export function markSaved(copy: object, sent: object) {
-  if (form.value === copy) saved.value = sent
+// A new or a renamed thing has its form made anew once it is saved. Until then the old one is
+// held: what was typed into it would be lost.
+export const isHeld = ref(false)
+
+// store saves a form's thing by way of send, and answers whether it went through. What is
+// typed meanwhile stays unsaved.
+export async function store<T extends { id: string }>(
+  copy: T,
+  was: string,
+  send: (sent: T) => Promise<unknown>,
+  done: string
+) {
+  if (isHeld.value) return false
+
+  const sent = clone(copy)
+  isHeld.value = !was || sent.id !== was
+
+  const isStored = await attempt(() => send(sent), done)
+  isHeld.value = false
+
+  if (isStored && form.value === copy) saved.value = sent
+  return isStored
 }
 
 // discard has the form made anew, from the thing as it was.

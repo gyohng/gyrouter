@@ -1,5 +1,10 @@
 <template lang="pug">
-q-form(@submit="emit('save', form)" @keydown.meta.enter="test" @keydown.ctrl.enter="test")
+q-form(
+  :inert="isHeld"
+  @submit="emit('save', form)"
+  @keydown.meta.enter="test"
+  @keydown.ctrl.enter="test"
+)
   header.head
     button.id(v-if="item.id" type="button" title="Copy the id" @click="copy(item.id, 'Model id')")
       ModelName(:id="item.id")
@@ -127,7 +132,7 @@ q-form(@submit="emit('save', form)" @keydown.meta.enter="test" @keydown.ctrl.ent
         :icon="symOutlinedTravelExplore"
         label="Discover"
         title="Fill in effort and metadata from the upstream's own list and models.dev"
-        :disable="!legs[0]?.target.model"
+        :disable="!legs[0]?.target.credential || !legs[0].target.model"
         :loading="isAsking"
         @click="discover"
       )
@@ -222,7 +227,7 @@ import {
   type Target,
 } from '@/stores/config'
 import { describe, modelHealth, targetHealth, upstreamModel } from '@/stores/state'
-import { edit } from '@/unsaved'
+import { edit, isHeld } from '@/unsaved'
 
 type Leg = { target: Target; through: string }
 

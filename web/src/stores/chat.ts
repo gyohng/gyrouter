@@ -100,10 +100,7 @@ async function keep(chat: Chat) {
 export async function keepSystem(chat: Chat) {
   if (!chat.updated || chats.running.has(chat.id)) return
 
-  const { system } = chat
-  await catchUp(chat)
-
-  Object.assign(chat, { system })
+  await catchUp(chat, 'system')
   await keep(chat)
 }
 
@@ -202,15 +199,15 @@ async function answer(chat: Chat, question?: Turn) {
 }
 
 // A chat may have gone on in another tab or on another device since it was opened here.
-// catchUp answers whether it had.
-async function catchUp(chat: Chat) {
+// catchUp answers whether it had. What is ours to say, it leaves as it is here.
+async function catchUp(chat: Chat, ours?: 'system') {
   await loadChats()
 
   const there = chats.list.find(c => c.id === chat.id)
   if (!there || there.updated === chat.updated) return false
 
   const { turns, updated, system } = await api<Chat>(`/chats/${chat.id}`)
-  Object.assign(chat, { turns, updated, system })
+  Object.assign(chat, { turns, updated }, ours ? {} : { system })
   return true
 }
 

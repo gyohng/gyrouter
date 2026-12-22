@@ -20,7 +20,7 @@ const model = defineModel<number>()
 const text = ref(model.value ? String(model.value) : '')
 
 function isNumber(s: string) {
-  return Number(s) >= 0 || 'A plain number: 1000, 0.5'
+  return (Number(s) >= 0 && Number(s) < Infinity) || 'A plain number: 1000, 0.5'
 }
 
 watch(model, n => {

@@ -1,5 +1,5 @@
 <template lang="pug">
-q-form(@submit="store")
+q-form(:inert="isHeld" @submit="keep")
   header.head
     h3 {{ item.name }}
     template(v-if="isDefault")
@@ -92,7 +92,7 @@ import { attempt, confirmed } from '@/attempt'
 import { count } from '@/format'
 import { strategies } from '@/strategies'
 import { clone, config, DEFAULT_POLICY, remove, save, type Policy } from '@/stores/config'
-import { edit, markSaved } from '@/unsaved'
+import { edit, isHeld, store } from '@/unsaved'
 
 const TIMES = [
   {
@@ -134,15 +134,11 @@ const users = computed(() =>
   config.models.filter(m => (m.policy || DEFAULT_POLICY) === props.item.id)
 )
 
-async function store() {
-  const sent = clone(form)
+async function keep() {
   let id = ''
 
-  const done = async () => (id = await save('policies', sent))
-  if (!(await attempt(done, `${form.name} saved`))) return
-
-  markSaved(form, sent)
-  emit('saved', id)
+  const send = async (sent: Policy) => (id = await save('policies', sent))
+  if (await store(form, props.item.id, send, `${form.name} saved`)) emit('saved', id)
 }
 
 async function drop() {

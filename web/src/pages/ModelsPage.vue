@@ -76,7 +76,7 @@ q-page.page
         :key="key"
         :item="editing"
         :folder="folder ?? ''"
-        @save="store"
+        @save="keep"
         @copy="start"
       )
 
@@ -95,12 +95,11 @@ import ImportDialog from '@/components/ImportDialog.vue'
 import ModelForm from '@/components/ModelForm.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
-import { attempt } from '@/attempt'
 import { count, short } from '@/format'
 import { useAskedNew, useSelection } from '@/selection'
-import { clone, config, folderOf, newModel, policyOf, saveModel, type Model } from '@/stores/config'
+import { config, folderOf, newModel, policyOf, saveModel, type Model } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
-import { markSaved } from '@/unsaved'
+import { store } from '@/unsaved'
 
 const { editing, key, select, start } = useSelection(() => config.models, 'model')
 useAskedNew(() => void start(newModel()))
@@ -138,14 +137,11 @@ function isIn(path: string, id: string) {
   return folderOf(id) === path || (path !== '' && id.startsWith(`${path}/`))
 }
 
-async function store(form: Model) {
-  const m = clone(form)
+async function keep(form: Model) {
+  const { id } = form,
+    was = editing.value?.id ?? ''
 
-  const done = () => saveModel(m, editing.value?.id)
-  if (!(await attempt(done, `${m.id} saved`))) return
-
-  markSaved(form, m)
-  await select(m.id)
+  if (await store(form, was, m => saveModel(m, was), `${id} saved`)) await select(id)
 }
 
 function price(m: Model) {

@@ -1,5 +1,5 @@
 <template lang="pug">
-q-form(@submit="store")
+q-form(:inert="isHeld" @submit="keep")
   header.head
     h3 {{ item.name || 'New credential' }}
     span.state.dim(v-if="item.id")
@@ -211,7 +211,7 @@ import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { clone, kindsOf, quirks, remove, save, usersOf, type Credential } from '@/stores/config'
 import { credentialHealth } from '@/stores/state'
-import { edit, markSaved } from '@/unsaved'
+import { edit, isHeld, store } from '@/unsaved'
 
 // The terminal brings its emulator along, so it is fetched when first opened.
 const TerminalPane = defineAsyncComponent(() => import('@/components/TerminalPane.vue'))
@@ -248,15 +248,11 @@ const headers = computed(() => form.headers.split('\n').filter(h => h.trim()))
 const extras = computed(() => Object.keys(form.extra))
 const set = computed(() => quirks(form.compat))
 
-async function store() {
-  const sent = clone(form)
+async function keep() {
   let id = ''
 
-  const done = async () => (id = await save('credentials', sent))
-  if (!(await attempt(done, `${form.name} saved`))) return
-
-  markSaved(form, sent)
-  emit('saved', id)
+  const send = async (sent: Credential) => (id = await save('credentials', sent))
+  if (await store(form, props.item.id, send, `${form.name} saved`)) emit('saved', id)
 }
 
 // A credential that signs in needs somewhere to sign in at.
