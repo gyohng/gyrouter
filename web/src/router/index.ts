@@ -55,9 +55,9 @@ async function renew() {
     () => false
   )
 
-  if (isTried || !isUp || isTalking()) {
-    const upgraded = 'gyrouter was upgraded. Finish or clear the chat, then open this page again.'
-    Notify.create({ type: 'negative', message: isUp && isTalking() ? upgraded : AWAY })
+  if (isTried || !isUp || isAnswering()) {
+    const upgraded = 'gyrouter was upgraded. Open this page again once the chat has its answer.'
+    Notify.create({ type: 'negative', message: isUp && isAnswering() ? upgraded : AWAY })
     return
   }
 
@@ -65,9 +65,9 @@ async function renew() {
   window.location.assign(heading)
 }
 
-// Something in a chat would be lost if the app was loaded anew.
-function isTalking() {
-  return chats.running.size > 0 || [...chats.drafts.values()].some(Boolean)
+// An answer on its way would be lost if the app was loaded anew.
+function isAnswering() {
+  return chats.running.size > 0
 }
 
 // A dialog that is in the address closes by that, and one on its way out is closed.
@@ -108,7 +108,7 @@ export default defineRouter(() => {
     heading = to.fullPath
 
     // After an upgrade the next page is loaded anew.
-    if (shell.isOld && to.path !== from.path && !isTalking()) {
+    if (shell.isOld && to.path !== from.path && !isAnswering()) {
       window.location.assign(heading)
       return false
     }
