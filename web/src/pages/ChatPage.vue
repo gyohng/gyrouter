@@ -436,6 +436,10 @@ function toEnd() {
 .lists
   display: none
 
+// as wide as a chat under it
+nav .head
+  padding-inline: 8px
+
 .tree
   grid-template-columns: minmax(0, 1fr)
 

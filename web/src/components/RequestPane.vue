@@ -12,6 +12,7 @@ header.head
       |
       | · {{ row.api }}{{ row.stream ? ' · stream' : '' }}
     .dim.ellipsis(v-if="row.client") from {{ row.client }}
+  slot
   q-btn.icon.small(flat :icon="symOutlinedClose" aria-label="Close" @click="emit('close')")
 
 section.sec(v-if="row.trace?.length")
@@ -215,9 +216,10 @@ void load()
   gap: 12px
   padding: 16px 20px 20px
 
-// three lines, where a dialog's own head has one
+// two lines or three, where a dialog's own head has one; the buttons stay where they are
 .head
   flex: none
+  align-items: flex-start
   height: auto
   padding-block: 6px
 

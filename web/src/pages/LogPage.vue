@@ -197,6 +197,21 @@ q-page.page
   )
     .dialog.rail
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
+        template(v-if="at >= 0")
+          q-btn.icon.small(
+            flat
+            :icon="symOutlinedKeyboardArrowUp"
+            :disable="!at"
+            aria-label="Newer request"
+            @click="select(near(-1).id)"
+          )
+          q-btn.icon.small(
+            flat
+            :icon="symOutlinedKeyboardArrowDown"
+            :disable="at === rows.length - 1"
+            aria-label="Older request"
+            @click="select(near(1).id)"
+          )
 </template>
 
 <script setup lang="ts">
@@ -204,6 +219,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import {
+  symOutlinedKeyboardArrowDown,
+  symOutlinedKeyboardArrowUp,
   symOutlinedPause,
   symOutlinedPlayArrow,
   symOutlinedSearch,
@@ -247,6 +264,13 @@ const linked = ref<Request>()
 const selected = computed(() =>
   [...rows.value, linked.value].find(r => r && String(r.id) === route.query.id)
 )
+
+// where the list has it; -1 if it is not in it
+const at = computed(() => rows.value.findIndex(r => r.id === selected.value?.id))
+
+function near(by: number) {
+  return rows.value[Math.min(Math.max(at.value + by, 0), rows.value.length - 1)]!
+}
 
 watch(
   () => route.query.id as string | undefined,
@@ -415,24 +439,22 @@ function step(e: KeyboardEvent) {
   const isTyping = e.target instanceof Element && e.target.closest('input, textarea')
   if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return
 
-  const at = rows.value.findIndex(r => r.id === selected.value?.id)
-  if (e.key === 'Escape' && at >= 0) return void select()
+  if (e.key === 'Escape' && at.value >= 0) return void select()
 
   const by = STEPS[e.key]
-  if (!by || (at < 0 && e.key.startsWith('Arrow'))) return
+  if (!by || !rows.value.length || (at.value < 0 && e.key.startsWith('Arrow'))) return
 
   // The arrows have moved in the list already: what is open follows.
   if (e.defaultPrevented) return (document.activeElement as HTMLElement).click()
 
   e.preventDefault()
 
-  const next = rows.value[Math.min(Math.max(at + by, 0), rows.value.length - 1)]
   const focus = () => {
     // a dialog over the list keeps the focus to itself
     if (!isNarrow.value) document.querySelector<HTMLElement>('.log .sel')?.focus()
   }
 
-  void select(next?.id).then(() => nextTick(focus))
+  void select(near(by).id).then(() => nextTick(focus))
 }
 
 function stop(id: number) {
