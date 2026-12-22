@@ -798,6 +798,10 @@ button.chip
     &:before
       display: none
 
+  // The config leaves out what is off, and Quasar would draw that halfway.
+  .q-toggle__inner--indet .q-toggle__thumb
+    left: 2px
+
   .q-toggle__inner--truthy .q-toggle__thumb
     left: 14px
 
