@@ -72,7 +72,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { Screen } from 'quasar'
 import {
   symOutlinedClose,
@@ -85,13 +85,19 @@ import ModelAccess from '@/components/ModelAccess.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { masked } from '@/format'
-import { clone, remove, save, type Key } from '@/stores/config'
+import { clone, config, remove, save, type Key } from '@/stores/config'
+import { adopt } from '@/unsaved'
 
 // The key to edit; one without an id is made. `made` tells of a new key, or a new value of one.
 const props = defineProps<{ item: Key }>()
 const emit = defineEmits<{ done: []; made: [id: string] }>()
 
 const form = reactive(clone(props.item))
+watch(
+  () => config.keys.find(k => k.id === props.item.id),
+  (now, was) => now && was && adopt(form, was, now)
+)
+
 const isShown = ref(false)
 
 async function store() {

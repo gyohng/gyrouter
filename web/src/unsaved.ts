@@ -1,4 +1,4 @@
-import { computed, onUnmounted, reactive, ref, shallowRef, toRaw, watch } from 'vue'
+import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { attempt, confirmed } from '@/attempt'
 import { diff } from '@/diff'
 import { count } from '@/format'
@@ -10,13 +10,23 @@ const form = shallowRef<object>(),
 
 export const changes = computed(() => (form.value ? diff(saved.value, form.value) : []))
 
-// adopt brings a form up to date with a thing that was changed elsewhere. What was edited in
-// the form stays as it is.
-export function adopt<T extends object>(copy: T, was: T, now: T) {
-  const fields = new Set([...Object.keys(was), ...Object.keys(now)]) as Set<keyof T>
+type Fields = Record<string, unknown>
 
-  for (const f of fields) {
-    if (diff(was[f], now[f]).length && !diff(was[f], toRaw(copy)[f]).length) copy[f] = clone(now[f])
+function isGroup(v: unknown): v is Fields {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+// adopt brings a form up to date with a thing that was changed elsewhere, group by group. What
+// was edited in the form stays as it is.
+export function adopt(copy: object, was: object, now: object) {
+  const [mine, before, after] = [copy, was, now] as [Fields, Fields, Fields]
+
+  for (const f of new Set([...Object.keys(was), ...Object.keys(now)])) {
+    if (!diff(before[f], after[f]).length) continue
+
+    if (isGroup(mine[f]) && isGroup(before[f]) && isGroup(after[f]))
+      adopt(mine[f], before[f], after[f])
+    else if (!diff(before[f], mine[f]).length) mine[f] = clone(after[f])
   }
 }
 

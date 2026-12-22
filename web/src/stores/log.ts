@@ -67,6 +67,7 @@ export const log = reactive({
   isSumming: false,
   failure: '', // why it could not be read
   hasOlder: false,
+  read: 0, // the last request there was when the rows were read: a later one has just landed
   from: 0, // where the window starts, which moves on a stretch at a time
 })
 
@@ -127,7 +128,7 @@ async function loadRows() {
     if (isShort) return await widen(turn)
 
     rows.value = got
-    Object.assign(log, { isReading: false, hasOlder: got.length === PAGE })
+    Object.assign(log, { isReading: false, hasOlder: got.length === PAGE, read: state.logged })
     place(more)
   } catch (e) {
     if (turn === rowsTurn) fail(e)

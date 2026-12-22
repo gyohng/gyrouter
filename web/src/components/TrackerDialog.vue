@@ -67,7 +67,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { Screen } from 'quasar'
 import {
   symOutlinedClose,
@@ -75,9 +75,11 @@ import {
   symOutlinedWarning,
 } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
-import { clone, credentialOf, credentialsByName, remove, save, some } from '@/stores/config'
+import { clone, config, credentialOf, credentialsByName } from '@/stores/config'
+import { remove, save, some } from '@/stores/config'
 import type { Tracker } from '@/stores/config'
 import { kindFor, kindsFor, PASSING, readAgain, UNOFFICIAL, untracked } from '@/stores/quota'
+import { adopt } from '@/unsaved'
 
 // The tracker to edit; one without an id is made.
 const props = defineProps<{ item: Tracker }>()
@@ -86,6 +88,10 @@ const emit = defineEmits<{ done: [] }>()
 const READING = '{"quotas": [{"name": "5 hours", "amount": 12, "limit": 100, "unit": "%"}]}'
 
 const form = reactive(clone(props.item))
+watch(
+  () => config.trackers.find(t => t.id === props.item.id),
+  (now, was) => now && was && adopt(form, was, now)
+)
 
 const kinds = computed(() => kindsFor(credentialOf(form.credential)))
 

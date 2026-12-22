@@ -85,7 +85,7 @@ q-page.page
             a.card(
               v-for="r in rows"
               :key="r.id"
-              :class="{ bad: isMarked(r) }"
+              :class="{ bad: isMarked(r), landed: r.id > log.read }"
               @click="select(r.id)"
             )
               .lane
@@ -146,7 +146,7 @@ q-page.page
               tr(
                 v-for="r in rows"
                 :key="r.id"
-                :class="{ sel: r.id === selected?.id, bad: isMarked(r) }"
+                :class="{ sel: r.id === selected?.id, bad: isMarked(r), landed: r.id > log.read }"
                 @click="select(r.id)"
               )
                 td
@@ -560,6 +560,17 @@ onUnmounted(() => window.removeEventListener('keydown', step))
 
   tr.bad:not(.sel) td
     background: var(--failed-wash)
+
+// A request that has just been logged stands out for a moment.
+.card.landed, tr.landed td
+  animation: land 1.6s ease-out
+
+.bad.landed
+  --land: #f3bdb3
+
+@keyframes land
+  from
+    background: var(--land, var(--accent-line))
 
 // a narrow table keeps what tells one request from another
 @container (max-width: 960px)
