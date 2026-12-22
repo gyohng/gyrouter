@@ -187,7 +187,7 @@ function isUser(m: Model) {
 // turn puts a model on this policy, or back on the default one.
 function turn(m: Model) {
   const policy = isUser(m) || isDefault.value ? '' : props.item.id
-  void attempt(() => assign(m.id, policy))
+  void attempt(() => assign([m.id], policy))
 }
 
 async function keep() {

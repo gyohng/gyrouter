@@ -269,44 +269,85 @@ func (s *Server) putModel(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) deleteModel(w http.ResponseWriter, r *http.Request) {
-	s.change(w, struct{}{}, func(c *config.Config) error {
-		n := len(c.Models)
-		dropModels(c, func(m config.Model) bool { return m.ID == r.PathValue("id") })
+// deleteModels deletes the models it is given the ids of.
+func (s *Server) deleteModels(w http.ResponseWriter, r *http.Request) {
+	var ids []string
+	if !read(w, r, &ids) {
+		return
+	}
 
-		if len(c.Models) == n {
+	s.change(w, struct{}{}, func(c *config.Config) error {
+		if !hasModels(c, ids) {
 			return errMissing
 		}
+
+		dropModels(c, func(m config.Model) bool { return slices.Contains(ids, m.ID) })
 
 		return nil
 	})
 }
 
-// assign puts a model on a policy, leaving the rest of it as it is.
+// hasModels tells whether there is a model by each of the ids.
+func hasModels(c *config.Config, ids []string) bool {
+	return !slices.ContainsFunc(ids, func(id string) bool {
+		return !slices.ContainsFunc(c.Models, func(m config.Model) bool { return m.ID == id })
+	})
+}
+
+// assign puts models on a policy, leaving the rest of them as it is.
 func (s *Server) assign(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Model  string `json:"model"`
-		Policy string `json:"policy"` // empty for the default one
+		Models []string `json:"models"`
+		Policy string   `json:"policy"` // empty for the default one
 	}
 	if !read(w, r, &in) {
 		return
 	}
 
 	s.change(w, struct{}{}, func(c *config.Config) error {
-		i := slices.IndexFunc(c.Models, func(m config.Model) bool { return m.ID == in.Model })
-		if i < 0 {
+		if !hasModels(c, in.Models) {
 			return errMissing
 		}
 
-		c.Models[i].Policy = in.Policy
+		for i := range c.Models {
+			if slices.Contains(in.Models, c.Models[i].ID) {
+				c.Models[i].Policy = in.Policy
+			}
+		}
 
 		return nil
 	})
 }
 
-// renameFolder files a folder's models, however deep, under another name, and what names them
-// follows, a key's globs too. It is refused where a key would come to reach a model it did not,
-// or lose one.
+// move files models in a folder, or at the top level.
+func (s *Server) move(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Models []string `json:"models"`
+		To     string   `json:"to"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+
+	s.change(w, struct{}{}, func(c *config.Config) error {
+		if in.To != "" && !isFolder(in.To) {
+			return errPath
+		}
+		if !hasModels(c, in.Models) {
+			return errMissing
+		}
+
+		return rename(c, func(name string) string {
+			if !slices.Contains(in.Models, name) {
+				return name
+			}
+
+			return path.Join(in.To, path.Base(name))
+		})
+	})
+}
+
+// renameFolder files a folder's models, however deep, under another name.
 func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		To string `json:"to"`
@@ -318,65 +359,72 @@ func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
 	was, now := r.PathValue("path")+"/", in.To+"/"
 
 	s.change(w, struct{}{}, func(c *config.Config) error {
-		if in.To == "." || !fs.ValidPath(in.To) {
+		if !isFolder(in.To) {
 			return errPath
 		}
 
-		reach := func() (allowed []bool) {
-			for i := range c.Keys {
-				for _, m := range c.Models {
-					allowed = append(allowed, c.Keys[i].Allows(m.ID))
-				}
-			}
-
-			return allowed
-		}
-
-		before := reach()
-
-		moved := 0
-		move := func(name *string) {
-			if rest, ok := strings.CutPrefix(*name, was); ok {
-				*name = now + rest
-				moved++
-			}
-		}
-
-		for i := range c.Models {
-			move(&c.Models[i].ID)
-		}
-
-		if moved == 0 {
+		if !slices.ContainsFunc(c.Models, func(m config.Model) bool { return strings.HasPrefix(m.ID, was) }) {
 			return errMissing
 		}
 
-		for _, m := range c.Models {
-			for j := range m.Targets {
-				move(&m.Targets[j].Use)
+		return rename(c, func(name string) string {
+			if rest, ok := strings.CutPrefix(name, was); ok {
+				return now + rest
 			}
-		}
 
-		for _, k := range c.Keys {
-			for j, pattern := range k.Models {
-				name, denies := strings.CutPrefix(pattern, "!")
-				move(&name)
-
-				if denies {
-					name = "!" + name
-				}
-				k.Models[j] = name
-			}
-		}
-
-		for i, allowed := range reach() {
-			if allowed != before[i] {
-				k, m := c.Keys[i/len(c.Models)], c.Models[i%len(c.Models)]
-				return fmt.Errorf("key %q would gain or lose %s: change what it may use first", k.Name, m.ID)
-			}
-		}
-
-		return nil
+			return name
+		})
 	})
+}
+
+func isFolder(name string) bool {
+	return name != "." && fs.ValidPath(name)
+}
+
+// rename gives models the names that to has for them, and what names them follows, a key's
+// globs too. It is refused where a key would come to reach a model it did not, or lose one.
+func rename(c *config.Config, to func(name string) string) error {
+	reach := func() (allowed []bool) {
+		for i := range c.Keys {
+			for _, m := range c.Models {
+				allowed = append(allowed, c.Keys[i].Allows(m.ID))
+			}
+		}
+
+		return allowed
+	}
+
+	before := reach()
+
+	for i := range c.Models {
+		m := &c.Models[i]
+		m.ID = to(m.ID)
+
+		for j := range m.Targets {
+			m.Targets[j].Use = to(m.Targets[j].Use)
+		}
+	}
+
+	for _, k := range c.Keys {
+		for j, pattern := range k.Models {
+			name, denies := strings.CutPrefix(pattern, "!")
+			name = to(name)
+
+			if denies {
+				name = "!" + name
+			}
+			k.Models[j] = name
+		}
+	}
+
+	for i, allowed := range reach() {
+		if allowed != before[i] {
+			k, m := c.Keys[i/len(c.Models)], c.Models[i%len(c.Models)]
+			return fmt.Errorf("key %q would gain or lose %s: change what it may use first", k.Name, m.ID)
+		}
+	}
+
+	return nil
 }
 
 // dropCredential takes out what a deleted credential was used for: its trackers and its targets.
@@ -423,20 +471,6 @@ func dropModels(c *config.Config, isDropped func(config.Model) bool) {
 	}
 
 	c.Models = slices.DeleteFunc(c.Models, func(m config.Model) bool { return gone[m.ID] })
-}
-
-// deleteFolder deletes every model in a folder.
-func (s *Server) deleteFolder(w http.ResponseWriter, r *http.Request) {
-	s.change(w, struct{}{}, func(c *config.Config) error {
-		n := len(c.Models)
-		dropModels(c, func(m config.Model) bool { return strings.HasPrefix(m.ID, r.PathValue("path")+"/") })
-
-		if len(c.Models) == n {
-			return errMissing
-		}
-
-		return nil
-	})
 }
 
 // settings saves the settings. A password in them is a new one, in the clear; without one

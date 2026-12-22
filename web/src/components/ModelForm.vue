@@ -247,7 +247,7 @@ import {
   folderFor,
   modelOf,
   newTarget,
-  removeModel,
+  removeModels,
   tollOf,
   type Model,
   type Target,
@@ -448,7 +448,7 @@ async function drop() {
   const { id } = props.item
   if (!(await confirmed(`Delete ${id}?${tollOf('', [id])}`, 'Delete'))) return
 
-  const isGone = await attempt(() => removeModel(id), `${id} deleted`)
+  const isGone = await attempt(() => removeModels([id]), `${id} deleted`)
   if (isGone) await leave(router, {})
 }
 </script>

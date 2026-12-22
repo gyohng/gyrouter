@@ -359,25 +359,26 @@ export async function saveModel(model: Model, was?: string) {
   await loadConfig()
 }
 
-export async function removeModel(id: string) {
-  await api(`/models/${pathOf(id)}`, undefined, 'DELETE')
+export async function removeModels(ids: string[]) {
+  await api('/models', ids, 'DELETE')
   await loadConfig()
 }
 
-// assign puts a model on a policy, or on the default one for ''.
-export async function assign(model: string, policy: string) {
-  await api('/assign', { model, policy })
+// assign puts models on a policy, or on the default one for ''.
+export async function assign(models: string[], policy: string) {
+  await api('/assign', { models, policy })
+  await loadConfig()
+}
+
+// Models are moved to a folder, or to the top level for '', and what names them follows.
+export async function moveModels(models: string[], to: string) {
+  await api('/move', { models, to })
   await loadConfig()
 }
 
 // A folder is renamed with all that is in it, and what names its models follows.
 export async function renameFolder(path: string, to: string) {
   await api(`/folders/${pathOf(path)}`, { to }, 'PUT')
-  await loadConfig()
-}
-
-export async function removeFolder(path: string) {
-  await api(`/folders/${pathOf(path)}`, undefined, 'DELETE')
   await loadConfig()
 }
 

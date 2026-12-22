@@ -33,7 +33,7 @@ q-page.page
             :icon="symOutlinedDelete"
             :title="`Delete ${folder}`"
             aria-label="Delete the folder"
-            @click="drop(folder)"
+            @click="dropFolder(folder)"
           )
       nav.tree(v-walk aria-label="Folders")
         a(:aria-current="folder === null || undefined" @click="folder = null")
@@ -50,8 +50,43 @@ q-page.page
           span.ellipsis(:title="f.path") {{ f.path || 'Top level' }}
           span.count {{ f.count }}
 
-    section.pane.list(:class="{ ruled: hasPolicies }" aria-label="Models")
-      header.head
+    section.pane.list(
+      :class="{ ruled: hasPolicies, picking: picked.length }"
+      aria-label="Models"
+      @keydown.esc="ticked = []"
+    )
+      header.head(v-if="picked.length")
+        b.grow {{ picked.length }} selected
+        q-btn(label="Move")
+          q-menu(auto-close)
+            q-list(dense)
+              q-item(
+                v-for="f in folders.filter(f => picked.some(id => folderOf(id) !== f.path))"
+                :key="f.path"
+                clickable
+                @click="move(f.path)"
+              )
+                q-item-section {{ f.path || 'Top level' }}
+              q-item(clickable @click="moveToNew")
+                q-item-section New folder…
+        q-btn(v-if="config.policies.length > 1" label="Policy")
+          q-menu(auto-close)
+            q-list(dense)
+              q-item(v-for="p in config.policies" :key="p.id" clickable @click="follow(p)")
+                q-item-section {{ p.name }}
+        q-btn(
+          text-color="negative"
+          label="Delete"
+          @click="drop(picked, count(picked.length, 'model'))"
+        )
+        q-btn.icon(
+          flat
+          :icon="symOutlinedClose"
+          title="Select none"
+          aria-label="Select none"
+          @click="ticked = []"
+        )
+      header.head(v-else)
         q-input.grow(
           v-model="find"
           placeholder="Find a model"
@@ -98,13 +133,21 @@ q-page.page
             :icon="symOutlinedDelete"
             :title="`Delete ${folder}`"
             aria-label="Delete the folder"
-            @click="drop(folder)"
+            @click="dropFolder(folder)"
           )
 
       table.grid.dense.pick
         thead
           tr
-            th(scope="col") Model
+            th(scope="col")
+              span.tick(title="Select all" @click="tickAll")
+                q-checkbox(
+                  :model-value="picked.length ? isAllPicked || null : false"
+                  aria-label="Select all"
+                  dense
+                  size="30px"
+                )
+              | Model
             th(scope="col" style="width: 66px") Targets
             th(v-if="hasPolicies" scope="col" style="width: 17%") Policy
             th.r.gt-xs.context(scope="col" style="width: 78px") Context
@@ -114,9 +157,19 @@ q-page.page
             v-for="m in shown"
             :key="m.id"
             :class="{ sel: m.id === editing?.id }"
-            @click="select(m.id)"
+            @mousedown.shift.prevent
+            @click="$event.shiftKey || $event.metaKey || $event.ctrlKey ? tick(m.id, $event) : select(m.id)"
+            @keydown.space.self.prevent="tick(m.id, $event)"
           )
             td
+              span.tick(@click.stop="tick(m.id, $event)")
+                q-checkbox(
+                  :model-value="picked.includes(m.id)"
+                  :aria-label="`Select ${m.id}`"
+                  tabindex="-1"
+                  dense
+                  size="30px"
+                )
               ModelName(:id="m.id")
               span.chip(v-if="m.targets.some(t => t.use)") combo
               span.chip(v-else-if="config.kinds[m.id]") {{ config.kinds[m.id] }}
@@ -155,6 +208,7 @@ import { useRoute } from 'vue-router'
 import {
   symOutlinedAdd,
   symOutlinedArrowBack,
+  symOutlinedClose,
   symOutlinedDelete,
   symOutlinedDownload,
   symOutlinedEdit,
@@ -169,18 +223,23 @@ import { asked, attempt, confirmed } from '@/attempt'
 import { count, short } from '@/format'
 import { folder, useAsked, useSelection } from '@/selection'
 import {
+  assign,
   byName,
   config,
+  DEFAULT_POLICY,
   folderOf,
   modelsByName,
+  moveModels,
   newModel,
   policyOf,
-  removeFolder,
+  removeModels,
   renameFolder,
   saveModel,
+  some,
   told,
   tollOf,
   type Model,
+  type Policy,
 } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
 import { discard, isHeld, mayLeave, store } from '@/unsaved'
@@ -214,6 +273,13 @@ const shown = computed(() => {
   const f = folder.value
   return f === null ? named.value : named.value.filter(m => isIn(f, m.id))
 })
+
+// What is ticked and in the list: a model that a search hides is left alone.
+const ticked = ref<string[]>([])
+const picked = computed(() => shown.value.map(m => m.id).filter(id => ticked.value.includes(id)))
+const isAllPicked = computed(() => picked.value.length === shown.value.length)
+
+let last = '' // the one ticked before this, where a stretch begins
 
 // The last of a folder's models takes it along.
 watch(
@@ -255,32 +321,79 @@ async function keep(form: Model) {
   if (await store(form, was, m => saveModel(m, was), `${id} saved`)) await select(id)
 }
 
+// With Shift, all from the one ticked last to this one.
+function tick(id: string, { shiftKey }: MouseEvent | KeyboardEvent) {
+  const ids = shown.value.map(m => m.id),
+    [from, to] = [ids.indexOf(last), ids.indexOf(id)].sort((a, b) => a - b) as [number, number]
+  last = id
+
+  if (shiftKey && from >= 0) ticked.value = [...ticked.value, ...ids.slice(from, to + 1)]
+  else if (ticked.value.includes(id)) ticked.value = ticked.value.filter(t => t !== id)
+  else ticked.value = [...ticked.value, id]
+}
+
+function tickAll() {
+  ticked.value = isAllPicked.value ? [] : shown.value.map(m => m.id)
+}
+
 // The model that is open stays open under its new name.
+async function refile(send: () => Promise<void>, done: string, renamed: (id: string) => string) {
+  const open = editing.value?.id ?? ''
+
+  isHeld.value = true
+  const isDone = await attempt(send, done)
+  isHeld.value = false
+  if (!isDone) return false
+
+  discard() // its targets may have new names
+  if (renamed(open) !== open) await select(renamed(open))
+  return true
+}
+
 async function rename(path: string) {
   if (isHeld.value || !(await mayLeave())) return
 
   const to = await asked(`Rename ${path} to`, path, 'Rename')
   if (!to || to === path) return
 
-  const open = editing.value?.id ?? ''
-
-  isHeld.value = true
-  const isRenamed = await attempt(() => renameFolder(path, to), `${path} is ${to} now`)
-  isHeld.value = false
-  if (!isRenamed) return
-
-  discard() // its targets may have new names
-  folder.value = to
-  if (isIn(path, open)) await select(to + open.slice(path.length))
+  const renamed = (id: string) => (isIn(path, id) ? to + id.slice(path.length) : id)
+  const send = () => renameFolder(path, to)
+  if (await refile(send, `${path} is ${to} now`, renamed)) folder.value = to
 }
 
-async function drop(path: string) {
-  const inside = config.models.map(m => m.id).filter(id => isIn(path, id)),
-    asked = `Delete ${path} and its ${count(inside.length, 'model')}?`
+async function move(to: string) {
+  if (isHeld.value || !(await mayLeave())) return
 
-  if (!(await confirmed(asked + tollOf('', inside), 'Delete'))) return
+  const ids = picked.value,
+    done = `${count(ids.length, 'model')} moved to ${to || 'the top level'}`
 
-  if (await attempt(() => removeFolder(path), `${path} deleted`)) folder.value = null
+  const filed = (id: string) => (to && `${to}/`) + id.slice(id.lastIndexOf('/') + 1)
+  const renamed = (id: string) => (ids.includes(id) ? filed(id) : id)
+  if (await refile(() => moveModels(ids, to), done, renamed)) ticked.value = []
+}
+
+async function moveToNew() {
+  const to = await asked('Move to a new folder', '', 'Move')
+  if (to) await move(to)
+}
+
+async function follow(policy: Policy) {
+  const ids = picked.value,
+    done = `${count(ids.length, 'model')} on ${policy.name}`
+
+  const id = policy.id === DEFAULT_POLICY ? '' : policy.id
+  if (await attempt(() => assign(ids, id), done)) ticked.value = []
+}
+
+function dropFolder(path: string) {
+  const inside = config.models.map(m => m.id).filter(id => isIn(path, id))
+  return drop(inside, `${path} and its ${count(inside.length, 'model')}`)
+}
+
+async function drop(ids: string[], what: string) {
+  if (!(await confirmed(`Delete ${what}: ${some(ids)}?${tollOf('', ids)}`, 'Delete'))) return
+
+  if (await attempt(() => removeModels(ids), `${what} deleted`)) ticked.value = []
 }
 
 function price(m: Model) {
@@ -298,6 +411,36 @@ function price(m: Model) {
 
 td .chip
   margin-left: 6px
+
+// In the margin, and out of sight until it is pointed at or there is no pointer.
+.tick
+  display: inline-grid
+  align-items: center
+  width: 18px
+  height: 24px
+  margin: -6px 0 -6px -18px // the line is no taller for it
+  vertical-align: middle
+  opacity: 0
+  cursor: pointer
+
+  .q-checkbox
+    pointer-events: none
+
+tr:hover .tick, .tick:focus-within, .picking .tick
+  opacity: 1
+
+// on a phone, clear of the edge that the navigation is swiped in from
+@media (hover: none), (max-width: 760px)
+  .list
+    th:first-child, td:first-child
+      padding-left: 40px
+
+  .tick
+    justify-items: center
+    width: 40px
+    height: 36px
+    margin: -12px 0 -12px -40px
+    opacity: 1
 
 // a figure cut short says nothing: its column goes first
 .list

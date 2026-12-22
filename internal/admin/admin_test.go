@@ -358,7 +358,7 @@ func TestDeletes(t *testing.T) {
 	}
 
 	d.ok("POST", "/api/policies", string(body), &p)
-	d.ok("POST", "/api/assign", fmt.Sprintf(`{"model":"both","policy":%q}`, p.ID), nil)
+	d.ok("POST", "/api/assign", fmt.Sprintf(`{"models":["both"],"policy":%q}`, p.ID), nil)
 
 	d.s.Router.Restore([]route.Cooling{{Key: a}, {Key: a + "/good"}, {Key: b}}, nil)
 
@@ -415,7 +415,7 @@ func TestEntities(t *testing.T) {
 		{"POST", "/api/models", `[{"id":"glm/flash",` + target + `}]`, 400, "exists twice"},
 		{"POST", "/api/models", `[{"id":"half",` + target + `},{"id":"fast",` + target + `}]`, 400,
 			`"fast" exists twice`},
-		{"DELETE", "/api/models/half", ``, 404, "no such"},
+		{"DELETE", "/api/models", `["half"]`, 404, "no such"},
 		{"POST", "/api/models", `[{"id":"bad id",` + target + `}]`, 400, "a model id is a path"},
 		{"POST", "/api/models", `[{"id":"glm//flash",` + target + `}]`, 400, "one slash between names"},
 		{"POST", "/api/models", `[{"id":"none","targets":[]}]`, 400, "needs at least one target"},
@@ -449,7 +449,7 @@ func TestEntities(t *testing.T) {
 		t.Errorf("regenerated, the key is %q", again)
 	}
 
-	d.ok("DELETE", "/api/models/glm/flash-2", "", nil) // and fast, which uses nothing else
+	d.ok("DELETE", "/api/models", `["glm/flash-2"]`, nil) // and fast, which uses nothing else
 	d.ok("DELETE", "/api/keys/"+key.ID, "", nil)
 	d.ok("DELETE", "/api/credentials/"+a, "", nil)
 	d.ok("GET", "/api/config", "", &cfg)
@@ -484,13 +484,16 @@ func TestFolders(t *testing.T) {
 		{"PUT", "/api/folders/shallow", `{"to":"old/deep"}`, 200, ""},
 		{"PUT", "/api/folders/old", `{"to":"."}`, 400, "a model id is a path"},
 		{"PUT", "/api/folders/old", `{"to":"../up"}`, 400, "a model id is a path"},
-		{"POST", "/api/assign", `{"model":"nobody"}`, 404, "no such"},
-		{"POST", "/api/assign", `{"model":"fast","policy":"none"}`, 400, "policy"},
-		{"POST", "/api/assign", `{"model":"fast","policy":"default"}`, 200, ""},
+		{"POST", "/api/assign", `{"models":["fast","nobody"]}`, 404, "no such"},
+		{"POST", "/api/assign", `{"models":["fast"],"policy":"none"}`, 400, "policy"},
+		{"POST", "/api/assign", `{"models":["fast"],"policy":"default"}`, 200, ""},
 		{"PUT", "/api/folders/old", `{"to":""}`, 400, "a model id is a path"},
 		{"PUT", "/api/folders/old", `{"to":"a//b"}`, 400, "a model id is a path"},
 		{"PUT", "/api/folders/ol", `{"to":"new"}`, 404, "no such"},
-		{"DELETE", "/api/folders/ol", ``, 404, "no such"},
+		{"POST", "/api/move", `{"models":["older/three"],"to":"old"}`, 400, `key "k" would gain or lose old/three`},
+		{"POST", "/api/move", `{"models":["older/three"],"to":"a//b"}`, 400, "a model id is a path"},
+		{"POST", "/api/move", `{"models":["older/three","nobody"],"to":""}`, 404, "no such"},
+		{"DELETE", "/api/models", `["older/three","nobody"]`, 404, "no such"},
 	} {
 		status, said := d.call(tt.method, tt.path, tt.body, nil)
 		if status != tt.status || !strings.Contains(said, tt.says) {
@@ -519,9 +522,11 @@ func TestFolders(t *testing.T) {
 		t.Errorf("what names them says %s", got)
 	}
 
-	d.ok("DELETE", "/api/folders/new", "", nil) // and fast, which uses nothing else
+	d.ok("DELETE", "/api/models", `["new/one","new/deep/two"]`, nil) // and fast, which uses nothing else
+	d.ok("POST", "/api/move", `{"models":["older/three"],"to":""}`, nil)
+	d.ok("POST", "/api/move", `{"models":["three","taken/four"],"to":"both"}`, nil)
 
-	if got := fmt.Sprint(ids()); got != "[older/three taken/four]" {
+	if got := fmt.Sprint(ids()); got != "[both/three both/four]" {
 		t.Errorf("left are %s", got)
 	}
 }
