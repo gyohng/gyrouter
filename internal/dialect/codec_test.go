@@ -653,6 +653,39 @@ func TestMarkedTool(t *testing.T) {
 	}
 }
 
+// Azure may state the encrypted content of its reasoning only in the event that ends a stream.
+// A client hands it back last, and it has to go upstream first.
+func TestLateProof(t *testing.T) {
+	rd := For(Responses).Reader()
+
+	var got []Event
+	for _, data := range []string{
+		`{"type":"response.output_item.done","output_index":0,` +
+			`"item":{"type":"reasoning","id":"rs_1"}}`,
+		`{"type":"response.output_item.added","output_index":1,` +
+			`"item":{"type":"function_call","call_id":"c","name":"f"}}`,
+		`{"type":"response.completed","response":{"output":[` +
+			`{"type":"reasoning","id":"rs_1","encrypted_content":"xyz"},` +
+			`{"type":"function_call","call_id":"c","name":"f","arguments":"{}"}]}}`,
+	} {
+		got = append(got, rd.Read(Frame{Data: []byte(data)})...)
+	}
+
+	if len(got) != 3 || got[1].Kind != "signature" || got[1].Text != "rs_1:xyz" ||
+		got[2].Kind != "stop" {
+		t.Fatalf("read %+v", got)
+	}
+
+	items, err := responsesItems(Message{Role: "assistant", Blocks: []Block{
+		{Kind: "call", Call: &Call{ID: "c", Name: "f"}},
+		{Kind: "thinking", Signature: got[1].Text, Origin: Responses},
+	}})
+	if err != nil || len(items) != 2 || items[0].Type != "reasoning" ||
+		items[1].Type != "function_call" {
+		t.Errorf("sent back as %+v, %v", items, err)
+	}
+}
+
 // An image sent without a caption may come with an empty one.
 func TestEmptyCaption(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"max_tokens":9,"messages":[{"role":"user","content":[` +

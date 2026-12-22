@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/gyohng/gyrouter/internal/effort"
@@ -481,7 +482,7 @@ func responsesItems(m Message) ([]responsesItem, error) {
 		}
 	}
 
-	for _, b := range m.Spoken() {
+	for _, b := range foremost(m.Spoken()) {
 		switch b.Kind {
 		case "text":
 			if b.Text != "" {
@@ -562,4 +563,15 @@ func responsesItems(m Message) ([]responsesItem, error) {
 	said()
 
 	return items, nil
+}
+
+// foremost puts reasoning that ends a turn at its head. Its proof may have arrived last, as
+// Azure's does, and OpenAI refuses reasoning with nothing after it.
+func foremost(blocks []Block) []Block {
+	n := len(blocks)
+	for n > 0 && blocks[n-1].Kind == "thinking" && blocks[n-1].Origin == Responses {
+		n--
+	}
+
+	return slices.Concat(blocks[n:], blocks[:n])
 }

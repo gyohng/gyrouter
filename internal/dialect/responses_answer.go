@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -29,6 +30,7 @@ type responsesEvent struct {
 type responsesReader struct {
 	calls  map[int]int  // output index → which tool call
 	argued map[int]bool // calls whose arguments arrived as deltas
+	bare   []string     // reasoning items that came without their encrypted content
 }
 
 func (responsesCodec) Reader() Reader {
@@ -93,7 +95,15 @@ func (rd *responsesReader) Read(f Frame) []Event {
 			stop = "tool"
 		}
 
-		events := []Event{{Kind: "stop", Stop: stop}}
+		// Azure may state the encrypted content of its reasoning only here.
+		var events []Event
+		for _, it := range ev.Response.Output {
+			if it.Type == "reasoning" && slices.Contains(rd.bare, it.ID) {
+				events = append(events, rd.closed(at, it)...)
+			}
+		}
+
+		events = append(events, Event{Kind: "stop", Stop: stop})
 		if g := lookResponses(f); g.Usage != nil {
 			events = append(events, Event{Kind: "usage", Usage: g.Usage})
 		}
@@ -130,6 +140,8 @@ func (rd *responsesReader) closed(at int, it responsesItem) []Event {
 		if it.EncryptedContent != "" {
 			return []Event{{Kind: "signature", Text: it.ID + ":" + it.EncryptedContent, Origin: Responses}}
 		}
+
+		rd.bare = append(rd.bare, it.ID)
 
 	case "function_call":
 		// Some upstreams send the arguments only here, whole.
