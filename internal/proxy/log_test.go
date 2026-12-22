@@ -170,6 +170,10 @@ func TestImageUsage(t *testing.T) {
 		t.Errorf("client got %q\nwant       %q", got.body, want)
 	}
 
+	if got.header.Get("X-Accel-Buffering") != "no" {
+		t.Error("nginx may hold the stream back")
+	}
+
 	for _, row := range w.logged(2) {
 		if row.Input != 50 || row.Output != 40 {
 			t.Errorf("logged %d in, %d out", row.Input, row.Output)

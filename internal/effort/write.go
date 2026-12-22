@@ -30,7 +30,7 @@ var formats = map[string][]string{
 // Apply settles what a request asks of a model and writes it into the outgoing body.
 func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	ch := in.For(efforts)
-	if ch == (Choice{}) || formats[t.Dialect] == nil {
+	if formats[t.Dialect] == nil || ch == (Choice{}) && t.Format != "off" {
 		return
 	}
 
@@ -44,9 +44,10 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	own := in.format(t.Dialect)
 	isOwn := own != "" && slices.Contains(formats[t.Dialect], own)
 	isBudgeted := t.Format == "adaptive" && budgeted(o.Get("thinking"))
+	isRenamed := t.Format == "template" && in.Field == "chat_template_args.enable_thinking"
 	isStuck := in.Level == "none" && ch.On && in.changing() == nil // which names a level
 
-	if !t.Translated && !t.Mute && isOwn && !isStuck && !isBudgeted &&
+	if !t.Translated && !t.Mute && isOwn && !isStuck && !isBudgeted && !isRenamed &&
 		(t.Format == "" || t.Format == own) {
 		in.replace(o, ch, efforts)
 		in.settle(o, ch, efforts, t.Dialect)

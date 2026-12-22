@@ -142,6 +142,18 @@ func TestApply(t *testing.T) {
 			want: `{"model":"m"}`,
 		},
 		{
+			name: "nothing asked, of an upstream that takes no word of it",
+			body: `{"model":"m","reasoning":{"summary":"auto"}}`, efforts: some,
+			target: Target{Dialect: "responses", Format: "off"},
+			want:   `{"model":"m"}`,
+		},
+		{
+			name: "Baseten's name for the template's switch, where vLLM's is wanted",
+			body: `{"model":"m","chat_template_args":{"enable_thinking":true}}`, efforts: nil,
+			target: Target{Dialect: "chat", Format: "template"},
+			want:   `{"model":"m","chat_template_kwargs":{"enable_thinking":true}}`,
+		},
+		{
 			name: "nothing asked, and the model has a default",
 			body: `{"model":"m"}`, efforts: map[string]string{"low": "low", "default": "low"},
 			target: Target{Dialect: "chat"},

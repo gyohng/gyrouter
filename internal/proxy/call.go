@@ -608,7 +608,7 @@ func (c *call) commit(l route.Leaf, status int, contentType string) {
 	h.Set("X-Gyrouter-Credential", l.Credential.Name)
 	h.Set("X-Gyrouter-Attempts", strconv.Itoa(len(c.trace)+1))
 
-	if c.stream {
+	if strings.HasPrefix(contentType, "text/event-stream") {
 		h.Set("Cache-Control", "no-cache")
 		h.Set("X-Accel-Buffering", "no") // nginx, when one stands in front
 	}

@@ -163,7 +163,6 @@ func (n *Node) Forget(ctx context.Context) error {
 	// A stopped node is brought up without its watcher, so the logout reaches the tailnet.
 	if srv == nil {
 		srv = &tsnet.Server{Dir: n.Dir, UserLogf: logger.Discard}
-		defer srv.Close()
 	}
 
 	lc, err := srv.LocalClient()
@@ -176,6 +175,7 @@ func (n *Node) Forget(ctx context.Context) error {
 	}
 
 	n.stop()
+	srv.Close() // where it was up only for this; it may write its state until then
 
 	return os.RemoveAll(n.Dir)
 }
