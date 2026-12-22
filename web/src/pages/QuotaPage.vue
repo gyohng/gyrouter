@@ -10,11 +10,13 @@ q-page.page.narrow
     q-btn(:icon="symOutlinedAdd" label="Add tracker" @click="editing = blank()")
 
   .pane
-    .tiles
+    .tiles(:style="{ '--columns': columns }")
+      q-resize-observer(@resize="width = $event.width")
       QuotaTile(
         v-for="(t, i) in config.trackers"
         :key="t.id"
         :tracker="t"
+        :style="{ gridColumn: (i % columns) + 1 }"
         @edit="editing = t"
         @lift="dragged = i"
         @step="move(i, i + $event)"
@@ -29,7 +31,7 @@ q-page.page.narrow
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { symOutlinedAdd, symOutlinedRefresh } from '@quasar/extras/material-symbols-outlined'
 import PageBar from '@/components/PageBar.vue'
 import QuotaTile from '@/components/QuotaTile.vue'
@@ -40,7 +42,11 @@ import { readAgain, readQuota } from '@/stores/quota'
 
 const editing = ref<Tracker>(),
   isReading = ref(false),
-  dragged = ref(-1)
+  dragged = ref(-1),
+  width = ref(0)
+
+// Each tile keeps to its column, however tall the others get as they are read.
+const columns = computed(() => Math.max(Math.floor((width.value - 24) / 376), 1))
 
 // A new tracker is for the first credential that has none.
 function blank(): Tracker {
@@ -75,7 +81,10 @@ void readAll(readQuota)
 <style lang="sass" scoped>
 .tiles
   display: grid
-  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr))
-  gap: 16px
-  padding: 20px
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr))
+  // rows of a pixel, of which a tile takes as many as it is tall, and the gap below it
+  grid-auto-rows: 1px
+  grid-auto-flow: dense
+  gap: 0 16px
+  padding: 20px 20px 4px
 </style>

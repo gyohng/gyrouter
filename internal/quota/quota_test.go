@@ -78,9 +78,10 @@ func TestKinds(t *testing.T) {
 			`{"usage":{"limit":"100","used":"50","remaining":"50","resetTime":"2026-12-24T00:00:00Z"},
 			"usages":{"limit_7d":{"used_ratio":0.5,"reset_time":"2026-12-24T00:00:00Z"},
 			"limit_5h":{"used_ratio":0.25,"reset_time":"2026-12-20T20:00:00Z"},
+			"limit_month_code":{"used_ratio":0.75,"reset_time":"2026-12-25T00:00:00Z"},
 			"limit_month_total":{"used_ratio":1,"reset_time":"2026-12-25T00:00:00Z"}}}`,
 			"5 hours 25/100 % @1797796800000; 7 days 50/100 % @1798070400000; " +
-				"Month 100/100 % @1798156800000",
+				"Month 100/100 % @1798156800000; Month, code 75/100 % @1798156800000",
 		},
 		{
 			"what is left, counted", "minimax",

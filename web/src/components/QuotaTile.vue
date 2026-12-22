@@ -1,5 +1,6 @@
 <template lang="pug">
-article.box.tile
+article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
+  q-resize-observer(@resize="height = $event.height")
   header.lane
     q-icon.grip(
       :name="symOutlinedDragIndicator"
@@ -26,17 +27,15 @@ article.box.tile
 
   p.hint
     | {{ credentialName(tracker.credential) }} ·
-    |
-    span {{ tracker.kind }}
-    |
-    | · {{ read }}
+    | {{ read }}
     template(v-if="UNOFFICIAL.includes(tracker.kind)")
       |
       | ·
       |
-      q-icon(:name="symOutlinedWarning" size="14px")
-      |
-      | undocumented endpoint
+      span(title="Read from an endpoint its vendor does not document")
+        q-icon(:name="symOutlinedWarning" size="14px")
+        |
+        | undocumented
 
   p(v-if="reading?.error") {{ reading.error }}
   .lane(v-if="reading?.error && PASSING.includes(tracker.kind)")
@@ -89,7 +88,8 @@ const props = defineProps<{ tracker: Tracker }>()
 // lift: it is being dragged; step: an arrow key moves it by one.
 const emit = defineEmits<{ edit: []; lift: []; step: [by: number] }>()
 
-const isAsking = ref(false)
+const isAsking = ref(false),
+  height = ref(200)
 
 const reading = computed(() => quota.readings[props.tracker.id])
 
@@ -153,7 +153,8 @@ function level(q: Quota) {
 
 <style lang="sass" scoped>
 .tile
-  align-content: start
+  position: relative // for what measures it
+  align-self: start
 
 .refused
   background: var(--cooling-wash)

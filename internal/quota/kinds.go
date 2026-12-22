@@ -209,7 +209,9 @@ func kimi(body []byte) (Reading, error) {
 		r.Quotas = append(r.Quotas, Quota{name, u.Used * 100, 100, "%", u.Reset.UnixMilli()})
 	}
 
-	slices.SortFunc(r.Quotas, func(a, b Quota) int { return cmp.Compare(a.ResetAt, b.ResetAt) })
+	slices.SortFunc(r.Quotas, func(a, b Quota) int {
+		return cmp.Or(cmp.Compare(a.ResetAt, b.ResetAt), cmp.Compare(a.Name, b.Name))
+	})
 
 	return r, nil
 }
