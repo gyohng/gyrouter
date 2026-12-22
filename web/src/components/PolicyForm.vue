@@ -172,7 +172,7 @@ const form = edit(props.item)
 
 const isDefault = computed(() => props.item.id === DEFAULT_POLICY)
 
-const users = computed(() => config.models.filter(isUser))
+const users = computed(() => modelsByName.value.filter(isUser))
 
 // A policy tells most where there are several targets to choose among.
 const choices = computed(() => {

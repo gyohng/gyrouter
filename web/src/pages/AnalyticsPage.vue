@@ -84,17 +84,8 @@ q-page.page.narrow
       table.grid.dense(v-else)
         thead
           tr
-            th(
-              v-for="(name, i) in ['', ...FIGURES.map(f => f.name)]"
-              :key="name"
-              :class="{ r: i }"
-              :style="{ width: i ? undefined : '20%' }"
-              scope="col"
-              :aria-sort="name !== order.by ? 'none' : order.isUp ? 'ascending' : 'descending'"
-            )
-              button.order(type="button" @click="arrange(name)")
-                | {{ name || GROUPS[by] }}
-                span(v-if="name === order.by") {{ order.isUp ? ' ↑' : ' ↓' }}
+            SortHead(v-model="order" name="" :title="GROUPS[by]" style="width: 20%")
+            SortHead(v-for="f in FIGURES" :key="f.name" v-model="order" :name="f.name")
             th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
         tbody
           tr(v-for="g in lines" :key="g.id" :class="{ pick: by in DRILL }" @click="drill(g.id)")
@@ -131,13 +122,14 @@ import BarChart from '@/components/BarChart.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
+import SortHead from '@/components/SortHead.vue'
 import SpeedPanel from '@/components/SpeedPanel.vue'
 import { count, dollars, money, rate, secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
+import { arranged, type Order } from '@/order'
 import { fetchSpeeds, fetchSums, split, tokens, total } from '@/stores/analytics'
 import type { Point, Sum } from '@/stores/analytics'
 import {
-  byName,
   config,
   credentialName,
   credentialsByName,
@@ -312,25 +304,19 @@ const bars = computed(() => {
   })
 })
 
-// The table goes by the metric on the chart until a column is picked; picked again, it turns.
-// The names are the column '', and begin at A.
-const order = reactive({ by: undefined as string | undefined, isUp: false })
-
-function arrange(name: string) {
-  order.isUp = name === order.by ? !order.isUp : !name
-  order.by = name
-}
+// The table goes by the metric on the chart until a column is picked.
+const order = ref<Order>({ isUp: false })
 
 const lines = computed(() => {
   if (by.value === 'pivot') return groups.value // has no columns to pick
 
-  const sign = order.isUp ? 1 : -1
-  if (order.by === '') return groups.value.toSorted((a, b) => sign * byName(a.name, b.name))
-
-  const picked = FIGURES.find(f => f.name === order.by)
-  if (!picked) return groups.value
-
-  return groups.value.toSorted((a, b) => sign * (picked.of(a.sum) - picked.of(b.sum)))
+  const figure = FIGURES.find(f => f.name === order.value.by)
+  return arranged(
+    groups.value,
+    order.value,
+    g => g.name,
+    g => figure!.of(g.sum)
+  )
 })
 
 function drill(id: string) {
@@ -367,7 +353,7 @@ async function loadSpeeds() {
 
 watch([span, only], () => void load(), { immediate: true })
 watch([span, only, metric], () => void loadSpeeds())
-watch(metric, () => (order.by = undefined))
+watch(metric, () => (order.value = { isUp: false }))
 </script>
 
 <style lang="sass" scoped>
@@ -394,17 +380,6 @@ watch(metric, () => (order.by = undefined))
 
 .grid
   min-width: 980px
-
-.order
-  padding: 0
-  border: 0
-  background: none
-  font: inherit
-  color: inherit
-  cursor: pointer
-
-  &:hover, span
-    color: var(--ink)
 
 @media (max-width: 760px)
   .tools > .lane

@@ -1,20 +1,16 @@
 <template lang="pug">
-SpeedMap(:points="shown" :stretches="stretches" :size="size")
+SpeedMap(:points="shown" :stretches="stretches" :size="size" :range="range")
 
 .overflow-auto
   table.grid.dense.pick.flush
     thead
       tr
-        th(scope="col" style="width: 28%") {{ title }}
-        th.r(scope="col") Answers
-        th.r(scope="col") 10%
-        th.r(scope="col") Median
-        th.r(scope="col") 90%
-        th.r(scope="col") TTFB
+        SortHead(v-model="order" name="" :title="title" style="width: 28%")
+        SortHead(v-for="(_, name) in FIGURES" :key="name" v-model="order" :name="name")
         th(scope="col" style="width: 14%") Spread
     tbody
       tr(
-        v-for="g in groups"
+        v-for="g in lines"
         :key="g.id"
         :class="{ sel: g.id === picked }"
         @click="picked = picked === g.id ? '' : g.id"
@@ -32,12 +28,16 @@ SpeedMap(:points="shown" :stretches="stretches" :size="size")
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import SortHead from '@/components/SortHead.vue'
 import SpeedMap from '@/components/SpeedMap.vue'
 import { rate, secs, whole } from '@/format'
 import { grouped } from '@/grouped'
+import { arranged, type Order } from '@/order'
 import { bandsOf, percentile, spread } from '@/speed'
 import type { Point } from '@/stores/analytics'
 import type { Stretch } from '@/timeline'
+
+const FIGURES = { Answers: 'n', '10%': 'p10', Median: 'p50', '90%': 'p90', TTFB: 'ttft' } as const
 
 // Speeds over time above, and below how each group's are spread, in tokens a second. A group
 // picked from the table narrows the map to its own.
@@ -50,18 +50,21 @@ const props = defineProps<{
   label: (id: string) => string
 }>()
 
-const picked = ref('')
+const picked = ref(''),
+  order = ref<Order>({ by: 'Answers', isUp: false })
 
 const shown = computed(() => {
   if (!picked.value) return props.points
   return props.points.filter(p => props.group(p) === picked.value)
 })
 
-// Every group's spread is drawn over the same bands, so the shapes compare.
-const groups = computed(() => {
-  const { lo, hi } = bandsOf(props.points.map(p => p.speed))
+// The map and every group's spread are drawn over the same bands, so the shapes compare.
+const range = computed(() => bandsOf(props.points.map(p => p.speed)))
 
-  const list = [...grouped(props.points, props.group)].map(([id, of]) => {
+const groups = computed(() => {
+  const { lo, hi } = range.value
+
+  return [...grouped(props.points, props.group)].map(([id, of]) => {
     const speeds = of.map(p => p.speed).sort((a, b) => a - b),
       firsts = of.map(p => p.ttft).sort((a, b) => a - b),
       counts = spread(speeds, lo, hi)
@@ -77,9 +80,16 @@ const groups = computed(() => {
       ttft: percentile(firsts, 0.5),
     }
   })
-
-  return list.sort((a, b) => b.n - a.n)
 })
+
+const lines = computed(() =>
+  arranged(
+    groups.value,
+    order.value,
+    g => props.label(g.id),
+    (g, column) => g[FIGURES[column as keyof typeof FIGURES]]
+  )
+)
 </script>
 
 <style lang="sass" scoped>

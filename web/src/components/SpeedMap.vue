@@ -25,18 +25,21 @@
 import { computed } from 'vue'
 import { rate, whole } from '@/format'
 import { grouped } from '@/grouped'
-import { bandsOf, edge, isDecade, percentile, scale, spread } from '@/speed'
+import { edge, isDecade, percentile, scale, spread } from '@/speed'
 import type { Point } from '@/stores/analytics'
 import type { Stretch } from '@/timeline'
 
 // How speeds were spread over time: a column to a stretch, a row to a band of speed, each
 // cell as deep as its share of the column. The mark is the column's median.
-const props = defineProps<{ points: Point[]; stretches: Stretch[]; size: number }>()
-
-const range = computed(() => bandsOf(props.points.map(p => p.speed)))
+const props = defineProps<{
+  points: Point[]
+  stretches: Stretch[]
+  size: number
+  range: { lo: number; hi: number } // the bands to draw
+}>()
 
 const bands = computed(() => {
-  const { lo, hi } = range.value
+  const { lo, hi } = props.range
   return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
 })
 
@@ -46,7 +49,7 @@ const cols = computed(() => {
 
   return props.stretches.map((s, i) => {
     const speeds = (byStretch.get(i) ?? []).map(p => p.speed).sort((a, b) => a - b)
-    const counts = spread(speeds, range.value.lo, range.value.hi)
+    const counts = spread(speeds, props.range.lo, props.range.hi)
 
     return {
       ...s,
@@ -62,7 +65,7 @@ const cols = computed(() => {
 
 // Where a speed sits up the column, on the same log scale as the bands.
 function at(speed: number) {
-  const { lo, hi } = range.value
+  const { lo, hi } = props.range
   return `${(Math.max(scale(speed) - lo, 0) / (hi - lo + 1)) * 100}%`
 }
 </script>
