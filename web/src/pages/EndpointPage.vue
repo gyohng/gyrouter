@@ -158,7 +158,7 @@ import { now, state } from '@/stores/state'
 
 const keyID = ref<string>(),
   model = ref<string>(),
-  client = ref(clients[0]!.name)
+  client = ref(clients.find(c => c.name === localStorage.getItem('client'))?.name ?? 'Claude Code')
 
 const shown = reactive(new Set<string>())
 const spent = ref<Record<string, number>>({}) // tokens today, of the keys with a daily limit
@@ -212,6 +212,9 @@ watchEffect(() => {
   if (!models.value.includes(model.value ?? '')) model.value = models.value[0]
 })
 
+// Most people have one client: the page opens on the one last picked.
+watch(client, name => localStorage.setItem('client', name))
+
 const keyless = computed(() => {
   const answered = config.settings.requireKey ? 'no request is' : 'only this machine is'
   return `No keys yet. Without one, ${answered} answered.`
@@ -220,9 +223,9 @@ const keyless = computed(() => {
 function snippet(key: string) {
   const chosen = clients.find(c => c.name === client.value)!
   const m = modelOf(model.value),
-    context = m ? told(m).context : 0
+    limits = m ? told(m) : { context: 0, maxOutput: 0 }
 
-  return chosen.snippet(base.value, key, model.value ?? 'MODEL', context)
+  return chosen.snippet(base.value, key, model.value ?? 'MODEL', limits)
 }
 
 function access(k: Key) {

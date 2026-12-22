@@ -1,22 +1,40 @@
 // What to paste into each client to point it at this router.
 
-// context is the model's window when its metadata knows it, and 0 otherwise.
-type Snippet = (base: string, key: string, model: string, context: number) => string
+// What the model takes and gives at most, in tokens; 0 where its metadata does not know.
+type Limits = { context: number; maxOutput: number }
+
+type Snippet = (base: string, key: string, model: string, limits: Limits) => string
+
+// pairs is the numbers that are known, as fields of JSON.
+function pairs(numbers: Record<string, number>) {
+  const known = Object.entries(numbers).filter(([, n]) => n)
+  return known.map(([name, n]) => `"${name}": ${n}`)
+}
 
 const HELLO = '[{"role": "user", "content": "Say hello."}]'
+
+function limited(context: number, output: number) {
+  const known = pairs({ context, output }).join(', ')
+  return known ? `{ "limit": { ${known} } }` : '{}'
+}
+
+function listed(model: string, contextWindow: number, maxTokens: number) {
+  const known = pairs({ contextWindow, maxTokens })
+  return [`"id": "${model}"`, `"name": "${model}"`, ...known].join(', ')
+}
 
 export const clients: { name: string; snippet: Snippet }[] = [
   {
     name: 'Claude Code',
-    snippet: (base, key, model, context) => `export ANTHROPIC_BASE_URL=${base}
+    snippet: (base, key, model, { context }) => `export ANTHROPIC_BASE_URL=${base}
 export ANTHROPIC_AUTH_TOKEN=${key}
 ${context ? `export CLAUDE_CODE_MAX_CONTEXT_TOKENS=${context}\n` : ''}claude --model ${model}`,
   },
   {
     name: 'Codex',
-    snippet: (base, key, model) => `# ~/.codex/config.toml
+    snippet: (base, key, model, { context }) => `# ~/.codex/config.toml
 model = "${model}"
-model_provider = "gyrouter"
+${context ? `model_context_window = ${context}\n` : ''}model_provider = "gyrouter"
 
 [model_providers.gyrouter]
 name = "gyrouter"
@@ -29,7 +47,7 @@ export GYROUTER_API_KEY=${key}`,
   },
   {
     name: 'opencode',
-    snippet: (base, key, model) => `// opencode.json
+    snippet: (base, key, model, { context, maxOutput }) => `// opencode.json
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "gyrouter/${model}",
@@ -38,14 +56,14 @@ export GYROUTER_API_KEY=${key}`,
       "npm": "@ai-sdk/openai-compatible",
       "name": "gyrouter",
       "options": { "baseURL": "${base}/v1", "apiKey": "${key}" },
-      "models": { "${model}": {} }
+      "models": { "${model}": ${limited(context, maxOutput)} }
     }
   }
 }`,
   },
   {
     name: 'pi',
-    snippet: (base, key, model) => `// ~/.pi/agent/models.json
+    snippet: (base, key, model, { context, maxOutput }) => `// ~/.pi/agent/models.json
 {
   "providers": {
     "gyrouter": {
@@ -53,7 +71,7 @@ export GYROUTER_API_KEY=${key}`,
       "baseUrl": "${base}/v1",
       "api": "openai-completions",
       "apiKey": "${key}",
-      "models": [{ "id": "${model}", "name": "${model}" }]
+      "models": [{ ${listed(model, context, maxOutput)} }]
     }
   }
 }`,
