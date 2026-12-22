@@ -243,6 +243,14 @@ async function enable(k: Key, enabled: boolean) {
 .keys
   min-width: 860px
 
+  // A key shown whole takes another line before it takes the buttons' place.
+  .mono
+    white-space: normal
+    overflow-wrap: anywhere
+
+  .q-btn
+    flex: none
+
 @media (max-width: 760px)
   .use
     grid-template-columns: minmax(0, 1fr)
