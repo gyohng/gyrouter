@@ -1,16 +1,20 @@
 <template lang="pug">
-figure.trend(@mouseleave="emit('hover')")
+figure.trend(:class="{ leads: to }" @mousemove="point" @mouseleave="emit('hover')")
   figcaption
-    h2 {{ title }}#[span(v-if="when") {{ when }}]
+    h2
+      router-link.whole(v-if="to" :to="to") {{ title }}
+      template(v-else) {{ title }}
+      span(v-if="when") {{ when }}
     b
       | {{ shown }}
-      span {{ unit }}
+      router-link.to(v-if="unitTo" :to="unitTo") {{ unit }}
+      span(v-else) {{ unit }}
   svg.spark(
+    ref="spark"
     viewBox="0 0 150 32"
     preserveAspectRatio="none"
     role="img"
     :aria-label="title"
-    @mousemove="point"
   )
     defs
       linearGradient(:id="id" x2="0" y2="1")
@@ -24,11 +28,13 @@ figure.trend(@mouseleave="emit('hover')")
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, useId, useTemplateRef } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 
 // One figure of the window and how it went, stretch by stretch. The trends of a page point
 // at one stretch together: `at` is the one pointed at, `when` its time, and `format` says
-// its figure; `bad` is the part of the points that failed, on the same scale.
+// its figure; `bad` is the part of the points that failed, on the same scale. `to` is where
+// the whole of it leads, `unitTo` what its unit alone does.
 const props = defineProps<{
   title: string
   value: string
@@ -38,11 +44,14 @@ const props = defineProps<{
   bad?: number[]
   at?: number
   when?: string
+  to?: RouteLocationRaw
+  unitTo?: RouteLocationRaw
 }>()
 
 const emit = defineEmits<{ hover: [at?: number] }>()
 
 const id = useId()
+const spark = useTemplateRef<SVGElement>('spark')
 
 const top = computed(() => Math.max(...props.points) || 1)
 
@@ -63,11 +72,13 @@ function lineOf(values: number[]) {
   return values.map((v, i) => `${x(i)},${y(v)}`).join(' ')
 }
 
+// Listened to on the figure: where it leads somewhere, the link lies over the line.
 function point(e: MouseEvent) {
-  const box = (e.currentTarget as Element).getBoundingClientRect()
+  const box = spark.value!.getBoundingClientRect()
   const share = (e.clientX - box.left) / box.width
 
-  emit('hover', Math.round(share * (props.points.length - 1)))
+  if (share < 0 || share > 1) emit('hover')
+  else emit('hover', Math.round(share * (props.points.length - 1)))
 }
 </script>
 
@@ -97,10 +108,25 @@ function point(e: MouseEvent) {
     font: 600 15px/20px var(--sans)
     letter-spacing: -0.01em
 
-    span
+    span, a
       margin-left: 4px
       font: 12px var(--sans)
       color: var(--ink-3)
+
+.leads
+  position: relative
+
+  &:hover
+    background: var(--ground)
+
+  .whole:after
+    content: ''
+    position: absolute
+    inset: 0
+
+  .to
+    position: relative
+    z-index: 1
 
 @media (max-width: 760px)
   .trend + .trend

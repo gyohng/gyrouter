@@ -97,24 +97,42 @@ const when = computed(() => {
 const trends = computed(() => {
   const of = (figure: (s: Sum) => number) => hours.value.map(h => figure(h.sum))
   const all = total(sums.value)
+  const { errors } = hours.value[pointed.value ?? -1]?.sum ?? all
 
   return [
     {
       title: 'Requests',
       value: whole(all.requests),
-      unit: all.errors ? `${whole(all.errors)} failed` : '',
+      unit: errors ? `${whole(errors)} failed` : '',
       points: of(s => s.requests),
       bad: of(s => s.errors),
       format: whole,
+      to: '/log?window=24h',
+      unitTo: errors ? '/log?window=24h&outcome=failed' : undefined,
     },
-    { title: 'Tokens', value: short(tokens(all)), unit: '', points: of(tokens), format: short },
-    { title: 'Cost', value: money(all.cost), unit: '', points: of(s => s.cost), format: money },
+    {
+      title: 'Tokens',
+      value: short(tokens(all)),
+      unit: '',
+      points: of(tokens),
+      format: short,
+      to: '/analytics?range=24h&metric=tokens',
+    },
+    {
+      title: 'Cost',
+      value: money(all.cost),
+      unit: '',
+      points: of(s => s.cost),
+      format: money,
+      to: '/analytics?range=24h&metric=cost',
+    },
     {
       title: 'Speed',
       value: rate(all.speed),
       unit: 'tokens/s',
       points: of(s => s.speed),
       format: rate,
+      to: '/analytics?range=24h&metric=speed',
     },
   ]
 })
