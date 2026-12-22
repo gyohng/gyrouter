@@ -51,7 +51,7 @@ q-page.page
                 v-if="i === chat.turns.length - 1 && !isOpening"
                 flat
                 :icon="symOutlinedRefresh"
-                label="Retry"
+                :label="t.model === chat.model ? 'Retry' : `Retry with ${chat.model}`"
                 @click="attempt(() => retry(chat))"
               )
               q-btn.small(
