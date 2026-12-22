@@ -1,5 +1,5 @@
 <template lang="pug">
-.box.tile
+#tailscale.box.tile
   .lane
     q-icon(:name="symOutlinedVpnLock" size="20px")
     h3 Tailscale

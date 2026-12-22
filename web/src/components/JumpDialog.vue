@@ -3,7 +3,7 @@ q-dialog(:model-value="true" position="top" @hide="emit('done')")
   .jump
     q-input(
       v-model="find"
-      placeholder="Jump to a page, model, credential, policy or key"
+      placeholder="Jump to a page, model, credential, policy, key or setting"
       autofocus
       borderless
       dense
@@ -33,7 +33,29 @@ import { opened, recent } from '@/recent'
 import { config, credentialsByName, modelsByName } from '@/stores/config'
 
 type Page = { to: string; label: string; icon: string }
-type Place = { label: string; hint: string; to: string; icon: string }
+type Place = { label: string; hint: string; to: string; icon: string; words?: string | undefined }
+
+// What a page is looked for by, besides its name.
+const WORDS: Record<string, string> = {
+  '/': 'base url snippet api keys',
+  '/log': 'requests errors history',
+  '/analytics': 'cost spend usage tokens speed',
+  '/quota': 'limits balance credits',
+}
+
+// The parts of pages worth going straight to: page, label, hash and words.
+const PARTS = [
+  ['/', 'Tailscale', 'tailscale', 'funnel tailnet'],
+  ['/settings', 'Change password', 'password', ''],
+  ['/settings', 'Require a key', 'require-key', ''],
+  ['/settings', 'Keep the admin UI private', 'private', ''],
+  ['/settings', 'Public URL', 'public-url', 'address domain'],
+  ['/settings', 'Keep requests for', 'keep-requests', 'log days history'],
+  ['/settings', 'Keep bodies', 'keep-bodies', 'log'],
+  ['/settings', 'Export the config', 'export', 'backup download'],
+  ['/settings', 'Import a config', 'import', 'backup restore upload'],
+  ['/settings', 'Import from 9router', 'from-9router', 'backup'],
+] as const
 
 // Everywhere one keystroke away: the pages, what each holds, and what can be made.
 const props = defineProps<{ pages: Page[] }>()
@@ -50,6 +72,11 @@ function place(page: string, hint: string, label: string, name: string, id: stri
   return { label, hint, to: `${page}?${name}=${encodeURIComponent(id)}`, icon }
 }
 
+function part([page, label, hash, words]: (typeof PARTS)[number]): Place {
+  const { icon, label: hint } = props.pages.find(p => p.to === page)!
+  return { label, hint, to: `${page}#${hash}`, icon, words }
+}
+
 function made(label: string, to: string): Place {
   return { label, hint: 'New', to, icon: symOutlinedAdd }
 }
@@ -60,11 +87,12 @@ const places = computed(() => [
   made('New credential', '/credentials?new'),
   made('New key', '/?new'),
   made('New policy', '/policies?new'),
-  ...props.pages.map(p => ({ ...p, hint: 'Page' })),
+  ...props.pages.map(p => ({ ...p, hint: 'Page', words: WORDS[p.to] })),
   ...modelsByName.value.map(m => place('/models', 'Model', m.id, 'model', m.id)),
   ...credentialsByName.value.map(c => place('/credentials', 'Credential', c.name, 'id', c.id)),
   ...config.policies.map(p => place('/policies', 'Policy', p.name, 'id', p.id)),
   ...config.keys.map(k => place('/log', 'Key, its requests', k.name, 'key', k.id)),
+  ...PARTS.map(part),
 ])
 
 // With nothing typed, what was open lately comes first, save for what is open now.
@@ -75,26 +103,33 @@ const lately = computed(() => {
   return known.filter(p => p && p.to !== now) as Place[]
 })
 
-// Every word typed is somewhere in the name or what it is; a name that starts with the first
-// word comes first.
+// Every word typed is somewhere in the name, in what it is or in what else it is looked for by.
+// A name that starts with the first word comes first, and one that has none of it last.
 const shown = computed(() => {
   const words = find.value.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return [...new Set([...lately.value, ...places.value])].slice(0, 40)
 
-  const fits = (o: Place) => words.every(w => `${o.label} ${o.hint}`.toLowerCase().includes(w))
-  const starts = (o: Place) => (o.label.toLowerCase().startsWith(words[0]!) ? 0 : 1)
+  function rank({ label, hint, words: more = '' }: Place) {
+    const said = `${label} ${hint}`.toLowerCase()
+    if (!words.every(w => `${said} ${more}`.includes(w))) return -1
+    if (label.toLowerCase().startsWith(words[0]!)) return 0
 
-  const list = places.value.filter(fits)
-  return list.sort((a, b) => starts(a) - starts(b)).slice(0, 40)
+    return said.includes(words[0]!) ? 1 : 2
+  }
+
+  const list = places.value.filter(o => rank(o) >= 0)
+  return list.sort((a, b) => rank(a) - rank(b)).slice(0, 40)
 })
 
 watch(find, () => (at.value = 0))
 
 function move(e: KeyboardEvent) {
   const n = shown.value.length
+  if (!n) return
+
   if (e.key === 'ArrowDown') at.value = (at.value + 1) % n
   else if (e.key === 'ArrowUp') at.value = (at.value - 1 + n) % n
-  else if (e.key === 'Enter' && n) go(shown.value[at.value]!)
+  else if (e.key === 'Enter') go(shown.value[at.value]!)
   else return
 
   e.preventDefault()

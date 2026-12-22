@@ -1,5 +1,12 @@
 import { defineRouter } from '#q-app'
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { nextTick } from 'vue'
+import {
+  createRouter,
+  createWebHistory,
+  isNavigationFailure,
+  NavigationFailureType,
+  type RouteRecordRaw,
+} from 'vue-router'
 import { attempt } from '@/attempt'
 import { remember } from '@/recent'
 import { loadChats } from '@/stores/chat'
@@ -55,8 +62,21 @@ export default defineRouter(() => {
     }
   })
 
-  router.afterEach((to, _, failure) => {
-    if (!failure) remember(to)
+  router.afterEach(async (to, _, failure) => {
+    // Going again to where one is counts as a failure, but may be a way back to that part.
+    if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return
+
+    remember(to)
+    if (!to.hash) return
+
+    // A hash names a part of the page. The focus goes to the part and not to what is in it: the
+    // Enter that led here is still to be let go, and would flip a switch.
+    await nextTick()
+    const part = document.getElementById(to.hash.slice(1))
+    if (!part) return
+
+    part.tabIndex = -1
+    part.focus()
   })
 
   return router

@@ -8,11 +8,11 @@ q-page.page.narrow
       section.sec
         header
           h2 Access
-        .set
+        #password.set
           span.name Password
           q-btn(label="Change password" @click="isChanging = true")
           span.hint One operator, one password. Changing it signs every other session out.
-        .set
+        #require-key.set
           span.name Require a key
           q-toggle(
             v-model="form.requireKey"
@@ -21,7 +21,7 @@ q-page.page.narrow
             @update:model-value="store"
           )
           span.hint Off lets anyone who can reach the endpoint use every model.
-        .set
+        #private.set
           span.name Keep the admin UI private
           q-toggle(
             v-model="form.privateAdmin"
@@ -34,7 +34,7 @@ q-page.page.narrow
       section.sec
         header
           h2 Address
-        .set
+        #public-url.set
           span.name Public URL
           q-input(
             v-model="form.publicURL"
@@ -48,11 +48,11 @@ q-page.page.narrow
       section.sec
         header
           h2 Log
-        .set
+        #keep-requests.set
           span.name Keep requests for
           NumberInput.short(v-model="form.log.days" aria-label="Days" suffix="days")
           span.hint One small row per call. It feeds the Log, Analytics and cost. 0 keeps them for good.
-        .set
+        #keep-bodies.set
           span.name Keep bodies
           q-toggle(
             v-model="form.log.bodies"
@@ -61,7 +61,7 @@ q-page.page.narrow
             @update:model-value="store"
           )
           span.hint The four payloads of a request, as the Log shows them. Authorization headers never reach them.
-        .set
+        #bodies-kept.set
           span.name Bodies kept
           NumberInput.short(v-model="form.log.bodyRows" aria-label="Requests" suffix="requests")
           span.hint The newest requests keep theirs; older ones lose them first. 0 keeps them all.
@@ -69,15 +69,15 @@ q-page.page.narrow
       section.sec
         header
           h2 Config
-        .set
+        #export.set
           span.name Export
           q-btn(:icon="symOutlinedDownload" label="Download the config" href="/api/export")
           span.hint The file as it is, keys and tokens included. Keep it like a backup.
-        .set
+        #import.set
           span.name Import
           q-btn(:icon="symOutlinedUpload" label="Choose a file" @click="file!.click()")
           span.hint Replaces the whole config and keeps this instance's password.
-        .set
+        #from-9router.set
           span.name From 9router
           q-btn(:icon="symOutlinedUpload" label="Choose a backup" @click="backup!.click()")
           span.hint Adds its API connections, models, combos and keys. A Grok account comes signed out; Codex and Claude accounts are reached through their CLI instead.
