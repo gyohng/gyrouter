@@ -295,7 +295,10 @@ func TestLearns(t *testing.T) {
 		},
 		{
 			name: "that it thinks only when no tool is forced",
-			edit: func(c *config.Config) { c.Credentials[0].Compat.Thinking = "toggle" },
+			edit: func(c *config.Config) {
+				c.Credentials[0].Compat.Thinking = "toggle"
+				c.Models[0].Efforts = map[string]string{"low": "low", "high": "high"}
+			},
 			path: "/chat/completions",
 			body: `{"model":"one","tools":[{"type":"function","function":{"name":"read"}}],` +
 				`"tool_choice":"required",` + hi + `}`,

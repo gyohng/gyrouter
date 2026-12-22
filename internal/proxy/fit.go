@@ -96,11 +96,12 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 		}
 	}
 
+	efforts := t.efforts
 	if t.know.FreeTools && isForced(o.Get("tool_choice")) {
-		in = effort.Intent{Level: "none"}
+		in, efforts = effort.Intent{Level: "none"}, nil // a list without none would round it up
 	}
 
-	effort.Apply(o, in, t.efforts, how)
+	effort.Apply(o, in, efforts, how)
 
 	if t.to == dialect.Chat {
 		switch t.compat.MaxTokens {
