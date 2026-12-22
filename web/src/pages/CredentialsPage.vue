@@ -59,7 +59,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   symOutlinedAdd,
   symOutlinedArrowBack,
@@ -109,6 +109,15 @@ function saved(id: string) {
   if (!editing.value?.id) made.value = id
   void select(id)
 }
+
+// Once its form is there, it is new no more.
+watch(
+  () => editing.value?.id,
+  id => {
+    if (id === made.value) made.value = ''
+  },
+  { flush: 'post' }
+)
 
 function begin(c: Credential) {
   isPicking.value = false

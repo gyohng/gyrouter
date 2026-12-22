@@ -52,7 +52,8 @@ export function kindsFor(c?: Credential) {
 // The kind made for a credential: its CLI's or its vendor's own, or else the headers, which
 // any endpoint may send.
 export function kindFor(c?: Credential) {
-  const host = URL.parse(c?.baseURL ?? '')?.hostname ?? ''
+  const url = c?.baseURL ?? ''
+  const host = URL.canParse(url) ? new URL(url).hostname : ''
   const isOwn = (k: Kind) => k.driver || (k.host && `.${host}`.endsWith(`.${k.host}`))
 
   const kinds = kindsFor(c)

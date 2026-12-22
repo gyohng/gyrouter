@@ -36,6 +36,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
               options-dense
               outlined
               dense
+              @update:model-value="isChosen = true"
             )
 
         label.field(v-if="form.kind === 'script'")
@@ -58,7 +59,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { Screen } from 'quasar'
 import {
   symOutlinedClose,
@@ -82,10 +83,12 @@ const kinds = computed(() => kindsFor(credentialOf(form.credential)))
 // What a new tracker is called until it is given a name of its own.
 let suggested = ''
 
-// A new tracker, or one whose kind cannot read the credential, takes the kind made for it.
+const isChosen = ref(!!form.id) // the kind, by the operator
+
+// A kind nobody chose, or one that cannot read the credential, gives way to the one made for it.
 function settle() {
   const c = credentialOf(form.credential)
-  if (!form.id || !kinds.value.some(k => k.value === form.kind)) form.kind = kindFor(c)
+  if (!isChosen.value || !kinds.value.some(k => k.value === form.kind)) form.kind = kindFor(c)
 
   if (c && !form.id && form.name === suggested) form.name = suggested = `${c.name} limits`
 }

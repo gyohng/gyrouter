@@ -74,7 +74,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
@@ -124,7 +124,10 @@ async function list() {
 
   try {
     const models = await upstreamModels(asked)
-    if (asked === credential.value) listed.value = models
+    if (asked !== credential.value) return
+
+    listed.value = models
+    if (fresh.value.length === 1) tick()
   } catch (e) {
     if (asked === credential.value) refusal.value = (e as Error).message
   }
@@ -162,6 +165,10 @@ function imported(l: Listed): Model {
   return m
 }
 
+// Whoever closed the dialog and went on is not called back.
+let isGone = false
+onUnmounted(() => (isGone = true))
+
 async function store() {
   const models = listed.value!.filter(l => ticked.value.includes(l.id)).map(imported)
   const said = `${models.length} imported into ${folder.value || 'the top level'}`
@@ -169,8 +176,8 @@ async function store() {
   const isFirst = !config.models.length
 
   if (await attempt(() => addModels(models), said)) {
+    if (isFirst && !isGone) void router.push('/') // where the snippet to paste is
     emit('done')
-    if (isFirst) void router.push('/') // where the snippet to paste is
     return
   }
 

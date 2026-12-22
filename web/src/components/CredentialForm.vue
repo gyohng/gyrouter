@@ -187,7 +187,7 @@ q-form(:inert="isHeld" @submit="keep")
     v-if="isAtTerminal"
     :credential="item.id"
     :login="login"
-    :typing="isNew"
+    :typing="isSigningUp"
     @done="isAtTerminal = false"
   )
 
@@ -204,7 +204,7 @@ q-form(:inert="isHeld" @submit="keep")
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { Notify } from 'quasar'
 import {
   symOutlinedContentCopy,
@@ -272,6 +272,7 @@ const login = computed(() => (isProcess.value ? loginOf(props.item) : undefined)
 const isShown = ref(false),
   isImporting = ref(props.isNew && !isProcess.value),
   isAtTerminal = ref(props.isNew && !!login.value),
+  isSigningUp = ref(isAtTerminal.value), // the login is typed the first time only
   isSigningIn = ref(false),
   trial = ref<{ credential: string; upstream: string } | null>(null)
 
@@ -295,6 +296,8 @@ const bounds = computed(() => {
 
 // A hosted preset leaves only the key to give; a server of one's own has an address to check.
 const isFilled = !props.item.id && form.baseURL.startsWith('https://')
+
+watch(isAtTerminal, () => (isSigningUp.value = false))
 
 async function keep() {
   let id = ''

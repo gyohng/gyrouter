@@ -214,6 +214,8 @@ async function suggest(t: Target, typed: string, done: Done) {
     }
   }
 
+  if ((t.credential ?? '') !== id) return suggest(t, typed, done) // another was picked meanwhile
+
   const q = typed === opened.value ? '' : typed.toLowerCase()
   const names = lists.get(id)!.map(l => l.id)
   const show = () => (found.value = names.filter(m => m.toLowerCase().includes(q)))
