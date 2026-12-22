@@ -58,16 +58,22 @@ func (p *Local) script(
 	var (
 		lines   = bufio.NewReaderSize(io.TeeReader(out, a.Heard), 64<<10)
 		chat    = dialect.For(dialect.Chat).Reader()
-		streams = false // it has printed a data: line, so the rest is a stream too
+		begun   = false // it has printed something, which settles what the rest is
+		streams = false
 		stopped = false
 	)
 
 	for {
 		line, err := lines.ReadBytes('\n')
 
-		if data, ok := bytes.CutPrefix(line, []byte("data:")); ok {
-			streams = true
+		if !begun && len(bytes.TrimSpace(line)) > 0 {
+			begun, streams = true, isStream(line)
+		}
 
+		data, ok := bytes.CutPrefix(line, []byte("data:"))
+
+		switch {
+		case streams && ok:
 			for _, e := range chat.Read(dialect.Frame{Data: bytes.TrimSpace(data)}) {
 				if e.Kind != "start" {
 					emit(e)
@@ -75,7 +81,7 @@ func (p *Local) script(
 
 				stopped = stopped || e.Kind == "stop" || e.Kind == "error"
 			}
-		} else if len(line) > 0 && !streams {
+		case !streams && len(line) > 0:
 			emit(dialect.Event{Kind: "text", Text: string(line)})
 		}
 
@@ -100,4 +106,14 @@ func (p *Local) script(
 	}
 
 	return nil
+}
+
+// isStream tells by its first line whether a script prints a chat stream: a comment, as
+// OpenRouter opens with, or data that is JSON. An answer may well have data: in it further on.
+func isStream(line []byte) bool {
+	data, ok := bytes.CutPrefix(line, []byte("data:"))
+
+	isJSON := ok && bytes.HasPrefix(bytes.TrimSpace(data), []byte("{"))
+
+	return isJSON || bytes.HasPrefix(line, []byte(": "))
 }

@@ -93,7 +93,7 @@ const COMMAND: Record<string, string> = {
   cli: 'Fixed arguments included. The driver adds the rest.',
   acp: 'What starts the agent speaking the Agent Client Protocol on its stdio.',
   tmux: 'The program the prompt is typed into. {model} is filled in.',
-  script: 'Given to sh. Lines that begin data: are a chat stream; anything else is the text.',
+  script: 'Given to sh. What it prints is the answer, as text or as a chat stream of data: lines.',
 }
 
 const HIDDEN = 'the system read-only, no data directory, no other home'
