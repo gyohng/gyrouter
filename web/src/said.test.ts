@@ -20,6 +20,8 @@ test('what was asked is the last thing the user said', () => {
     ['{"input":[{"role":"user","content":[{"type":"input_text","text":"yo"}]}]}', 'yo'],
     ['{"prompt":"Once"}', 'Once'],
     [`${cut}{"role":"user","content":"a \\"}\\" b"}],"stream":true}`, 'a "}" b'],
+    [`${cut}{"role":"assistant","content":[{"input":{"role":"user","content":"no"}}]}]}`, ''],
+    ['{"messages":{"role":"user","content":"hi"}}', ''],
     ['{"model":"x"}', ''],
     ['not JSON', ''],
   ]) {
@@ -72,8 +74,40 @@ test('an answer reads the same from any API, whole or streamed', () => {
   }
 })
 
+test('refusals, custom tools and the first of several answers are read', () => {
+  const custom = { index: 0, custom: { name: 'patch', input: '*** Begin' } }
+  const calls = [{ name: 'patch', input: '*** Begin' }]
+
+  for (const [body, said] of [
+    [{ choices: [{ message: { content: null, refusal: 'No.' } }] }, { text: 'No.', calls: [] }],
+    [{ choices: [{ message: { tool_calls: [custom] } }] }, { text: '', calls }],
+    [{ output: [{ type: 'custom_tool_call', ...calls[0] }] }, { text: '', calls }],
+  ]) {
+    expect(answered(JSON.stringify(body))).toEqual(said as ReturnType<typeof answered>)
+  }
+
+  const two = sse(
+    { choices: [{ index: 0, delta: { content: 'Red' } }] },
+    { choices: [{ index: 1, delta: { content: 'Blue' } }] },
+    { choices: [{ index: 0, delta: { content: ' fox' } }] }
+  )
+  expect(answered(two).text).toBe('Red fox')
+  expect(answered('data: {"choices":\ndata: [{"text":"hi"}]}\n\n').text).toBe('hi')
+})
+
 test('a stream that lost its middle says so', () => {
   const [a, b] = ['Hi', 'there'].map(content => sse({ choices: [{ delta: { content } }] }))
   expect(answered(`${a}data: {"cho\n… 99 bytes …\nx"}\n\n${b}`).text).toBe('Hi … there')
   expect(answered('').text).toBe('')
+  expect(answered('{"choices":[{"mess\n… 99 bytes …\nage"}]}').text).toBe('')
+
+  // The rest of a call that began in the cut is not added to the one before it.
+  const block = { type: 'content_block_start', content_block: { type: 'tool_use', name: 'now' } }
+  const more = { type: 'content_block_delta', delta: { partial_json: '{"a"' } }
+  const spliced = `${sse(block, more)}data: {\n… 99 bytes …\n}\n\n${sse(more)}`
+  expect(answered(spliced).calls).toEqual([{ name: 'now', input: '{"a" … ' }])
+
+  const whole = { type: 'message', content: [{ text: 'All of it' }] }
+  const ended = sse({ type: 'response.completed', response: { output: [whole] } })
+  expect(answered(`data: {\n… 99 bytes …\n}\n\n${ended}`).text).toBe('All of it')
 })
