@@ -135,14 +135,17 @@ func (s *Server) Routes(mux *http.ServeMux) {
 // is private. Everyone else is told there is nothing here.
 func (s *Server) Private(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		isNear := proxy.Local(r) || tailnet.IsPeer(r)
-		if s.Config.Snapshot().Settings.PrivateAdmin && !isNear {
+		if s.Config.Snapshot().Settings.PrivateAdmin && !isNear(r) {
 			http.NotFound(w, r)
 			return
 		}
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+func isNear(r *http.Request) bool {
+	return proxy.Local(r) || tailnet.IsPeer(r)
 }
 
 func reply(w http.ResponseWriter, status int, v any) {

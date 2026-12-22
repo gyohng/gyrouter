@@ -1,10 +1,10 @@
 <template lang="pug">
 q-page.page.narrow
   PageBar(title="Settings")
-    q-btn(color="dark" label="Save" :disable="!isChanged" type="submit" form="settings")
+    span.dim.ellipsis Saved as you change them
 
-  q-form#settings.split.stacked(@submit="store")
-    section.pane(aria-label="Settings")
+  q-form.split.stacked(ref="fields" @submit="store")
+    section.pane(aria-label="Settings" @change="store")
       section.sec
         header
           h2 Access
@@ -14,11 +14,21 @@ q-page.page.narrow
           span.hint One operator, one password. Changing it signs every other session out.
         .set
           span.name Require a key
-          q-toggle(v-model="form.requireKey" aria-label="Require a key" dense)
+          q-toggle(
+            v-model="form.requireKey"
+            aria-label="Require a key"
+            dense
+            @update:model-value="store"
+          )
           span.hint Off lets anyone who can reach the endpoint use every model.
         .set
           span.name Keep the admin UI private
-          q-toggle(v-model="form.privateAdmin" aria-label="Keep the admin UI private" dense)
+          q-toggle(
+            v-model="form.privateAdmin"
+            aria-label="Keep the admin UI private"
+            dense
+            @update:model-value="store"
+          )
           span.hint On: this page and its API answer only this machine and your tailnet. Everyone else gets the proxy and nothing more.
 
       section.sec
@@ -44,7 +54,12 @@ q-page.page.narrow
           span.hint One small row per call. It feeds the Log, Analytics and cost. 0 keeps them for good.
         .set
           span.name Keep bodies
-          q-toggle(v-model="form.log.bodies" aria-label="Keep bodies" dense)
+          q-toggle(
+            v-model="form.log.bodies"
+            aria-label="Keep bodies"
+            dense
+            @update:model-value="store"
+          )
           span.hint The four payloads of a request, as the Log shows them. Authorization headers never reach them.
         .set
           span.name Bodies kept
@@ -142,7 +157,7 @@ import {
   symOutlinedDownload,
   symOutlinedUpload,
 } from '@quasar/extras/material-symbols-outlined'
-import { Notify } from 'quasar'
+import { Notify, QForm } from 'quasar'
 import NumberInput from '@/components/NumberInput.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, confirmed } from '@/attempt'
@@ -155,15 +170,14 @@ import { read } from '@/yaml'
 const SERVES = { http: 'HTTP', https: 'HTTPS', acme: 'ACME, redirect' }
 
 const file = useTemplateRef('file'),
-  backup = useTemplateRef('backup')
+  backup = useTemplateRef('backup'),
+  fields = useTemplateRef<QForm>('fields')
 
 const form = reactive(clone(config.settings))
 
 const isChanging = ref(false),
   password = ref(''),
   here = ref<Instance>()
-
-const isChanged = computed(() => JSON.stringify(form) !== JSON.stringify(config.settings))
 
 const started = computed(() => {
   const at = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const
@@ -179,8 +193,13 @@ function validity({ until, by }: Cert) {
   return until < now.value ? `Expired on ${day}.` : `Valid until ${day}. ${renews[by]}`
 }
 
+// A switch is saved at once, a field when it is left. What is refused goes back as it was.
 async function store() {
-  await attempt(() => saveSettings(form), 'Settings saved')
+  if (JSON.stringify(form) === JSON.stringify(config.settings)) return
+  if (!(await fields.value!.validate())) return
+
+  const isStored = await attempt(() => saveSettings(form), 'Saved')
+  if (!isStored) Object.assign(form, clone(config.settings))
 }
 
 async function change() {

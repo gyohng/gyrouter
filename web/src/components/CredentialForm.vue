@@ -191,7 +191,7 @@ q-form(:inert="isHeld" @submit="keep")
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref } from 'vue'
-import { Dialog, Notify } from 'quasar'
+import { Notify } from 'quasar'
 import {
   symOutlinedContentCopy,
   symOutlinedDelete,
@@ -275,17 +275,9 @@ function settleAs({ compat, extra }: Preset) {
 // already uses, to begin with.
 function test() {
   const used = usersOf(props.item.id).flatMap(m => m.targets)
-  const guess = used.find(t => t.credential === props.item.id)?.model ?? ''
+  const upstream = used.find(t => t.credential === props.item.id)?.model ?? ''
 
-  const asked = Dialog.create({
-    title: 'Test',
-    message: "Under which of the upstream's model names?",
-    prompt: { model: guess, type: 'text', outlined: true, dense: true },
-    ok: { label: 'Test', color: 'dark' },
-    cancel: true,
-  })
-
-  asked.onOk((upstream: string) => (trial.value = { credential: props.item.id, upstream }))
+  trial.value = { credential: props.item.id, upstream }
 }
 
 async function drop() {

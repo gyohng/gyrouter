@@ -2,6 +2,13 @@
 q-page.page
   PageBar(title="Credentials")
     span.dim.ellipsis {{ summary }}
+    q-btn.small(
+      v-if="ailing || isAiling"
+      flat
+      :aria-pressed="isAiling"
+      :label="isAiling ? 'Show all' : `${ailing} need a look`"
+      @click="isAiling = !isAiling"
+    )
 
   .split(:class="{ editing }")
     section.pane(aria-label="Credentials")
@@ -14,11 +21,10 @@ q-page.page
       table.grid.pick
         thead
           tr
-            th(scope="col" style="width: 32%") Name
-            th.gt-xs(scope="col" style="width: 16%") Preset
-            th(scope="col" style="width: 24%") Points at
-            th(scope="col" style="width: 19%") State
-            th.r.gt-xs(scope="col" style="width: 9%") Used
+            th(scope="col" style="width: 30%") Name
+            th(scope="col" style="width: 27%") Points at
+            th(scope="col" style="width: 32%") State
+            th.r.gt-xs(scope="col" style="width: 11%") Used
         tbody
           tr(
             v-for="c in shown"
@@ -29,10 +35,9 @@ q-page.page
             td
               .lane
                 i.st(:class="credentialHealth(c.id).state")
-                | {{ c.name }}
-            td.dim.gt-xs {{ c.preset }}
+                span.ellipsis {{ c.name }}
             td.dim.ellipsis {{ c.command || hostOf(c.baseURL) }}
-            td {{ credentialHealth(c.id).text }}
+            td(:title="credentialHealth(c.id).text") {{ credentialHealth(c.id).text }}
             td.r.gt-xs {{ usersOf(c.id).length }}
 
       .empty(v-if="!config.credentials.length")
@@ -72,23 +77,29 @@ const { editing, key, select, start } = useSelection(() => config.credentials, '
 
 const find = ref(''),
   isPicking = ref(false),
+  isAiling = ref(false), // listing only those not healthy
   made = ref('') // an API credential just saved for the first time
 
 useAskedNew(() => (isPicking.value = true))
 
 const shown = computed(() => {
   const q = find.value.toLowerCase()
-  return config.credentials.filter(c => c.name.toLowerCase().includes(q))
+  const named = config.credentials.filter(c => c.name.toLowerCase().includes(q))
+
+  return isAiling.value ? named.filter(isUnwell) : named
 })
+
+const ailing = computed(() => config.credentials.filter(isUnwell).length)
 
 const summary = computed(() => {
   const all = config.credentials
-  const well = all.filter(c => credentialHealth(c.id).state === 'healthy').length
-  const rest = all.length - well
-  const look = rest ? ` · ${rest} need a look` : ''
-
-  return `${count(all.length, 'credential')} · ${well} healthy${look}`
+  return `${count(all.length, 'credential')} · ${all.length - ailing.value} healthy`
 })
+
+// One busy at its limit is only at work.
+function isUnwell(c: Credential) {
+  return !['healthy', 'busy'].includes(credentialHealth(c.id).state)
+}
 
 function hostOf(url: string) {
   return url.replace(/^https?:\/\//, '').split('/')[0]

@@ -73,8 +73,8 @@ q-page.page.narrow
             tr
               th(scope="col" style="width: 14%") Name
               th(scope="col" style="width: 26%") Key
-              th.gt-xs(scope="col" style="width: 26%") May use
-              th.gt-xs(scope="col" style="width: 22%") Note
+              th.gt-xs(scope="col") May use
+              th.gt-xs(v-if="hasNotes" scope="col" style="width: 22%") Note
               th(scope="col" style="width: 7%") Enabled
               th(scope="col" style="width: 5%" aria-label="Edit")
           tbody
@@ -102,7 +102,7 @@ q-page.page.narrow
                   span.chip(v-for="p in k.models.slice(0, 3)" :key="p") {{ p }}
                   span.chip.off(v-if="k.rate") {{ whole(k.rate) }}/min
                   span.chip.off(v-if="k.daily") {{ short(k.daily) }}/day
-              td.dim.gt-xs {{ k.note }}
+              td.dim.gt-xs(v-if="hasNotes") {{ k.note }}
               td
                 q-toggle(
                   :model-value="k.enabled"
@@ -170,6 +170,8 @@ const urls = computed(() => {
 
   return rows
 })
+
+const hasNotes = computed(() => config.keys.some(k => k.note))
 
 // A snippet is for a key that is answered, and a chat model it may use: it asks for chat.
 const keys = computed(() => config.keys.filter(k => k.enabled))

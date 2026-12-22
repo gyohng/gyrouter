@@ -35,9 +35,9 @@ q-page.page
           tr
             th(scope="col" style="width: 38%") Model
             th(scope="col" style="width: 12%") Targets
-            th(scope="col" style="width: 16%") Policy
-            th.r.gt-xs(scope="col" style="width: 10%") Context
-            th.r.gt-xs(scope="col" style="width: 24%") $ in / out per 1M
+            th(scope="col" style="width: 17%") Policy
+            th.r.gt-xs(scope="col" style="width: 13%") Context
+            th.r.gt-xs(scope="col" style="width: 20%" title="In / out, per million tokens") $ per 1M
         tbody
           tr(
             v-for="m in shown"

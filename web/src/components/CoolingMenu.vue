@@ -1,7 +1,7 @@
 <template lang="pug">
 a.cooling(v-if="state.cooling.length")
   i.st(:class="worst")
-  | {{ state.cooling.length }} cooling
+  | {{ failures === state.cooling.length ? `${failures} failed` : `${state.cooling.length} cooling` }}
   q-menu(anchor="top right" self="bottom left" :offset="[8, 0]")
     .menu
       header
@@ -10,7 +10,7 @@ a.cooling(v-if="state.cooling.length")
       .row(v-for="c in state.cooling" :key="c.key")
         i.st(:class="cooled(c).state")
         .grow
-          .ellipsis {{ name(c.key) }}
+          router-link.ellipsis(v-close-popup :to="`/credentials?id=${c.key.split('/')[0]}`") {{ name(c.key) }}
           .dim {{ cooled(c).text }}
         q-btn.small(label="Reset" @click="attempt(() => reset(c.key))")
 </template>
@@ -19,13 +19,10 @@ a.cooling(v-if="state.cooling.length")
 import { computed } from 'vue'
 import { attempt } from '@/attempt'
 import { credentialName } from '@/stores/config'
-import { cooled, reset, state } from '@/stores/state'
+import { cooled, failures, reset, state } from '@/stores/state'
 
 // What the router is leaving alone, from any page, each a click from being tried again.
-const worst = computed(() => {
-  const hasFailed = state.cooling.some(c => cooled(c).state === 'failed')
-  return hasFailed ? 'failed' : 'cooling'
-})
+const worst = computed(() => (failures.value ? 'failed' : 'cooling'))
 
 // "<credential>/<upstream model>", or a whole credential
 function name(key: string) {

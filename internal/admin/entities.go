@@ -253,6 +253,12 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if set.PrivateAdmin && !isNear(r) {
+		err := errors.New("that would lock you out: turn it on from this machine or your tailnet")
+		refuse(w, http.StatusBadRequest, err)
+		return
+	}
+
 	password := set.Password
 
 	err := s.Config.Update(func(c *config.Config) error {

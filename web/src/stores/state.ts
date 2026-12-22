@@ -1,4 +1,4 @@
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
 import { clock, span } from '@/format'
 import { credentialOf, modelOf } from '@/stores/config'
@@ -205,6 +205,8 @@ export function cooled(c: Cooling): Health {
     cooling: c,
   }
 }
+
+export const failures = computed(() => state.cooling.filter(c => !LIMITS.includes(c.class)).length)
 
 function working(credential: string): Health {
   const n = state.busy[credential] ?? 0

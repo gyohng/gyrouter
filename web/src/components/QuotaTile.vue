@@ -19,7 +19,7 @@ article.box.tile
     q-btn.icon.small(
       flat
       :icon="symOutlinedRefresh"
-      :loading="quota.reading[tracker.id]"
+      :loading="quota.reading[tracker.id] || (quota.loading && !reading)"
       aria-label="Read again"
       @click="attempt(() => readAgain(tracker.id))"
     )
@@ -93,7 +93,7 @@ const refused = computed(() => {
 })
 
 const read = computed(() => {
-  if (!reading.value) return 'not read yet'
+  if (!reading.value) return quota.loading ? 'reading…' : 'not read yet'
   if (!PASSING.includes(props.tracker.kind)) return `read at ${clock(reading.value.at)}`
 
   return reading.value.error ? 'nothing read' : `from the answer at ${clock(reading.value.at)}`

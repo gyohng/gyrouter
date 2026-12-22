@@ -57,7 +57,7 @@ const isPhone = computed(() => Screen.width <= 760),
   isJumping = ref(false)
 
 // ⌘K jumps anywhere; ⌘S saves what is open, a dialog before the page; / goes to the page's
-// search. Ctrl stands in for ⌘ off a Mac.
+// search, or jumps where it has none. Ctrl stands in for ⌘ off a Mac.
 function shortcut(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
     e.preventDefault()
@@ -77,15 +77,15 @@ function shortcut(e: KeyboardEvent) {
   }
 
   const isTyping = e.target instanceof Element && e.target.closest('input, textarea')
-  if (e.key !== '/' || isTyping) return
+  if (e.key !== '/' || isTyping || document.querySelector('.q-dialog')) return
 
   const search = document.querySelector<HTMLInputElement>(
     '.q-page input[placeholder^="Find"], .q-page input[placeholder="Search"]'
   )
-  if (!search) return
 
   e.preventDefault()
-  search.focus()
+  if (search) search.focus()
+  else isJumping.value = true
 }
 
 onMounted(() => window.addEventListener('keydown', shortcut))

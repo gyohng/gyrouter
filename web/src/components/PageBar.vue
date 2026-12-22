@@ -12,10 +12,15 @@ header.bar
 import { watchEffect } from 'vue'
 import { symOutlinedMenu } from '@quasar/extras/material-symbols-outlined'
 import { shell } from '@/stores/session'
+import { failures } from '@/stores/state'
 
 const props = defineProps<{ title: string }>()
 
-watchEffect(() => (document.title = `${props.title} · gyrouter`))
+// What has failed is seen with another tab in front.
+watchEffect(() => {
+  const n = failures.value
+  document.title = `${n ? `✕ ${n} failed · ` : ''}${props.title} · gyrouter`
+})
 </script>
 
 <style lang="sass" scoped>

@@ -31,7 +31,7 @@ q-page.page
           )
       .empty(v-if="!chats.list.length") Your chats are kept here.
 
-    section.pane.talk(aria-label="Chat")
+    section.pane.talk(aria-label="Chat" :class="{ fresh: !chat.turns.length }")
       .turns(ref="turns" @scroll="follow")
         .column
           ChatTurn(
@@ -70,6 +70,7 @@ q-page.page
             q-btn(label="Add a model" to="/models?new")
 
       .composer.column
+        GyroMark.gyro-lead(v-if="!chat.turns.length && models.length" :size="36")
         q-input(
           v-if="isDirecting"
           v-model="chat.system"
@@ -161,6 +162,7 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import { attempt, confirmed, copy } from '@/attempt'
 import ChatTurn from '@/components/ChatTurn.vue'
+import GyroMark from '@/components/GyroMark.vue'
 import PageBar from '@/components/PageBar.vue'
 import { ago } from '@/format'
 import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
@@ -336,6 +338,18 @@ function keepUp() {
   min-height: 0
   overflow: auto
 
+// a chat with nothing said yet begins in the middle, a little above it
+.fresh
+  justify-content: center
+  padding-bottom: 12vh
+
+  .turns
+    flex: none
+
+.gyro-lead
+  justify-self: center
+  margin-bottom: 8px
+
 .column
   display: grid
   grid-template-columns: minmax(0, 1fr)
@@ -373,6 +387,13 @@ function keepUp() {
   .column
     padding-inline: 12px
 
+  // the model on a line of its own, the effort beside Send under it
+  .composer .lane
+    flex-wrap: wrap
+
+    > .grow
+      flex-basis: calc(100% - 60px)
+
   .effort
-    width: 104px
+    flex: 1
 </style>

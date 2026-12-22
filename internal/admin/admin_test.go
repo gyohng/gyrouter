@@ -248,14 +248,29 @@ func TestSession(t *testing.T) {
 
 func TestPrivate(t *testing.T) {
 	d := newDesk(t)
-	d.ok("PUT", "/api/settings", `{"privateAdmin":true}`, nil)
 
-	req, _ := http.NewRequest("GET", d.url+"/api/config", nil)
-	req.Header.Set("X-Forwarded-For", "203.0.113.7")
+	const private = `{"privateAdmin":true}`
+	elsewhere := func(method, path, body string) int {
+		req, _ := http.NewRequest(method, d.url+path, strings.NewReader(body))
+		req.Header.Set("X-Forwarded-For", "203.0.113.7")
 
-	res, _ := d.client.Do(req)
-	if res.StatusCode != http.StatusNotFound {
-		t.Errorf("from elsewhere: %d", res.StatusCode)
+		res, err := d.client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+
+		return res.StatusCode
+	}
+
+	// Whoever would be locked out by it cannot turn it on.
+	if status := elsewhere("PUT", "/api/settings", private); status != http.StatusBadRequest {
+		t.Errorf("turned on from elsewhere: %d", status)
+	}
+
+	d.ok("PUT", "/api/settings", private, nil)
+	if status := elsewhere("GET", "/api/config", ""); status != http.StatusNotFound {
+		t.Errorf("from elsewhere: %d", status)
 	}
 
 	d.ok("GET", "/api/config", "", nil)
