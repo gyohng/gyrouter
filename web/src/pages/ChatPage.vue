@@ -193,7 +193,8 @@ async function show(id?: string) {
 watch(
   () => route.query.id as string | undefined,
   async id => {
-    if (!(await attempt(() => show(id))) && id) pick()
+    const isShown = await attempt(() => show(id))
+    if (!isShown && id && id === route.query.id) pick()
   },
   { immediate: true }
 )

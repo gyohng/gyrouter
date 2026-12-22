@@ -65,6 +65,17 @@ test('a backup becomes credentials, models and keys', () => {
   expect(models).toEqual({ open: [], narrow: ['!*'] })
 })
 
+test('a model named by its path has an id with one slash between names', () => {
+  const file = empty()
+  const customModels = [{ providerAlias: 'glm', id: '/models/qwen', type: 'llm', name: 'Qwen' }]
+  const combos = [{ name: 'local', models: ['glm//models/qwen'] }]
+  fromNineRouter({ ...backup, customModels, combos }, file)
+
+  const [qwen, local] = file.models
+  expect([qwen!.id, qwen!.targets[0]!.model]).toEqual(['glm/models/qwen', '/models/qwen'])
+  expect(local!.targets[0]!.use).toBe('glm/models/qwen')
+})
+
 test('a backup added twice adds nothing more', () => {
   const file = empty()
   fromNineRouter(backup, file)

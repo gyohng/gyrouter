@@ -1,8 +1,14 @@
 import { defineRouter } from '#q-app'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { attempt } from '@/attempt'
 import { loadChats } from '@/stores/chat'
 import { config } from '@/stores/config'
 import { enter } from '@/stores/session'
+
+// Without its list the page opens all the same, and says why.
+async function listChats() {
+  await attempt(loadChats)
+}
 
 const routes: RouteRecordRaw[] = [
   { path: '/login', component: () => import('@/pages/LoginPage.vue') },
@@ -14,7 +20,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'models', component: () => import('@/pages/ModelsPage.vue') },
       { path: 'credentials', component: () => import('@/pages/CredentialsPage.vue') },
       { path: 'policies', component: () => import('@/pages/PoliciesPage.vue') },
-      { path: 'chat', component: () => import('@/pages/ChatPage.vue'), beforeEnter: loadChats },
+      { path: 'chat', component: () => import('@/pages/ChatPage.vue'), beforeEnter: listChats },
       { path: 'log', component: () => import('@/pages/LogPage.vue') },
       { path: 'analytics', component: () => import('@/pages/AnalyticsPage.vue') },
       { path: 'quota', component: () => import('@/pages/QuotaPage.vue') },

@@ -111,6 +111,9 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
 
   const have = new Set(file.models.map(m => m.id))
 
+  // vLLM names a model by its path, and an id takes one slash between names.
+  const idOf = (ref: string) => ref.replace(/\/{2,}/g, '/')
+
   const add = (id: string, made: () => Model | undefined) => {
     if (have.has(id)) return
 
@@ -129,13 +132,13 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
     const model = ref.slice(at + 1)
     const targets = ids.map(credential => ({ ...newTarget(), credential, model }))
 
-    return { ...newModel(), id: ref, targets }
+    return { ...newModel(), id: idOf(ref), targets }
   }
 
   for (const m of b.customModels) {
     const ref = `${nodes.get(m.providerAlias)?.prefix ?? m.providerAlias}/${m.id}`
 
-    add(ref, () => {
+    add(idOf(ref), () => {
       const model = served(ref)
       if (!model) return
 
@@ -147,15 +150,20 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
     })
   }
 
-  for (const ref of b.combos.flatMap(c => c.models)) add(ref, () => served(ref))
+  for (const ref of b.combos.flatMap(c => c.models)) add(idOf(ref), () => served(ref))
 
   // A combo of nothing this config has is left out, as its connections were.
   for (const c of b.combos) {
-    const targets = c.models.filter(ref => have.has(ref)).map(use => ({ ...newTarget(), use }))
+    const targets = c.models
+      .map(idOf)
+      .filter(id => have.has(id))
+      .map(use => ({ ...newTarget(), use }))
     add(c.name, () => (targets.length ? { ...newModel(), id: c.name, targets } : undefined))
   }
 
-  for (const ref of b.apiKeys.flatMap(k => k.access?.allow ?? [])) add(ref, () => served(ref))
+  for (const ref of b.apiKeys.flatMap(k => k.access?.allow ?? [])) {
+    add(idOf(ref), () => served(ref))
+  }
 
   const keys = new Set(file.keys.map(k => k.key))
 
@@ -163,7 +171,7 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
     if (keys.has(k.key)) continue
 
     const isRestricted = !!k.access?.restricted
-    const allowed = isRestricted ? k.access!.allow.filter(ref => have.has(ref)) : []
+    const allowed = isRestricted ? k.access!.allow.map(idOf).filter(id => have.has(id)) : []
 
     // restricted to nothing this config has is nothing at all, not everything
     const models = isRestricted && allowed.length === 0 ? ['!*'] : allowed
