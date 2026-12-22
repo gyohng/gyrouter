@@ -496,6 +496,7 @@ function keepUp(rows: Request[]) {
 onUnmounted(follow(keepUp))
 
 watch([span, only, lapse], () => void load(), { immediate: true })
+watch([range, custom, only], () => (was.value = undefined))
 watch(metric, now => {
   if (now === 'speed') void load(!isReading.value && !failure.value)
 })

@@ -26,7 +26,9 @@ export function adopt(copy: object, was: object, now: object) {
 
     if (isGroup(mine[f]) && isGroup(before[f]) && isGroup(after[f]))
       adopt(mine[f], before[f], after[f])
-    else if (!diff(before[f], mine[f]).length) mine[f] = clone(after[f])
+    else if (diff(before[f], mine[f]).length) continue
+    else if (f in after) mine[f] = clone(after[f])
+    else delete mine[f]
   }
 }
 

@@ -25,7 +25,7 @@ section.now(v-else)
 
   .row(v-if="waiting.length > 1")
     b.grow {{ state.cooling.length }} cooling down
-    q-btn.small(label="Try all" :loading="retrying.size > 1" @click="tryAgain(waiting)")
+    q-btn.small(label="Try all" :loading="isTryingAll" @click="tryAgain(waiting)")
   .row(v-for="c in state.cooling" :key="c.key")
     i.st(:class="cooled(c).state")
     router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
@@ -54,7 +54,7 @@ import { grouped } from '@/grouped'
 import { added, fetchSums, tokens, total } from '@/stores/analytics'
 import type { Cut, Sum } from '@/stores/analytics'
 import { caughtUp, follow, lapse } from '@/stores/arrivals'
-import { canAsk, retrying, tryAgain } from '@/retry'
+import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { config } from '@/stores/config'
 import { cooled, cooledName, credentialHealth, mending } from '@/stores/state'
 import { remedy, state } from '@/stores/state'

@@ -46,7 +46,7 @@ export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
 // days earlier, and in quarters.
 export function before({ from, to }: Span): Span {
   const back = Math.ceil((to - from) / DAY) * DAY,
-    passed = Math.min(Date.now(), to) - from
+    passed = Math.max(Math.min(Date.now(), to) - from, 0)
   return { from: from - back, to: from - back + passed, size: back / 4 }
 }
 

@@ -9,7 +9,7 @@ a.cooling(v-if="state.cooling.length")
         q-btn.small(
           v-if="waiting.length > 1"
           label="Try all"
-          :loading="retrying.size > 1"
+          :loading="isTryingAll"
           @click="tryAgain(waiting)"
         )
       .row(v-for="c in state.cooling" :key="c.key")
@@ -28,7 +28,7 @@ a.cooling(v-if="state.cooling.length")
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { canAsk, retrying, tryAgain } from '@/retry'
+import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { cooled, cooledName, failures, remedy, state } from '@/stores/state'
 
 // What the router is leaving alone, from any page, each a click from being tried again.
