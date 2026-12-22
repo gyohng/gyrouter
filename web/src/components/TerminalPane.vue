@@ -2,7 +2,7 @@
 section.sec
   header
     h2 Terminal
-    span.hint(v-if="typing") Press Enter to sign in; its models come next. The shell is yours, and not sandboxed.
+    span.hint(v-if="typing") Press Enter to sign in; it closes once that went well. The shell is yours, and not sandboxed.
     span.hint(v-else)
       | A shell with this credential's home and environment, yours and not sandboxed.
       template(v-if="login") &nbsp;#[span.mono {{ login }}] signs in.

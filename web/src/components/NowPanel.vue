@@ -29,15 +29,14 @@ section.now(v-else)
     span.dim.grow.ellipsis(:title="c.message") {{ cooled(c).text }}
     q-btn.small(
       v-if="c.class === 'auth'"
-      :label="isHTTP(c.key) ? 'Change the key' : 'Sign in'"
-      :to="credential(c.key.split('/')[0]!)"
+      v-bind="mending(c.key.split('/')[0]!)"
     )
     q-btn.small(v-else :label="isTriable(c.key) ? 'Try now' : 'Reset'" @click="retry(c.key)")
 
   .row(v-for="c in signedOut" :key="c.id")
     i.st.out
     span.grow {{ c.name }} #[span.dim is signed out]
-    q-btn.small(label="Sign in" :to="credential(c.id)")
+    q-btn.small(v-bind="mending(c.id)")
 
   TrialDialog(v-if="trial" :what="trial" @done="trial = undefined")
 </template>
@@ -51,8 +50,8 @@ import { attempt } from '@/attempt'
 import { money, rate, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { fetchSums, tokens, total, type Sum } from '@/stores/analytics'
-import { canTry, config, credentialOf, usedAt, type Target } from '@/stores/config'
-import { cooled, cooledName, credentialHealth, reset, state } from '@/stores/state'
+import { canTry, config, usedAt, type Target } from '@/stores/config'
+import { cooled, cooledName, credentialHealth, mending, reset, state } from '@/stores/state'
 import { HOUR, spanOf, stretches } from '@/timeline'
 
 const steps = [
@@ -122,11 +121,6 @@ const trends = computed(() => {
 
 function credential(id: string) {
   return { path: '/credentials', query: { id } }
-}
-
-function isHTTP(key: string) {
-  const c = credentialOf(key.split('/')[0])
-  return c?.method === 'http' && c.auth !== 'oauth'
 }
 
 function isTriable(key: string) {

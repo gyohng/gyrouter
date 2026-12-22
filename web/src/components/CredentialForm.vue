@@ -250,7 +250,7 @@ import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { count } from '@/format'
 import { known, loginOf, type Preset } from '@/presets'
-import { leave } from '@/selection'
+import { leave, useAsked } from '@/selection'
 import {
   clone,
   config,
@@ -299,7 +299,7 @@ const login = computed(() => (isProcess.value ? loginOf(props.item) : undefined)
 const isShown = ref(false),
   isImporting = ref(props.isNew && !isProcess.value),
   isAtTerminal = ref(props.isNew && !!login.value),
-  isSigningUp = ref(isAtTerminal.value), // the login is typed the first time only
+  isSigningUp = ref(isAtTerminal.value), // the login is typed when it is what was asked for
   isSigningIn = ref(false),
   trial = ref<{ credential: string; upstream: string } | null>(null)
 
@@ -337,15 +337,33 @@ onMounted(offerKey)
 // A list that did not come is asked for again once what was wrong with the credential is saved.
 let isMending = false
 
-function signedIn() {
+// ?signin in the address, as a refused credential's button has it, starts with the login.
+useAsked(signIn, 'signin')
+
+function signIn() {
+  if (!isProcess.value) {
+    isSigningIn.value = true
+    return
+  }
+
+  isSigningUp.value = !!login.value
+  isAtTerminal.value = true
+}
+
+async function signedIn() {
   isAtTerminal.value = false
-  isImporting.value = true
+
+  if (isMending || !users.value.length) isImporting.value = true
+  else if (await attempt(() => reset(props.item.id))) test()
 }
 
 function listed(refusal: string) {
   isImporting.value = false
   isMending = !!refusal
-  if (isKeyRefused(refusal)) keyField.value?.select()
+  if (!isKeyRefused(refusal)) return
+
+  if (keyField.value) keyField.value.select()
+  else signIn()
 }
 
 function tried() {
@@ -353,7 +371,9 @@ function tried() {
   offerKey()
 }
 
-watch(isAtTerminal, () => (isSigningUp.value = false))
+watch(isAtTerminal, isOpen => {
+  if (!isOpen) isSigningUp.value = false
+})
 
 async function keep() {
   let id = ''

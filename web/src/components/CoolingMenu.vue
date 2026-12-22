@@ -12,13 +12,18 @@ a.cooling(v-if="state.cooling.length")
         .grow
           router-link.ellipsis(v-close-popup :to="`/credentials?id=${c.key.split('/')[0]}`") {{ cooledName(c.key) }}
           .dim {{ cooled(c).text }}
-        q-btn.small(label="Reset" @click="attempt(() => reset(c.key))")
+        q-btn.small(
+          v-if="c.class === 'auth'"
+          v-close-popup
+          v-bind="mending(c.key.split('/')[0]!)"
+        )
+        q-btn.small(v-else label="Reset" @click="attempt(() => reset(c.key))")
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { attempt } from '@/attempt'
-import { cooled, cooledName, failures, reset, state } from '@/stores/state'
+import { cooled, cooledName, failures, mending, reset, state } from '@/stores/state'
 
 // What the router is leaving alone, from any page, each a click from being tried again.
 const worst = computed(() => (failures.value ? 'failed' : 'cooling'))

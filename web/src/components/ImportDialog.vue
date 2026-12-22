@@ -93,8 +93,8 @@ q-dialog(
           v-else-if="refusal"
           v-close-popup
           color="dark"
-          label="Change the key"
-          :to="from === credential ? undefined : `/credentials?id=${credential}`"
+          :label="mending(credential).label"
+          :to="from === credential ? undefined : mending(credential).to"
         )
         q-btn(
           v-else
@@ -133,7 +133,7 @@ import {
   usersOf,
 } from '@/stores/config'
 import { type Model, type Target } from '@/stores/config'
-import { describe, isKeyRefused, upstreamModels, type Listed } from '@/stores/state'
+import { describe, isKeyRefused, mending, upstreamModels, type Listed } from '@/stores/state'
 
 // The credential to list first; otherwise the newest that no model uses yet.
 const props = defineProps<{ from?: string }>()

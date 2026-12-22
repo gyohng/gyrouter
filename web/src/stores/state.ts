@@ -195,7 +195,7 @@ const REASONS: Record<string, string> = {
   quota: 'Out of quota',
   rate_limit: 'Rate limited',
   overloaded: 'Overloaded',
-  auth: 'Key refused',
+  auth: 'Access refused',
   not_found: 'No such model upstream',
   server: 'Upstream error',
   network: 'Unreachable',
@@ -257,6 +257,15 @@ export function credentialHealth(id: string): Health {
 
   const last = Math.max(...answers.map(([, at]) => Date.parse(at)))
   return { ...health, text: `${health.text}, answered ${when(last)}` }
+}
+
+// What puts right a credential that the upstream refused: a new key, or signing in again.
+export function mending(id: string) {
+  const c = credentialOf(id),
+    to = `/credentials?id=${id}`
+
+  if (c?.method === 'http' && c.auth !== 'oauth') return { label: 'Change the key', to }
+  return { label: 'Sign in', to: `${to}&signin` }
 }
 
 // The first that is the case decides the glyph of a group.

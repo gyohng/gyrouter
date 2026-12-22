@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -99,6 +100,12 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+
+	// One deleted under a request that then failed is still there.
+	cooling = slices.DeleteFunc(cooling, func(c route.Cooling) bool {
+		id, _, _ := strings.Cut(c.Key, "/")
+		return cfg.Snapshot().Credential(id) == nil
+	})
 
 	router.Restore(cooling, answered)
 

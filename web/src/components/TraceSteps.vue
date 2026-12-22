@@ -26,7 +26,7 @@ ol.trace
 import SaidText from '@/components/SaidText.vue'
 import { secs } from '@/format'
 import { config, modelOf } from '@/stores/config'
-import { LIMITS, reason, type Step } from '@/stores/state'
+import { LIMITS, mending, reason, type Step } from '@/stores/state'
 
 // The attempts a request took, in order: where each went and how it ended.
 defineProps<{ steps: Step[] }>()
@@ -41,9 +41,7 @@ function fix(s: Step) {
   const id = idOf(s.credential),
     { model } = s
 
-  if (s.class === 'auth' && id) {
-    return { label: 'Change the key', to: { path: '/credentials', query: { id } } }
-  }
+  if (s.class === 'auth' && id) return mending(id)
 
   if (s.class === 'not_found' && modelOf(model)) {
     return { label: 'Change the target', to: { path: '/models', query: { model } } }

@@ -120,7 +120,7 @@ export function useAsked(begin: () => void, word = 'new') {
   async function asked(isAsked: boolean) {
     if (!isAsked) return
 
-    await router.replace({ query: {} })
+    await router.replace({ query: { ...route.query, [word]: undefined } })
     begin()
   }
 

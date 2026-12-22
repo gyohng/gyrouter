@@ -316,8 +316,14 @@ func TestDeletes(t *testing.T) {
 	d.ok("POST", "/api/policies", string(body), &p)
 	d.ok("POST", "/api/assign", fmt.Sprintf(`{"model":"both","policy":%q}`, p.ID), nil)
 
+	d.s.Router.Restore([]route.Cooling{{Key: a}, {Key: a + "/good"}, {Key: b}}, nil)
+
 	d.ok("DELETE", "/api/policies/"+p.ID, "", nil)
 	d.ok("DELETE", "/api/credentials/"+a, "", nil)
+
+	if cooling, _, _ := d.s.Router.State(); len(cooling) != 1 || cooling[0].Key != b {
+		t.Errorf("cooling after the deletion: %+v", cooling)
+	}
 
 	var cfg config.Config
 	d.ok("GET", "/api/config", "", &cfg)
