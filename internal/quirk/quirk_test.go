@@ -8,7 +8,8 @@ import (
 )
 
 func TestTeach(t *testing.T) {
-	sent, _ := shallow.Parse([]byte(`{"model":"m","messages":[],"tools":[],"max_tokens":1,` +
+	sent, _ := shallow.Parse([]byte(`{"model":"m","messages":[{"role":"assistant","content":"4",` +
+		`"reasoning_content":"Easy.","name":"n"}],"tools":[],"max_tokens":1,` +
 		`"temperature":0.2,"seed":1,"prompt_cache_key":"k","stream_options":{},"reasoning_effort":"low",` +
 		`"stop_sequences":["END"]}`))
 
@@ -109,6 +110,32 @@ func TestTeach(t *testing.T) {
 			learns:    Learned{Drop: []string{"stream_options"}}, what: "drops stream_options",
 		},
 		{
+			name:      "cerebras's",
+			complaint: "seed: property 'seed' is unsupported",
+			learns:    Learned{Drop: []string{"seed"}}, what: "drops seed",
+		},
+		{
+			name: "a field of a message, from cerebras",
+			complaint: "messages.1.assistant.reasoning_content: property " +
+				"'messages.1.assistant.reasoning_content' is unsupported",
+			learns: Learned{DropSaid: []string{"reasoning_content"}},
+			what:   "drops reasoning_content of messages",
+		},
+		{
+			name: "from groq",
+			complaint: "'messages.1' : for 'role:assistant' the following must be satisfied" +
+				"[('messages.1' : property 'reasoning_content' is unsupported)]",
+			learns: Learned{DropSaid: []string{"reasoning_content"}},
+			what:   "drops reasoning_content of messages",
+		},
+		{
+			name:      "and from openai, beside another",
+			knows:     Learned{DropSaid: []string{"reasoning_content"}},
+			complaint: "Unknown parameter: 'messages[1].name'.",
+			learns:    Learned{DropSaid: []string{"reasoning_content", "name"}},
+			what:      "drops name of messages",
+		},
+		{
 			name:      "python's",
 			complaint: "Completions.create() got an unexpected keyword argument 'reasoning_effort'",
 			learns:    Learned{Drop: []string{"reasoning_effort"}}, what: "drops reasoning_effort",
@@ -121,6 +148,7 @@ func TestTeach(t *testing.T) {
 		},
 
 		{name: "what decides the answer is never dropped", complaint: "tools.0.strict: Extra inputs are not permitted"},
+		{name: "nor what a message says", complaint: "Invalid value: messages[0].content"},
 		{name: "nor is the model", complaint: "The model 'x' is not supported"},
 		{name: "nor are stop sequences", complaint: "stop_sequences: Extra inputs are not permitted"},
 		{name: "a lesson already learned teaches nothing", knows: Learned{Drop: []string{"seed"}},

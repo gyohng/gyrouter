@@ -248,6 +248,7 @@ function lessons(l: Learned) {
     l.levels && `levels ${l.levels.join(' ')}`,
     l.maxOutput && `cap ${l.maxOutput}`,
     ...(l.drop ?? []).map(d => `drops ${d}`),
+    ...(l.dropSaid ?? []).map(d => `drops ${d} of messages`),
   ].filter(Boolean)
 }
 

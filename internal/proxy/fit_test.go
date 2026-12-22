@@ -252,6 +252,16 @@ func TestLearns(t *testing.T) {
 			fixed:     `{"model":"m",` + hi + `}`,
 		},
 		{
+			name: "a field of another model's messages",
+			path: "/chat/completions",
+			body: `{"model":"one","messages":[{"role":"user","content":"hi"},{"role":"assistant",` +
+				`"content":"Hello","reasoning_content":"Hm."},{"role":"user","content":"and?"}]}`,
+			complaint: "messages.1.assistant.reasoning_content: property " +
+				"'messages.1.assistant.reasoning_content' is unsupported",
+			fixed: `{"model":"m","messages":[{"role":"user","content":"hi"},{"role":"assistant",` +
+				`"content":"Hello"},{"role":"user","content":"and?"}]}`,
+		},
+		{
 			name:      "the levels it has",
 			path:      "/chat/completions",
 			body:      `{"model":"one","reasoning_effort":"xhigh",` + hi + `}`,

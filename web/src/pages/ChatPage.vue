@@ -72,6 +72,7 @@ q-page.page
           q-select.mono.grow(
             v-model="chat.model"
             :options="found"
+            :disable="isOpening"
             aria-label="Model"
             input-debounce="0"
             use-input
@@ -85,6 +86,7 @@ q-page.page
           q-select.effort(
             v-model="chat.effort"
             :options="efforts"
+            :disable="isOpening"
             aria-label="Thinking effort"
             emit-value
             map-options

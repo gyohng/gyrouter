@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"maps"
+	"slices"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
@@ -106,6 +107,10 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 			o.Set("messages", asSystem(o.Get("messages")))
 		}
 
+		if len(t.know.DropSaid) > 0 {
+			o.Set("messages", without(o.Get("messages"), t.know.DropSaid))
+		}
+
 		if t.know.Signed {
 			dialect.Sign(o)
 		}
@@ -123,12 +128,37 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 }
 
 // asSystem gives the developer messages of a chat body the role every endpoint knows.
-// The messages keep their bytes, the role apart.
 func asSystem(messages jsontext.Value) jsontext.Value {
 	if !bytes.Contains(messages, []byte(`"developer"`)) {
 		return messages
 	}
 
+	return each(messages, func(m *shallow.Object) bool {
+		if m.Text("role") != "developer" {
+			return false
+		}
+
+		m.SetValue("role", "system")
+
+		return true
+	})
+}
+
+// without removes fields from the messages of a chat body.
+func without(messages jsontext.Value, fields []string) jsontext.Value {
+	return each(messages, func(m *shallow.Object) bool {
+		had := slices.ContainsFunc(fields, m.Has)
+		for _, name := range fields {
+			m.Delete(name)
+		}
+
+		return had
+	})
+}
+
+// each edits the messages of a chat body, one at a time. One that edit leaves alone, and says
+// so, keeps its bytes.
+func each(messages jsontext.Value, edit func(m *shallow.Object) bool) jsontext.Value {
 	var all []jsontext.Value
 	if json.Unmarshal(messages, &all) != nil {
 		return messages
@@ -137,8 +167,7 @@ func asSystem(messages jsontext.Value) jsontext.Value {
 	out := []byte{'['}
 
 	for i, m := range all {
-		if o, err := shallow.Parse(m); err == nil && o.Text("role") == "developer" {
-			o.SetValue("role", "system")
+		if o, err := shallow.Parse(m); err == nil && edit(o) {
 			m = o.Bytes()
 		}
 

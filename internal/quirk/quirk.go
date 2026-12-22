@@ -22,6 +22,7 @@ type Learned struct {
 	Signed      bool     `json:"signed,omitzero"`     // takes a tool call only with a proof
 	OneSampler  bool     `json:"oneSampler,omitzero"` // takes temperature or top_p, not both
 	Drop        []string `json:"drop,omitempty"`      // top-level parameters it will not take
+	DropSaid    []string `json:"dropSaid,omitempty"`  // fields of a message it will not take
 	Levels      []string `json:"levels,omitempty"`    // the effort levels it has
 	MaxOutput   int      `json:"maxOutput,omitzero"`  // the most it will write
 
@@ -37,6 +38,9 @@ var kept = []string{
 	"stream", "stop", "stop_sequences", "n", "response_format", "text",
 	"previous_response_id", "conversation",
 }
+
+// keptSaid are the fields a message is made of.
+var keptSaid = []string{"role", "content", "tool_calls", "tool_call_id"}
 
 // Teach reads a complaint about a body that was sent: what l becomes with its lesson in
 // it, the lesson in a few words, and whether there was one l did not hold already.
@@ -203,6 +207,28 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 		return "thinking stripped: its signature belongs to another account"
 	},
 
+	// "messages.1.assistant.reasoning_content: property … is unsupported": another model's
+	// field, sent back by a client that keeps the whole message.
+	func(l *Learned, said string, sent *shallow.Object) string {
+		if !refused.MatchString(said) {
+			return ""
+		}
+
+		for _, pattern := range ofMessage {
+			m := pattern.FindStringSubmatch(said)
+			if m == nil || slices.Contains(keptSaid, m[1]) || slices.Contains(l.DropSaid, m[1]) ||
+				!strings.Contains(string(sent.Get("messages")), `"`+m[1]+`"`) {
+				continue
+			}
+
+			l.DropSaid = append(slices.Clip(l.DropSaid), m[1])
+
+			return "drops " + m[1] + " of messages"
+		}
+
+		return ""
+	},
+
 	func(l *Learned, said string, sent *shallow.Object) string {
 		for _, pattern := range unknown {
 			m := pattern.FindStringSubmatch(said)
@@ -254,6 +280,11 @@ var (
 	tooMany = regexp.MustCompile(`tokens\W+\d+ > (\d+)|at most (\d+)|` +
 		`less than or equal to (\d+)|maximum (?:allowed )?(?:value )?(?:is|of) (\d+)`)
 
+	ofMessage = []*regexp.Regexp{
+		regexp.MustCompile(`messages\W+\d+\W+(?:(?:assistant|user|system|tool)\W+)?([a-z_]+)`),
+		regexp.MustCompile(`messages\W+\d+\W+property\W+([a-z_]+)`),
+	}
+
 	unknown = []*regexp.Regexp{
 		regexp.MustCompile(`(?:unknown|unsupported|unrecognized|unexpected) ` +
 			`(?:parameter|field|argument|name|key)s?:? ` + param),
@@ -264,6 +295,7 @@ var (
 
 		// "'temperature' does not support 0.2 with this model"
 		regexp.MustCompile(param +
-			` (?:is not supported|does not support|is not allowed|is deprecated|is not permitted)`),
+			` (?:is not supported|is unsupported|does not support|is not allowed|is deprecated|` +
+			`is not permitted)`),
 	}
 )
