@@ -11,6 +11,7 @@ article.answer(v-else)
   .state(v-if="turn.error")
     i.st.failed
     span.said {{ turn.error }}
+    q-btn.small(v-if="refused" v-bind="mending(refused.credential)")
 
   footer.hint
     i.st.busy(v-if="running")
@@ -51,12 +52,20 @@ import MarkdownText from '@/components/MarkdownText.vue'
 import ModelName from '@/components/ModelName.vue'
 import { rate, secs, whole } from '@/format'
 import { speed, type Turn } from '@/stores/chat'
+import { modelOf } from '@/stores/config'
+import { isRefused, mending, targetHealth } from '@/stores/state'
 
 const props = defineProps<{ turn: Turn; running: boolean; reading: boolean }>()
 // flip: another answer to the same question is to be shown.
 const emit = defineEmits<{ read: []; flip: [at: number] }>()
 
 const at = computed(() => props.turn.at ?? 0)
+
+// An account of the model's that is still refused is what there is to put right.
+const refused = computed(() => {
+  if (!props.turn.error) return
+  return modelOf(props.turn.model!)?.targets.find(t => isRefused(t, targetHealth(t)))
+})
 
 const picked = ref<boolean>()
 

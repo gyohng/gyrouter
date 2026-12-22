@@ -172,12 +172,12 @@ import {
 import {
   credentialHealth,
   forget,
+  isRefused,
   reset,
   state,
   targetHealth,
   mending,
   upstreamModels,
-  type Health,
   type Learned,
   type Listed,
 } from '@/stores/state'
@@ -328,11 +328,6 @@ function isSet(o: object) {
 }
 
 // Nothing is said of a target that is still being filled in.
-// The account itself is shut out, and waiting will not help.
-function isRefused(t: Target, { state, cooling }: Health) {
-  return !!t.credential && !t.parked && (cooling?.class === 'auth' || state === 'out')
-}
-
 const health = computed(() =>
   targets.value.map(t => {
     const isWhole = t.use ? modelOf(t.use) : t.credential && t.model

@@ -259,6 +259,11 @@ export function credentialHealth(id: string): Health {
   return { ...health, text: `${health.text}, answered ${when(last)}` }
 }
 
+// The account itself is shut out, and waiting will not help.
+export function isRefused(t: Target, { state, cooling }: Health) {
+  return !!t.credential && !t.parked && (cooling?.class === 'auth' || state === 'out')
+}
+
 // What puts right a credential that the upstream refused: a new key, or signing in again.
 export function mending(id: string) {
   const c = credentialOf(id),
