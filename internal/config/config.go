@@ -142,6 +142,7 @@ type Target struct {
 	Model      string `json:"model,omitzero"`
 	Use        string `json:"use,omitzero"`
 	Parked     bool   `json:"parked,omitzero"` // kept in the list, and not tried
+	Weight     int    `json:"weight,omitzero"` // its part of the requests where they are weighted; 0 is 1
 
 	Extra   map[string]jsontext.Value `json:"extra,omitempty"`
 	Compat  Compat                    `json:"compat,omitzero"`
@@ -175,7 +176,7 @@ type Price struct {
 type Policy struct {
 	ID        string   `json:"id"`
 	Name      string   `json:"name"`
-	Strategy  string   `json:"strategy"` // failover | round-robin | sticky | least-busy
+	Strategy  string   `json:"strategy"` // failover | round-robin | weighted | sticky | least-busy
 	Retries   int      `json:"retries"`
 	Attempts  int      `json:"attempts,omitzero"` // the most targets a request tries; 0 for all
 	Backoff   Duration `json:"backoff"`

@@ -75,7 +75,7 @@ q-form(
               q-item-section A credential
             q-item(clickable @click="add({ use: '' })")
               q-item-section Another model
-    TargetList(v-model="form.targets" :self="item.id")
+    TargetList(v-model="form.targets" :self="item.id" :is-weighted="strategy?.id === 'weighted'")
 
   section.sec(v-if="isCombo")
     header
@@ -116,7 +116,7 @@ q-form(
         dense
         @update:model-value="form.policy = $event === DEFAULT_POLICY ? '' : $event"
       )
-      span.hint.grow {{ strategy }}
+      span.hint.grow {{ strategy?.says }}
 
   section.sec
     header
@@ -285,7 +285,7 @@ const legs = computed(() => reached(form.targets, ''))
 
 const strategy = computed(() => {
   const policy = config.policies.find(p => p.id === (form.policy || DEFAULT_POLICY))
-  return strategies.find(s => s.id === policy?.strategy)?.says
+  return strategies.find(s => s.id === policy?.strategy)
 })
 
 // The credentials a list of targets comes down to, and the model each was reached through.

@@ -37,7 +37,9 @@ q-form(:inert="isHeld" @submit="keep")
       )
         q-radio(v-model="form.strategy" :val="s.id" dense)
           b {{ s.name }}
+        StrategyPicture(:of="s")
         span.hint {{ s.says }}
+    span.hint In the pictures each line is a target and each dot a request, left to right. A letter is a conversation, and a long dot a request that takes longer.
 
   section.sec
     header
@@ -61,6 +63,7 @@ q-form(:inert="isHeld" @submit="keep")
       span
         b Probe aside
         span.hint A cooled target is tried with a prompt of its own, a few tokens long, while the request goes on to the next target. Off, the request itself is the probe, and waits on it.
+    CooldownLine(:policy="form")
     .note
       q-icon(:name="symOutlinedInfo")
       span With these values a target that keeps failing cools for {{ form.backoff }}, twice that, and so on up to {{ form.probe }}, and is then tried once every {{ form.probe }} {{ form.probeAside ? 'beside' : 'by' }} whichever request comes next.
@@ -86,8 +89,10 @@ import {
   symOutlinedFileCopy,
   symOutlinedInfo,
 } from '@quasar/extras/material-symbols-outlined'
+import CooldownLine from '@/components/CooldownLine.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import SaveBar from '@/components/SaveBar.vue'
+import StrategyPicture from '@/components/StrategyPicture.vue'
 import { attempt, confirmed } from '@/attempt'
 import { count } from '@/format'
 import { strategies } from '@/strategies'
@@ -153,7 +158,7 @@ async function drop() {
   max-width: 280px
 
 .pick
-  gap: 6px
+  gap: 10px
   cursor: pointer
 
   &.on

@@ -66,6 +66,7 @@ export type Target = {
   model?: string
   use?: string
   parked?: boolean // kept in the list, and not tried
+  weight?: number // its part of the requests where they are weighted; none is 1
 
   extra: Extra
   compat: Compat

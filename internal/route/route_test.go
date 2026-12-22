@@ -71,7 +71,7 @@ func newFixture(t *testing.T) *fixture {
 		c.Policies = nil
 
 		policies := []string{
-			"default", "round-robin", "sticky", "least-busy", "retrying", "patient", "aside",
+			"default", "round-robin", "weighted", "sticky", "least-busy", "retrying", "patient", "aside",
 			"brief",
 		}
 
@@ -80,7 +80,7 @@ func newFixture(t *testing.T) *fixture {
 			p.ID, p.Name = id, id
 
 			switch id {
-			case "round-robin", "sticky", "least-busy":
+			case "round-robin", "weighted", "sticky", "least-busy":
 				p.Strategy = id
 			case "retrying":
 				p.Retries = 1
@@ -102,6 +102,7 @@ func newFixture(t *testing.T) *fixture {
 			model("combo", "", "use:one", "use:two"),
 			model("spread", "round-robin", "a/m", "b/m", "c/m"),
 			model("spread-parked", "round-robin", "park:a/m", "b/m", "c/m"),
+			model("weighted", "weighted", "a/m", "park:b/other", "b/m", "c/m"),
 			model("stuck", "sticky", "a/m", "b/m", "c/m"),
 			model("stubborn", "retrying", "a/m", "b/m"),
 			model("waits", "patient", "a/m"),
@@ -114,6 +115,12 @@ func newFixture(t *testing.T) *fixture {
 			model("planned", "", "plan/m", "b/m"),
 			model("planned-other", "", "plan/other"),
 			model("brief", "brief", "a/m", "b/m", "c/m"),
+		}
+
+		for i := range c.Models {
+			if c.Models[i].ID == "weighted" {
+				c.Models[i].Targets[0].Weight = 3
+			}
 		}
 
 		return nil
@@ -275,6 +282,20 @@ func TestRoundRobin(t *testing.T) {
 	for _, want := range []string{"b/m", "c/m", "b/m", "c/m"} {
 		f.expect("spread-parked", want, "")
 	}
+}
+
+func TestWeighted(t *testing.T) {
+	f := newFixture(t)
+
+	for range 2 {
+		for _, want := range []string{"a/m", "b/m", "a/m", "c/m", "a/m"} {
+			f.expect("weighted", want, "")
+		}
+	}
+
+	// What fails falls to the next in the list, whatever its weight.
+	f.fails["a/m"] = &Failure{Class: Request}
+	f.expect("weighted", "a/m b/m", "")
 }
 
 func TestSticky(t *testing.T) {

@@ -44,6 +44,7 @@ type Router struct {
 	cooling  map[string]*cooldown // by "<credential>/<upstream model>", and by credential
 	busy     map[string]int       // requests in flight, by credential
 	turn     map[string]int       // where round-robin starts next, by model
+	owed     map[string][]int     // what weighted turns owe each target, by model
 	answered map[string]time.Time // when each target last answered, by its key
 }
 
@@ -65,6 +66,7 @@ func New() *Router {
 		cooling:  map[string]*cooldown{},
 		busy:     map[string]int{},
 		turn:     map[string]int{},
+		owed:     map[string][]int{},
 		answered: map[string]time.Time{},
 	}
 }
@@ -261,11 +263,13 @@ func (r *Router) order(
 		start = (r.turn[m.ID] - 1) % n
 		r.mu.Unlock()
 
+	case "weighted":
+		start = r.weigh(m, live)
+
 	case "sticky":
 		h := fnv.New32a()
 		h.Write([]byte(session()))
 		start = int(h.Sum32() % uint32(n))
-
 	}
 
 	order := make([]int, n)
@@ -283,6 +287,35 @@ func (r *Router) order(
 	}
 
 	return order
+}
+
+// weigh picks which of m's live targets a weighted turn starts at. Each is owed its weight
+// every turn and the one owed most goes first, so that 3 and 1 make a a b a, not a a a b.
+func (r *Router) weigh(m *config.Model, live []int) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	owed := r.owed[m.ID]
+	if len(owed) != len(m.Targets) {
+		owed = make([]int, len(m.Targets))
+		r.owed[m.ID] = owed
+	}
+
+	first, total := 0, 0
+
+	for n, i := range live {
+		weight := max(m.Targets[i].Weight, 1)
+		owed[i] += weight
+		total += weight
+
+		if owed[i] > owed[live[first]] {
+			first = n
+		}
+	}
+
+	owed[live[first]] -= total
+
+	return first
 }
 
 // load is the requests in flight where a target leads: its credential's, or the least of

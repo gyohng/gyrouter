@@ -73,6 +73,15 @@
           @click="toggle(t)"
         )
 
+      template(v-if="isWeighted")
+        NumberInput.weight(
+          v-model="t.weight"
+          :aria-label="`Weight of target ${i + 1}`"
+          title="Its part of the requests, beside the other targets'"
+          placeholder="1"
+        )
+        span.dim.part {{ part(t) }}
+
       q-btn.icon.small(
         flat
         :icon="t.parked ? symOutlinedPlayArrow : symOutlinedPause"
@@ -141,6 +150,7 @@ import {
 import CompatFields from '@/components/CompatFields.vue'
 import EffortMap from '@/components/EffortMap.vue'
 import ExtraFields from '@/components/ExtraFields.vue'
+import NumberInput from '@/components/NumberInput.vue'
 import { attempt } from '@/attempt'
 import { config, credentialOf, kindsOf, modelOf, type Efforts, type Target } from '@/stores/config'
 import {
@@ -155,7 +165,7 @@ import {
 
 // A model's targets, in the order they are tried. `self` is the model being edited, which
 // cannot be a target of its own.
-const props = defineProps<{ self: string }>()
+const props = defineProps<{ self: string; isWeighted: boolean }>()
 const targets = defineModel<Target[]>({ required: true })
 
 const open = reactive(new Set<Target>()),
@@ -224,6 +234,14 @@ function move(from: number, to: number) {
   targets.value.splice(to, 0, t!)
 }
 
+// 3 of 3, 1 and 1 → "60%"
+function part(t: Target) {
+  if (t.parked) return '–'
+
+  const all = targets.value.filter(o => !o.parked).reduce((sum, o) => sum + (o.weight || 1), 0)
+  return `${Math.round(((t.weight || 1) / all) * 100)}%`
+}
+
 function toggle(t: Target) {
   if (!open.delete(t)) open.add(t)
 }
@@ -288,6 +306,13 @@ function learnedBy(t: Target) {
   font: 500 11px/1 var(--sans)
   color: var(--ink-4)
   text-align: center
+
+.weight
+  width: 56px
+
+.part
+  width: 32px
+  font-size: 12px
 
 .why
   display: flex

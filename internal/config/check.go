@@ -14,7 +14,7 @@ var (
 	apis       = []string{"chat", "responses", "messages", "completions"}
 	drivers    = []string{"claude", "codex", "agy", "grok"}
 	sandboxes  = []string{"", "auto", "none", "landlock", "bwrap", "docker"}
-	strategies = []string{"failover", "round-robin", "sticky", "least-busy"}
+	strategies = []string{"failover", "round-robin", "weighted", "sticky", "least-busy"}
 	modelKinds = []string{"", "chat", "embedding", "image", "speech", "transcription"}
 
 	// Vendors whose terms forbid signing in to their API through a proxy: they are reached
@@ -293,6 +293,8 @@ func (c *Config) checkModel(m *Model) error {
 			return fmt.Errorf("target %d uses model %q, which does not exist", i+1, t.Use)
 		case isCredential && c.credentials[t.Credential] == nil:
 			return fmt.Errorf("target %d names a credential that does not exist", i+1)
+		case t.Weight < 0:
+			return fmt.Errorf("target %d cannot have a negative weight", i+1)
 		}
 
 		if err := checkTuning(t.Extra, t.Compat); err != nil {
