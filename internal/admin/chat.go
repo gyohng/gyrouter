@@ -44,7 +44,7 @@ func (s *Server) saveChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	c.Turns = nil
+	c.Turns, c.System = nil, ""
 	reply(w, http.StatusOK, c)
 }
 

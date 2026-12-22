@@ -4,6 +4,7 @@
 export type Asked = {
   model: string
   stream: true
+  instructions?: string
   input: { role: string; content: string }[]
   reasoning?: { effort?: string; summary: 'auto' }
 }
@@ -29,14 +30,21 @@ export type ChatEvent = {
 }
 
 // ask streams the answer to one request, event by event. The session keeps a conversation on
-// the account that has it cached.
-export async function* ask(asked: Asked, session: string, signal: AbortSignal) {
+// the account that has it cached. began is told when the request began, by which the log has it.
+export async function* ask(
+  asked: Asked,
+  session: string,
+  signal: AbortSignal,
+  began: (at: number) => void
+) {
   const res = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'x-session-id': session },
     body: JSON.stringify(asked),
     signal,
   })
+
+  began(Number(res.headers.get('x-gyrouter-began')))
 
   if (!res.ok) {
     const { error } = (await res.json()) as { error: string | { message: string } }

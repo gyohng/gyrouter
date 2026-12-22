@@ -20,10 +20,11 @@ export type Turn = {
   effort?: string
   error?: string
   stats?: Stats
+  began?: number // unix ms, by the server's clock: how the log has it
 }
 
 type Listed = { id: string; title: string; model: string; effort: string; updated: number }
-export type Chat = Listed & { turns: Turn[] }
+export type Chat = Listed & { system?: string; turns: Turn[] }
 
 export const chats = reactive({
   list: [] as Listed[],
@@ -46,7 +47,7 @@ let blank: Chat | undefined
 
 export function newChat(first = ''): Chat {
   const isBegun = blank && (blank.turns.length || chats.running.has(blank.id))
-  if (blank && !isBegun && chats.drafts.get(blank.id)) return blank
+  if (blank && !isBegun && (blank.system || chats.drafts.get(blank.id))) return blank
 
   const { model = '', effort = '' } = chats.list[0] ?? {}
 
@@ -92,6 +93,15 @@ async function keep(chat: Chat) {
 
   // The chat is safe by now: a list that did not come is no reason to stop.
   await loadChats().catch(() => {})
+}
+
+// A chat's system prompt is kept as it is written; a new chat's, with its first message, and
+// one written during an answer, with that.
+export async function keepSystem(chat: Chat) {
+  if (!chat.updated || chats.running.has(chat.id)) return
+
+  await catchUp(chat)
+  await keep(chat)
 }
 
 export async function say(chat: Chat, text: string) {
@@ -152,6 +162,7 @@ async function answer(chat: Chat, question?: Turn) {
     } else if (chat.turns.at(-1)?.role === 'assistant') was = chat.turns.pop()
 
     const asked: Asked = { model, stream: true, input: said(chat.turns) }
+    if (chat.system?.trim()) asked.instructions = chat.system
 
     // A model that does not reason may refuse to be asked for a summary of it.
     if (effort || modelOf(model)?.meta.reasoning) {
@@ -161,7 +172,10 @@ async function answer(chat: Chat, question?: Turn) {
     chat.turns.push(turn)
     if (!was) await keep(chat)
 
-    await listen(turn, ask(asked, id, stop.signal))
+    await listen(
+      turn,
+      ask(asked, id, stop.signal, at => (turn.began = at))
+    )
   } catch (e) {
     if (!stop.signal.aborted) turn.error = failure = (e as Error).message
   }

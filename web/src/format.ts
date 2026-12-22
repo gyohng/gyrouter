@@ -20,6 +20,11 @@ export function span(ms: number) {
   return said.join(' ') || '0s'
 }
 
+// 7400000 → "2h", and "now" for less than a minute
+export function ago(ms: number) {
+  return ms < 60_000 ? 'now' : span(ms).split(' ')[0]!
+}
+
 // 1 → "1 model", 3 → "3 models"
 export function count(n: number, one: string, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`

@@ -13,8 +13,9 @@ type Chat struct {
 	Title   string         `json:"title"`
 	Model   string         `json:"model"`
 	Effort  string         `json:"effort"`
-	Updated int64          `json:"updated"`        // unix ms
-	Turns   jsontext.Value `json:"turns,omitzero"` // left out of the list
+	Updated int64          `json:"updated"`         // unix ms
+	System  string         `json:"system,omitzero"` // its system prompt; left out of the list
+	Turns   jsontext.Value `json:"turns,omitzero"`  // left out of the list
 }
 
 // Chats lists the sessions, the last used first.
@@ -44,8 +45,8 @@ func (s *Store) Chat(id string) (*Chat, error) {
 	var turns []byte
 
 	c := Chat{ID: id}
-	err := s.r.QueryRow(`SELECT title, model, effort, updated, turns FROM chats WHERE id = ?`, id).
-		Scan(&c.Title, &c.Model, &c.Effort, &c.Updated, &turns)
+	err := s.r.QueryRow(`SELECT title, model, effort, updated, turns, system FROM chats WHERE id = ?`, id).
+		Scan(&c.Title, &c.Model, &c.Effort, &c.Updated, &turns, &c.System)
 	c.Turns = turns
 
 	switch {
@@ -59,8 +60,9 @@ func (s *Store) Chat(id string) (*Chat, error) {
 }
 
 func (s *Store) SaveChat(c Chat) error {
-	_, err := s.w.Exec(`INSERT OR REPLACE INTO chats VALUES (?, ?, ?, ?, ?, ?)`,
-		c.ID, c.Title, c.Model, c.Effort, c.Updated, string(c.Turns))
+	_, err := s.w.Exec(`INSERT OR REPLACE INTO chats
+		(id, title, model, effort, updated, turns, system) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		c.ID, c.Title, c.Model, c.Effort, c.Updated, string(c.Turns), c.System)
 
 	return err
 }

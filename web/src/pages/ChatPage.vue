@@ -6,16 +6,23 @@ q-page.page
 
   .split(:class="{ editing: !isListing }")
     nav.pane(aria-label="Chats")
+      header.head(v-if="chats.list.length > 5")
+        q-input.grow(v-model="seek" placeholder="Find a chat" outlined dense)
+          template(#prepend)
+            q-icon(:name="symOutlinedSearch")
       .tree
         a(
-          v-for="c in chats.list"
+          v-for="c in sought"
           :key="c.id"
           :aria-current="c.id === chat.id || undefined"
           :title="c.title"
           @click="pick(c.id)"
         )
           i.st.busy(v-if="chats.running.has(c.id)")
-          span.grow.ellipsis {{ c.title }}
+          span.grow
+            .ellipsis {{ c.title }}
+            .hint.ellipsis {{ c.model }}
+          span.hint {{ ago(now - c.updated) }}
           q-btn.icon.small(
             flat
             :icon="symOutlinedDelete"
@@ -42,6 +49,14 @@ q-page.page
                 @click="attempt(() => retry(chat))"
               )
               q-btn.small(
+                v-if="t.began"
+                flat
+                :icon="symOutlinedReceiptLong"
+                label="Log"
+                title="This request in the log"
+                @click="look(t.began)"
+              )
+              q-btn.small(
                 v-if="t.text"
                 flat
                 :icon="symOutlinedContentCopy"
@@ -56,6 +71,20 @@ q-page.page
 
       .composer.column
         q-input(
+          v-if="isDirecting"
+          v-model="chat.system"
+          type="textarea"
+          label="System prompt"
+          placeholder="How the model should behave in this chat"
+          :input-style="{ maxHeight: '25vh' }"
+          :disable="isOpening"
+          autogrow
+          autofocus
+          outlined
+          dense
+          @change="attempt(() => keepSystem(chat))"
+        )
+        q-input(
           ref="field"
           v-model="text"
           type="textarea"
@@ -69,6 +98,15 @@ q-page.page
           @keydown.enter.exact="enter"
         )
         .lane
+          q-btn.icon(
+            flat
+            :icon="symOutlinedTune"
+            :text-color="chat.system ? 'primary' : undefined"
+            title="System prompt"
+            aria-label="System prompt"
+            :aria-expanded="isDirecting"
+            @click="isDirecting = !isDirecting"
+          )
           q-select.mono.grow(
             v-model="chat.model"
             :options="found"
@@ -115,14 +153,21 @@ import {
   symOutlinedContentCopy,
   symOutlinedDelete,
   symOutlinedForum,
+  symOutlinedReceiptLong,
   symOutlinedRefresh,
+  symOutlinedSearch,
   symOutlinedStop,
+  symOutlinedTune,
 } from '@quasar/extras/material-symbols-outlined'
 import { attempt, confirmed, copy } from '@/attempt'
 import ChatTurn from '@/components/ChatTurn.vue'
 import PageBar from '@/components/PageBar.vue'
-import { chats, dropChat, newChat, openChat, retry, say, stopChat, type Chat } from '@/stores/chat'
+import { ago } from '@/format'
+import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
+import { retry, say, stopChat, type Chat } from '@/stores/chat'
 import { config, LEVELS, modelOf } from '@/stores/config'
+import { requestAt } from '@/stores/log'
+import { now } from '@/stores/state'
 
 const route = useRoute(),
   router = useRouter()
@@ -134,12 +179,19 @@ const models = computed(() => {
 
 const chat = ref<Chat>(newChat(models.value[0])),
   find = ref(''),
+  seek = ref(''),
+  isDirecting = ref(false), // writing the system prompt
   isListing = ref(false) // on a phone, where the list and the chat take turns
 
 const turns = ref<HTMLElement>(),
   field = ref<QInput>()
 
 let isAtEnd = true
+
+const sought = computed(() => {
+  const q = seek.value.toLowerCase()
+  return chats.list.filter(c => `${c.title} ${c.model}`.toLowerCase().includes(q))
+})
 
 const isRunning = computed(() => chats.running.has(chat.value.id))
 
@@ -204,6 +256,13 @@ function pick(id?: string) {
   void router.push({ query: id ? { id } : {} })
 }
 
+async function look(began: number) {
+  await attempt(async () => {
+    const { id } = await requestAt(began)
+    await router.push({ path: '/log', query: { id } })
+  })
+}
+
 async function drop(id: string, title: string) {
   if (!(await confirmed(`Delete “${title}”?`, 'Delete'))) return
 
@@ -261,6 +320,9 @@ function keepUp() {
   grid-template-columns: minmax(0, 1fr)
 
 .tree a
+  height: 44px
+  line-height: 18px
+
   &:not(:hover, [aria-current]) .q-btn:not(:focus-visible)
     opacity: 0
 
@@ -305,11 +367,8 @@ function keepUp() {
   .talk
     overflow: hidden
 
-  .tree a
-    height: 44px
-
-    .q-btn
-      opacity: 1 !important
+  .tree a .q-btn
+    opacity: 1 !important
 
   .column
     padding-inline: 12px

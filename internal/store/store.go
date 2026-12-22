@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS requests (
   client      TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS requests_ts ON requests (ts);
+CREATE INDEX IF NOT EXISTS requests_key ON requests (key, ts);
 
 CREATE TABLE IF NOT EXISTS bodies (
   id INTEGER PRIMARY KEY, request BLOB, sent BLOB, received BLOB, response BLOB
@@ -60,7 +61,8 @@ CREATE TABLE IF NOT EXISTS chats (
   model   TEXT NOT NULL,
   effort  TEXT NOT NULL,
   updated INTEGER NOT NULL,
-  turns   TEXT NOT NULL
+  turns   TEXT NOT NULL,
+  system  TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS learned (target TEXT PRIMARY KEY, fixes TEXT NOT NULL);
@@ -110,11 +112,13 @@ func Open(dir string, log *slog.Logger, written func(Request)) (*Store, error) {
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
 
-	// A log from before the client was kept gets the column; one that has it refuses it.
-	_, err = w.Exec(`ALTER TABLE requests ADD COLUMN client TEXT NOT NULL DEFAULT ''`)
-	if err != nil && !strings.Contains(err.Error(), "duplicate column") {
-		w.Close()
-		return nil, fmt.Errorf("open %s: %w", path, err)
+	// A database from before these columns gets them; one that has them refuses them.
+	for _, added := range []string{"requests ADD COLUMN client", "chats ADD COLUMN system"} {
+		_, err = w.Exec(`ALTER TABLE ` + added + ` TEXT NOT NULL DEFAULT ''`)
+		if err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			w.Close()
+			return nil, fmt.Errorf("open %s: %w", path, err)
+		}
 	}
 
 	r, err := sql.Open("sqlite", dsn)

@@ -319,7 +319,8 @@ func TestCooling(t *testing.T) {
 func TestChats(t *testing.T) {
 	s := open(t, t.TempDir())
 
-	first := Chat{ID: "a", Title: "Hello", Model: "glm", Effort: "high", Updated: 1, Turns: []byte("[]")}
+	first := Chat{ID: "a", Title: "Hello", Model: "glm", Effort: "high", Updated: 1, Turns: []byte("[]"),
+		System: "Be brief."}
 	second := Chat{ID: "b", Title: "Code", Model: "glm", Updated: 2, Turns: []byte("[]")}
 
 	// The first is said again after the second, so it leads the list.

@@ -223,7 +223,20 @@ const isPhone = computed(() => Screen.width <= 760),
 
 const now = ref(Date.now())
 
-const selected = computed(() => rows.value.find(r => String(r.id) === route.query.id))
+// The request the address names: a row of the table, or one from outside its window.
+const linked = ref<Request>()
+
+const selected = computed(() =>
+  [...rows.value, linked.value].find(r => r && String(r.id) === route.query.id)
+)
+
+watch(
+  () => route.query.id as string | undefined,
+  async id => {
+    if (id && !selected.value) linked.value = await logs.requestOf(id)
+  },
+  { immediate: true }
+)
 
 const all = computed(() => total(sums.value)),
   busy = computed(logs.pickedRunning)

@@ -104,6 +104,20 @@ export async function loadOlder() {
   log.hasOlder = got.length === PAGE
 }
 
+// The one request with an id, wherever in the log it is.
+export async function requestOf(id: string) {
+  const [found] = await api<Request[]>(`/requests?id=${id}`)
+  return found
+}
+
+// The request of the admin's own that began at a moment.
+export async function requestAt(began: number) {
+  const [found] = await api<Request[]>(`/requests?key=admin&from=${began}&to=${began + 1}`)
+  if (!found) throw new Error('The log no longer has it.')
+
+  return found
+}
+
 // The bodies of a request, or none of them where nothing is kept.
 export function bodiesOf(id: number) {
   return api<Partial<Bodies>>(`/requests/${id}`)
