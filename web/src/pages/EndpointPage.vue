@@ -344,7 +344,11 @@ async function enable(k: Key, enabled: boolean) {
     grid-template-columns: minmax(0, 1fr)
 
 .use
-  grid-template-columns: 200px 280px
+  grid-template-columns: 200px minmax(0, 440px)
+
+  > :only-child
+    grid-column: 1 / -1
+    max-width: 440px
 
 .chip.spent
   color: var(--failed)

@@ -9,7 +9,7 @@ ol.trace
       .lane
         router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
           b {{ s.credential }}
-        span.dim.ellipsis {{ s.upstream }}
+        span.dim {{ s.upstream }}
         q-btn.small.push(v-close-popup v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
       .chips
         span.chip {{ s.class ? reason(s.class) : 'ok' }}
@@ -81,6 +81,11 @@ function glyph(s: Step) {
       display: grid
       gap: 6px
       min-width: 0
+
+  .lane
+    flex-wrap: wrap
+    gap: 2px 8px
+    overflow-wrap: anywhere
 
   .st
     margin-top: 5px

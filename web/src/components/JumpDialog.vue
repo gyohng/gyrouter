@@ -20,7 +20,7 @@ q-dialog(:model-value="true" position="top" @hide="emit('done')")
         @mousemove="at = i"
       )
         q-icon(:name="o.icon")
-        span.ellipsis {{ o.label }}
+        span.name {{ o.label }}
         span.dim.push {{ o.hint }}
       .empty(v-if="!shown.length") Nothing by that name.
 </template>
@@ -168,8 +168,8 @@ function go(o: Place) {
   display: flex
   align-items: center
   gap: 10px
-  height: 34px
-  padding: 0 10px
+  min-height: 34px
+  padding: 6px 10px
   border-radius: var(--radius)
   color: var(--ink)
   cursor: pointer
@@ -178,7 +178,11 @@ function go(o: Place) {
     font-size: 18px
     color: var(--ink-3)
 
+  .name
+    overflow-wrap: anywhere
+
   > .dim
+    flex: none
     font-size: 12px
 
   &.on
