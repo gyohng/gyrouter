@@ -883,11 +883,11 @@ button.chip
   .seg
     flex-wrap: wrap
 
+    .q-btn
+      padding: 0 6px
+
   .bar .seg
     flex-wrap: nowrap
-
-    .q-btn
-      padding: 0 7px
 
   // what a section says of itself goes under its title and buttons
   .sec > header
@@ -910,3 +910,10 @@ button.chip
 @media (min-width: 761px)
   .page
     height: 100vh
+
+@media (max-width: 380px)
+  .seg .q-btn
+    padding: 0 4px
+
+  .bar .q-btn:not(.icon, .seg *)
+    padding: 0 10px

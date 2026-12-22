@@ -2,7 +2,7 @@
 .chart
   .yaxis
     span 0
-    span(v-for="n in 4" :key="n") {{ say((top * n) / 4) }}
+    span(v-for="n in 4" :key="n") {{ say((top * n) / 4, top) }}
   .plot
     div(v-for="b in bars" :key="b.t")
       template(v-for="(v, k) in b.values" :key="k")
@@ -12,10 +12,10 @@
         div(v-for="(v, k) in b.values" :key="k")
           i.key(:class="`s${k + 1}`")
           | {{ series[k] }}
-          b {{ say(v) }}
+          b {{ say(v, top) }}
         div
           span.dim Total
-          b {{ say(sum(b.values)) }}
+          b {{ say(sum(b.values), top) }}
   .xaxis
     span(v-for="b in bars" :key="b.t") {{ b.tick }}
 </template>
@@ -25,8 +25,10 @@ import { computed } from 'vue'
 
 export type Bar = { t: number; title: string; tick: string; values: number[] }
 
-// Bars over time, each stacked from the same series in the same order.
-const props = defineProps<{ bars: Bar[]; series: string[]; say: (n: number) => string }>()
+// Bars over time, each stacked from the same series in the same order. say writes a figure as
+// finely as the top of the scale asks for.
+type Props = { bars: Bar[]; series: string[]; say: (n: number, top: number) => string }
+const props = defineProps<Props>()
 
 // The scale ends on a round figure that quarters well.
 const top = computed(() => {

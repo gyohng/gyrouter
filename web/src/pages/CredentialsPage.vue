@@ -22,7 +22,7 @@ q-page.page
         thead
           tr
             th(scope="col" style="width: 30%") Name
-            th(scope="col" style="width: 27%") Points at
+            th.gt-xs(scope="col" style="width: 27%") Points at
             th(scope="col" style="width: 32%") State
             th.r.gt-xs(scope="col" style="width: 11%") Used
         tbody
@@ -36,7 +36,7 @@ q-page.page
               .lane
                 i.st(:class="credentialHealth(c.id).state")
                 span.ellipsis {{ c.name }}
-            td.dim.ellipsis {{ c.command || hostOf(c.baseURL) }}
+            td.dim.ellipsis.gt-xs {{ c.command || hostOf(c.baseURL) }}
             td(:title="credentialHealth(c.id).text") {{ credentialHealth(c.id).text }}
             td.r.gt-xs {{ usersOf(c.id).length }}
 

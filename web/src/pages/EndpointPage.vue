@@ -55,7 +55,7 @@ q-page.page.narrow
           span.label Model
           q-select(v-model="model" :options="models" options-dense outlined dense)
       .lane
-        q-tabs.grow(v-model="client" align="left" :breakpoint="0" dense)
+        q-tabs.grow(v-model="client" align="left" outside-arrows :breakpoint="0" dense)
           q-tab(v-for="c in clients" :key="c.name" :name="c.name" :label="c.name")
         q-btn.small(
           :icon="symOutlinedContentCopy"

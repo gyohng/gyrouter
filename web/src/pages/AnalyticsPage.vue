@@ -28,7 +28,7 @@ q-page.page.narrow
         FilterChip(v-model="only.key" label="Any key" :options="choices.key")
         FilterChip(v-model="only.model" label="Any model" :options="choices.model")
         FilterChip(v-model="only.credential" label="Any credential" :options="choices.credential")
-        q-btn.icon(
+        q-btn.icon.gt-xs(
           flat
           :icon="symOutlinedDownload"
           title="Download as CSV"
@@ -219,10 +219,13 @@ function pick(s: Sum) {
   return metric.value === 'tokens' ? tokens(s) : s.cost
 }
 
-function say(n: number) {
+// A cost is in cents, or finer on a chart that ends below a dollar.
+function say(n: number, top = 1) {
   if (!n) return '–'
   if (metric.value === 'requests' || metric.value === 'speed') return whole(n)
-  return metric.value === 'tokens' ? short(n) : dollars(n, 2)
+  if (metric.value === 'tokens') return short(n)
+
+  return dollars(n, 2 - Math.min(Math.floor(Math.log10(top)), 0))
 }
 
 // ranked splits the sums by what under gives each, the group with the most of the metric
@@ -352,6 +355,10 @@ watch([span, only, metric], () => void loadSpeeds())
   vertical-align: -1px
 
 @media (max-width: 760px)
+  .tools > .lane
+    flex-wrap: wrap
+    gap: 4px
+
   .sec > header > .hint
     order: 0
     flex-basis: auto
