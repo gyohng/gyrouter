@@ -188,23 +188,33 @@ func lists[T any](s *Server, mux *http.ServeMux, name string, k kind[T]) {
 
 // A model's id is its name, chosen by the operator, so it has calls of its own.
 
-// addModels makes every model of a list, or none when one of them is refused.
+// addModels makes every model of a list, or none when one of them is refused. Asked to join, one
+// that exists is given the targets instead, after its own.
 func (s *Server) addModels(w http.ResponseWriter, r *http.Request) {
 	var list []config.Model
 	if !read(w, r, &list) {
 		return
 	}
 
+	isJoin := r.URL.Query().Has("join")
+
 	s.change(w, &list, func(c *config.Config) error {
 		for i := range list {
-			if list[i].ID != path.Clean(list[i].ID) {
+			m := &list[i]
+			if m.ID != path.Clean(m.ID) {
 				return errPath
 			}
 
-			list[i].Created = time.Now().Unix()
+			at := slices.IndexFunc(c.Models, func(o config.Model) bool { return o.ID == m.ID })
+			if isJoin && at >= 0 {
+				c.Models[at].Targets = append(c.Models[at].Targets, m.Targets...)
+				continue
+			}
+
+			m.Created = time.Now().Unix()
+			c.Models = append(c.Models, *m)
 		}
 
-		c.Models = append(c.Models, list...)
 		return nil
 	})
 }

@@ -295,6 +295,16 @@ func TestDeletes(t *testing.T) {
 		{"id":"combo-2","targets":[{"use":"combo"},{"use":"both"}]}]`, nil)
 	d.ok("POST", "/api/trackers", fmt.Sprintf(`{"name":"plan","credential":%q,"kind":"zai"}`, a), nil)
 
+	d.ok("POST", "/api/models?join", `[
+		{"id":"only","targets":[`+of(b)+`]},
+		{"id":"new","targets":[`+of(a)+`]}]`, nil)
+
+	if m := d.s.Config.Snapshot().Models; len(m) != 5 || len(m[0].Targets) != 2 || m[0].Targets[1].Credential != b {
+		t.Fatalf("joined, the models are %+v", m)
+	}
+
+	d.ok("PUT", "/api/models/only", `{"id":"only","targets":[`+of(a)+`]}`, nil)
+
 	p := d.s.Config.Snapshot().Policies[0]
 	p.Name = "mine"
 

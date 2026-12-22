@@ -387,6 +387,12 @@ export async function addModels(models: Model[]) {
   await loadConfig()
 }
 
+// joinModels does the same, but gives the targets of one that exists to it, after its own.
+export async function joinModels(models: Model[]) {
+  await api('/models?join', models)
+  await loadConfig()
+}
+
 // unused is a name for one more of these: "Codex", or "Codex 2" where that is taken.
 export function unused(name: string, others: { name: string }[]) {
   const stem = name.replace(/ \d+$/, '')
@@ -452,6 +458,18 @@ export function policyOf(m: Model) {
 // The models with a target on the credential.
 export function usersOf(credential: string) {
   return config.models.filter(m => m.targets.some(t => t.credential === credential))
+}
+
+// peersOf is the other accounts at the same place that models already use.
+export function peersOf(id: string) {
+  const own = credentialOf(id)
+  const isPeer = (c: Credential) =>
+    c.id !== id &&
+    c.baseURL === own?.baseURL &&
+    c.command === own.command &&
+    c.method === own.method
+
+  return config.credentials.filter(c => isPeer(c) && usersOf(c.id).length)
 }
 
 // tollOf says what else goes with a credential or with models: the models with no other target,

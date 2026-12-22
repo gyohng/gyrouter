@@ -31,6 +31,11 @@ q-dialog(
             span.label Into the folder
             q-input(v-model="folder" placeholder="the top level" outlined dense)
 
+        div(v-if="listed && peers.length")
+          q-checkbox(v-model="isStandIn" dense @update:model-value="tickShared")
+            | Stand in for {{ peers.map(c => c.name).join(', ') }}
+          p.hint A model that both have gets this account as its next target.
+
         .note(v-if="refusal")
           q-icon(:name="symOutlinedBlock")
           span
@@ -74,7 +79,7 @@ q-dialog(
 
       footer
         span.hint.grow
-          template(v-if="!refusal") Each one ticked becomes a model with this one target.
+          template(v-if="!refusal && !isStandIn") Each one ticked becomes a model with this one target.
         q-btn(v-close-popup label="Cancel")
         q-btn(
           v-if="refusal && !isKeyRefused(refusal)"
@@ -110,18 +115,22 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import SaidText from '@/components/SaidText.vue'
 import { attempt } from '@/attempt'
-import { short } from '@/format'
+import { count, short } from '@/format'
 import {
   addModels,
+  clone,
   config,
+  credentialName,
   credentialsByName,
   filed,
   folderFor,
+  joinModels,
   newModel,
   newTarget,
+  peersOf,
   usersOf,
 } from '@/stores/config'
-import { type Model } from '@/stores/config'
+import { type Model, type Target } from '@/stores/config'
 import { describe, isKeyRefused, upstreamModels, type Listed } from '@/stores/state'
 
 // The credential to list first; otherwise the newest that no model uses yet.
@@ -139,7 +148,10 @@ const credential = ref(props.from ?? (unused ?? config.credentials[0])?.id ?? ''
 const listed = ref<Listed[]>(),
   ticked = ref<string[]>([]),
   refusal = ref(''),
-  isBusy = ref(false)
+  isBusy = ref(false),
+  isStandIn = ref(false)
+
+const peers = computed(() => peersOf(credential.value))
 
 // What is not here yet comes first.
 const shown = computed(() => {
@@ -159,6 +171,7 @@ let asked = 0 // how many times
 async function list() {
   listed.value = undefined
   ticked.value = []
+  isStandIn.value = false
   refusal.value = ''
 
   // An answer that comes after another credential was picked is not for this list.
@@ -194,8 +207,19 @@ function tickFirst(e: KeyboardEvent) {
   find.value = ''
 }
 
-function idOf(upstream: string) {
-  return filed(folder.value, upstream)
+// Another account at the same place may have the model here already, and a target set up for it.
+function shared(upstream: string) {
+  const isTheirs = (t: Target) =>
+    t.model === upstream && peers.value.some(c => c.id === t.credential)
+
+  for (const { id, targets } of config.models) {
+    const target = targets.find(isTheirs)
+    if (target) return { id, target }
+  }
+}
+
+function tickShared() {
+  ticked.value = isStandIn.value ? fresh.value.filter(shared) : []
 }
 
 function has(upstream: string) {
@@ -206,15 +230,26 @@ function has(upstream: string) {
 }
 
 function about(l: Listed) {
+  const into = isStandIn.value && shared(l.id)
+  if (into) return `next in ${into.id}`
+
   const said = [l.kind, l.context && `${short(l.context)} context`, l.efforts?.join(' ')]
   return said.filter(Boolean).join(' · ')
 }
 
 function imported(l: Listed): Model {
-  const m = newModel()
+  const m = newModel(),
+    there = isStandIn.value ? shared(l.id) : undefined
 
-  m.id = idOf(l.id)
-  m.targets = [{ ...newTarget(), credential: credential.value, model: l.id }]
+  m.id = there?.id ?? filed(folder.value, l.id)
+  m.targets = [
+    {
+      ...clone(there?.target ?? newTarget()),
+      credential: credential.value,
+      model: l.id,
+      parked: false,
+    },
+  ]
   describe(m, l)
 
   return m
@@ -226,12 +261,14 @@ onUnmounted(() => (isGone.value = true))
 
 async function store() {
   const models = listed.value!.filter(l => ticked.value.includes(l.id)).map(imported)
-  const said = `${models.length} imported into ${folder.value || 'the top level'}`
+  const said = isStandIn.value
+    ? `${count(models.length, 'model')} can use ${credentialName(credential.value)}`
+    : `${models.length} imported into ${folder.value || 'the top level'}`
 
   const isFirst = !config.models.length
 
   isBusy.value = true
-  const isStored = await attempt(() => addModels(models), said)
+  const isStored = await attempt(() => (isStandIn.value ? joinModels : addModels)(models), said)
   isBusy.value = false
   if (!isStored) return
 
