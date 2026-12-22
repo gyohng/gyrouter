@@ -42,7 +42,7 @@ import {
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
 import GyroMark from '@/components/GyroMark.vue'
-import { signIn } from '@/stores/session'
+import { asked, signIn } from '@/stores/session'
 
 const router = useRouter()
 
@@ -57,7 +57,8 @@ async function enter() {
 
   try {
     await signIn(password.value)
-    await router.push('/')
+    await router.replace(asked.page)
+    asked.page = '/'
   } catch (e) {
     refusal.value = (e as Error).message
   } finally {

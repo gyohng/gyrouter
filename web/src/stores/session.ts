@@ -2,12 +2,15 @@ import { reactive } from 'vue'
 import { api } from '@/api/http'
 import { hangUp, listen } from '@/api/events'
 import { config, loadConfig } from '@/stores/config'
-import { arrived, loadRunning, moved } from '@/stores/log'
+import { arrived, loadLog, loadRunning, log, moved } from '@/stores/log'
 import { signInEnded } from '@/stores/signin'
 import { loadState, state, tailscaleChanged } from '@/stores/state'
 
 // The navigation, open or not, where it is a drawer.
 export const shell = reactive({ drawer: false })
+
+// Where to go once signed in: the page asked for without a session.
+export const asked = { page: '/' }
 
 // enter loads what every page shows and starts listening. It throws when nobody is signed
 // in, which is how a session is checked.
@@ -21,7 +24,10 @@ export async function enter() {
 
 function opened() {
   // A connection that came back: what is on screen may be stale.
-  if (state.started) void loadConfig()
+  if (state.started) {
+    void loadConfig()
+    if (log.isOpen && !log.isPaused) void loadLog()
+  }
 
   void loadState()
   void loadRunning()

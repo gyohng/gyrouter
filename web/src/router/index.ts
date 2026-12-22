@@ -13,7 +13,7 @@ import { attempt } from '@/attempt'
 import { remember } from '@/recent'
 import { loadChats } from '@/stores/chat'
 import { config } from '@/stores/config'
-import { enter } from '@/stores/session'
+import { asked, enter } from '@/stores/session'
 import { state } from '@/stores/state'
 import { mayLeave } from '@/unsaved'
 
@@ -69,6 +69,7 @@ export default defineRouter(() => {
     try {
       await enter()
     } catch {
+      asked.page = to.fullPath
       return '/login'
     }
   })
