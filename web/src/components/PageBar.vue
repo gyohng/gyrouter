@@ -30,6 +30,7 @@ watchEffect(() => {
 @media (max-width: 760px)
   .menu
     display: inline-flex
+    margin-right: -8px
 
   .wordmark, .wordmark + .dim
     display: none

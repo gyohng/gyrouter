@@ -1,14 +1,14 @@
 <template lang="pug">
 q-page.page
   PageBar(title="Analytics")
-    .figs.gt-sm(:class="{ stale: isReading || failure }")
+    .figs(:class="{ stale: isReading || failure }")
       span
         b {{ whole(all.requests) }}
         | {{ all.requests === 1 ? 'request' : 'requests' }}
       span
         b {{ share(all.errors, all.requests) }}
         | errors
-      span(title="The share of the prompt read from a cache")
+      span.gt-sm(title="The share of the prompt read from a cache")
         b {{ cached(all) }}
         | cached
       span
@@ -92,7 +92,7 @@ q-page.page
         thead
           tr
             SortHead(v-model="order" name="" :title="GROUPS[by]" style="width: 20%")
-            SortHead(v-for="f in FIGURES" :key="f.name" v-model="order" :name="f.name")
+            SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name")
             th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
         tbody
           tr(
@@ -105,7 +105,7 @@ q-page.page
               i.key(:class="`s${Math.min(groups.indexOf(g), 5) + 1}`")
               ModelName(v-if="by === 'model'" :id="g.id")
               template(v-else) {{ g.name }}
-            td.r(v-for="f in FIGURES" :key="f.name") {{ f.say(g.sum) }}
+            td.r(v-for="f in figures" :key="f.name") {{ f.say(g.sum) }}
             td.r(v-if="by in DRILL")
               q-btn.icon.small(
                 v-if="g.id"
@@ -118,7 +118,7 @@ q-page.page
         tfoot
           tr
             td {{ groups.length }} in all
-            td.r(v-for="f in FIGURES" :key="f.name") {{ f.say(all) }}
+            td.r(v-for="f in figures" :key="f.name") {{ f.say(all) }}
             td(v-if="by in DRILL")
 
     .empty.late(v-if="isReading && !sums.length") Reading…
@@ -135,7 +135,7 @@ q-page.page
 <script setup lang="ts">
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter, type LocationQuery } from 'vue-router'
-import { exportFile } from 'quasar'
+import { exportFile, Screen } from 'quasar'
 import {
   symOutlinedDownload,
   symOutlinedReceiptLong,
@@ -224,6 +224,16 @@ const FIGURES: Figure[] = [
   { name: 'Duration', of: s => s.duration, say: s => secs(s.duration) },
   { name: 'Tok/s', of: s => s.speed, say: s => rate(s.speed) },
 ]
+
+// A phone shows the first few without scrolling.
+const FIRST = ['Cost $', 'Requests', 'Errors']
+const ON_PHONE = [...FIGURES].sort((a, b) => place(a) - place(b))
+
+function place(f: Figure) {
+  return FIRST.includes(f.name) ? FIRST.indexOf(f.name) : FIRST.length
+}
+
+const figures = computed(() => (Screen.width <= 760 ? ON_PHONE : FIGURES))
 
 const route = useRoute(),
   router = useRouter()
@@ -488,6 +498,11 @@ watch(
 
 .grid
   min-width: 980px
+
+// beside the ranges there is no room for them
+@media (min-width: 761px) and (max-width: 900px)
+  .figs
+    display: none
 
 @media (max-width: 760px)
   .tools > .lane

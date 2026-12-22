@@ -624,17 +624,8 @@ onUnmounted(() => {
   background: var(--paper)
 
 @media (max-width: 760px)
-  .bar, .tools
-    flex-wrap: wrap
-    height: auto
+  .tools
     padding-block: 6px
-
-  .figs
-    order: 1
-    flex-wrap: wrap
-    gap: 0 12px
-    flex-basis: 100%
-    padding-left: 12px
 
   // the bar's figures stand in for the trends; the list starts at the top
   .trends

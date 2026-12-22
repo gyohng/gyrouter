@@ -985,6 +985,20 @@ div.dialog // as particular as Quasar's own corners
   .page > .bar
     padding: 0 20px 0 8px
 
+    // its figures get a line of their own
+    &:has(> .figs)
+      flex-wrap: wrap
+      row-gap: 0
+      height: auto
+      padding-block: 6px
+
+  .figs
+    order: 1
+    flex-wrap: wrap
+    gap: 0 12px
+    flex-basis: 100%
+    padding-left: 12px
+
   .split
     display: block
 
