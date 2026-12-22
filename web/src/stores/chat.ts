@@ -82,7 +82,17 @@ async function keep(chat: Chat) {
 }
 
 export async function say(chat: Chat, text: string) {
-  await answer(chat, { role: 'user', text })
+  const question: Turn = { role: 'user', text }
+
+  try {
+    await answer(chat, question)
+  } finally {
+    // What could not be said is there to be sent again.
+    if (!chat.turns.includes(question)) {
+      const since = chats.drafts.get(chat.id)
+      chats.drafts.set(chat.id, since ? `${text}\n\n${since}` : text)
+    }
+  }
 }
 
 // A chat goes by its first line, cut by character: half an emoji is not text.
@@ -112,6 +122,12 @@ async function answer(chat: Chat, question?: Turn) {
   } catch (e) {
     chats.running.delete(id)
     throw e
+  }
+
+  // Stopped, or deleted, before it was asked.
+  if (stop.signal.aborted) {
+    chats.running.delete(id)
+    return
   }
 
   try {
