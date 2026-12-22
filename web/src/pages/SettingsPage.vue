@@ -205,12 +205,15 @@ function validity({ until, by }: Cert) {
 
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-let isStoring = false
+let isStoring = false,
+  isDue = false
 
 // The snippets put their own path after it, and want it whole.
 function completed(address: string) {
-  const bare = address.trim().replace(/(\/v1)?\/*$/, '')
-  return !bare || /^https?:\/\//.test(bare) ? bare : `https://${bare}`
+  const said = address.trim()
+  const whole = !said || /^https?:/.test(said) ? said : `https://${said}`
+
+  return whole.replace(/(\/v1)?\/*$/, '')
 }
 
 async function keep(settings: Settings) {
@@ -221,21 +224,19 @@ async function keep(settings: Settings) {
   await saveSettings(settings)
 }
 
-// A switch is saved at once, a field when it is left. What changes during a save is saved
-// after it.
+// A switch is saved at once, a field when it is left; during a save, right after it.
 async function store() {
   form.publicURL = completed(form.publicURL)
-  if (isStoring || isSame(form, config.settings)) return
+  isDue = true
+  if (isStoring) return
   isStoring = true
 
-  let now: Settings
-  do {
-    const sent = (now = clone(form))
-    if (await attempt(() => keep(sent), 'Saved')) continue
+  while (isDue && !isSame(form, config.settings)) {
+    isDue = false
 
-    takeBack(sent)
-    now = config.settings
-  } while (!isSame(form, now))
+    const sent = clone(form)
+    if (!(await attempt(() => keep(sent), 'Saved'))) takeBack(sent)
+  }
 
   isStoring = false
 }

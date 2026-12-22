@@ -81,6 +81,6 @@ test('a base URL is made whole, and rid of what gyrouter adds', () => {
 })
 
 test('a key loses what was copied with it', () => {
-  for (const said of ['abc-1', ' abc-1\n', '"abc-1"', 'Bearer abc-1'])
+  for (const said of ['abc-1', ' abc-1\n', '"abc-1"', '"Bearer abc-1"'])
     expect(keyOf(said)).toBe('abc-1')
 })

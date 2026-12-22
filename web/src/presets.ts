@@ -320,7 +320,7 @@ export function baseOf(text: string) {
 
 // keyOf is a key without what came along when it was copied.
 export function keyOf(text: string) {
-  return text.replace(/^\s*Bearer\s+/i, '').replace(/^["'\s]+|["'\s]+$/g, '')
+  return text.replace(/^["'\s]*(Bearer\s+)?["'\s]*|["'\s]+$/gi, '')
 }
 
 // How each CLI signs in where there is no browser beside it.

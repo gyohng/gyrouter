@@ -407,7 +407,8 @@ for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
 const { window: asked } = route.query
 if (String(asked) in logs.WINDOWS) log.window = asked as typeof log.window
 else if (FILTERS.some(f => log[f])) log.window = '7d'
-else log.isFitting = true
+
+log.isFitting = !asked && !FILTERS.some(f => log[f])
 
 async function select(id?: number) {
   const set = FILTERS.filter(f => log[f]).map(f => [f, log[f]]),
@@ -478,6 +479,7 @@ const summed = () => [log.window, log.key, log.model, log.credential],
   picked = () => [...summed(), log.outcome, log.error, log.text]
 
 watch(picked, (_, was) => {
+  log.isFitting = false
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 
   logs.loadLog(isSummed)
