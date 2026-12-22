@@ -322,6 +322,8 @@ function arrange(name: string) {
 }
 
 const lines = computed(() => {
+  if (by.value === 'pivot') return groups.value // has no columns to pick
+
   const sign = order.isUp ? 1 : -1
   if (order.by === '') return groups.value.toSorted((a, b) => sign * byName(a.name, b.name))
 

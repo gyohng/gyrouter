@@ -256,6 +256,7 @@ type Sent = {
   keys: Partial<Key>[]
   kinds: Record<string, string>
   combos: Record<string, Partial<Meta>>
+  gone: Record<string, string>
 }
 
 let asked = 0,
@@ -281,6 +282,7 @@ export async function loadConfig() {
     keys: sent.keys.map(k => ({ ...newKey(), ...k })),
     models,
     kinds: byID(Object.entries(sent.kinds)),
+    gone: byID(Object.entries(sent.gone)),
     combos: byID(Object.entries(sent.combos).map(([id, m]) => [id, metaOf(m)])),
     loaded: true,
   })

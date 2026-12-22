@@ -62,7 +62,7 @@ q-dialog(:model-value="true" @show="begin" @hide="emit('done')")
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { QSelect } from 'quasar'
 import { symOutlinedClose } from '@quasar/extras/material-symbols-outlined'
 import TraceSteps from '@/components/TraceSteps.vue'
@@ -180,6 +180,12 @@ async function begin() {
   const all = await (names ??= list(props.what.credential))
   if (all.length && !isBegun()) field.value?.showPopup()
 }
+
+// An answer is the answer of the name above it.
+watch(upstream, () => {
+  trial.value = undefined
+  refusal.value = ''
+})
 
 if ('model' in props.what || upstream.value) void run()
 </script>
