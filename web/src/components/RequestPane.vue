@@ -201,6 +201,7 @@ void load()
 
 // three lines, where a dialog's own head has one
 .head
+  flex: none
   height: auto
   padding-block: 6px
 
@@ -211,7 +212,7 @@ void load()
   margin: 0
 
 .bodies
-  flex: 1
+  flex: 1 0 auto
   display: flex
   flex-direction: column
   gap: 10px
