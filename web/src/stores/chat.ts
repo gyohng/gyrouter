@@ -333,7 +333,7 @@ function time(turn: Turn, now: number) {
 
 function count(turn: Turn, { usage, incomplete_details: cut }: NonNullable<ChatEvent['response']>) {
   if (cut?.reason) turn.error = `Cut short: ${cut.reason}`
-  if (!usage) return
+  if (!usage?.input_tokens) return // an upstream that counts nothing leaves the guess
 
   Object.assign(turn.stats!, {
     output: usage.output_tokens,
