@@ -93,11 +93,11 @@ func nativeFile(part jsontext.Value) *Media {
 	return nil
 }
 
-// Unmark takes another vendor's thinking, known by the router's mark, out of a messages or
+// Unthink takes another vendor's thinking, known by the router's mark, out of a messages or
 // responses body on its way to a vendor that would refuse it, and reports whether there was
-// any. The vendor's own bears no mark, and stays.
-func Unmark(o *shallow.Object) bool {
-	if unmark(o, "input") {
+// any. The vendor's own bears no mark, and goes only with all.
+func Unthink(o *shallow.Object, all bool) bool {
+	if unthink(o, "input", all) {
 		return true
 	}
 
@@ -108,7 +108,7 @@ func Unmark(o *shallow.Object) bool {
 
 	for _, m := range messages {
 		message, err := shallow.Parse(m)
-		if err == nil && unmark(message, "content") {
+		if err == nil && unthink(message, "content", all) {
 			found = true
 			m = message.Bytes()
 
@@ -127,10 +127,11 @@ func Unmark(o *shallow.Object) bool {
 	return found
 }
 
-// unmark takes the marked items out of one list.
-func unmark(o *shallow.Object, key string) bool {
+// unthink takes the thinking out of one list.
+func unthink(o *shallow.Object, key string, all bool) bool {
 	var items []jsontext.Value
-	if !bytes.Contains(o.Get(key), []byte(`"gy:`)) || json.Unmarshal(o.Get(key), &items) != nil {
+	if !all && !bytes.Contains(o.Get(key), []byte(`"gy:`)) ||
+		json.Unmarshal(o.Get(key), &items) != nil {
 		return false
 	}
 
@@ -142,8 +143,14 @@ func unmark(o *shallow.Object, key string) bool {
 		}
 		_ = json.Unmarshal(item, &is)
 
-		return is.Type == "thinking" && strings.HasPrefix(is.Signature, "gy:") ||
-			is.Type == "reasoning" && strings.HasPrefix(is.Encrypted, "gy:")
+		switch is.Type {
+		case "thinking", "reasoning":
+			return all || strings.HasPrefix(is.Signature+is.Encrypted, "gy:")
+		case "redacted_thinking":
+			return all
+		}
+
+		return false
 	})
 
 	if len(left) == len(items) {

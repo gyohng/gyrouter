@@ -291,10 +291,9 @@ func TestLearns(t *testing.T) {
 			edit: only(dialect.Messages), path: "/messages",
 			body:      thought,
 			complaint: "messages.1.content.0: Invalid `signature` in `thinking` block",
-			fixed: `{"model":"m","max_tokens":50,"messages":[{"role":"user","content":` +
-				`[{"type":"text","text":"hi"}]},{"role":"assistant","content":[{"type":"text",` +
-				`"text":"Hello"}]},{"role":"user","content":[{"type":"text","text":"and?",` +
-				`"cache_control":{"type":"ephemeral"}}]}]}`,
+			fixed: `{"model":"m","max_tokens":50,"messages":[{"role":"user","content":"hi"},` +
+				`{"role":"assistant","content":[{"type":"text","text":"Hello"}]},` +
+				`{"role":"user","content":"and?"}]}`,
 			forgets: true,
 		},
 		{

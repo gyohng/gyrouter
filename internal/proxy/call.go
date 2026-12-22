@@ -393,7 +393,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 			t   = termsOf(l, to, know)
 		)
 
-		if pipe && !know.NoThinking {
+		if pipe {
 			out, err = c.piped(l, t)
 		} else {
 			out, err = c.translated(l, t)
@@ -580,8 +580,12 @@ func (c *call) piped(l route.Leaf, t terms) (outgoing, error) {
 
 	// Where that takes the thinking before an open tool call, there can be none after it.
 	mute := false
-	if dialect.Unmark(o) && t.to == dialect.Messages {
+	if dialect.Unthink(o, t.know.NoThinking) && t.to == dialect.Messages {
 		req, err := c.request()
+		if err == nil && t.know.NoThinking {
+			req = req.WithoutThinking()
+		}
+
 		mute = err == nil && req.Unthought()
 	}
 

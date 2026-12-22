@@ -6,8 +6,19 @@ import (
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
-func TestUnmark(t *testing.T) {
-	for _, tt := range []struct{ name, body, want string }{
+func TestUnthink(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		all  bool
+		body string
+		want string
+	}{
+		{
+			name: "all of it, and nothing beside", all: true,
+			body: `{"input":[{"type":"reasoning","encrypted_content":"abc"},` +
+				`{"type":"web_search_call","id":"ws"}],"tools":[{"type":"web_search"}]}`,
+			want: `{"input":[{"type":"web_search_call","id":"ws"}],"tools":[{"type":"web_search"}]}`,
+		},
 		{
 			name: "messages keep the thinking Claude signed",
 			body: `{"messages":[{"role":"user","content":"hi"},` +
@@ -34,11 +45,11 @@ func TestUnmark(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if !Unmark(o) || string(o.Bytes()) != tt.want {
+			if !Unthink(o, tt.all) || string(o.Bytes()) != tt.want {
 				t.Errorf("got  %s\nwant %s", o.Bytes(), tt.want)
 			}
 
-			if Unmark(o) {
+			if Unthink(o, tt.all) {
 				t.Error("found more the second time")
 			}
 		})
