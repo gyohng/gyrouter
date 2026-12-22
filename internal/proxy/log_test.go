@@ -41,7 +41,7 @@ func TestLogged(t *testing.T) {
 
 	w.plays["a/m"] = []http.HandlerFunc{reply(429, `{"error":{"message":"Rate limit reached"}}`, "Retry-After", "45")}
 
-	w.post("/v1/chat/completions", ask)
+	began := w.post("/v1/chat/completions", ask).header.Get("X-Gyrouter-Began")
 	w.post("/v1/chat/completions", `{"model":"one","messages":[],"stream":true}`)
 
 	w.plays["b/m"] = []http.HandlerFunc{reply(429, `{"error":{"message":"Rate limit reached"}}`)}
@@ -49,6 +49,10 @@ func TestLogged(t *testing.T) {
 
 	rows := w.logged(3)
 	failed, streamed, first := rows[0], rows[1], rows[2]
+
+	if began != fmt.Sprint(first.TS) {
+		t.Errorf("the client was told it began at %q, the log says %d", began, first.TS)
+	}
 
 	want := store.Request{
 		ID: 1, TS: first.TS, Key: "k1", Model: "one", Served: "one", Credential: "b", Upstream: "m",

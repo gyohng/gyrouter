@@ -763,6 +763,8 @@ func TestModels(t *testing.T) {
 		`"created":1797536000`, `"created_at":"2026-12-17T19:33:20Z"`,
 		`"name":"Solo"`, `"display_name":"Solo"`, `"kind":"chat"`,
 		`"context_length":200000`, `"max_input_tokens":200000`, `"max_tokens":8192`,
+		`"context_window":200000`, `"max_model_len":200000`,
+		`"top_provider":{"context_length":200000,"max_completion_tokens":8192}`,
 		`"input_modalities":["text","image"]`,
 		`"image_input":{"supported":true}`, `"thinking":{"supported":true}`,
 		`"effort":{"low":{"supported":true},"max":{"supported":true},"supported":true}`,

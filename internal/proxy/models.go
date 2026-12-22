@@ -14,8 +14,9 @@ import (
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
-// entry is a model as /v1/models reports it: a superset in which the OpenAI, Anthropic and
-// OpenRouter clients each find the fields they read.
+// entry is a model as /v1/models reports it: a superset in which the clients of OpenAI,
+// Anthropic, OpenRouter, Groq and vLLM each find the fields they read. OpenAI itself says
+// nothing of a model's context, and everyone else calls it something else.
 type entry struct {
 	ID        string `json:"id"`
 	Object    string `json:"object"`
@@ -31,15 +32,23 @@ type entry struct {
 	ContextLength       int `json:"context_length,omitzero"`
 	ContextWindow       int `json:"context_window,omitzero"`
 	MaxInputTokens      int `json:"max_input_tokens,omitzero"`
+	MaxModelLen         int `json:"max_model_len,omitzero"`
 	MaxOutputTokens     int `json:"max_output_tokens,omitzero"`
 	MaxCompletionTokens int `json:"max_completion_tokens,omitzero"`
 	MaxTokens           int `json:"max_tokens,omitzero"`
+
+	TopProvider topProvider `json:"top_provider,omitzero"`
 
 	Architecture   *architecture     `json:"architecture,omitzero"`
 	Capabilities   map[string]any    `json:"capabilities,omitempty"`
 	ThinkingLevels []string          `json:"thinking_levels,omitempty"`
 	Parameters     []string          `json:"supported_parameters"`
 	Pricing        map[string]string `json:"pricing,omitempty"`
+}
+
+type topProvider struct {
+	Context   int `json:"context_length,omitzero"`
+	MaxOutput int `json:"max_completion_tokens,omitzero"`
 }
 
 type architecture struct {
@@ -74,9 +83,11 @@ func describe(cfg *config.Config, m *config.Model) jsontext.Value {
 		ContextLength:       meta.Context,
 		ContextWindow:       meta.Context,
 		MaxInputTokens:      meta.Context,
+		MaxModelLen:         meta.Context,
 		MaxOutputTokens:     meta.MaxOutput,
 		MaxCompletionTokens: meta.MaxOutput,
 		MaxTokens:           meta.MaxOutput,
+		TopProvider:         topProvider{meta.Context, meta.MaxOutput},
 
 		Capabilities: map[string]any{},
 		Parameters:   []string{"max_tokens", "temperature", "top_p", "stop"},

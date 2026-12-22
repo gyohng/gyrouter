@@ -100,6 +100,8 @@ q-page.page.narrow
                 .lane
                   | {{ access(k) }}
                   span.chip(v-for="p in k.models.slice(0, 3)" :key="p") {{ p }}
+                  span.chip.off(v-if="k.rate") {{ whole(k.rate) }}/min
+                  span.chip.off(v-if="k.daily") {{ short(k.daily) }}/day
               td.dim.gt-xs {{ k.note }}
               td
                 q-toggle(
@@ -133,7 +135,7 @@ import KeyDialog from '@/components/KeyDialog.vue'
 import TailscaleTile from '@/components/TailscaleTile.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, copy } from '@/attempt'
-import { masked, span } from '@/format'
+import { masked, short, span, whole } from '@/format'
 import { useAskedNew } from '@/selection'
 import { clients } from '@/snippets'
 import { allows, config, newKey, save, type Key } from '@/stores/config'

@@ -201,6 +201,7 @@ func TestParseRefuses(t *testing.T) {
 		{"a stored thread", Messages, `{"messages":[{"role":"user","content":"and then?"}],` +
 			`"thread":{"type":"continue","previous_message_id":"msg_1"}}`},
 		{"a compacted past", Responses, `{"input":[{"type":"compaction","encrypted_content":"x"}]}`},
+		{"a past to compact", Responses, `{"input":[{"type":"compaction_trigger"}]}`},
 	}
 
 	for _, tt := range tests {

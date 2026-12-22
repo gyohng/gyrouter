@@ -116,6 +116,8 @@ export type Key = {
   enabled: boolean
   models: string[]
   note: string
+  rate: number // requests a minute; 0 for no limit
+  daily: number // tokens a day; 0 for no limit
 }
 
 // allows is the server's Key.Allows: ids and globs, where * is any run of characters and a
@@ -230,7 +232,7 @@ export function newPolicy(): Policy {
 }
 
 export function newKey(): Key {
-  return { id: '', name: '', key: '', enabled: true, models: [], note: '' }
+  return { id: '', name: '', key: '', enabled: true, models: [], note: '', rate: 0, daily: 0 }
 }
 
 type Sent = {

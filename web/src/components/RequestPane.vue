@@ -77,6 +77,7 @@ const BODIES = {
 const PATHS: Record<string, string> = {
   chat: '/v1/chat/completions',
   responses: '/v1/responses',
+  compact: '/v1/responses/compact',
   messages: '/v1/messages',
   count_tokens: '/v1/messages/count_tokens',
   completions: '/v1/completions',

@@ -46,6 +46,15 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
           span.hint Regenerating cuts off every client still using the old key.
 
         ModelAccess(v-model="form.models")
+
+        .cols
+          label.field
+            span.label Requests a minute
+            NumberInput(v-model="form.rate" placeholder="no limit")
+          label.field
+            span.label Tokens a day
+            NumberInput(v-model="form.daily" placeholder="no limit")
+            span.hint Cached ones count too. It starts over at the server's midnight.
         q-toggle(v-model="form.enabled" label="Enabled" dense)
 
       footer
@@ -66,6 +75,7 @@ import {
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
 import ModelAccess from '@/components/ModelAccess.vue'
+import NumberInput from '@/components/NumberInput.vue'
 import { attempt, copy } from '@/attempt'
 import { masked } from '@/format'
 import { clone, remove, save, type Key } from '@/stores/config'

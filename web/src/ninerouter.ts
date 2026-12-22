@@ -1,6 +1,13 @@
 // A 9router backup, turned into credentials, models and keys added to this config.
 import { fresh, groups, type Preset } from '@/presets'
-import { newModel, newTarget, type ConfigFile, type Credential, type Model } from '@/stores/config'
+import {
+  newKey,
+  newModel,
+  newTarget,
+  type ConfigFile,
+  type Credential,
+  type Model,
+} from '@/stores/config'
 
 type Connection = {
   provider: string
@@ -177,7 +184,7 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
     const models = isRestricted && allowed.length === 0 ? ['!*'] : allowed
     const key = { id: newID(), name: k.name, key: k.key, enabled: k.isActive, models }
 
-    file.keys.push({ ...key, note: k.note ?? '' })
+    file.keys.push({ ...newKey(), ...key, note: k.note ?? '' })
   }
 
   return left

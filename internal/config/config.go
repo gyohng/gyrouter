@@ -200,6 +200,9 @@ type Key struct {
 	Enabled bool     `json:"enabled"`
 	Models  []string `json:"models"` // ids and globs; a leading ! denies; empty allows all
 	Note    string   `json:"note,omitzero"`
+
+	Rate  int `json:"rate,omitzero"`  // requests a minute; 0 for no limit
+	Daily int `json:"daily,omitzero"` // tokens a day; 0 for no limit
 }
 
 // Allows reports whether the key may use the model.

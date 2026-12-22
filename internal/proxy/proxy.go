@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
@@ -45,6 +46,9 @@ type Server struct {
 
 	holds sync.Mutex
 	held  map[string]hold // by "<key>/<response id>"
+
+	rates sync.Mutex
+	asked map[string][]time.Time // the last minute's requests of each key held to a rate
 }
 
 // endpoint is one path of the API. Where kind and api are the same, the endpoint generates
@@ -60,6 +64,7 @@ type endpoint struct {
 var endpoints = []endpoint{
 	{"/chat/completions", "chat", dialect.Chat, dialect.Chat},
 	{"/responses", "responses", dialect.Responses, dialect.Responses},
+	{"/responses/compact", "compact", dialect.Responses, dialect.Responses},
 	{"/messages", "messages", dialect.Messages, dialect.Messages},
 	{"/messages/count_tokens", "count_tokens", dialect.Messages, dialect.Messages},
 	{"/completions", "completions", dialect.Completions, dialect.Chat},

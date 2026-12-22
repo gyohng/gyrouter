@@ -1,0 +1,84 @@
+package proxy
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+)
+
+func TestKeyLimits(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Keys = append(c.Keys,
+			config.Key{ID: "k4", Name: "slow", Key: "gy-slow", Enabled: true, Rate: 2},
+			config.Key{ID: "k5", Name: "small", Key: "gy-small", Enabled: true, Daily: 10})
+	})
+
+	ask := func(key, path string) answer {
+		return w.post(path, `{"model":"one","messages":[]}`, "Authorization", "Bearer "+key)
+	}
+
+	// Two a minute; a count of tokens is free, and another key has its own.
+	for i, want := range []int{200, 200, 429} {
+		if got := ask("gy-slow", "/v1/chat/completions"); got.status != want {
+			t.Errorf("request %d: %d %s", i+1, got.status, got.body)
+		}
+	}
+
+	last := ask("gy-slow", "/v1/chat/completions")
+	if wait := last.header.Get("Retry-After"); wait == "" || wait == "0" ||
+		!strings.Contains(last.body, "2 requests a minute") {
+		t.Errorf("refused with %q %s", wait, last.body)
+	}
+
+	if got := ask("gy-slow", "/v1/messages/count_tokens"); got.status != 200 {
+		t.Errorf("a count: %d %s", got.status, got.body)
+	}
+
+	if got := ask("gy-all", "/v1/chat/completions"); got.status != 200 {
+		t.Errorf("another key: %d %s", got.status, got.body)
+	}
+
+	// A minute on, the key may ask again.
+	k := &config.Key{ID: "k4", Rate: 2}
+	if f := w.s.over(k, time.Now().Add(time.Minute)); f != nil {
+		t.Errorf("a minute later: %s", f.Message)
+	}
+
+	w.logged(6) // the refusals too
+
+	// An answer takes seven tokens: the second goes past the ten, the third is refused.
+	for i, want := range []int{200, 200, 429} {
+		got := ask("gy-small", "/v1/chat/completions")
+		if got.status != want {
+			t.Errorf("request %d of the day: %d %s", i+1, got.status, got.body)
+		}
+
+		w.logged(7 + i) // which is where its tokens are counted
+	}
+}
+
+func TestCompact(t *testing.T) {
+	const body = `{"model":"one","input":"hi"}`
+
+	w := newWorld(t, nil)
+	w.plays["a/m"] = []http.HandlerFunc{reply(404, `{"error":"no such path"}`)}
+	w.plays["b/m"] = []http.HandlerFunc{reply(200, `{"object":"response.compaction","output":[]}`)}
+
+	for range 2 {
+		got := w.post("/v1/responses/compact", body)
+		if got.status != 200 || !strings.Contains(got.body, "response.compaction") {
+			t.Errorf("client got %d %s", got.status, got.body)
+		}
+
+		if sent := w.last(); sent.path != "/v1/responses/compact" {
+			t.Errorf("asked at %s", sent.path)
+		}
+	}
+
+	if hits := w.hits(); hits != "a/m b/m a/m b/m" {
+		t.Errorf("an upstream that does not compact was cooled: tried %s", hits)
+	}
+}

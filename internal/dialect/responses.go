@@ -343,6 +343,10 @@ func (r *Request) items(input jsontext.Value) error {
 			return errors.New("the conversation was compacted into an item only OpenAI can read, " +
 				"and this model's upstream speaks another API")
 
+		case "compaction_trigger":
+			return errors.New("only OpenAI can compact a conversation this way, " +
+				"and this model's upstream speaks another API")
+
 		default:
 			r.Notes = append(r.Notes, "dropped a "+it.Type+" item, which only its own API has")
 		}

@@ -139,6 +139,14 @@ func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *
 		return
 	}
 
+	// Counting tokens spends none.
+	if ep.kind != "count_tokens" {
+		if f := s.over(k, c.began); f != nil {
+			c.record(m.ID, c.fail(f), f)
+			return
+		}
+	}
+
 	c.run(m)
 }
 
@@ -152,6 +160,9 @@ func (c *call) run(m *config.Model) {
 		TS: c.began.UnixMilli(), Key: c.key.ID, Model: m.ID, API: c.ep.kind, Stream: c.stream,
 	}, func() { stop(errStopped) })
 	defer end()
+
+	// With its key, this finds the request in the log.
+	c.w.Header().Set("X-Gyrouter-Began", strconv.FormatInt(c.began.UnixMilli(), 10))
 
 	if c.cfg.Settings.Log.Bodies {
 		c.kept = &store.Bodies{Request: c.body}
@@ -313,9 +324,9 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 
 	f := c.send(ctx, l, &step)
 
-	// An upstream without a count answers 404, and one with a count limits it apart from
-	// generation. Neither says anything against its models.
-	if f != nil && c.ep.kind == "count_tokens" &&
+	// An upstream that does not count or compact answers 404, and one that does limits it apart
+	// from generation. Neither says anything against its models.
+	if f != nil && (c.ep.kind == "count_tokens" || c.ep.kind == "compact") &&
 		(f.Class == route.NotFound || f.Class == route.RateLimit) {
 		f.Class = route.Request
 	}

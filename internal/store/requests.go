@@ -85,6 +85,7 @@ type Query struct {
 
 	Outcome string // one of outcomes
 
+	ID     int64 // this row alone; 0 for any
 	Before int64 // rows older than this id; 0 for the newest
 }
 
@@ -106,6 +107,10 @@ func (q Query) where() (string, []any) {
 
 	if !q.To.IsZero() {
 		add("ts < ?", q.To.UnixMilli())
+	}
+
+	if q.ID > 0 {
+		add("id = ?", q.ID)
 	}
 
 	if q.Before > 0 {
@@ -166,6 +171,12 @@ func (s *Store) Requests(q Query) ([]Request, error) {
 // Count is how many requests the log holds.
 func (s *Store) Count() (n int, err error) {
 	return n, s.r.QueryRow(`SELECT COUNT(*) FROM requests`).Scan(&n)
+}
+
+// Spent is how many tokens a key has used since a time.
+func (s *Store) Spent(key string, since time.Time) (n int, err error) {
+	return n, s.r.QueryRow(`SELECT COALESCE(SUM(input + output + cache_read + cache_write), 0)
+		FROM requests WHERE key = ? AND ts >= ?`, key, since.UnixMilli()).Scan(&n)
 }
 
 // Sum is the traffic of one group in one stretch of time.
