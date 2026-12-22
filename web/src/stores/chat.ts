@@ -30,23 +30,17 @@ export type Chat = Listed & { system?: string; turns: Turn[] }
 // The question as it was and its place in the chat, and the draft that the edit put aside.
 type Edit = { question: string; at: number; unsent: string }
 
-// What is being written outlives a reload of the page.
-const written = JSON.parse(sessionStorage.getItem('drafts') ?? '[]') as [string, string][]
+// What is being written outlives a reload of the page, in the new chat too: `blank` is its id.
+type Kept = { drafts: [string, string][]; blank: string }
+
+const kept = JSON.parse(sessionStorage.getItem('unsent') ?? '{"drafts":[],"blank":""}') as Kept
 
 export const chats = reactive({
   list: [] as Listed[],
-  drafts: new Map(written), // what is being written, by chat
+  drafts: new Map(kept.drafts), // what is being written, by chat
   edits: new Map<string, Edit>(), // whose draft is the last question, changed
   running: new Map<string, { chat: Chat; stop: AbortController }>(),
 })
-
-watch(
-  () => [...chats.drafts].map(([id, text]) => [id, chats.edits.get(id)?.unsent ?? text]),
-  drafts => {
-    const kept = drafts.filter(([, text]) => text)
-    sessionStorage.setItem('drafts', JSON.stringify(kept))
-  }
-)
 
 export async function loadChats() {
   chats.list = await api<Listed[]>('/chats')
@@ -61,21 +55,32 @@ export async function openChat(id: string) {
 // with a draft in it is come back to.
 let blank: Chat | undefined
 
+function isBegun(chat: Chat) {
+  return chat.turns.length > 0 || chats.running.has(chat.id)
+}
+
+watch(
+  () => [...chats.drafts].map(([id, text]) => [id, chats.edits.get(id)?.unsent ?? text]),
+  all => {
+    const drafts = all.filter(([, text]) => text),
+      isNew = blank && !isBegun(blank)
+
+    sessionStorage.setItem('unsent', JSON.stringify({ drafts, blank: isNew ? blank!.id : '' }))
+  }
+)
+
 export function newChat(first = ''): Chat {
-  const isBegun = blank && (blank.turns.length || chats.running.has(blank.id))
-  if (blank && !isBegun && (blank.system || chats.drafts.get(blank.id))) return blank
+  if (blank && !isBegun(blank) && (blank.system || chats.drafts.get(blank.id))) return blank
 
   // It asks what was asked last, or, that being out, the last one that answers.
   const known = chats.list.filter(c => modelOf(c.model)),
     ready = known.find(c => modelHealth(modelOf(c.model)!).state === 'healthy'),
     { model, effort } = ready ?? known[0] ?? { model: first, effort: '' }
 
-  // The first after a reload takes up the draft that was in no chat yet.
-  const begun = [...chats.drafts.keys()].find(id => !chats.list.some(c => c.id === id)),
-    id = (!blank && begun) || Date.now().toString(36)
+  const left = !blank && chats.drafts.get(kept.blank) ? kept.blank : ''
 
   blank = reactive({
-    id,
+    id: left || Date.now().toString(36),
     title: '',
     model,
     effort,

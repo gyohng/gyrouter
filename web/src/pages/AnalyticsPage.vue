@@ -235,7 +235,7 @@ const view = computed(() => {
   const dates = range.value === 'custom' ? custom : {}
   const all = { range: range.value, by: by.value, metric: metric.value, ...only, ...dates }
 
-  return Object.fromEntries(Object.entries(all).filter(([, v]) => v))
+  return Object.fromEntries(Object.entries(all).filter(([k, v]) => v || k in dates))
 })
 
 // among is what was asked for, if it is one of these.
@@ -407,6 +407,9 @@ let turn = 0
 async function load() {
   const { from, to, size } = span.value,
     asked = ++turn
+
+  // a date is being typed
+  if (Number.isNaN(to - from)) return
 
   isReading.value = true
   failure.value = ''

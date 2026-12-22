@@ -121,6 +121,7 @@ export async function loadLog() {
     if (turn !== rowsTurn) return
 
     // What was read before is of other filters.
+    sumsTurn++
     rows.value = sums.value = []
     Object.assign(log, { hasOlder: false, failure: (e as Error).message })
   } finally {
@@ -200,6 +201,7 @@ export function arrived(e: MessageEvent<string>) {
   if (!r.error) state.answered[`${r.credential}/${r.upstream}`] = new Date().toISOString()
 
   if (!log.isOpen || log.isPaused) return
+  if (log.failure) return void loadLog()
 
   if (isPicked(r)) rows.value = [r, ...rows.value]
 
