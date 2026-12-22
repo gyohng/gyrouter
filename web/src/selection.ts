@@ -34,8 +34,9 @@ export function useSelection<T extends { id: string }>(
     if (!draft.value && id === editing.value?.id) return
     if (!(await mayLeave())) return
 
+    // The address first: a dialog the next form opens would close when it changes.
+    await router.replace({ query: id ? { [param]: id } : {} })
     draft.value = null
-    void router.replace({ query: id ? { [param]: id } : {} })
   }
 
   async function start(item: T) {

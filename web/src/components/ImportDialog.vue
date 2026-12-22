@@ -75,6 +75,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
@@ -86,6 +87,8 @@ import { describe, upstreamModels, type Listed } from '@/stores/state'
 // The credential to list first; otherwise the newest that no model uses yet.
 const props = defineProps<{ from?: string }>()
 const emit = defineEmits<{ done: [] }>()
+
+const router = useRouter()
 
 const unused = config.credentials.findLast(c => !usersOf(c.id).length)
 
@@ -163,7 +166,13 @@ async function store() {
   const models = listed.value!.filter(l => ticked.value.includes(l.id)).map(imported)
   const said = `${models.length} imported into ${folder.value || 'the top level'}`
 
-  if (await attempt(() => addModels(models), said)) return emit('done')
+  const isFirst = !config.models.length
+
+  if (await attempt(() => addModels(models), said)) {
+    emit('done')
+    if (isFirst) void router.push('/') // where the snippet to paste is
+    return
+  }
 
   // Those before the one refused are here now.
   ticked.value = ticked.value.filter(id => !has(id))
