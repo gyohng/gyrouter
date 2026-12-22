@@ -100,7 +100,7 @@ q-form(:inert="isHeld" @submit="keep")
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   symOutlinedCheck,
@@ -167,7 +167,10 @@ const props = defineProps<{ item: Policy }>()
 const emit = defineEmits<{ saved: [id: string]; copy: [Policy] }>()
 const router = useRouter()
 
-const form = edit(() => props.item)
+// A new one's models are put on it once it is saved.
+const form = edit<Policy & { models?: string[] }>(() => {
+  return props.item.id ? props.item : { ...props.item, models: [] }
+})
 
 const isDefault = computed(() => props.item.id === DEFAULT_POLICY)
 
@@ -180,18 +183,16 @@ const choices = computed(() => {
   return [...all.filter(isWide), ...all.filter(m => !isWide(m))]
 })
 
-const chosen = ref<string[]>([]) // the models for a new policy, put on it once it is saved
-
 function isUser(m: Model) {
-  if (!props.item.id) return chosen.value.includes(m.id)
+  if (form.models) return form.models.includes(m.id)
   return (m.policy || DEFAULT_POLICY) === props.item.id
 }
 
 // turn puts a model on this policy, or back on the default one.
 function turn(m: Model) {
-  if (!props.item.id) {
-    const others = chosen.value.filter(id => id !== m.id)
-    chosen.value = isUser(m) ? others : [...others, m.id]
+  if (form.models) {
+    const others = form.models.filter(id => id !== m.id)
+    form.models = isUser(m) ? others : [...others, m.id]
     return
   }
 
@@ -211,14 +212,19 @@ watch(
 )
 
 async function keep() {
-  let id = ''
+  let id = '',
+    chosen: string[] = []
 
-  const send = async (sent: Policy) => (id = await save('policies', sent))
+  const send = async ({ models = [], ...sent }: typeof form) => {
+    id = await save('policies', sent)
+    chosen = models
+  }
+
   if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
 
-  if (chosen.value.length) {
+  if (chosen.length) {
     isHeld.value = true // or it could be saved a second time
-    await attempt(() => assign(chosen.value, id))
+    await attempt(() => assign(chosen, id))
     isHeld.value = false
   }
 
