@@ -161,7 +161,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, useTemplateRef } from 'vue'
+import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import {
   symOutlinedClose,
   symOutlinedDownload,
@@ -176,6 +176,7 @@ import { fromNineRouter, type Backup } from '@/ninerouter'
 import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
 import type { Settings } from '@/stores/config'
 import { instance, now, state, type Cert, type Instance } from '@/stores/state'
+import { adopt } from '@/unsaved'
 import { read } from '@/yaml'
 
 const SERVES = { http: 'HTTP', https: 'HTTPS', acme: 'ACME, redirect' }
@@ -207,6 +208,13 @@ const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(
 
 let isStoring = false,
   isDue = false
+
+// What another page saved shows here too, and is not saved over.
+watch(
+  () => config.settings,
+  (now, was) => isStoring || adopt(form, was, now),
+  { flush: 'sync' }
+)
 
 // The snippets put their own path after it, and want it whole.
 function completed(address: string) {

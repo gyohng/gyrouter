@@ -57,6 +57,9 @@ func (e *Events) Quota(readings map[string]quota.Reading) {
 	}
 }
 
+// Config tells that the config was saved: each page asks for it again.
+func (e *Events) Config() { e.publish("config", nil) }
+
 // SignIn tells how the sign-in of a credential ended; without a failure it went well.
 func (e *Events) SignIn(credential, failure string) {
 	e.publish("signin", map[string]string{"credential": credential, "error": failure})

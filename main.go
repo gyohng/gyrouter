@@ -80,6 +80,7 @@ func run(log *slog.Logger) error {
 	}
 
 	events := new(admin.Events)
+	cfg.Saved = events.Config
 
 	limits := new(quota.Reader)
 

@@ -1,4 +1,4 @@
-import { computed, onUnmounted, reactive, ref, shallowRef } from 'vue'
+import { computed, onUnmounted, reactive, ref, shallowRef, toRaw, watch } from 'vue'
 import { attempt, confirmed } from '@/attempt'
 import { diff } from '@/diff'
 import { count } from '@/format'
@@ -10,12 +10,28 @@ const form = shallowRef<object>(),
 
 export const changes = computed(() => (form.value ? diff(saved.value, form.value) : []))
 
+// adopt brings a form up to date with a thing that was changed elsewhere. What was edited in
+// the form stays as it is.
+export function adopt<T extends object>(copy: T, was: T, now: T) {
+  const fields = new Set([...Object.keys(was), ...Object.keys(now)]) as Set<keyof T>
+
+  for (const f of fields) {
+    if (diff(was[f], now[f]).length && !diff(was[f], toRaw(copy)[f]).length) copy[f] = clone(now[f])
+  }
+}
+
 // edit makes a form's own copy of a thing, and watches over it until the form is gone.
-export function edit<T extends object>(item: T) {
-  const copy = reactive(clone(item))
+export function edit<T extends object>(item: () => T) {
+  const copy = reactive(clone(item())) as T
 
   form.value = copy
-  saved.value = clone(item)
+  saved.value = clone(item())
+
+  watch(item, (now, was) => {
+    if (form.value !== copy || isStoring || !diff(was, now).length) return
+    adopt(copy, was, now)
+    saved.value = clone(now)
+  })
 
   onUnmounted(() => {
     if (form.value === copy) form.value = undefined
@@ -27,6 +43,8 @@ export function edit<T extends object>(item: T) {
 // A new or a renamed thing has its form made anew once it is saved. Until then the old one is
 // held: what was typed into it would be lost.
 export const isHeld = ref(false)
+
+let isStoring = false // what comes back then is the form's own
 
 // store saves a form's thing by way of send, and answers whether it went through. What is
 // typed meanwhile stays unsaved.
@@ -42,7 +60,9 @@ export async function store<T extends { id: string }>(
     isRemade = !was || sent.id !== was
   if (isRemade) isHeld.value = true
 
+  isStoring = true
   const isStored = await attempt(() => send(sent), done)
+  isStoring = false
   if (isRemade) isHeld.value = false
 
   if (isStored && form.value === copy) saved.value = sent

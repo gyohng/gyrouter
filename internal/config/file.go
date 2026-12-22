@@ -15,6 +15,9 @@ import (
 
 // File is the config on disk and its current snapshot in memory.
 type File struct {
+	// Saved, when set, is called after each change.
+	Saved func()
+
 	path string
 
 	mu  sync.Mutex // serialises Update
@@ -103,6 +106,10 @@ func (f *File) Update(change func(*Config) error) error {
 	}
 
 	f.cur.Store(next)
+
+	if f.Saved != nil {
+		f.Saved()
+	}
 
 	return nil
 }

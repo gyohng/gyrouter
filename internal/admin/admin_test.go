@@ -92,6 +92,7 @@ func newDesk(t *testing.T) *desk {
 	}
 
 	events := new(Events)
+	cfg.Saved = events.Config
 
 	kept, err := store.Open(t.TempDir(), quiet, events.Requests)
 	if err != nil {

@@ -300,7 +300,7 @@ const props = defineProps<{ item: Credential; isNew?: boolean }>()
 const emit = defineEmits<{ saved: [id: string]; copy: [Credential] }>()
 const router = useRouter()
 
-const form = edit(props.item)
+const form = edit(() => props.item)
 
 const isProcess = computed(() => form.method !== 'http')
 const login = computed(() => (isProcess.value ? loginOf(props.item) : undefined))

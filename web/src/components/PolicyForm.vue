@@ -167,7 +167,7 @@ const props = defineProps<{ item: Policy }>()
 const emit = defineEmits<{ saved: [id: string]; copy: [Policy] }>()
 const router = useRouter()
 
-const form = edit(props.item)
+const form = edit(() => props.item)
 
 const isDefault = computed(() => props.item.id === DEFAULT_POLICY)
 

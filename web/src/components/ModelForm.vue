@@ -287,7 +287,7 @@ const router = useRouter()
 const adder = useTemplateRef<QBtn>('adder')
 useAsked(() => adder.value?.$el.click(), 'fallback')
 
-const form = edit(begun(clone(props.item)))
+const form = edit(() => begun(clone(props.item)))
 
 const isTesting = ref(false),
   isAsking = ref(false)

@@ -13,6 +13,7 @@ type Handlers = {
   running: (r: Running) => void
   state: (changed: Partial<typeof state>) => void
   quota: (readings: Record<string, Reading>) => void
+  config: () => void // it was saved, by this page or another
   signin: (ended: { credential: string; error: string }) => void
 }
 
