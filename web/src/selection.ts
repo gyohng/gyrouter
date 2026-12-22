@@ -33,13 +33,13 @@ export function useSelection<T extends { id: string }>(
   let left = 0
 
   watch(
-    () => !!editing.value,
-    async isOpen => {
+    () => editing.value?.id,
+    async (id, was) => {
       if (opensFirst()) return
-      if (isOpen) left = scrollY
+      if (was === undefined) left = scrollY
 
       await nextTick()
-      scrollTo(0, isOpen ? 0 : left)
+      scrollTo(0, id === undefined ? left : 0)
     }
   )
 

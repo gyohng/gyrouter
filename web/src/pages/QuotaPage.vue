@@ -10,7 +10,7 @@ q-page.page.narrow
     q-btn(:icon="symOutlinedAdd" label="Add tracker" @click="editing = blank()")
 
   .pane
-    .tiles(:style="{ '--columns': columns }")
+    .tiles(v-drag="move" :style="{ '--columns': columns }")
       q-resize-observer(:debounce="0" @resize="width = $event.width")
       QuotaTile(
         v-for="(t, i) in config.trackers"
@@ -18,10 +18,7 @@ q-page.page.narrow
         :tracker="t"
         :style="{ gridColumn: (i % columns) + 1 }"
         @edit="editing = t"
-        @lift="dragged = i"
         @step="move(i, i + $event)"
-        @dragover.prevent
-        @drop="move(dragged, i)"
       )
     .empty(v-if="!config.trackers.length")
       span A tracker shows what an account has left: a name, a credential and where to read it.
@@ -37,12 +34,12 @@ import PageBar from '@/components/PageBar.vue'
 import QuotaTile from '@/components/QuotaTile.vue'
 import TrackerDialog from '@/components/TrackerDialog.vue'
 import { attempt } from '@/attempt'
+import { vDrag } from '@/drag'
 import { config, reorder, type Tracker } from '@/stores/config'
 import { readAgain, readQuota } from '@/stores/quota'
 
 const editing = ref<Tracker>(),
   isReading = ref(false),
-  dragged = ref(-1),
   width = ref(0)
 
 // Each tile keeps to its column, however tall the others get as they are read.

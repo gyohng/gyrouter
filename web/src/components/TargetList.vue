@@ -1,20 +1,12 @@
 <template lang="pug">
-.box
-  .target(
-    v-for="(t, i) in targets"
-    :key="idOf(t)"
-    :class="{ parked: t.parked }"
-    @dragover.prevent
-    @drop="move(dragged, i)"
-  )
+.box(v-drag="move")
+  .target(v-for="(t, i) in targets" :key="idOf(t)" :class="{ parked: t.parked }")
     .lane
       q-icon.grip(
         :name="symOutlinedDragIndicator"
-        draggable="true"
         tabindex="0"
         role="button"
         aria-label="Move: drag it, or use the arrow keys"
-        @dragstart="dragged = i"
         @keydown.up.prevent="move(i, i - 1)"
         @keydown.down.prevent="move(i, i + 1)"
       )
@@ -165,6 +157,7 @@ import CompatFields from '@/components/CompatFields.vue'
 import EffortMap from '@/components/EffortMap.vue'
 import ExtraFields from '@/components/ExtraFields.vue'
 import NumberInput from '@/components/NumberInput.vue'
+import { vDrag } from '@/drag'
 import { attempt } from '@/attempt'
 import {
   credentialOf,
@@ -195,8 +188,7 @@ const emit = defineEmits<{ named: [Target] }>() // chosen from what the upstream
 const open = reactive(new Set<Target>()),
   shown = reactive(new Set<object>())
 
-const dragged = ref(0),
-  found = ref<string[]>([])
+const found = ref<string[]>([])
 
 const others = computed(() => modelsByName.value.map(m => m.id).filter(id => id !== props.self))
 
@@ -374,11 +366,6 @@ function learnedBy(t: Target) {
 
   &:last-child .more
     border-radius: 0 0 6px 6px
-
-.grip
-  font-size: 18px
-  color: var(--ink-4)
-  cursor: grab
 
 .ord
   width: 14px

@@ -4,11 +4,9 @@ article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
   header.lane
     q-icon.grip(
       :name="symOutlinedDragIndicator"
-      draggable="true"
       tabindex="0"
       role="button"
       aria-label="Move: drag it, or use the arrow keys"
-      @dragstart="emit('lift')"
       @keydown.left.prevent="emit('step', -1)"
       @keydown.up.prevent="emit('step', -1)"
       @keydown.right.prevent="emit('step', 1)"
@@ -85,8 +83,8 @@ import { DAY } from '@/timeline'
 
 // What one tracker last read of its account.
 const props = defineProps<{ tracker: Tracker }>()
-// lift: it is being dragged; step: an arrow key moves it by one.
-const emit = defineEmits<{ edit: []; lift: []; step: [by: number] }>()
+// step: an arrow key moves it by one.
+const emit = defineEmits<{ edit: []; step: [by: number] }>()
 
 const isAsking = ref(false),
   height = ref(200)
@@ -164,9 +162,6 @@ function level(q: Quota) {
 
 .grip
   margin-left: -4px
-  font-size: 18px
-  color: var(--ink-4)
-  cursor: grab
 
 .quota
   display: grid

@@ -11,7 +11,7 @@ function itemsOf(list: HTMLElement) {
   return [...list.children] as HTMLElement[]
 }
 
-const opened = new WeakMap<HTMLElement, HTMLElement>() // the item last open in each list
+const opened = new WeakMap<HTMLElement, HTMLElement | undefined>() // the item last open in each list
 
 // The list is one stop for Tab: at the item in use, or else the one that is open. An item newly
 // open is brought into view, as a link may have opened it.
@@ -20,10 +20,8 @@ function settle(list: HTMLElement) {
   const open = items.find(i => i.matches('.sel, [aria-current]'))
   const stop = items.find(i => i === document.activeElement) ?? open ?? items[0]
 
-  if (open && open !== opened.get(list)) {
-    opened.set(list, open)
-    open.scrollIntoView({ block: 'nearest' })
-  }
+  if (open !== opened.get(list)) open?.scrollIntoView({ block: 'nearest' })
+  opened.set(list, open)
 
   for (const i of items) i.tabIndex = i === stop ? 0 : -1
 }
