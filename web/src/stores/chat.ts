@@ -98,10 +98,12 @@ export async function say(chat: Chat, text: string) {
   try {
     await answer(chat, question)
   } finally {
-    // What could not be said is there to be sent again.
+    // What could not be said is there to be sent again: in its chat, or if that was not yet
+    // begun, in the new one there is now.
     if (!chat.turns.includes(question)) {
-      const since = chats.drafts.get(chat.id)
-      chats.drafts.set(chat.id, since ? `${text}\n\n${since}` : text)
+      const { id } = chat.updated ? chat : blank!
+      const since = chats.drafts.get(id)
+      chats.drafts.set(id, since ? `${text}\n\n${since}` : text)
     }
   }
 }
