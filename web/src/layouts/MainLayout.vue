@@ -45,6 +45,7 @@ const pages = [
   { to: '/models', label: 'Models', icon: sym.symOutlinedDeployedCode },
   { to: '/credentials', label: 'Credentials', icon: sym.symOutlinedIdCard },
   { to: '/policies', label: 'Policies', icon: sym.symOutlinedAltRoute },
+  { to: '/chat', label: 'Chat', icon: sym.symOutlinedForum },
   { to: '/log', label: 'Log', icon: sym.symOutlinedReceiptLong },
   { to: '/analytics', label: 'Analytics', icon: sym.symOutlinedBarChart },
   { to: '/quota', label: 'Quota', icon: sym.symOutlinedSpeed },

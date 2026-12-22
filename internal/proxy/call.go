@@ -102,31 +102,44 @@ type Step struct {
 
 func (s *Server) serve(ep endpoint) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		c := &call{s: s, ep: ep, w: w, r: r, cfg: s.Config.Snapshot(), began: time.Now()}
-
-		if c.key = key(r, c.cfg); c.key == nil {
+		k := key(r, s.Config.Snapshot())
+		if k == nil {
 			unauthorized(w, ep)
 			return
 		}
 
-		name, err := c.read()
-		if err != nil {
-			refuse(w, ep, http.StatusBadRequest, "invalid_request_error", "", err.Error())
-			return
-		}
-
-		m := c.cfg.Model(name)
-		if base, level := effort.Named(name); m == nil && c.cfg.Model(base) != nil {
-			name, c.level, m = base, level, c.cfg.Model(base)
-		}
-
-		if m == nil || !c.key.Allows(name) {
-			noModel(w, ep, name)
-			return
-		}
-
-		c.run(m)
+		s.answer(ep, w, r, k)
 	}
+}
+
+// Chat answers the admin's own chat page: a Responses request that needs no API key.
+func (s *Server) Chat(w http.ResponseWriter, r *http.Request) {
+	isResponses := func(e endpoint) bool { return e.kind == "responses" }
+
+	s.answer(endpoints[slices.IndexFunc(endpoints, isResponses)], w, r, admin)
+}
+
+// answer serves a request to whoever holds the key.
+func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *config.Key) {
+	c := &call{s: s, ep: ep, w: w, r: r, cfg: s.Config.Snapshot(), key: k, began: time.Now()}
+
+	name, err := c.read()
+	if err != nil {
+		refuse(w, ep, http.StatusBadRequest, "invalid_request_error", "", err.Error())
+		return
+	}
+
+	m := c.cfg.Model(name)
+	if base, level := effort.Named(name); m == nil && c.cfg.Model(base) != nil {
+		name, c.level, m = base, level, c.cfg.Model(base)
+	}
+
+	if m == nil || !c.key.Allows(name) {
+		noModel(w, ep, name)
+		return
+	}
+
+	c.run(m)
 }
 
 // run walks the model's targets with the request, and logs how it went.

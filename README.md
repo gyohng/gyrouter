@@ -9,7 +9,7 @@ On loopback it adds about 55 µs to a stream's first byte, piped or translated
 (`go test -bench Stream ./internal/proxy`).
 
 The admin UI is on the same port: the endpoint and its keys, credentials, models,
-policies, the request log, analytics and quotas.
+policies, a chat with any model, the request log, analytics and quotas.
 
 ## Run it
 

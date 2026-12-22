@@ -13,6 +13,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'models', component: () => import('@/pages/ModelsPage.vue') },
       { path: 'credentials', component: () => import('@/pages/CredentialsPage.vue') },
       { path: 'policies', component: () => import('@/pages/PoliciesPage.vue') },
+      { path: 'chat', component: () => import('@/pages/ChatPage.vue') },
       { path: 'log', component: () => import('@/pages/LogPage.vue') },
       { path: 'analytics', component: () => import('@/pages/AnalyticsPage.vue') },
       { path: 'quota', component: () => import('@/pages/QuotaPage.vue') },

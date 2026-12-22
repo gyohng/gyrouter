@@ -315,3 +315,37 @@ func TestCooling(t *testing.T) {
 		t.Errorf("cooling %+v, %v", got, err)
 	}
 }
+
+func TestChats(t *testing.T) {
+	s := open(t, t.TempDir())
+
+	first := Chat{ID: "a", Title: "Hello", Model: "glm", Effort: "high", Updated: 1, Turns: []byte("[]")}
+	second := Chat{ID: "b", Title: "Code", Model: "glm", Updated: 2, Turns: []byte("[]")}
+
+	// The first is said again after the second, so it leads the list.
+	again := first
+	again.Updated, again.Turns = 3, []byte(`[{"role":"user","text":"hi"}]`)
+
+	for _, c := range []Chat{first, second, again} {
+		if err := s.SaveChat(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	all, err := s.Chats()
+	if err != nil || len(all) != 2 || all[0].ID != "a" || all[0].Turns != nil {
+		t.Errorf("listed %+v, %v", all, err)
+	}
+
+	if got, err := s.Chat("a"); err != nil || got == nil || fmt.Sprint(*got) != fmt.Sprint(again) {
+		t.Errorf("kept %+v, %v", got, err)
+	}
+
+	if err := s.DropChat("a"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := s.Chat("a"); got != nil || err != nil {
+		t.Errorf("after it was deleted: %+v, %v", got, err)
+	}
+}

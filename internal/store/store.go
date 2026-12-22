@@ -1,5 +1,6 @@
-// Package store keeps what grows: the log of requests, what the router has learned about
-// its upstreams, and what it is leaving alone. Everything else lives in the config file.
+// Package store keeps what grows: the log of requests, the chats of the admin, what the router
+// has learned about its upstreams, and what it is leaving alone. Everything else lives in the
+// config file.
 package store
 
 import (
@@ -51,6 +52,15 @@ CREATE INDEX IF NOT EXISTS requests_ts ON requests (ts);
 
 CREATE TABLE IF NOT EXISTS bodies (
   id INTEGER PRIMARY KEY, request BLOB, sent BLOB, received BLOB, response BLOB
+);
+
+CREATE TABLE IF NOT EXISTS chats (
+  id      TEXT PRIMARY KEY,
+  title   TEXT NOT NULL,
+  model   TEXT NOT NULL,
+  effort  TEXT NOT NULL,
+  updated INTEGER NOT NULL,
+  turns   TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS learned (target TEXT PRIMARY KEY, fixes TEXT NOT NULL);

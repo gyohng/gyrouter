@@ -34,9 +34,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Efforts } from '@/stores/config'
-
-const LEVELS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+import { LEVELS, type Efforts } from '@/stores/config'
 
 // The levels a model takes and the literal each one sends upstream; `default` is what a
 // client that says nothing gets.

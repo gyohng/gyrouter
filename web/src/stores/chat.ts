@@ -1,0 +1,185 @@
+import { reactive } from 'vue'
+import { ask, type Asked, type ChatEvent } from '@/api/chat'
+import { api } from '@/api/http'
+import { modelOf } from '@/stores/config'
+
+export type Stats = {
+  first: number // ms to the first of the answer, thinking included
+  duration: number
+  output: number
+  input?: number // these three only once the model has counted
+  cached?: number
+  reasoning?: number
+}
+
+export type Turn = {
+  role: 'user' | 'assistant'
+  text: string
+  thinking?: string
+  model?: string
+  effort?: string
+  error?: string
+  stats?: Stats
+}
+
+type Listed = { id: string; title: string; model: string; effort: string; updated: number }
+export type Chat = Listed & { turns: Turn[] }
+
+export const chats = reactive({
+  list: [] as Listed[],
+  running: new Map<string, { chat: Chat; stop: AbortController }>(),
+})
+
+export async function loadChats() {
+  chats.list = await api<Listed[]>('/chats')
+}
+
+// A chat being answered is the one in memory; any other is as the server has it.
+export async function openChat(id: string) {
+  return chats.running.get(id)?.chat ?? reactive(await api<Chat>(`/chats/${id}`))
+}
+
+// A new chat goes on with the model last used, and is kept from its first message.
+export function newChat(first = ''): Chat {
+  const { model = '', effort = '' } = chats.list[0] ?? {}
+
+  return reactive({
+    id: Date.now().toString(36),
+    title: '',
+    model: modelOf(model) ? model : first,
+    effort,
+    updated: 0,
+    turns: [],
+  })
+}
+
+export async function dropChat(id: string) {
+  stopChat(id)
+  chats.running.delete(id)
+
+  await api(`/chats/${id}`, undefined, 'DELETE')
+  await loadChats()
+}
+
+export function stopChat(id: string) {
+  chats.running.get(id)?.stop.abort()
+}
+
+async function keep(chat: Chat) {
+  chat.updated = Date.now()
+
+  await api(`/chats/${chat.id}`, chat, 'PUT')
+  await loadChats()
+}
+
+export async function say(chat: Chat, text: string) {
+  chat.title ||= text.trim().split('\n')[0]!.slice(0, 80)
+  chat.turns.push({ role: 'user', text })
+
+  await answer(chat)
+}
+
+// retry asks for the last answer again, of the model now chosen.
+export async function retry(chat: Chat) {
+  if (chat.turns.at(-1)?.role === 'assistant') chat.turns.pop()
+
+  await answer(chat)
+}
+
+async function answer(chat: Chat) {
+  const { id, model, effort } = chat
+  const asked: Asked = { model, stream: true, input: said(chat.turns) }
+
+  // A model that does not reason may refuse to be asked for a summary of it.
+  if (effort || modelOf(model)?.meta.reasoning) {
+    asked.reasoning = { ...(effort && { effort }), summary: 'auto' }
+  }
+
+  const stop = new AbortController()
+  chats.running.set(id, { chat, stop })
+
+  chat.turns.push({ role: 'assistant', text: '', model, effort })
+  const turn = chat.turns.at(-1)!
+
+  try {
+    await keep(chat)
+    await listen(turn, ask(asked, id, stop.signal))
+  } catch (e) {
+    if (!stop.signal.aborted) turn.error = (e as Error).message
+  }
+
+  // Deleted while it was being answered, it stays deleted.
+  if (!chats.running.delete(id)) return
+  await keep(chat)
+}
+
+// What is sent of a chat: the words of both sides, without the thinking or the failures.
+function said(turns: Turn[]) {
+  const spoken = turns.filter(t => t.text)
+  return spoken.map(t => ({ role: t.role, content: t.text }))
+}
+
+async function listen(turn: Turn, events: AsyncGenerator<ChatEvent>) {
+  const began = performance.now()
+  let isDone = false
+
+  for await (const e of events) {
+    switch (e.type) {
+      case 'response.output_text.delta':
+      case 'response.refusal.delta':
+        turn.text += e.delta
+        break
+
+      case 'response.reasoning_summary_text.delta':
+      case 'response.reasoning_text.delta':
+        turn.thinking = (turn.thinking ?? '') + e.delta
+        break
+
+      case 'response.reasoning_summary_part.added':
+        if (turn.thinking) turn.thinking += '\n\n'
+        break
+
+      case 'response.output_item.added':
+        if (turn.text && e.item?.type === 'message') turn.text += '\n\n'
+        break
+
+      case 'response.completed':
+      case 'response.incomplete':
+        isDone = true
+        break
+
+      case 'response.failed':
+      case 'error':
+        throw new Error(e.response?.error?.message ?? e.error?.message ?? e.message)
+    }
+
+    if (e.delta || isDone) time(turn, performance.now() - began)
+    if (isDone) count(turn, e.response!)
+  }
+
+  if (!isDone) throw new Error('The answer broke off.')
+}
+
+// time keeps the clock of an answer, and guesses its tokens until the model counts them.
+function time(turn: Turn, now: number) {
+  const output = Math.ceil((turn.text.length + (turn.thinking?.length ?? 0)) / 4)
+  turn.stats = { first: turn.stats?.first ?? now, duration: now, output }
+}
+
+function count(turn: Turn, { usage, incomplete_details: cut }: NonNullable<ChatEvent['response']>) {
+  if (cut?.reason) turn.error = `Cut short: ${cut.reason}`
+  if (!usage) return
+
+  Object.assign(turn.stats!, {
+    output: usage.output_tokens,
+    input: usage.input_tokens,
+    cached: usage.input_tokens_details?.cached_tokens,
+    reasoning: usage.output_tokens_details?.reasoning_tokens,
+  })
+}
+
+// Tokens a second, as the log reckons them: after the first, unless all came at once.
+export function speed({ first, duration, output }: Stats) {
+  const streamed = duration - first
+  return (output * 1000) / (streamed >= 250 ? streamed : duration)
+}

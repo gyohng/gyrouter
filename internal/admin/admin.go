@@ -74,6 +74,12 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"GET /api/analytics":       s.analytics,
 		"GET /api/speeds":          s.speeds,
 
+		"POST /api/chat":         s.Proxy.Chat,
+		"GET /api/chats":         s.chats,
+		"GET /api/chats/{id}":    s.chat,
+		"PUT /api/chats/{id}":    s.saveChat,
+		"DELETE /api/chats/{id}": s.dropChat,
+
 		"GET /api/quota":       s.quota,
 		"POST /api/quota/{id}": s.readQuota,
 

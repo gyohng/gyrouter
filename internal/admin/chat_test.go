@@ -1,0 +1,60 @@
+package admin
+
+import (
+	"fmt"
+	"net/http"
+	"testing"
+)
+
+// A chat needs the admin's session and no API key, and is kept as the page wrote it.
+func TestChat(t *testing.T) {
+	d := newDesk(t)
+
+	d.ok("POST", "/api/models", fmt.Sprintf(
+		`{"id":"works","targets":[{"credential":%q,"model":"good"}]}`, d.account("first")), nil)
+
+	var answer struct {
+		Output []struct {
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"output"`
+	}
+
+	d.ok("POST", "/api/chat", `{"model":"works","input":[{"role":"user","content":"hi"}]}`, &answer)
+
+	if len(answer.Output) != 1 || answer.Output[0].Content[0].Text != "hello" {
+		t.Errorf("answered %+v", answer)
+	}
+
+	res, err := http.Post(d.url+"/api/chat", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("a stranger got %d", res.StatusCode)
+	}
+
+	d.ok("PUT", "/api/chats/c1", `{"title":"hi","model":"works","updated":5,"turns":[{"text":"hi"}]}`, nil)
+
+	var kept struct {
+		ID    string `json:"id"`
+		Turns []struct {
+			Text string `json:"text"`
+		} `json:"turns"`
+	}
+
+	d.ok("GET", "/api/chats/c1", "", &kept)
+
+	if kept.ID != "c1" || len(kept.Turns) != 1 || kept.Turns[0].Text != "hi" {
+		t.Errorf("kept %+v", kept)
+	}
+
+	d.ok("DELETE", "/api/chats/c1", "", nil)
+
+	if status, _ := d.call("GET", "/api/chats/c1", "", nil); status != http.StatusNotFound {
+		t.Errorf("a deleted chat answers %d", status)
+	}
+}
