@@ -883,6 +883,21 @@ func TestPDFs(t *testing.T) {
 	}
 }
 
+func TestLinkedFile(t *testing.T) {
+	r, err := For(Messages).Parse([]byte(`{"messages":[{"role":"user","content":[{"type":"document",` +
+		`"source":{"type":"url","url":"https://example.com/a.pdf"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const want = `"file":{"file_data":"https://example.com/a.pdf","filename":"document.pdf"}`
+
+	out, err := For(Chat).Render(r, Options{Model: "m", Links: true})
+	if err != nil || !strings.Contains(string(out), want) {
+		t.Errorf("%s %v", out, err)
+	}
+}
+
 func TestWordsOfExcel(t *testing.T) {
 	for name, data := range map[string]string{
 		"UTF-8": "caf\u00e9", "Windows-1252": "caf\xe9",

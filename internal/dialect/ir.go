@@ -230,6 +230,7 @@ type Options struct {
 	Compat    config.Compat
 	MaxOutput int    // the model's output cap, 0 when unknown
 	Session   string // the conversation, for an endpoint that wants a cache key made of it
+	Links     bool   // its Chat takes a file as a link too
 }
 
 // Codec is one dialect, both ways: toward a client that speaks it and toward an upstream

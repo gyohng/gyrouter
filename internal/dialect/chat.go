@@ -456,12 +456,12 @@ func (chatCodec) Render(r *Request, o Options) ([]byte, error) {
 		return nil, err
 	}
 
-	// Chat takes an upload only as a file, and a file only as data or an upload.
+	// Chat takes an upload only as a file, and a file mostly only as data or an upload.
 	for _, b := range r.attached() {
 		switch m := b.Media; {
 		case b.Kind == "image" && m.FileID != "":
 			return nil, errors.New("chat takes an image as a link or as data, not by its file_id")
-		case b.Kind == "file" && m.FileID == "" && m.Data == "":
+		case b.Kind == "file" && m.FileID == "" && m.Data == "" && !o.Links:
 			return nil, errors.New("chat takes a file as data or by its file_id, not as a link")
 		}
 	}
@@ -664,6 +664,10 @@ func chatContent(blocks []Block, cacheControl bool) jsontext.Value {
 			p = chatPart{Type: "input_audio", InputAudio: &chatAudio{b.Media.Data, audioFormat(format)}}
 		case "file":
 			file := &chatFile{b.Media.dataURL(), b.Media.FileID, b.Media.filename()}
+			if b.Media.URL != "" {
+				file.Filename = cmp.Or(file.Filename, "document.pdf")
+			}
+
 			p = chatPart{Type: "file", File: file}
 
 			// Chat takes a file only as a PDF: one of words is given as them.

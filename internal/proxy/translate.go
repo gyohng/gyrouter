@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/dialect"
@@ -34,6 +35,7 @@ func (c *call) translated(l route.Leaf, t terms) (outgoing, error) {
 
 	body, err := dialect.For(t.to).Render(req, dialect.Options{
 		Model: l.Target.Model, Compat: t.compat, MaxOutput: l.Model.Meta.MaxOutput, Session: c.session(),
+		Links: isGemini(l) || strings.Contains(l.Credential.BaseURL, "openrouter.ai"),
 	})
 	if err != nil {
 		return outgoing{}, err
