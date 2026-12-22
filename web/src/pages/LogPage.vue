@@ -1,7 +1,7 @@
 <template lang="pug">
 q-page.page
   PageBar(title="Log")
-    .figs
+    .figs(:class="{ stale: log.isReading }")
       span
         b {{ whole(all.requests) }}
         | requests
@@ -27,7 +27,7 @@ q-page.page
 
   .split(:class="isNarrow ? 'stacked' : 'wide'")
     section.pane.col(aria-label="Requests")
-      .trends
+      .trends(:class="{ stale: log.isReading }")
         SparkLine(
           v-for="t in trends"
           :key="t.title"
@@ -61,6 +61,7 @@ q-page.page
 
       .grow(:class="{ scroll: !isPhone }")
         q-infinite-scroll(
+          :class="{ stale: log.isReading }"
           :disable="!log.hasOlder"
           :offset="300"
           :scroll-target="isPhone ? 'body' : undefined"
@@ -170,13 +171,18 @@ q-page.page
                     | {{ secs(r.duration) }}
                 td.r.cost {{ dollars(r.cost) }}
 
-        .empty(v-if="!rows.length && !busy.length")
+        .empty.late(v-if="log.isReading && !rows.length") Reading…
+        .empty(v-else-if="!rows.length && !busy.length")
           span {{ isFiltered ? `No request in the last ${log.window} is like that.` : `No requests in the last ${log.window}.` }}
           .lane
             q-btn(v-if="log.window !== '30d'" label="Look back 30d" @click="log.window = '30d'")
             q-btn(v-if="isFiltered" label="Clear the filters" @click="clear")
 
-    aside.pane.rail(v-if="!isNarrow" aria-label="Selected request")
+    aside.pane.rail(
+      v-if="!isNarrow"
+      :class="{ stale: log.isReading && !selected }"
+      aria-label="Selected request"
+    )
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
       LogBreakdown(v-else)
 

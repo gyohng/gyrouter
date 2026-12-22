@@ -20,7 +20,7 @@ q-page.page
         a(
           v-for="c in sought"
           :key="c.id"
-          :aria-current="c.id === chat.id || undefined"
+          :aria-current="c.id === draftID() || undefined"
           :title="c.title"
           @click="pick(c.id)"
         )
@@ -40,6 +40,7 @@ q-page.page
     section.pane.talk(aria-label="Chat" :class="{ fresh: !chat.turns.length }")
       .turns(
         ref="turns"
+        :class="{ stale: isOpening }"
         @scroll="follow"
         @wheel.passive="wheel"
         @touchmove.passive="touch"

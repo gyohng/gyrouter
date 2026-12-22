@@ -869,6 +869,18 @@ div.dialog // as particular as Quasar's own corners
   .q-toggle__inner--truthy .q-toggle__thumb
     left: 14px
 
+// what is about to be replaced fades, and a word takes its place, if that is not at once
+.stale
+  opacity: 0.4
+  transition: opacity 0.2s 0.3s
+
+.late
+  animation: appear 0.2s 0.4s both
+
+@keyframes appear
+  from
+    opacity: 0
+
 // a segmented control: a well with a white tile on the choice
 .seg
   gap: 2px

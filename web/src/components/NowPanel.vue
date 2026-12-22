@@ -13,7 +13,7 @@ section.sec(v-if="!config.models.length")
       q-btn(v-if="i === next" color="dark" :label="s.what" :to="s.to")
 
 section.now(v-else)
-  .trends
+  .trends(:class="{ stale: !isRead }")
     SparkLine(
       v-for="(t, i) in trends"
       :key="t.title"
@@ -82,6 +82,7 @@ const signedOut = computed(() =>
 // The last day, hour by hour.
 const sums = shallowRef<Sum[]>([]),
   day = shallowRef(spanOf('24h')),
+  isRead = ref(false),
   pointed = ref<number>(),
   trial = ref<{ credential: string; upstream: string }>()
 
@@ -148,6 +149,7 @@ async function load() {
   const span = spanOf('24h')
   sums.value = await fetchSums(span.from, span.to, 'key', `${HOUR / 1000}s`)
   day.value = span
+  isRead.value = true
 }
 
 void attempt(load)

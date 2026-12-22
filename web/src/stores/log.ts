@@ -65,6 +65,7 @@ export const log = reactive({
 
   isOpen: false,
   isPaused: false,
+  isReading: false,
   hasOlder: false,
   from: 0, // where the sums start
 })
@@ -107,11 +108,17 @@ async function loadSums() {
 
 export async function loadLog() {
   const turn = ++rowsTurn
-  const [got] = await Promise.all([api<Request[]>(`/requests?${picked()}`), loadSums()])
-  if (turn !== rowsTurn) return
+  log.isReading = true
 
-  rows.value = got
-  log.hasOlder = got.length === PAGE
+  try {
+    const [got] = await Promise.all([api<Request[]>(`/requests?${picked()}`), loadSums()])
+    if (turn !== rowsTurn) return
+
+    rows.value = got
+    log.hasOlder = got.length === PAGE
+  } finally {
+    if (turn === rowsTurn) log.isReading = false
+  }
 }
 
 export async function loadOlder() {

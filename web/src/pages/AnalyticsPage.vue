@@ -1,7 +1,7 @@
 <template lang="pug">
 q-page.page
   PageBar(title="Analytics")
-    .figs.gt-sm
+    .figs.gt-sm(:class="{ stale: isReading }")
       span
         b {{ whole(all.requests) }}
         | requests
@@ -50,19 +50,26 @@ q-page.page
             i.key(:class="`s${k + 1}`")
             | {{ name }}
 
-      BarChart(v-if="metric !== 'speed'" :bars="bars" :series="series" :say="say")
-      SpeedPanel(
-        v-else-if="points.length"
-        :points="points"
-        :stretches="stretches(span)"
-        :size="span.size"
-        :title="GROUPS[by]"
-        :group="SPEED_UNDER[by]"
-        :label="UNDER[by][1]"
+      BarChart(
+        v-if="metric !== 'speed'"
+        :class="{ stale: isReading }"
+        :bars="bars"
+        :series="series"
+        :say="say"
       )
-      p.dim(v-else) No answer in this range wrote anything.
+      div(v-else-if="points.length" :class="{ stale: isReading }")
+        SpeedPanel(
+          :points="points"
+          :stretches="stretches(span)"
+          :size="span.size"
+          :title="GROUPS[by]"
+          :group="SPEED_UNDER[by]"
+          :label="UNDER[by][1]"
+        )
+      p.dim.late(v-else-if="sums.length && isReading") Reading…
+      p.dim(v-else-if="sums.length") No answer in this range wrote anything.
 
-    .overflow-auto(v-if="metric !== 'speed'")
+    .overflow-auto(v-if="metric !== 'speed'" :class="{ stale: isReading }")
       table.grid.dense(v-if="by === 'pivot'")
         thead
           tr
@@ -114,7 +121,8 @@ q-page.page
             td.r(v-for="f in FIGURES" :key="f.name") {{ f.say(all) }}
             td(v-if="by in DRILL")
 
-    .empty(v-if="!sums.length") Nothing came through in this range.
+    .empty.late(v-if="isReading && !sums.length") Reading…
+    .empty(v-else-if="!sums.length") Nothing came through in this range.
 </template>
 
 <script setup lang="ts">
@@ -246,7 +254,8 @@ function show(asked: LocationQuery) {
 show(route.query)
 
 const sums = shallowRef<Sum[]>([]),
-  points = shallowRef<Point[]>([])
+  points = shallowRef<Point[]>([]),
+  isReading = ref(false)
 
 // The range as times, and the length of a bar.
 const span = computed(() => spanOf(range.value, custom))
@@ -388,20 +397,33 @@ function download() {
   exportFile(`gyrouter-${by.value}-${range.value}.csv`, csv, 'text/csv')
 }
 
+// An answer to what was asked before is not shown.
+let turn = 0
+
 async function load() {
-  const { from, to, size } = span.value
-  const by = 'key,model,credential,client'
+  const { from, to, size } = span.value,
+    asked = ++turn
 
-  sums.value = await fetchSums(from, to, by, `${size / 1000}s`, only)
-}
+  isReading.value = true
 
-async function loadSpeeds() {
-  if (metric.value !== 'speed') return
-  points.value = await fetchSpeeds(span.value.from, span.value.to, only)
+  try {
+    const [got, speeds] = await Promise.all([
+      fetchSums(from, to, 'key,model,credential,client', `${size / 1000}s`, only),
+      metric.value === 'speed' ? fetchSpeeds(from, to, only) : [],
+    ])
+    if (asked !== turn) return
+
+    sums.value = got
+    points.value = speeds
+  } finally {
+    if (asked === turn) isReading.value = false
+  }
 }
 
 watch([span, only], () => void load(), { immediate: true })
-watch([span, only, metric], () => void loadSpeeds())
+watch(metric, now => {
+  if (now === 'speed') void load()
+})
 watch(metric, () => (order.value = byMetric()))
 
 watch(view, query => void router.replace({ query }))
