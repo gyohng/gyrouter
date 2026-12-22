@@ -76,7 +76,15 @@ b
   outline: 2px solid var(--accent)
   outline-offset: 1px
 
-tr:focus-visible, .tree a:focus-visible
+// Quasar takes the outline off its own
+.q-btn, .q-toggle, .q-checkbox, .q-radio
+  &:focus-visible
+    outline: 2px solid var(--accent) !important
+
+.q-toggle, .q-checkbox, .q-radio
+  border-radius: 4px
+
+tr:focus-visible, .tree a:focus-visible, .seg .q-btn:focus-visible
   outline-offset: -2px
 
 .set:focus-visible
