@@ -67,7 +67,7 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
 import { clone, config, credentialOf, remove, save, type Tracker } from '@/stores/config'
-import { kindsFor, PASSING, readAgain, UNOFFICIAL } from '@/stores/quota'
+import { kindFor, kindsFor, PASSING, readAgain, UNOFFICIAL } from '@/stores/quota'
 
 // The tracker to edit; one without an id is made.
 const props = defineProps<{ item: Tracker }>()
@@ -82,11 +82,11 @@ const kinds = computed(() => kindsFor(credentialOf(form.credential)))
 // What a new tracker is called until it is given a name of its own.
 let suggested = ''
 
-// A kind that cannot read the credential gives way to the first that can.
+// A new tracker, or one whose kind cannot read the credential, takes the kind made for it.
 function settle() {
-  if (!kinds.value.some(k => k.value === form.kind)) form.kind = kinds.value[0]!.value
-
   const c = credentialOf(form.credential)
+  if (!form.id || !kinds.value.some(k => k.value === form.kind)) form.kind = kindFor(c)
+
   if (c && !form.id && form.name === suggested) form.name = suggested = `${c.name} limits`
 }
 

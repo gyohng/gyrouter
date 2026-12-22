@@ -23,19 +23,19 @@ export type Reading = {
 }
 
 // Where a tracker reads from. One with a driver asks that vendor's CLI, the script asks a
-// command of the operator's, and the rest ask an endpoint.
-type Kind = { value: string; label: string; driver?: string }
+// command of the operator's, and the rest ask an endpoint: one with a host, that vendor's.
+type Kind = { value: string; label: string; driver?: string; host?: string }
 
 const KINDS: Kind[] = [
   { value: 'headers', label: 'Rate-limit headers' },
-  { value: 'openrouter', label: 'OpenRouter key' },
-  { value: 'zai', label: 'Z.ai coding plan' },
-  { value: 'kimi', label: 'Kimi coding plan' },
-  { value: 'minimax', label: 'MiniMax coding plan' },
-  { value: 'deepseek', label: 'DeepSeek balance' },
-  { value: 'moonshot', label: 'Moonshot balance' },
-  { value: 'abliteration', label: 'abliteration.ai credits' },
-  { value: 'grok', label: 'Grok subscription' },
+  { value: 'openrouter', label: 'OpenRouter key', host: 'openrouter.ai' },
+  { value: 'zai', label: 'Z.ai coding plan', host: 'z.ai' },
+  { value: 'kimi', label: 'Kimi coding plan', host: 'kimi.com' },
+  { value: 'minimax', label: 'MiniMax coding plan', host: 'minimax.io' },
+  { value: 'deepseek', label: 'DeepSeek balance', host: 'deepseek.com' },
+  { value: 'moonshot', label: 'Moonshot balance', host: 'moonshot.ai' },
+  { value: 'abliteration', label: 'abliteration.ai credits', host: 'abliteration.ai' },
+  { value: 'grok', label: 'Grok subscription', host: 'grok.com' },
   { value: 'claude', label: 'Claude Code limits', driver: 'claude' },
   { value: 'codex', label: 'Codex limits', driver: 'codex' },
   { value: 'agy', label: 'Antigravity usage', driver: 'agy' },
@@ -47,6 +47,16 @@ const KINDS: Kind[] = [
 export function kindsFor(c?: Credential) {
   const reads = (k: Kind) => (k.driver ? k.driver === c?.driver : c?.method === 'http')
   return KINDS.filter(k => k.value === 'script' || reads(k))
+}
+
+// The kind made for a credential: its CLI's or its vendor's own, or else the headers, which
+// any endpoint may send.
+export function kindFor(c?: Credential) {
+  const host = URL.parse(c?.baseURL ?? '')?.hostname ?? ''
+  const isOwn = (k: Kind) => k.driver || (k.host && `.${host}`.endsWith(`.${k.host}`))
+
+  const kinds = kindsFor(c)
+  return (kinds.find(isOwn) ?? kinds[0]!).value
 }
 
 // These read what the answers passing through a credential state anyway, and ask nothing.

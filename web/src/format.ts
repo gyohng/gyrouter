@@ -52,8 +52,11 @@ export function rate(perSecond: number) {
   return perSecond ? whole(perSecond) : '–'
 }
 
-// 0.0727 → "0.0727": a cost in dollars, or a dash for none
+// 0.0727 → "0.0727": a cost in dollars, "<0.0001" for less than shows, or a dash for none
 export function dollars(usd: number, places = 4) {
+  const least = 10 ** -places
+  if (usd > 0 && usd < least) return `<${least.toFixed(places)}`
+
   return usd ? usd.toFixed(places) : '–'
 }
 

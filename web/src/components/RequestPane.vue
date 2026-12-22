@@ -35,8 +35,8 @@ section.sec(v-if="isCounted")
       dd {{ whole(row.output) }}
       dt Reasoning
       dd {{ whole(row.reasoning) }}
-      dt Cost
-      dd {{ row.cost ? `$${dollars(row.cost)}` : '–' }}
+      dt Cost $
+      dd {{ dollars(row.cost) }}
       dt Duration
       dd {{ secs(row.duration, 2) }}
       dt Speed

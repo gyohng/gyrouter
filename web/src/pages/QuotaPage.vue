@@ -42,8 +42,12 @@ const editing = ref<Tracker>(),
   isReading = ref(false),
   dragged = ref(-1)
 
+// A new tracker is for the first credential that has none.
 function blank(): Tracker {
-  return { id: '', name: '', credential: config.credentials[0]?.id ?? '', kind: 'headers' }
+  const isTracked = (id: string) => config.trackers.some(t => t.credential === id)
+  const next = config.credentials.find(c => !isTracked(c.id)) ?? config.credentials[0]
+
+  return { id: '', name: '', credential: next?.id ?? '', kind: '' }
 }
 
 // The new order shows at once and is saved behind it.
