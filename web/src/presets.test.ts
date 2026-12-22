@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { known } from '@/presets'
+import { isKey, known, ownerOf } from '@/presets'
 import { newCredential, unused } from '@/stores/config'
 
 const at = (baseURL: string, apis: string[], compat = {}) =>
@@ -22,4 +22,19 @@ test('one more of a name is numbered', () => {
   expect(unused('Claude', others)).toBe('Claude')
   expect(unused('Codex', others)).toBe('Codex 3')
   expect(unused('Codex 2', others)).toBe('Codex 3')
+})
+
+test('a pasted key tells whose it is, where it can', () => {
+  const rest = 'x'.repeat(30),
+    owner = (start: string) => ownerOf(start + rest)?.name
+
+  expect(owner('sk-proj-')).toBe('OpenAI')
+  expect(owner('sk-ant-api03-')).toBe('Anthropic')
+  expect(owner('sk-ant-oat01-')).toBe('Claude Code')
+  expect(owner('sk-or-v1-')).toBe('OpenRouter')
+  expect(owner('AQ.')).toBe('Gemini')
+  expect(owner('sk-')).toBeUndefined()
+
+  expect(isKey(`sk-${rest}`)).toBe(true)
+  expect(isKey('OpenRouter')).toBe(false)
 })

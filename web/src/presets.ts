@@ -13,6 +13,7 @@ export type Preset = {
   name: string
   says: string // the line under its name in the grid
   apis?: string[] // an endpoint: its dialects, preferred first
+  keys?: RegExp // how its keys begin, where that tells them from others'
   baseURL?: string
   compat?: Compat
   extra?: Extra
@@ -50,6 +51,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       {
         name: 'OpenAI',
         says: 'responses, chat',
+        keys: /^sk-(proj|svcacct)-/,
         apis: ['responses', 'chat'],
         baseURL: 'https://api.openai.com/v1',
         compat: { ...effort, maxTokens: 'max_completion_tokens', promptCacheKey: true },
@@ -57,6 +59,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       {
         name: 'Anthropic',
         says: 'messages',
+        keys: /^sk-ant-(?!oat)/,
         apis: ['messages'],
         baseURL: 'https://api.anthropic.com/v1',
         compat: { thinking: 'adaptive' },
@@ -64,6 +67,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       {
         name: 'OpenRouter',
         says: 'chat',
+        keys: /^sk-or-/,
         apis: chat,
         baseURL: 'https://openrouter.ai/api/v1',
         compat: { thinking: 'reasoning', cacheControl: true },
@@ -79,6 +83,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       {
         name: 'Kimi',
         says: 'chat · coding plan',
+        keys: /^sk-kimi-/,
         apis: chat,
         baseURL: 'https://api.kimi.com/coding/v1',
         compat: toggle,
@@ -96,10 +101,18 @@ export const groups: { title: string; presets: Preset[] }[] = [
         apis: ['messages'],
         baseURL: 'https://api.minimax.io/anthropic/v1',
       },
-      { name: 'xAI', says: 'chat', apis: chat, baseURL: 'https://api.x.ai/v1', compat: effort },
+      {
+        name: 'xAI',
+        says: 'chat',
+        keys: /^xai-/,
+        apis: chat,
+        baseURL: 'https://api.x.ai/v1',
+        compat: effort,
+      },
       {
         name: 'Groq',
         says: 'chat',
+        keys: /^gsk_/,
         apis: chat,
         baseURL: 'https://api.groq.com/openai/v1',
         compat: effort,
@@ -107,6 +120,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       {
         name: 'Cerebras',
         says: 'chat',
+        keys: /^csk-/,
         apis: chat,
         baseURL: 'https://api.cerebras.ai/v1',
         compat: effort,
@@ -128,6 +142,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       {
         name: 'Fireworks',
         says: 'chat',
+        keys: /^fw_/,
         apis: chat,
         baseURL: 'https://api.fireworks.ai/inference/v1',
         compat: effort,
@@ -135,6 +150,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       {
         name: 'NVIDIA',
         says: 'chat',
+        keys: /^nvapi-/,
         apis: chat,
         baseURL: 'https://integrate.api.nvidia.com/v1',
         compat: effort,
@@ -142,6 +158,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       {
         name: 'Gemini',
         says: 'chat, OpenAI-style',
+        keys: /^(AIza|AQ\.)/,
         apis: chat,
         baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai',
         compat: effort,
@@ -191,7 +208,15 @@ export const groups: { title: string; presets: Preset[] }[] = [
   {
     title: 'Subscriptions, through their own CLI',
     presets: [
-      { name: 'Claude Code', says: 'cli', method: 'cli', driver: 'claude', command: 'claude' },
+      // a subscription's token is for its CLI alone, which signs in by itself
+      {
+        name: 'Claude Code',
+        says: 'cli',
+        keys: /^sk-ant-oat/,
+        method: 'cli',
+        driver: 'claude',
+        command: 'claude',
+      },
       { name: 'Codex', says: 'cli', method: 'cli', driver: 'codex', command: 'codex' },
       { name: 'Antigravity', says: 'cli', method: 'cli', driver: 'agy', command: 'agy' },
       { name: 'Grok Build', says: 'cli', method: 'cli', driver: 'grok', command: 'grok' },
@@ -232,6 +257,14 @@ export function known({ baseURL, apis, compat }: Credential) {
 
   const quirks = Object.entries(preset?.compat ?? {})
   if (quirks.some(([k, v]) => compat[k as keyof Compat] !== v)) return preset
+}
+
+export function isKey(text: string) {
+  return /^[\w.-]{20,}$/.test(text)
+}
+
+export function ownerOf(key: string) {
+  return groups.flatMap(g => g.presets).find(p => p.keys?.test(key))
 }
 
 // How each CLI signs in where there is no browser beside it.

@@ -9,24 +9,22 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
     .body
       q-input(
         v-model="find"
-        placeholder="Find a preset"
+        placeholder="Find a preset, or paste a key"
         outlined
         dense
         autofocus
         @keydown.enter.prevent="pickFirst"
+        @paste="takeKey"
       )
         template(#prepend)
           q-icon(:name="symOutlinedSearch")
 
+      p(v-if="key") Whose key is it? The form opens with it filled in.
+
       .field.loose(v-for="g in shown" :key="g.title")
         h2 {{ g.title }}
         .presets
-          button.preset(
-            v-for="p in g.presets"
-            :key="p.name"
-            type="button"
-            @click="emit('pick', fresh(p))"
-          )
+          button.preset(v-for="p in g.presets" :key="p.name" type="button" @click="pick(p)")
             b {{ p.name }}
             span {{ p.says }}
 
@@ -39,18 +37,19 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
 import { computed, ref } from 'vue'
 import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
-import { fresh, groups } from '@/presets'
+import { fresh, groups, isKey, ownerOf, type Preset } from '@/presets'
 import type { Credential } from '@/stores/config'
 
 const emit = defineEmits<{ pick: [Credential]; done: [] }>()
 
-const find = ref('')
+const find = ref(''),
+  key = ref('') // pasted, and not known by its looks
 
 const shown = computed(() => {
   const q = find.value.toLowerCase()
   const some = groups.map(g => ({
     title: g.title,
-    presets: g.presets.filter(p => p.name.toLowerCase().includes(q)),
+    presets: g.presets.filter(p => p.name.toLowerCase().includes(q) && (!key.value || takesKey(p))),
   }))
 
   return some.filter(g => g.presets.length)
@@ -59,7 +58,27 @@ const shown = computed(() => {
 // Enter takes the first that is left: "deep", Enter, and the form is open.
 function pickFirst() {
   const p = shown.value[0]?.presets[0]
-  if (p) emit('pick', fresh(p))
+  if (p) pick(p)
+}
+
+function pick(p: Preset) {
+  emit('pick', { ...fresh(p), key: takesKey(p) ? key.value : '' })
+}
+
+function takesKey(p: Preset) {
+  return !!p.apis && !p.oauth
+}
+
+function takeKey(e: ClipboardEvent) {
+  const text = e.clipboardData?.getData('text').trim() ?? ''
+  if (!isKey(text)) return
+
+  e.preventDefault()
+  find.value = ''
+  key.value = text
+
+  const owner = ownerOf(text)
+  if (owner) pick(owner)
 }
 </script>
 
