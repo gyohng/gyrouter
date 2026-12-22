@@ -241,6 +241,28 @@ func ShortCalls(message *shallow.Object) bool {
 	return true
 }
 
+// LinkFiles turns the files of a chat message into links holding their data, and reports whether
+// there were any: Gemini reads a PDF from an image_url, and knows no file part.
+func LinkFiles(message *shallow.Object) bool {
+	var parts []jsontext.Value
+	_ = json.Unmarshal(message.Get("content"), &parts)
+
+	linked := false
+
+	for i, p := range parts {
+		if m := nativeFile(p); m != nil && m.Data != "" {
+			parts[i] = raw(chatPart{Type: "image_url", ImageURL: &chatLink{URL: m.dataURL()}})
+			linked = true
+		}
+	}
+
+	if linked {
+		message.Set("content", raw(parts))
+	}
+
+	return linked
+}
+
 // Sign gives the calls in a chat body that another model made the stand-in Google documents
 // for them, as Gemini takes no call back without a proof. Of calls made together only the
 // first has one.

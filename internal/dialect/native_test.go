@@ -1,6 +1,7 @@
 package dialect
 
 import (
+	"cmp"
 	"testing"
 
 	"github.com/gyohng/gyrouter/internal/shallow"
@@ -76,6 +77,30 @@ func TestHoistTools(t *testing.T) {
 	r, err := For(Chat).Parse([]byte(body))
 	if err != nil || len(r.Tools) != 3 || len(r.Messages) != 2 {
 		t.Errorf("read as %+v, %v", r, err)
+	}
+}
+
+func TestLinkFiles(t *testing.T) {
+	const words = `{"type":"text","text":"Sum it up."}`
+
+	for _, tt := range []struct{ name, content, want string }{
+		{"a pdf", `[{"type":"file","file":{"file_data":"data:application/pdf;base64,JVBERi0=",` +
+			`"filename":"a.pdf"}},` + words + `]`,
+			`[{"type":"image_url","image_url":{"url":"data:application/pdf;base64,JVBERi0="}},` +
+				words + `]`},
+		{"an upload", `[{"type":"file","file":{"file_id":"file_1"}}]`, ""},
+		{"only words", `[` + words + `]`, ""},
+		{"a string", `"hi"`, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			o, _ := shallow.Parse([]byte(`{"role":"user","content":` + tt.content + `}`))
+
+			linked := LinkFiles(o)
+			if got := string(o.Get("content")); linked != (tt.want != "") ||
+				got != cmp.Or(tt.want, tt.content) {
+				t.Errorf("linked %v: %s", linked, got)
+			}
+		})
 	}
 }
 
