@@ -7,8 +7,9 @@ ol.trace
         router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
           b {{ s.credential }}
         span.dim.ellipsis {{ s.upstream }}
+        q-btn.small.push(v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
       .chips
-        span.chip {{ s.class || 'ok' }}
+        span.chip {{ s.class ? reason(s.class) : 'ok' }}
         span.chip(v-if="s.status") {{ s.status }}
         span.chip {{ s.ms }} ms
         span.chip(v-if="s.via") as {{ s.via }}
@@ -18,15 +19,30 @@ ol.trace
 </template>
 
 <script setup lang="ts">
-import { config } from '@/stores/config'
-import { LIMITS, type Step } from '@/stores/state'
+import { config, modelOf } from '@/stores/config'
+import { LIMITS, reason, type Step } from '@/stores/state'
 
 // The attempts a request took, in order: where each went and how it ended.
-defineProps<{ steps: Step[] }>()
+// model is the one asked for, whose target a step was.
+const props = defineProps<{ steps: Step[]; model?: string }>()
 
 // A step names its credential, as it was called then.
 function idOf(name: string) {
   return config.credentials.find(c => c.name === name)?.id
+}
+
+// Where a failure that will not pass by itself is put right.
+function fix(s: Step) {
+  const id = idOf(s.credential),
+    model = props.model
+
+  if (s.class === 'auth' && id) {
+    return { label: 'Change the key', to: { path: '/credentials', query: { id } } }
+  }
+
+  if (s.class === 'not_found' && model && modelOf(model)) {
+    return { label: 'Change the target', to: { path: '/models', query: { model } } }
+  }
 }
 
 function glyph(s: Step) {

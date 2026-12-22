@@ -191,6 +191,13 @@ const REASONS: Record<string, string> = {
   not_found: 'No such model upstream',
   server: 'Upstream error',
   network: 'Unreachable',
+  request: 'Request refused',
+}
+
+export const CLASSES = Object.keys(REASONS)
+
+export function reason(kind: string) {
+  return REASONS[kind] ?? kind
 }
 
 // "<credential>/<upstream model>", or a whole credential
@@ -209,7 +216,7 @@ export function cooled(c: Cooling): Health {
 
   return {
     state: LIMITS.includes(c.class) ? 'cooling' : 'failed',
-    text: `${REASONS[c.class] ?? c.class}${until}, ${next}`,
+    text: `${reason(c.class)}${until}, ${next}`,
     cooling: c,
   }
 }

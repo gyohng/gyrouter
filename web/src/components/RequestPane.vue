@@ -16,9 +16,9 @@ header.head
 
 section.sec
   h2 Trace
-  TraceSteps(:steps="row.trace")
+  TraceSteps(:steps="row.trace" :model="row.model")
 
-section.sec
+section.sec(v-if="isCounted")
   h2 Tokens and cost
   .cols
     dl.kv
@@ -71,6 +71,7 @@ import { copy } from '@/attempt'
 import { clock, dollars, rate, secs, whole } from '@/format'
 import { keyName } from '@/stores/config'
 import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
+import { reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
 
 const BODIES = {
@@ -99,11 +100,16 @@ const emit = defineEmits<{ close: [] }>()
 const tab = ref<keyof Bodies>('request'),
   bodies = ref<Partial<Bodies>>()
 
+const isCounted = computed(() => {
+  const { input, output, cacheRead, cacheWrite } = props.row
+  return input + output + cacheRead + cacheWrite > 0
+})
+
 const verdict = computed(() => {
   const { status, error, attempts } = props.row
 
   if (error === 'cancelled') return 'The client left'
-  if (error) return `${status} ${error.replace('_', ' ')}`
+  if (error) return `${reason(error)} · ${status}`
   return attempts > 1 ? `${status} after falling back` : `${status} answered`
 })
 
@@ -131,7 +137,11 @@ const curl = computed(() => {
 })
 
 async function load() {
-  bodies.value = await bodiesOf(props.row.id)
+  const got = await bodiesOf(props.row.id)
+
+  // Of a failure, what the upstream said comes first.
+  if (props.row.error && got.received) tab.value = 'received'
+  bodies.value = got
 }
 
 void load()

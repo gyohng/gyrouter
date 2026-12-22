@@ -43,30 +43,36 @@ q-form(:inert="isHeld" @submit="keep")
 
   section.sec
     header
-      h2 Timing
+      h2 When a target fails
       span.hint Durations as you would say them: 250ms, 2s, 5m.
-    .cols.c3.timing
+    .cols.c4.timing
       label.field
         span.label Retries
         NumberInput.short(v-model="form.retries")
-        span.hint Tries again on the same target after a server or network error, before cooling it.
+        span.hint On the same target after a server or network error, before it is cooled.
       label.field
         span.label Targets at most
-        NumberInput.short(v-model="form.attempts")
-        span.hint How many targets one request tries before it gives up. Empty tries them all.
-      label.field(v-for="t in TIMES" :key="t.field")
+        NumberInput.short(v-model="form.attempts" placeholder="all")
+        span.hint How many one request tries before it gives up.
+      label.field(v-for="t in COOLING" :key="t.field")
         span.label {{ t.label }}
         q-input.num.short(v-model="form[t.field]" outlined dense)
         span.hint {{ t.hint }}
+    CooldownLine(:policy="form")
     label.aside
       q-toggle(v-model="form.probeAside" dense)
       span
         b Probe aside
         span.hint A cooled target is tried with a prompt of its own, a few tokens long, while the request goes on to the next target. Off, the request itself is the probe, and waits on it.
-    CooldownLine(:policy="form")
-    .note
-      q-icon(:name="symOutlinedInfo")
-      span With these values a target that keeps failing cools for {{ form.backoff }}, twice that, and so on up to {{ form.probe }}, and is then tried once every {{ form.probe }} {{ form.probeAside ? 'beside' : 'by' }} whichever request comes next.
+
+  section.sec
+    header
+      h2 How long to wait
+    .cols.c3.timing
+      label.field(v-for="t in PATIENCE" :key="t.field")
+        span.label {{ t.label }}
+        q-input.num.short(v-model="form[t.field]" outlined dense)
+        span.hint {{ t.hint }}
 
   section.sec(v-if="item.id")
     header
@@ -84,11 +90,7 @@ q-form(:inert="isHeld" @submit="keep")
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  symOutlinedDelete,
-  symOutlinedFileCopy,
-  symOutlinedInfo,
-} from '@quasar/extras/material-symbols-outlined'
+import { symOutlinedDelete, symOutlinedFileCopy } from '@quasar/extras/material-symbols-outlined'
 import CooldownLine from '@/components/CooldownLine.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import SaveBar from '@/components/SaveBar.vue'
@@ -99,7 +101,7 @@ import { strategies } from '@/strategies'
 import { clone, config, DEFAULT_POLICY, remove, save, type Policy } from '@/stores/config'
 import { edit, isHeld, store } from '@/unsaved'
 
-const TIMES = [
+const COOLING = [
   {
     field: 'backoff',
     label: 'Backoff',
@@ -110,19 +112,22 @@ const TIMES = [
     label: 'Probe',
     hint: 'The longest a cooled target goes untried, whatever the upstream said about its reset.',
   },
+] as const
+
+const PATIENCE = [
   {
     field: 'wait',
-    label: 'Wait',
+    label: 'For a free target',
     hint: 'Holds a request this long when every target is cooling or busy. Zero answers 429 at once.',
   },
   {
     field: 'firstByte',
-    label: 'First byte',
+    label: 'For the first byte',
     hint: 'Gives up on a target that has sent nothing, and moves to the next.',
   },
   {
     field: 'idle',
-    label: 'Idle',
+    label: 'For the next',
     hint: 'Aborts a stream that has gone silent, or a plain answer that takes this long.',
   },
 ] as const

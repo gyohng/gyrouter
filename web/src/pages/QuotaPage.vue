@@ -72,7 +72,6 @@ void readAll(readQuota)
 .tiles
   display: grid
   grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr))
-  align-items: start
   gap: 16px
   padding: 20px
 </style>

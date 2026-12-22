@@ -132,6 +132,9 @@ function level(q: Quota) {
 </script>
 
 <style lang="sass" scoped>
+.tile
+  align-content: start
+
 .refused
   background: var(--cooling-wash)
 

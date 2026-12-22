@@ -8,17 +8,12 @@ template(v-for="p in parts" :key="p.title")
     h2 {{ p.title }}
     span.r Requests
     span.r {{ p.last }}
-  .share(
-    v-for="r in p.rows"
-    :key="r.id"
-    :class="{ pick: p.filter }"
-    @click="p.filter && (log[p.filter] = r.id)"
-  )
+  .share.pick(v-for="r in p.rows" :key="r.id" @click="log[p.filter] = r.id")
     ModelName(v-if="p.filter === 'model'" :id="r.id")
-    span.ellipsis(v-else) {{ p.filter ? keyName(r.id) : r.id }}
+    span.ellipsis(v-else) {{ p.filter === 'key' ? keyName(r.id) : reason(r.id) }}
     span.r {{ whole(r.requests) }}
     span.r {{ r.last }}
-    .meter(:class="{ full: !p.filter }")
+    .meter(:class="{ full: p.filter === 'error' }")
       i(:style="{ width: r.width }")
 
 .empty(v-if="!sums.length") Nothing has come through in this window.
@@ -31,6 +26,7 @@ import { dollars, share, whole } from '@/format'
 import { split, type Sum } from '@/stores/analytics'
 import { keyName } from '@/stores/config'
 import { log, sums } from '@/stores/log'
+import { reason } from '@/stores/state'
 
 // What the window's traffic was made of, while no request is open.
 const failed = computed(() => sums.value.filter(s => s.group[2] && s.group[2] !== 'cancelled'))
@@ -57,9 +53,9 @@ const parts = computed(() => {
     { title: 'By model', last: 'Cost $', filter: 'model' as const, rows: rows(models, cost) },
     { title: 'By key', last: 'Cost $', filter: 'key' as const, rows: rows(keys, cost) },
     {
-      title: 'Errors by class',
+      title: 'By error',
       last: 'Share',
-      filter: undefined,
+      filter: 'error' as const,
       rows: rows(errors, (s, n) => share(s.requests, n)),
     },
   ]

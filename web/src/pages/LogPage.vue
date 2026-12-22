@@ -47,6 +47,7 @@ q-page.page
           FilterChip(v-model="log.key" label="Key" :options="keys")
           FilterChip(v-model="log.model" label="Model" :options="models")
           FilterChip(v-model="log.credential" label="Credential" :options="credentials")
+          FilterChip(v-model="log.error" label="Error" :options="errors")
         .lane
           q-input.search(v-model="log.text" placeholder="Search" debounce="300" outlined dense)
             template(#prepend)
@@ -206,6 +207,7 @@ import { tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
 import { config, credentialName, keyName } from '@/stores/config'
 import * as logs from '@/stores/log'
+import { CLASSES, reason } from '@/stores/state'
 import type { Request } from '@/stores/log'
 
 const { log, rows, sums, ending } = logs
@@ -312,7 +314,8 @@ const when = computed(() =>
 
 const keys = computed(() => config.keys.map(k => ({ value: k.id, label: k.name }))),
   models = computed(() => config.models.map(m => ({ value: m.id, label: m.id }))),
-  credentials = computed(() => config.credentials.map(c => ({ value: c.id, label: c.name })))
+  credentials = computed(() => config.credentials.map(c => ({ value: c.id, label: c.name }))),
+  errors = CLASSES.map(c => ({ value: c, label: reason(c) }))
 
 function perMinute(n: number) {
   return short(Math.round(n / logs.WINDOWS[log.window])).replace('–', '0')
@@ -329,7 +332,7 @@ function where(r: Request) {
 }
 
 function failure(r: Request) {
-  return ending(r) === 'failed' ? `${r.status} ${r.error}` : ''
+  return ending(r) === 'failed' ? reason(r.error) : ''
 }
 
 // A second is a pixel wide: a glance tells a long request from a short one.
@@ -338,7 +341,7 @@ function bar(ms: number) {
 }
 
 // The filters live in the address as well, so a filtered log can be linked to and kept.
-const FILTERS = ['key', 'model', 'credential', 'outcome', 'text'] as const
+const FILTERS = ['key', 'model', 'credential', 'error', 'outcome', 'text'] as const
 
 for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
 
@@ -390,7 +393,15 @@ async function older(_: number, done: () => void) {
   }
 }
 
-const picked = () => [log.window, log.outcome, log.key, log.model, log.credential, log.text]
+const picked = () => [
+  log.window,
+  log.outcome,
+  log.key,
+  log.model,
+  log.credential,
+  log.error,
+  log.text,
+]
 
 watch(picked, () => {
   void logs.loadLog()

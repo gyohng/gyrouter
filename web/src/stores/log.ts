@@ -53,6 +53,7 @@ export const log = reactive({
   key: '',
   model: '',
   credential: '',
+  error: '', // a class of failure
   text: '',
 
   isOpen: false,
@@ -72,8 +73,8 @@ function since() {
 }
 
 function picked(more: Record<string, number> = {}) {
-  const { key, model, credential, outcome, text } = log
-  const all = { from: since(), key, model, credential, outcome, text, ...more }
+  const { key, model, credential, error, outcome, text } = log
+  const all = { from: since(), key, model, credential, error, outcome, text, ...more }
   const set = Object.entries(all).filter(([, v]) => v)
 
   return new URLSearchParams(set.map(([k, v]) => [k, String(v)]))
@@ -140,6 +141,7 @@ function isPicked(r: Request) {
 
   if (log.key && r.key !== log.key) return false
   if (log.credential && r.credential !== log.credential) return false
+  if (log.error && r.error !== log.error) return false
   if (log.model && r.model !== log.model && r.served !== log.model) return false
   if (log.outcome && !OUTCOMES[log.outcome](r)) return false
   return said.includes(log.text.toLowerCase())
@@ -148,7 +150,7 @@ function isPicked(r: Request) {
 // The running requests the filters let through. None has an outcome yet, nor a credential
 // that answered.
 export function pickedRunning() {
-  if (log.outcome || log.credential) return []
+  if (log.outcome || log.credential || log.error) return []
 
   const { key, model } = log,
     text = log.text.toLowerCase()
