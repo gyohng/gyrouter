@@ -90,6 +90,10 @@ func ParseError(body []byte) *Error {
 		e.Message = in.Text("message")
 		e.Type = strings.TrimSpace(in.Text("type") + " " + in.Text("status"))
 		e.Code = scalar(in.Get("code"))
+
+		if details, err := shallow.Parse(in.Get("details")); err == nil && e.Code == "" {
+			e.Code = details.Text("error_code") // Anthropic's place for it
+		}
 	}
 
 	if e.Message == "" && e.Type == "" && e.Code == "" {

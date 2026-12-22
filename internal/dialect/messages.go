@@ -120,6 +120,13 @@ func (messagesCodec) Parse(body []byte) (*Request, error) {
 		return nil, errors.New("the body has to be a JSON object")
 	}
 
+	// A continued thread sends only what is new; the rest is where Anthropic keeps it. The word
+	// thread tells a client to send it whole.
+	if thread, err := shallow.Parse(o.Get("thread")); err == nil && thread.Text("type") == "continue" {
+		return nil, errors.New("thread: the request continues a conversation the upstream stored, " +
+			"and this model's upstream stores none: send the conversation itself")
+	}
+
 	r := &Request{From: Messages}
 
 	var (

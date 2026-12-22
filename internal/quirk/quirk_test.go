@@ -11,7 +11,7 @@ func TestTeach(t *testing.T) {
 	sent, _ := shallow.Parse([]byte(`{"model":"m","messages":[{"role":"assistant","content":"4",` +
 		`"reasoning_content":"Easy.","name":"n"}],"tools":[],"max_tokens":1,` +
 		`"temperature":0.2,"seed":1,"prompt_cache_key":"k","stream_options":{},"reasoning_effort":"low",` +
-		`"stop_sequences":["END"]}`))
+		`"stop_sequences":["END"],"thread":{"type":"create"}}`))
 
 	tests := []struct {
 		name      string
@@ -179,6 +179,7 @@ func TestTeach(t *testing.T) {
 		{name: "nor is a complaint about the conversation",
 			complaint: "messages: roles must alternate between user and assistant"},
 		{name: "a feature it lacks is not a parameter", complaint: "This model does not support image input"},
+		{name: "nor is a thread", complaint: "thread: Extra inputs are not permitted"},
 		{name: "nor is a word that was never sent", complaint: "'o3' does not support streaming"},
 	}
 

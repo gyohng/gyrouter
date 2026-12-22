@@ -144,6 +144,9 @@ func TestParseError(t *testing.T) {
 			Error{"invalid_request_error", "model_not_found", "No such model"}},
 		{"anthropic", `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`,
 			Error{"overloaded_error", "", "Overloaded"}},
+		{"anthropic with a code", `{"type":"error","error":{"type":"not_found_error",` +
+			`"message":"No thread","details":{"error_code":"thread_not_found"}}}`,
+			Error{"not_found_error", "thread_not_found", "No thread"}},
 		{"google", `[{"error":{"code":429,"message":"Quota exceeded","status":"RESOURCE_EXHAUSTED"}}]`,
 			Error{"RESOURCE_EXHAUSTED", "429", "Quota exceeded"}},
 		{"a string", `{"error":"model is loading"}`, Error{"", "", "model is loading"}},

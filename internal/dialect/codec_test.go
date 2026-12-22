@@ -196,6 +196,8 @@ func TestParseRefuses(t *testing.T) {
 		{"a stored conversation", Responses, `{"previous_response_id":"resp_1","input":"and then?"}`},
 		{"a conversation it names", Responses, `{"conversation":"conv_1","input":"and then?"}`},
 		{"a stored item", Responses, `{"input":[{"type":"item_reference","id":"rs_1"}]}`},
+		{"a stored thread", Messages, `{"messages":[{"role":"user","content":"and then?"}],` +
+			`"thread":{"type":"continue","previous_message_id":"msg_1"}}`},
 		{"a compacted past", Responses, `{"input":[{"type":"compaction","encrypted_content":"x"}]}`},
 	}
 

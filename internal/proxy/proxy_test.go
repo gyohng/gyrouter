@@ -1165,6 +1165,29 @@ func TestContinuation(t *testing.T) {
 	}
 }
 
+// A client whose thread has expired starts another once it reads the code.
+func TestExpiredThread(t *testing.T) {
+	w := newWorld(t, nil)
+	expired := `{"type":"error","error":{"message":"No thread","type":"not_found_error",` +
+		`"details":{"error_code":"thread_not_found"}}}`
+	w.plays["a/m"] = []http.HandlerFunc{reply(404, expired), nil}
+	w.plays["b/m"] = []http.HandlerFunc{reply(404, expired)}
+
+	got := w.post("/v1/messages", `{"model":"one","max_tokens":9,"messages":[{"role":"user",`+
+		`"content":"and then?"}],"thread":{"type":"continue","previous_message_id":"msg_1"}}`)
+	if got.status != 404 || strings.TrimSpace(got.body) != expired {
+		t.Errorf("continued: %d %s", got.status, got.body)
+	}
+
+	w.hits()
+	w.post("/v1/messages",
+		`{"model":"one","max_tokens":9,"messages":[{"role":"user","content":"hi"}]}`)
+
+	if got := w.hits(); got != "a/m" {
+		t.Errorf("anew: tried %s", got)
+	}
+}
+
 func TestKindUnsaid(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) {
 		add := func(id string, to config.Target) {

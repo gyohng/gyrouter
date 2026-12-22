@@ -37,7 +37,7 @@ type Learned struct {
 var kept = []string{
 	"model", "messages", "input", "system", "instructions", "tools", "tool_choice",
 	"stream", "stop", "stop_sequences", "n", "response_format", "text",
-	"previous_response_id", "conversation",
+	"previous_response_id", "conversation", "thread",
 }
 
 // keptSaid are the fields a message is made of.

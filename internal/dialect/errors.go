@@ -7,21 +7,31 @@ import (
 
 // envelope is an error as a client of the dialect expects it.
 func envelope(dialect string, e Error) []byte {
+	type details struct {
+		Code string `json:"error_code"`
+	}
+
 	type inner struct {
-		Message string `json:"message"`
-		Type    string `json:"type"`
-		Code    string `json:"code,omitzero"`
+		Message string   `json:"message"`
+		Type    string   `json:"type"`
+		Code    string   `json:"code,omitzero"`
+		Details *details `json:"details,omitzero"`
 	}
 
 	var body any = struct {
 		Error inner `json:"error"`
-	}{inner{e.Message, e.Type, e.Code}}
+	}{inner{Message: e.Message, Type: e.Type, Code: e.Code}}
 
 	if dialect == Messages {
+		of := inner{Message: e.Message, Type: e.Type}
+		if e.Code != "" {
+			of.Details = &details{e.Code}
+		}
+
 		body = struct {
 			Type  string `json:"type"`
 			Error inner  `json:"error"`
-		}{"error", inner{Message: e.Message, Type: e.Type}}
+		}{"error", of}
 	}
 
 	out, _ := json.Marshal(body)
