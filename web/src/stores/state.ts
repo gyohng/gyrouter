@@ -1,7 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
 import { clock, span } from '@/format'
-import { credentialName, credentialOf, modelOf } from '@/stores/config'
+import { config, credentialName, credentialOf, modelOf } from '@/stores/config'
 import type { Meta, Model, Settings, Target } from '@/stores/config'
 
 // A target, or a whole credential, that the router is leaving alone.
@@ -196,7 +196,7 @@ const REASONS: Record<string, string> = {
   rate_limit: 'Rate limited',
   overloaded: 'Overloaded',
   auth: 'Access refused',
-  not_found: 'No such model upstream',
+  not_found: 'No such model',
   server: 'Upstream error',
   network: 'Unreachable',
   request: 'Request refused',
@@ -271,6 +271,15 @@ export function mending(id: string) {
 
   if (c?.method === 'http' && c.auth !== 'oauth') return { label: 'Change the key', to }
   return { label: 'Sign in', to: `${to}&signin` }
+}
+
+// What puts right a target that waiting will not: its account, or the name it asks for.
+export function remedy({ key, class: kind }: Cooling) {
+  if (kind === 'auth') return mending(key.split('/')[0]!)
+  if (kind !== 'not_found') return
+
+  const model = config.models.find(m => m.targets.some(t => `${t.credential}/${t.model}` === key))
+  return model && { label: 'Change the target', to: `/models?model=${model.id}` }
 }
 
 // The first that is the case decides the glyph of a group.

@@ -2,7 +2,7 @@ import { reactive, watch } from 'vue'
 import { ask, type Asked, type ChatEvent } from '@/api/chat'
 import { api } from '@/api/http'
 import { modelOf } from '@/stores/config'
-import { isReady, modelHealth } from '@/stores/state'
+import { isReady, modelHealth, reset, targetHealth } from '@/stores/state'
 
 export type Stats = {
   first: number // ms to the first of the answer, thinking included
@@ -186,8 +186,13 @@ export function flip(chat: Chat, turn: Turn, at: number) {
   chat.turns.splice(chat.turns.indexOf(turn), 1, { ...all[at]!, others: all.toSpliced(at, 1), at })
 }
 
-// retry asks for another answer to the last question, of the model now chosen.
+// retry asks for another answer to the last question, of the model now chosen. Where all that
+// could give one is cooling down, it is asked all the same.
 export async function retry(chat: Chat) {
+  const health = modelOf(chat.model)?.targets.map(targetHealth) ?? []
+  const cooling = health.flatMap(h => h.cooling?.key ?? [])
+  if (!health.some(isReady)) await Promise.all(cooling.map(reset))
+
   await answer(chat)
 }
 

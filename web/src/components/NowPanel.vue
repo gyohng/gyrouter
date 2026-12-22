@@ -27,10 +27,7 @@ section.now(v-else)
     i.st(:class="cooled(c).state")
     router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
     span.dim.grow.ellipsis(:title="c.message") {{ cooled(c).text }}
-    q-btn.small(
-      v-if="c.class === 'auth'"
-      v-bind="mending(c.key.split('/')[0]!)"
-    )
+    q-btn.small(v-if="remedy(c)" v-bind="remedy(c)")
     q-btn.small(v-else :label="isTriable(c.key) ? 'Try now' : 'Reset'" @click="retry(c.key)")
 
   .row(v-for="c in signedOut" :key="c.id")
@@ -50,7 +47,8 @@ import { money, rate, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { fetchSums, tokens, total, type Sum } from '@/stores/analytics'
 import { canTry, config, usedAt, type Target } from '@/stores/config'
-import { cooled, cooledName, credentialHealth, mending, reset, state } from '@/stores/state'
+import { cooled, cooledName, credentialHealth, mending } from '@/stores/state'
+import { remedy, reset, state } from '@/stores/state'
 import { HOUR, spanOf, stretches } from '@/timeline'
 
 // It brings a reader of YAML with it, which the page does without until something is tried.

@@ -23,6 +23,7 @@ figure.trend(:class="{ leads: to }" @mousemove="point" @mouseleave="emit('hover'
     polygon(:points="`0,32 ${lineOf(points)} 150,32`" :fill="`url(#${id})`")
     polyline.bad(v-if="bad" :points="lineOf(bad)")
     polyline(:points="lineOf(points)")
+    polygon.bad(v-if="bad" :points="`0,28 ${lineOf(bad)} 150,28`")
     path(:d="`M150 ${y(points.at(-1) ?? 0)}h0`")
     line(v-if="at !== undefined" :x1="x(at)" :x2="x(at)" y1="0" y2="32")
 </template>
@@ -151,6 +152,11 @@ function point(e: MouseEvent) {
   polyline.bad
     stroke: var(--failed)
     stroke-width: 1.5
+
+  // over the points, whose line hides the other where all of them failed
+  polygon.bad
+    fill: var(--failed)
+    opacity: 0.4
 
   // the newest stretch, a dot
   path
