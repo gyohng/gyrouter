@@ -43,6 +43,14 @@ func TestListed(t *testing.T) {
 				1048576, 0, []string{"low", "high", "max"}, ""}},
 		},
 		{
+			name: "DeepSeek",
+			body: `{"data":[{"id":"deepseek-flash","name":"DeepSeek-V4.1-Flash","context_window":1048576,` +
+				`"max_output_tokens":393216,"effort":{"supported_levels":["low","high","max"],` +
+				`"default_level":"high"}}]}`,
+			want: []Listed{{"deepseek-flash", "DeepSeek-V4.1-Flash",
+				1048576, 393216, []string{"none", "low", "high", "max"}, ""}},
+		},
+		{
 			name: "OpenRouter",
 			body: `{"data":[{"id":"z-ai/glm-5.3","name":"Z.ai: GLM 5.3","context_length":200000,` +
 				`"top_provider":{"max_completion_tokens":65536}}]}`,

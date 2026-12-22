@@ -185,11 +185,17 @@ func (responsesCodec) Decode(body []byte) ([]Event, error) {
 			}
 
 		case "reasoning":
-			if it.Summary != nil {
-				for j, p := range *it.Summary {
-					gap := strings.Repeat("\n\n", min(j, 1))
-					events = append(events, Event{Kind: "thinking", Text: gap + p.Text})
-				}
+			// An open model has its thinking itself, and no summary of it.
+			var parts []responsesPart
+			if it.Summary != nil && len(*it.Summary) > 0 {
+				parts = *it.Summary
+			} else {
+				_ = json.Unmarshal(it.Content, &parts)
+			}
+
+			for j, p := range parts {
+				gap := strings.Repeat("\n\n", min(j, 1))
+				events = append(events, Event{Kind: "thinking", Text: gap + p.Text})
 			}
 		}
 

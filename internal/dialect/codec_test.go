@@ -729,6 +729,17 @@ func TestThoughtUnderAnyName(t *testing.T) {
 	}
 }
 
+// vLLM gives an open model's thinking as the content of a reasoning item, its summary empty.
+func TestThoughtWithoutSummary(t *testing.T) {
+	got, err := For(Responses).Decode([]byte(`{"id":"r","status":"completed","output":[` +
+		`{"type":"reasoning","id":"rs_1","summary":[],` +
+		`"content":[{"type":"reasoning_text","text":"Hm."}]}]}`))
+
+	if err != nil || len(got) < 2 || got[1].Kind != "thinking" || got[1].Text != "Hm." {
+		t.Errorf("read as %+v, %v", got, err)
+	}
+}
+
 // An image sent without a caption may come with an empty one.
 func TestEmptyCaption(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"max_tokens":9,"messages":[{"role":"user","content":[` +

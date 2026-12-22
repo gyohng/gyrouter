@@ -90,8 +90,10 @@ func listed(body []byte) ([]Listed, error) {
 		ContextLength int `json:"context_length"`   // OpenRouter, Kimi
 		MaxInput      int `json:"max_input_tokens"` // Anthropic
 		MaxModelLen   int `json:"max_model_len"`    // vLLM
+		ContextWindow int `json:"context_window"`   // DeepSeek, Groq
 
-		MaxTokens   int `json:"max_tokens"` // Anthropic
+		MaxTokens   int `json:"max_tokens"`        // Anthropic
+		MaxOutput   int `json:"max_output_tokens"` // DeepSeek
 		TopProvider struct {
 			MaxCompletion int `json:"max_completion_tokens"`
 		} `json:"top_provider"` // OpenRouter
@@ -109,6 +111,9 @@ func listed(body []byte) ([]Listed, error) {
 		ThinkEfforts struct {
 			Valid []string `json:"valid_efforts"`
 		} `json:"think_efforts"` // Kimi
+		Effort struct {
+			Levels []string `json:"supported_levels"`
+		} `json:"effort"` // DeepSeek, which leaves out none, though all its models take it
 	}
 
 	if err := json.Unmarshal(list, &entries); err != nil {
@@ -121,8 +126,8 @@ func listed(body []byte) ([]Listed, error) {
 		m := Listed{
 			ID:        e.ID,
 			Name:      cmp.Or(e.DisplayName, e.Name),
-			Context:   cmp.Or(e.ContextLength, e.MaxInput, e.MaxModelLen),
-			MaxOutput: cmp.Or(e.MaxTokens, e.TopProvider.MaxCompletion),
+			Context:   cmp.Or(e.ContextLength, e.MaxInput, e.MaxModelLen, e.ContextWindow),
+			MaxOutput: cmp.Or(e.MaxTokens, e.TopProvider.MaxCompletion, e.MaxOutput),
 			Efforts:   e.ThinkEfforts.Valid,
 			Kind:      kindOf(e.ID, cmp.Or(e.Kind, e.Type)),
 		}
@@ -136,6 +141,10 @@ func listed(body []byte) ([]Listed, error) {
 				has.Supported {
 				m.Efforts = append(m.Efforts, level)
 			}
+		}
+
+		if len(e.Effort.Levels) > 0 {
+			m.Efforts = append([]string{"none"}, e.Effort.Levels...)
 		}
 
 		// Levels listed without none are a model that cannot stop thinking.
