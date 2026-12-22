@@ -65,6 +65,8 @@ export async function dropChat(id: string) {
   stopChat(id)
   chats.running.delete(id)
 
+  // A save still on its way would bring the chat back.
+  await Promise.allSettled([saving.get(id)])
   await api(`/chats/${id}`, undefined, 'DELETE')
   await loadChats()
 }
@@ -73,10 +75,14 @@ export function stopChat(id: string) {
   chats.running.get(id)?.stop.abort()
 }
 
+const saving = new Map<string, Promise<Listed>>()
+
 // The server says when a chat was saved: the clocks of two devices may differ.
 async function keep(chat: Chat) {
-  const { updated } = await api<Listed>(`/chats/${chat.id}`, chat, 'PUT')
-  chat.updated = updated
+  const saved = api<Listed>(`/chats/${chat.id}`, chat, 'PUT')
+  saving.set(chat.id, saved)
+
+  chat.updated = (await saved).updated
 
   await loadChats()
 }
