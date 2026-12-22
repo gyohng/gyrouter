@@ -56,8 +56,9 @@ type chatCustom struct {
 // chatProof is OpenRouter's reasoning_details entry, the one way a chat message carries
 // the proof of its thinking.
 type chatProof struct {
-	Type      string `json:"type"` // reasoning.text | reasoning.encrypted
+	Type      string `json:"type"` // reasoning.text | reasoning.summary | reasoning.encrypted
 	Text      string `json:"text,omitzero"`
+	Summary   string `json:"summary,omitzero"`
 	Signature string `json:"signature,omitzero"`
 	Data      string `json:"data,omitzero"`
 	Format    string `json:"format,omitzero"`

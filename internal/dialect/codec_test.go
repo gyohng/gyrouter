@@ -729,6 +729,34 @@ func TestThoughtUnderAnyName(t *testing.T) {
 	}
 }
 
+// OpenRouter may give thinking in its details alone, or in both places.
+func TestThoughtInDetails(t *testing.T) {
+	const (
+		text    = `"reasoning_details":[{"type":"reasoning.text","text":"Hm.","signature":null}]`
+		summary = `"reasoning_details":[{"type":"reasoning.summary","summary":"Hm."}]`
+		signed  = `"reasoning_details":[{"type":"reasoning.text","text":"Hm.","signature":"s"}]`
+	)
+
+	for _, deltas := range [][]string{
+		{text}, {summary}, {signed}, {`"reasoning":"Hm.",` + text}, {`"reasoning":"Hm."`, signed},
+	} {
+		rd := For(Chat).Reader()
+
+		var thought string
+		for _, delta := range deltas {
+			for _, e := range rd.Read(Frame{Data: []byte(`{"choices":[{"delta":{` + delta + `}}]}`)}) {
+				if e.Kind == "thinking" {
+					thought += e.Text
+				}
+			}
+		}
+
+		if thought != "Hm." {
+			t.Errorf("%s read as %q", deltas, thought)
+		}
+	}
+}
+
 // vLLM gives an open model's thinking as the content of a reasoning item, its summary empty.
 func TestThoughtWithoutSummary(t *testing.T) {
 	got, err := For(Responses).Decode([]byte(`{"id":"r","status":"completed","output":[` +

@@ -55,6 +55,7 @@ var chatStops = map[string]string{
 }
 
 type chatReader struct {
+	plain   bool // thinking came in a field of its own, and its details only repeat it
 	started bool
 	calls   map[int]bool // the tool calls seen, by the index the upstream gives them
 	last    int          // the call a delta without an index belongs to
@@ -126,7 +127,16 @@ func (rd *chatReader) Read(f Frame) []Event {
 func (rd *chatReader) delta(d *chatMessage) []Event {
 	var events []Event
 
-	if thought := d.thought(); thought != "" {
+	thought := d.thought()
+	rd.plain = rd.plain || thought != ""
+
+	if !rd.plain {
+		for _, p := range d.ReasoningDetails {
+			thought += p.Text + p.Summary
+		}
+	}
+
+	if thought != "" {
 		events = append(events, Event{Kind: "thinking", Text: thought})
 	}
 
