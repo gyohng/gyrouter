@@ -5,9 +5,11 @@ import (
 	"cmp"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
 )
@@ -142,6 +144,32 @@ func TestACPEdited(t *testing.T) {
 			t.Errorf("after edit %d: %q, %v; want a fresh agent", i, got, err)
 		}
 	}
+}
+
+// Once unlisten returns nothing more is told, not even what was being said then.
+func TestUnlisten(t *testing.T) {
+	var (
+		g      = &agent{sessions: map[string]*session{}}
+		m      = rpc{Method: "session/update", Params: []byte(`{"sessionId":"s"}`)}
+		begun  = make(chan bool)
+		spoken int
+	)
+
+	g.listen("s", func(rpc) {
+		begun <- true
+		time.Sleep(20 * time.Millisecond)
+		spoken++
+	}, io.Discard)
+
+	go g.take(m)
+	<-begun
+	g.unlisten("s")
+
+	if spoken != 1 {
+		t.Error("did not wait for what was being told")
+	}
+
+	g.take(m) // would wait for ever on begun
 }
 
 func TestACPEffort(t *testing.T) {

@@ -134,7 +134,7 @@ func (p *Local) thread(
 			ended <- c
 		}
 	}, a.Heard)
-	defer g.listen(id, nil, nil)
+	defer g.unlisten(id)
 
 	f := flatten(a.Request, false)
 

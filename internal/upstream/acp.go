@@ -40,8 +40,8 @@ type agent struct {
 
 	mu       sync.Mutex
 	next     int
-	answers  map[int]chan rpc     // by the id of a call that waits for one
-	sessions map[string]func(rpc) // by session or thread: where what it says of one goes
+	answers  map[int]chan rpc    // by the id of a call that waits for one
+	sessions map[string]*session // by session or thread: where what it says of one goes
 	busy     int
 	rest     *time.Timer // stops it once idle
 	gone     chan struct{}
@@ -193,7 +193,6 @@ func (p *Local) acp(
 			g.notify("session/cancel", map[string]string{"sessionId": session.ID})
 		}
 	}, a.Heard)
-	defer g.listen(session.ID, nil, nil)
 
 	prompt := []any{map[string]string{"type": "text", "text": f.prompt}}
 	for _, m := range f.images {
@@ -215,6 +214,8 @@ func (p *Local) acp(
 	asked := map[string]any{"sessionId": session.ID, "prompt": prompt}
 
 	err = g.call(ctx, "session/prompt", asked, &done)
+	g.unlisten(session.ID)
+
 	if ctx.Err() != nil {
 		g.notify("session/cancel", map[string]string{"sessionId": session.ID})
 	}
@@ -319,7 +320,7 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 
 	g := &agent{
 		codex: cr.Driver == "codex", launch: launch(cr), stop: stop, answers: map[int]chan rpc{},
-		sessions: map[string]func(rpc){}, gone: make(chan struct{}),
+		sessions: map[string]*session{}, gone: make(chan struct{}),
 	}
 	g.rest = time.AfterFunc(idle, stop)
 
@@ -438,11 +439,11 @@ func (g *agent) take(m rpc) {
 	switch {
 	case m.Method != "" && m.ID == nil:
 		g.mu.Lock()
-		told := g.sessions[cmp.Or(of.Session, of.Thread)]
+		s := g.sessions[cmp.Or(of.Session, of.Thread)]
 		g.mu.Unlock()
 
-		if told != nil {
-			told(m)
+		if s != nil {
+			s.tell(m)
 		}
 
 	// The agent asks for something of ours — a permission, a file, a terminal. It gets none.
@@ -463,21 +464,43 @@ func (g *agent) take(m rpc) {
 	}
 }
 
-// listen sends what the agent says of a session to told and a copy of it to heard; nil
-// ends it.
-func (g *agent) listen(session string, told func(rpc), heard io.Writer) {
+// session is where what the agent says of one goes.
+type session struct {
+	mu   sync.Mutex
+	told func(rpc) // nil once nobody listens
+}
+
+func (s *session) tell(m rpc) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.told != nil {
+		s.told(m)
+	}
+}
+
+// listen sends what the agent says of a session to told and a copy of it to heard.
+func (g *agent) listen(id string, told func(rpc), heard io.Writer) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	if told == nil {
-		delete(g.sessions, session)
-		return
-	}
-
-	g.sessions[session] = func(m rpc) {
+	g.sessions[id] = &session{told: func(m rpc) {
 		heard.Write(append(m.Params, '\n'))
 		told(m)
-	}
+	}}
+}
+
+// unlisten ends that, and waits for what is being told: the client it goes to may be gone
+// right after.
+func (g *agent) unlisten(id string) {
+	g.mu.Lock()
+	s := g.sessions[id]
+	delete(g.sessions, id)
+	g.mu.Unlock()
+
+	s.mu.Lock()
+	s.told = nil
+	s.mu.Unlock()
 }
 
 func (g *agent) send(m rpc) {
