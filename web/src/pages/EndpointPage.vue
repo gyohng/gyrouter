@@ -4,7 +4,7 @@ q-page.page
     span.dim.ellipsis(v-if="state.started") {{ state.version }} · up {{ span(now - state.started) }}
 
   .scroll.grow
-    NowPanel
+    NowPanel(@read="day = $event")
     section.sec.top
       .stack
         h2 Base URLs
@@ -89,6 +89,7 @@ q-page.page
               th(scope="col" style="width: 26%") Key
               th.gt-xs(scope="col") May use
               th.gt-xs(v-if="hasNotes" scope="col" style="width: 22%") Note
+              th.gt-xs(scope="col" style="width: 20%") Last 24h
               th(scope="col" style="width: 68px") Enabled
               th(scope="col" style="width: 5%" aria-label="Edit")
           tbody
@@ -122,6 +123,9 @@ q-page.page
                     title="Tokens, since the server's midnight"
                   ) {{ used(k) }}
               td.dim.gt-xs(v-if="hasNotes") {{ k.note }}
+              td.own.gt-xs(@click.stop)
+                router-link(v-if="uses.has(k.id)" :to="`/log?window=24h&key=${k.id}`") {{ uses.get(k.id) }}
+                span.dim(v-else-if="day") Not used
               td.own(@click.stop)
                 q-toggle(
                   :model-value="k.enabled"
@@ -145,7 +149,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, reactive, ref, watch, watchEffect } from 'vue'
+import { computed, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import { Notify, Screen } from 'quasar'
 import {
   symOutlinedAdd,
@@ -159,10 +163,11 @@ import NowPanel from '@/components/NowPanel.vue'
 import TailscaleTile from '@/components/TailscaleTile.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, copy } from '@/attempt'
-import { masked, short, span, whole } from '@/format'
+import { count, masked, money, short, span, whole } from '@/format'
+import { grouped } from '@/grouped'
 import { useAsked } from '@/selection'
 import { clients } from '@/snippets'
-import { fetchSpent } from '@/stores/analytics'
+import { fetchSpent, total, type Sum } from '@/stores/analytics'
 import { follow, lapse } from '@/stores/arrivals'
 import {
   allows,
@@ -178,8 +183,8 @@ import {
 import { now, state } from '@/stores/state'
 import { quarter } from '@/timeline'
 
-const keyID = ref<string>(),
-  model = ref<string>(),
+const keyID = ref(localStorage.getItem('keyID') ?? ''),
+  model = ref(localStorage.getItem('model') ?? ''),
   find = ref(''), // among the models
   client = ref(clients.find(c => c.name === localStorage.getItem('client'))?.name ?? 'Claude Code')
 
@@ -241,12 +246,14 @@ const secret = computed(() => key.value?.key ?? 'YOUR_KEY')
 
 // the snippet is written for a key and a model that exist: the first, until one is picked
 watchEffect(() => {
-  if (!key.value) keyID.value = keys.value[0]?.id
-  if (!models.value.includes(model.value ?? '')) model.value = models.value[0]
+  if (!key.value) keyID.value = keys.value[0]?.id ?? ''
+  if (!models.value.includes(model.value)) model.value = models.value[0] ?? ''
 })
 
-// Most people have one client: the page opens on the one last picked.
-watch(client, name => localStorage.setItem('client', name))
+// Most people have one client: the page opens on what was last picked.
+watch([client, keyID, model], ([client, keyID, model]) => {
+  for (const [name, v] of Object.entries({ client, keyID, model })) localStorage.setItem(name, v)
+})
 
 const keyless = computed(() => {
   const answered = config.settings.requireKey ? 'no request is' : 'only this machine is'
@@ -258,7 +265,7 @@ function snippet(key: string) {
   const m = modelOf(model.value),
     limits = m ? told(m) : { context: 0, maxOutput: 0 }
 
-  return chosen.snippet(base.value, key, model.value ?? 'MODEL', limits)
+  return chosen.snippet(base.value, key, model.value || 'MODEL', limits)
 }
 
 function access(k: Key) {
@@ -266,9 +273,9 @@ function access(k: Key) {
   if (!allowed.length) return k.models.length ? 'All models, but' : 'All models'
 
   const folders = allowed.filter(p => p.endsWith('/*')).length
-  const count = (n: number, what: string) => (n ? `${n} ${what}${n > 1 ? 's' : ''}` : '')
+  const models = allowed.length - folders
 
-  return [count(folders, 'folder'), count(allowed.length - folders, 'model')]
+  return [folders && count(folders, 'folder'), models && count(models, 'model')]
     .filter(Boolean)
     .join(', ')
 }
@@ -279,6 +286,18 @@ function used(k: Key) {
 
   return `${n ? short(n) : 0} of ${short(k.daily)} today`
 }
+
+// What each key was used for in the last day.
+const day = shallowRef<Sum[]>()
+
+const uses = computed(() => {
+  const said = [...grouped(day.value ?? [], s => s.group[0])].map(([key, sums]) => {
+    const { requests, cost } = total(sums)
+    return [key, `${count(requests, 'request')}${cost ? ` · ${money(cost)}` : ''}`] as const
+  })
+
+  return new Map(said)
+})
 
 async function readSpent() {
   if (config.keys.some(k => k.daily)) spent.value = await fetchSpent()

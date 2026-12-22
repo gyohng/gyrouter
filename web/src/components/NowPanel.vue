@@ -80,6 +80,8 @@ const steps = [
 
 const next = computed(() => (config.credentials.length ? 1 : 0))
 
+const emit = defineEmits<{ read: [Sum[]] }>()
+
 // Zeros would only stand between a first import and its snippet.
 const isAnswered = computed(() => Object.keys(state.answered).length > 0)
 
@@ -165,6 +167,7 @@ async function load() {
 }
 
 watch([day, lapse], () => void attempt(load), { immediate: true })
+watch(sums, now => emit('read', now))
 onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))))
 </script>
 
