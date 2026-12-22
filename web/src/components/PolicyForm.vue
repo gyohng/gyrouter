@@ -74,11 +74,11 @@ q-form(:inert="isHeld" @submit="keep")
         q-input.num.short(v-model="form[t.field]" outlined dense)
         span.hint {{ t.hint }}
 
-  section.sec(v-if="item.id")
+  section.sec(v-if="item.id || config.models.length")
     header
       h2 Used by
       span.hint {{ count(users.length, 'model') }}
-      q-btn.small.push(v-if="config.policies.length > 1" label="Choose models")
+      q-btn.small.push(v-if="!item.id || config.policies.length > 1" label="Choose models")
         q-menu(anchor="bottom right" self="top right")
           q-list(dense)
             q-item(
@@ -100,7 +100,7 @@ q-form(:inert="isHeld" @submit="keep")
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   symOutlinedCheck,
@@ -180,21 +180,44 @@ const choices = computed(() => {
   return [...all.filter(isWide), ...all.filter(m => !isWide(m))]
 })
 
+const chosen = ref<string[]>([]) // the models for a new policy, put on it once it is saved
+
 function isUser(m: Model) {
+  if (!props.item.id) return chosen.value.includes(m.id)
   return (m.policy || DEFAULT_POLICY) === props.item.id
 }
 
 // turn puts a model on this policy, or back on the default one.
 function turn(m: Model) {
+  if (!props.item.id) {
+    const others = chosen.value.filter(id => id !== m.id)
+    chosen.value = isUser(m) ? others : [...others, m.id]
+    return
+  }
+
   const policy = isUser(m) || isDefault.value ? '' : props.item.id
   void attempt(() => assign([m.id], policy))
 }
+
+// A new one goes by its strategy until it is named.
+let given = props.item.name
+
+watch(
+  () => form.strategy,
+  strategy => {
+    if (props.item.id || form.name !== given) return
+    form.name = given = unused(strategies.find(s => s.id === strategy)!.name, config.policies)
+  }
+)
 
 async function keep() {
   let id = ''
 
   const send = async (sent: Policy) => (id = await save('policies', sent))
-  if (await store(form, props.item.id, send, `${form.name} saved`)) emit('saved', id)
+  if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
+
+  if (chosen.value.length) await attempt(() => assign(chosen.value, id))
+  emit('saved', id)
 }
 
 async function drop() {

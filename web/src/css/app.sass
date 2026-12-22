@@ -1081,6 +1081,10 @@ div.dialog // as particular as Quasar's own corners
   :root
     --control: 44px
 
+  // or a button would fill the bar
+  .bar
+    --control: 36px
+
   .grid.pick td, .tree a
     height: 40px
 
@@ -1088,7 +1092,7 @@ div.dialog // as particular as Quasar's own corners
     min-height: 40px
 
   // and a small thing takes a tap that lands beside it
-  .q-btn.small, .seg .q-btn, .chip.big, .grip, .grid th button
+  .bar .q-btn, .q-btn.small, .seg .q-btn, .chip.big, .grip, .grid th button
     position: relative
 
     &:after
