@@ -1,7 +1,7 @@
 <template lang="pug">
 q-layout(view="lHh LpR lFf")
   q-drawer(v-model="shell.drawer" show-if-above :breakpoint="760" :width="isPhone ? 288 : 72")
-    nav.nav(aria-label="Pages")
+    nav.nav(aria-label="Pages" @click="shut")
       router-link.mark(to="/" aria-label="gyrouter")
         GyroMark(:size="24")
         span.wordmark gyrouter
@@ -14,9 +14,9 @@ q-layout(view="lHh LpR lFf")
         q-icon(:name="sym.symOutlinedSearch")
         | Jump
       CoolingMenu
-      .live
-        i.st(:class="state.live ? 'healthy' : 'out'")
-        | {{ state.live ? 'Live' : 'Offline' }}
+      a.live(href="/log" title="The log" @click.prevent="router.push('/log')")
+        i.st(:class="pulse.glyph")
+        | {{ pulse.label }}
       a(href="/login" @click.prevent="leave")
         q-icon(:name="sym.symOutlinedLogout")
         | Sign out
@@ -28,7 +28,7 @@ q-layout(view="lHh LpR lFf")
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import * as sym from '@quasar/extras/material-symbols-outlined'
@@ -36,7 +36,7 @@ import CoolingMenu from '@/components/CoolingMenu.vue'
 import GyroMark from '@/components/GyroMark.vue'
 import JumpDialog from '@/components/JumpDialog.vue'
 import { shell, signOut } from '@/stores/session'
-import { state } from '@/stores/state'
+import { now, state } from '@/stores/state'
 import { mayLeave } from '@/unsaved'
 
 const router = useRouter()
@@ -54,7 +54,22 @@ const pages = [
 ]
 
 const isPhone = computed(() => Screen.width <= 760),
-  isJumping = ref(false)
+  isJumping = ref(false),
+  running = ref(0)
+
+// Counted by the second: most answers are over before the eye has caught them.
+watch(now, () => (running.value = state.running.length))
+
+// A page picked closes the drawer, the one already open included; the cooling menu hangs from it.
+function shut(e: Event) {
+  if (isPhone.value && (e.target as Element).closest('a[href]')) shell.drawer = false
+}
+
+const pulse = computed(() => {
+  if (!state.live) return { glyph: 'out', label: 'Offline' }
+  if (running.value) return { glyph: 'busy turning', label: `${running.value} running` }
+  return { glyph: 'healthy', label: 'Live' }
+})
 
 // ⌘K jumps anywhere; ⌘S saves what is open, a dialog before the page; / goes to the page's
 // search, or jumps where it has none. Ctrl stands in for ⌘ off a Mac.
@@ -113,7 +128,7 @@ async function leave() {
   height: 100%
   padding-bottom: 8px
 
-  a, .live
+  a
     display: flex
     flex-direction: column
     align-items: center
@@ -164,7 +179,7 @@ async function leave() {
 // a low window still has room for all of them
 @media (max-height: 760px)
   .nav
-    a, .live
+    a
       padding-block: 4px 3px
 
     .mark
@@ -177,7 +192,7 @@ async function leave() {
   align-items: stretch
   padding: 0 8px 12px
 
-  a, .live
+  a
     flex-direction: row
     gap: 14px
     width: auto
@@ -194,8 +209,7 @@ async function leave() {
     .wordmark
       display: inline
 
-  .live
-    gap: 12px
-    font-size: 12px
-    color: var(--ink-3)
+  // a glyph takes the width of an icon, for the words to line up
+  :deep(.st)
+    margin: 0 5px
 </style>

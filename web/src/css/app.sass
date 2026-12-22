@@ -208,6 +208,9 @@ h3
     border-right-color: transparent
     transform: rotate(45deg)
 
+  &.turning
+    animation: turn 1.2s linear infinite
+
   &.out
     border: 1.5px solid var(--signed-out)
 
@@ -914,6 +917,10 @@ div.dialog // as particular as Quasar's own corners
 
 .late
   animation: appear 0.2s 0.4s both
+
+@keyframes turn
+  to
+    transform: rotate(405deg)
 
 @keyframes appear
   from

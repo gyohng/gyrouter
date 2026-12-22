@@ -70,7 +70,7 @@ q-page.page
           template(v-if="isCompact")
             .card(v-for="r in busy" :key="`running ${r.id}`")
               .lane
-                i.st.busy
+                i.st.busy.turning
                 ModelName.grow(:id="r.model")
                 span.dim {{ moment(r.ts) }}
               .lane.hint
@@ -117,7 +117,7 @@ q-page.page
             tbody(v-walk)
               tr(v-for="r in busy" :key="`running ${r.id}`")
                 td
-                  i.st.busy
+                  i.st.busy.turning
                 td {{ moment(r.ts) }}
                 td {{ keyName(r.key) }}
                 td
