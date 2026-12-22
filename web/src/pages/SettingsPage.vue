@@ -304,6 +304,15 @@ void load()
   display: grid
   gap: 4px
 
+// what the instance is goes below the settings, which need the width
+@media (max-width: 1100px)
+  .split
+    display: block
+    overflow: auto
+
+  .pane + .pane
+    border-left: 0
+
 @media (max-width: 760px)
   .set
     grid-template-columns: minmax(0, 1fr)
