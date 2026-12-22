@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import { ask, type Asked, type ChatEvent } from '@/api/chat'
 import { api } from '@/api/http'
 import { modelOf } from '@/stores/config'
+import { modelHealth } from '@/stores/state'
 
 export type Stats = {
   first: number // ms to the first of the answer, thinking included
@@ -49,12 +50,15 @@ export function newChat(first = ''): Chat {
   const isBegun = blank && (blank.turns.length || chats.running.has(blank.id))
   if (blank && !isBegun && (blank.system || chats.drafts.get(blank.id))) return blank
 
-  const { model = '', effort = '' } = chats.list[0] ?? {}
+  // It asks what was asked last, or, that being out, the last one that answers.
+  const known = chats.list.filter(c => modelOf(c.model)),
+    ready = known.find(c => modelHealth(modelOf(c.model)!).state === 'healthy'),
+    { model, effort } = ready ?? known[0] ?? { model: first, effort: '' }
 
   blank = reactive({
     id: Date.now().toString(36),
     title: '',
-    model: modelOf(model) ? model : first,
+    model,
     effort,
     updated: 0,
     turns: [],
