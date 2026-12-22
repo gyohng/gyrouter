@@ -18,7 +18,7 @@ export function opened({ path, query }: RouteLocationNormalized) {
   const name = NAMED[path],
     id = name && query[name]
 
-  return typeof id === 'string' ? `${path}?${name}=${id}` : ''
+  return typeof id === 'string' ? `${path}?${name}=${encodeURIComponent(id)}` : ''
 }
 
 export function remember(route: RouteLocationNormalized) {

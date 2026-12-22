@@ -55,7 +55,8 @@ import { written } from '@/yaml'
 
 // One small prompt to a model, or to a credential under an upstream model's name, and how
 // it went. It is sent at once where the name is known, and again under any other.
-const props = defineProps<{ what: Parameters<typeof test>[0] }>()
+// answered: called with each outcome, one that came after the dialog was closed included.
+const props = defineProps<{ what: Parameters<typeof test>[0]; answered?: () => void }>()
 const emit = defineEmits<{ done: [] }>()
 
 const trial = ref<Trial>(),
@@ -90,6 +91,7 @@ async function run() {
     refusal.value = (e as Error).message
   } finally {
     isRunning.value = false
+    props.answered?.()
   }
 }
 

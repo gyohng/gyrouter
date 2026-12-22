@@ -4,7 +4,7 @@ q-page.page
     span.dim.ellipsis.gt-xs How a model's targets are ordered, and what a failure costs
     q-btn(:icon="symOutlinedAdd" label="New policy" @click="start(newPolicy())")
 
-  .split(:class="{ editing: shown, single: isSingle }")
+  .split(:class="{ editing, single: isSingle }")
     section.pane(v-if="!isSingle" aria-label="Policies")
       table.grid.pick
         thead
@@ -16,7 +16,7 @@ q-page.page
           tr(
             v-for="p in config.policies"
             :key="p.id"
-            :class="{ sel: p.id === shown?.id }"
+            :class="{ sel: p.id === editing?.id }"
             @click="select(p.id)"
           )
             td
@@ -34,22 +34,26 @@ q-page.page
         label="Policies"
         @click="select()"
       )
-      PolicyForm(v-if="shown" :key="key" :item="shown" @saved="select" @copy="start")
+      PolicyForm(v-if="editing" :key="key" :item="editing" @saved="select" @copy="start")
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Screen } from 'quasar'
 import { symOutlinedAdd, symOutlinedArrowBack } from '@quasar/extras/material-symbols-outlined'
 import PageBar from '@/components/PageBar.vue'
 import PolicyForm from '@/components/PolicyForm.vue'
 import { useSelection } from '@/selection'
 import { config, DEFAULT_POLICY, newPolicy } from '@/stores/config'
 
-const { editing, key, select, start } = useSelection(() => config.policies, 'id')
+const { editing, key, select, start } = useSelection(
+  () => config.policies,
+  'id',
+  () => Screen.width > 760 || config.policies.length === 1
+)
 
 // The only policy there is needs no list to be picked from.
 const isSingle = computed(() => config.policies.length === 1 && editing.value?.id !== '')
-const shown = computed(() => editing.value ?? (isSingle.value ? config.policies[0] : undefined))
 
 function used(policy: string) {
   return config.models.filter(m => (m.policy || DEFAULT_POLICY) === policy).length

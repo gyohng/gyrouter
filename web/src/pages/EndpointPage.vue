@@ -88,7 +88,8 @@ q-page.page.narrow
               td
                 .lane
                   span.mono {{ shown.has(k.id) ? k.key : masked(k.key) }}
-                  q-btn.icon.small.gt-xs(
+                  q-btn.icon.small(
+                    :class="{ 'gt-xs': !shown.has(k.id) }"
                     flat
                     :icon="shown.has(k.id) ? symOutlinedVisibilityOff : symOutlinedVisibility"
                     :aria-label="`Reveal the key of ${k.name}`"

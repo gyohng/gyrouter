@@ -45,9 +45,9 @@ const find = ref(''),
   at = ref(0)
 
 // A place on a page, opened by its query.
-function place(page: string, hint: string, label: string, query: string): Place {
+function place(page: string, hint: string, label: string, name: string, id: string): Place {
   const icon = props.pages.find(p => p.to === page)!.icon
-  return { label, hint, to: `${page}?${query}`, icon }
+  return { label, hint, to: `${page}?${name}=${encodeURIComponent(id)}`, icon }
 }
 
 function made(label: string, to: string): Place {
@@ -60,10 +60,10 @@ const places = computed(() => [
   made('New credential', '/credentials?new'),
   made('New key', '/?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page' })),
-  ...config.models.map(m => place('/models', 'Model', m.id, `model=${m.id}`)),
-  ...config.credentials.map(c => place('/credentials', 'Credential', c.name, `id=${c.id}`)),
-  ...config.policies.map(p => place('/policies', 'Policy', p.name, `id=${p.id}`)),
-  ...config.keys.map(k => place('/log', 'Key, its requests', k.name, `key=${k.id}`)),
+  ...config.models.map(m => place('/models', 'Model', m.id, 'model', m.id)),
+  ...config.credentials.map(c => place('/credentials', 'Credential', c.name, 'id', c.id)),
+  ...config.policies.map(p => place('/policies', 'Policy', p.name, 'id', p.id)),
+  ...config.keys.map(k => place('/log', 'Key, its requests', k.name, 'key', k.id)),
 ])
 
 // With nothing typed, what was open lately comes first, save for what is open now.

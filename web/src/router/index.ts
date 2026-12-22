@@ -55,7 +55,9 @@ export default defineRouter(() => {
     }
   })
 
-  router.afterEach(remember)
+  router.afterEach((to, _, failure) => {
+    if (!failure) remember(to)
+  })
 
   return router
 })

@@ -163,7 +163,10 @@ async function store() {
   const models = listed.value!.filter(l => ticked.value.includes(l.id)).map(imported)
   const said = `${models.length} imported into ${folder.value || 'the top level'}`
 
-  if (await attempt(() => addModels(models), said)) emit('done')
+  if (await attempt(() => addModels(models), said)) return emit('done')
+
+  // Those before the one refused are here now.
+  ticked.value = ticked.value.filter(id => !has(id))
 }
 
 void list()

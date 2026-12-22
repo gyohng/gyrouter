@@ -5,7 +5,11 @@ import { discards, mayLeave } from '@/unsaved'
 
 // The one of a page's things that is open in its editor: the one the URL names, or one that
 // is being made and has not been saved yet.
-export function useSelection<T extends { id: string }>(all: () => T[], param: string) {
+export function useSelection<T extends { id: string }>(
+  all: () => T[],
+  param: string,
+  opensFirst = () => Screen.width > 760
+) {
   const route = useRoute(),
     router = useRouter()
 
@@ -16,7 +20,7 @@ export function useSelection<T extends { id: string }>(all: () => T[], param: st
     if (draft.value) return draft.value
 
     // With room for both panes, the first is open to begin with.
-    const first = Screen.width > 760 ? all()[0] : undefined
+    const first = opensFirst() ? all()[0] : undefined
     return all().find(x => x.id === route.query[param]) ?? first
   })
 

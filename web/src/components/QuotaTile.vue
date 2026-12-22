@@ -21,7 +21,7 @@ article.box.tile
       :icon="symOutlinedRefresh"
       :loading="quota.reading[tracker.id]"
       aria-label="Read again"
-      @click="attempt(() => readAgain(tracker.id))"
+      @click="reread"
     )
 
   p.hint
@@ -62,7 +62,8 @@ article.box.tile
   TrialDialog(
     v-if="isAsking"
     :what="{ credential: tracker.credential, upstream: usedAt(tracker.credential) }"
-    @done="asked"
+    :answered="reread"
+    @done="isAsking = false"
   )
 </template>
 
@@ -114,9 +115,7 @@ const read = computed(() => {
   return age < DAY ? `from the answer at ${clock(reading.value.at)}` : `from ${ago(age)} ago`
 })
 
-// The answer to a trial states the limits like any other.
-function asked() {
-  isAsking.value = false
+function reread() {
   void attempt(() => readAgain(props.tracker.id))
 }
 
