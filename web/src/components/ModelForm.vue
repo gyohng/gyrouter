@@ -64,7 +64,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
     header
       h2 Targets
       span.hint Tried from the top: a credential, or another model. Drag to reorder.
-      q-btn.small.push(:icon="symOutlinedAdd" label="Add target")
+      q-btn.small.push(ref="adder" :icon="symOutlinedAdd" label="Add target")
         //- What is picked goes on to a field of its own; the focus is not to come back here.
         q-menu(auto-close no-refocus)
           q-list(v-walk)
@@ -212,9 +212,9 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
-import { Notify } from 'quasar'
+import { Notify, type QBtn } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedArrowForward,
@@ -259,6 +259,7 @@ import {
   targetHealth,
   upstreamModel,
 } from '@/stores/state'
+import { useAsked } from '@/selection'
 import { edit, isHeld } from '@/unsaved'
 import { vWalk } from '@/walk'
 
@@ -281,6 +282,10 @@ const MEDIA = [
 const props = defineProps<{ item: Model; folder?: string }>()
 const emit = defineEmits<{ save: [Model]; copy: [Model] }>()
 const router = useRouter()
+
+// ?fallback in the address, as a request that failed has it, starts with another target.
+const adder = useTemplateRef<QBtn>('adder')
+useAsked(() => adder.value?.$el.click(), 'fallback')
 
 const form = edit(begun(clone(props.item)))
 

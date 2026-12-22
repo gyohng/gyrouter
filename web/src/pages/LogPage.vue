@@ -85,7 +85,7 @@ q-page.page
             a.card(
               v-for="r in rows"
               :key="r.id"
-              :class="{ bad: ending(r) === 'failed' }"
+              :class="{ bad: isMarked(r) }"
               @click="select(r.id)"
             )
               .lane
@@ -143,7 +143,7 @@ q-page.page
               tr(
                 v-for="r in rows"
                 :key="r.id"
-                :class="{ sel: r.id === selected?.id, bad: ending(r) === 'failed' }"
+                :class="{ sel: r.id === selected?.id, bad: isMarked(r) }"
                 @click="select(r.id)"
               )
                 td
@@ -356,6 +356,11 @@ function where(r: Request) {
 
 function failure(r: Request) {
   return ending(r) === 'failed' ? reason(r.error) : ''
+}
+
+// A failure stands out by its colour, except among nothing but failures.
+function isMarked(r: Request) {
+  return ending(r) === 'failed' && log.outcome !== 'failed' && !log.error
 }
 
 function told(r: Request) {

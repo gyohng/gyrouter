@@ -6,17 +6,18 @@ header.head
 template(v-for="p in parts" :key="p.title")
   .share.cap
     h2 {{ p.title }}
-    span.r Requests
+    span.r {{ p.isBad ? 'Errors' : 'Requests' }}
     span.r {{ p.last }}
   .share.pick(v-for="r in p.rows" :key="r.id" @click="log[p.filter] = r.id")
     ModelName(v-if="p.filter === 'model'" :id="r.id")
     span.ellipsis(v-else) {{ p.filter === 'key' ? keyName(r.id) : reason(r.id) }}
     span.r {{ whole(r.requests) }}
     span.r {{ r.last }}
-    .meter(:class="{ full: p.filter === 'error' }")
+    .meter(:class="{ full: p.isBad }")
       i(:style="{ width: r.width }")
 
-.empty(v-if="!sums.length && !log.isSumming && !log.failure") Nothing has come through in this window.
+.empty(v-if="!parts.length && !log.isSumming && !log.failure")
+  | {{ isOfErrors ? 'Nothing failed' : 'Nothing has come through' }} in this window.
 </template>
 
 <script setup lang="ts">
@@ -28,8 +29,14 @@ import { keyName } from '@/stores/config'
 import { log, sums } from '@/stores/log'
 import { reason } from '@/stores/state'
 
-// What the window's traffic was made of, while no request is open.
-const failed = computed(() => sums.value.filter(s => s.group[2] && s.group[2] !== 'cancelled'))
+// What the window's traffic was made of, while no request is open; or its failures, where
+// only those are listed.
+const isOfErrors = computed(() => log.outcome === 'failed' || !!log.error)
+
+const failed = computed(() => {
+  const isShown = (e?: string) => (log.error ? e === log.error : e && e !== 'cancelled')
+  return sums.value.filter(s => isShown(s.group[2]))
+})
 
 function rows(of: Sum[], last: (s: Sum, all: number) => string) {
   const all = of.reduce((n, s) => n + s.requests, 0)
@@ -43,24 +50,34 @@ function rows(of: Sum[], last: (s: Sum, all: number) => string) {
 }
 
 const parts = computed(() => {
-  const cost = (s: Sum) => dollars(s.cost, 2)
+  const isBad = isOfErrors.value,
+    list = isBad ? failed.value : sums.value
 
-  const models = split(sums.value, s => s.group[1]!),
-    keys = split(sums.value, s => s.group[0]!),
-    errors = split(failed.value, s => s.group[2]!)
+  const ofAll = (s: Sum, n: number) => share(s.requests, n)
+  const [last, say] = isBad ? ['Share', ofAll] : ['Cost $', (s: Sum) => dollars(s.cost, 2)]
 
-  const all = [
-    { title: 'By model', last: 'Cost $', filter: 'model' as const, rows: rows(models, cost) },
-    { title: 'By key', last: 'Cost $', filter: 'key' as const, rows: rows(keys, cost) },
-    {
-      title: 'By error',
-      last: 'Share',
-      filter: 'error' as const,
-      rows: rows(errors, (s, n) => share(s.requests, n)),
-    },
+  const models = rows(
+      split(list, s => s.group[1]!),
+      say
+    ),
+    keys = rows(
+      split(list, s => s.group[0]!),
+      say
+    ),
+    errors = rows(
+      split(failed.value, s => s.group[2]!),
+      ofAll
+    )
+
+  const traffic = [
+    { title: 'By model', last, isBad, filter: 'model' as const, rows: models },
+    { title: 'By key', last, isBad, filter: 'key' as const, rows: keys },
+  ]
+  const wrong = [
+    { title: 'By error', last: 'Share', isBad: true, filter: 'error' as const, rows: errors },
   ]
 
-  return all.filter(p => p.rows.length)
+  return (isBad ? [...wrong, ...traffic] : [...traffic, ...wrong]).filter(p => p.rows.length)
 })
 </script>
 

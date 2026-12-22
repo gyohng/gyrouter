@@ -15,7 +15,13 @@ header.head
   q-btn.icon.small(flat :icon="symOutlinedClose" aria-label="Close" @click="emit('close')")
 
 section.sec(v-if="row.trace?.length")
-  h2 Trace
+  header
+    h2 Trace
+    q-btn.small.push(
+      v-if="isAlone"
+      label="Add a fallback"
+      :to="{ path: '/models', query: { model: row.model, fallback: '' } }"
+    )
   TraceSteps(:steps="row.trace")
 
 section.sec(v-if="isCounted")
@@ -69,7 +75,7 @@ import { answered, asked } from '@/said'
 import { draftChat } from '@/stores/chat'
 import { config, keyName, modelOf } from '@/stores/config'
 import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
-import { reason } from '@/stores/state'
+import { LIMITS, reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
 
 // It brings a highlighter of code with it, which the rest of the log does without.
@@ -106,6 +112,16 @@ const tab = ref<keyof Bodies | 'words'>('request'),
 const isCounted = computed(() => {
   const { input, output, cacheRead, cacheWrite } = props.row
   return input + output + cacheRead + cacheWrite > 0
+})
+
+// It failed for want of another target, which it still has not got.
+const isAlone = computed(() => {
+  const { error, model, trace } = props.row
+  const isPassing = [...LIMITS, 'server', 'network', 'unasked'].includes(error)
+  const isKeys = trace?.[0]?.note?.startsWith('this key') // the limit is its key's own
+  const targets = modelOf(model)?.targets.filter(t => !t.parked)
+
+  return isPassing && !isKeys && targets?.length === 1
 })
 
 // What it came to, two to a line, without what there was none of.
