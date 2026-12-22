@@ -512,6 +512,7 @@ onUnmounted(() => {
   color: var(--ink)
 
   span
+    flex: 1 1 0
     min-width: 0
     overflow: hidden
     text-overflow: ellipsis
@@ -528,6 +529,9 @@ onUnmounted(() => {
     color: var(--failed)
 
   b
+    min-width: 0
+    overflow: hidden
+    text-overflow: ellipsis
     font-weight: inherit
 
   b + em

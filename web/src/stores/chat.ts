@@ -63,6 +63,15 @@ export function newChat(first = ''): Chat {
   return blank
 }
 
+// draftChat puts a question in the new chat, after what may stand there unsent.
+export function draftChat(text: string, model: string) {
+  const chat = newChat(),
+    was = chats.drafts.get(chat.id)
+
+  chat.model = model
+  chats.drafts.set(chat.id, was && was !== text ? `${was}\n\n${text}` : text)
+}
+
 export async function dropChat(id: string) {
   stopChat(id)
   chats.running.delete(id)

@@ -46,6 +46,22 @@ section.bodies
   q-tabs(v-model="tab" align="left" :breakpoint="0" dense)
     q-tab(v-if="words" name="words" label="In words")
     q-tab(v-for="(label, name) in BODIES" :key="name" :name="name" :label="label")
+  .lane(v-if="shown || tab === 'words'")
+    q-btn.small(
+      v-if="json"
+      flat
+      :label="isRaw ? 'Show YAML' : 'Show JSON'"
+      @click="isRaw = !isRaw"
+    )
+    q-btn.small(v-if="canAsk" flat label="Ask in Chat" @click="ask")
+    q-btn.small(v-if="curl" flat label="Copy as curl" @click="copy(curl, 'curl')")
+    q-btn.icon.small.push(
+      v-if="shown"
+      flat
+      :icon="symOutlinedContentCopy"
+      :aria-label="tab === 'words' ? 'Copy answer' : 'Copy body'"
+      @click="copy(shown, tab === 'words' ? 'Answer' : 'Body')"
+    )
   template(v-if="tab === 'words' && words")
     p.asked(v-if="words.asked") {{ words.asked }}
     MarkdownText(v-if="words.text" :text="words.text")
@@ -55,33 +71,21 @@ section.bodies
       | {{ c.input }}
     p.dim(v-if="words.isShort")
       | {{ words.text ? 'It stops here' : 'It ended before it said anything' }}: the limit on output tokens was reached.
-  .lane(v-if="shown")
-    q-btn.small(
-      v-if="json"
-      flat
-      :label="isRaw ? 'Show YAML' : 'Show JSON'"
-      @click="isRaw = !isRaw"
-    )
-    q-btn.small(v-if="curl" flat label="Copy as curl" @click="copy(curl, 'curl')")
-    q-btn.icon.small.push(
-      flat
-      :icon="symOutlinedContentCopy"
-      aria-label="Copy body"
-      @click="copy(shown, 'Body')"
-    )
-  pre.code.grow(v-if="shown") {{ shown }}
-  p.dim(v-else-if="bodies && tab !== 'words'") {{ tab in bodies ? 'Nothing went this way.' : 'No bodies are kept of this request.' }}
+  pre.code.grow(v-else-if="shown") {{ shown }}
+  p.dim(v-else-if="bodies") {{ tab in bodies ? 'Nothing went this way.' : 'No bodies are kept of this request.' }}
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
 import MarkdownText from '@/components/MarkdownText.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { copy } from '@/attempt'
 import { clock, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
-import { keyName } from '@/stores/config'
+import { draftChat } from '@/stores/chat'
+import { config, keyName, modelOf } from '@/stores/config'
 import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
 import { reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
@@ -109,6 +113,8 @@ const PATHS: Record<string, string> = {
 const props = defineProps<{ row: Request }>()
 const emit = defineEmits<{ close: [] }>()
 
+const router = useRouter()
+
 const tab = ref<keyof Bodies | 'words'>('request'),
   bodies = ref<Partial<Bodies>>()
 
@@ -125,12 +131,13 @@ const verdict = computed(() => {
   return attempts > 1 ? `${status} after falling back` : `${status} answered`
 })
 
+const question = computed(() => asked(bodies.value?.request))
+
 const words = computed(() => {
-  const question = asked(bodies.value?.request),
-    answer = answered(bodies.value?.response)
+  const answer = answered(bodies.value?.response)
 
   return answer.text || answer.calls.length || answer.isShort
-    ? { asked: question, ...answer }
+    ? { asked: question.value, ...answer }
     : undefined
 })
 
@@ -145,7 +152,20 @@ const json = computed(() => {
   }
 })
 
-const shown = computed(() => (json.value ? written(json.value) : body.value))
+const shown = computed(() => {
+  if (tab.value === 'words') return words.value?.text
+  return json.value ? written(json.value) : body.value
+})
+
+const canAsk = computed(() => {
+  const { model } = props.row
+  return question.value && modelOf(model) && (config.kinds[model] || 'chat') === 'chat'
+})
+
+function ask() {
+  draftChat(question.value, props.row.model)
+  void router.push('/chat')
+}
 
 // The key stays out of it: the shell supplies it.
 const curl = computed(() => {
