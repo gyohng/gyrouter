@@ -45,7 +45,8 @@ export async function openChat(id: string) {
 let blank: Chat | undefined
 
 export function newChat(first = ''): Chat {
-  if (blank && !blank.turns.length && chats.drafts.get(blank.id)) return blank
+  const isBegun = blank && (blank.turns.length || chats.running.has(blank.id))
+  if (blank && !isBegun && chats.drafts.get(blank.id)) return blank
 
   const { model = '', effort = '' } = chats.list[0] ?? {}
 
