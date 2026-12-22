@@ -93,7 +93,7 @@ func (r *Router) Walk(
 		}
 
 		// What was skipped may be back soon enough to be worth waiting for. A busy one is
-		// looked at every second until then.
+		// looked at every so often until then.
 		now := r.now()
 		if deadline.IsZero() {
 			deadline = now.Add(time.Duration(policy.Wait))
@@ -329,6 +329,9 @@ type claim struct {
 	inline bool // one of them is to be probed by a request
 }
 
+// glance is how often a request that waits looks whether a busy leaf is free.
+const glance = 100 * time.Millisecond
+
 // take claims a leaf for one attempt. It is not free while its target or credential cools
 // down, while another request is probing either, or while the credential is at its limit;
 // until then says when to look again.
@@ -346,12 +349,12 @@ func (r *Router) take(l Leaf) (*claim, time.Time) {
 		case now.Before(c.until):
 			return nil, c.until
 		case c.probing:
-			return nil, now.Add(time.Second)
+			return nil, now.Add(glance)
 		}
 	}
 
 	if limit := l.Credential.Limit; limit > 0 && r.busy[id] >= limit {
-		return nil, now.Add(time.Second)
+		return nil, now.Add(glance)
 	}
 
 	// A cooldown that has run out is not over until an attempt says so, and one request

@@ -515,14 +515,14 @@ func TestWait(t *testing.T) {
 func TestWaitForBusy(t *testing.T) {
 	f := newFixture(t)
 	f.r.now = time.Now
-	f.cfg.Policy("patient").Wait = config.Duration(5 * time.Second)
+	f.cfg.Policy("patient").Wait = config.Duration(900 * time.Millisecond)
 
 	narrow := f.cfg.Credential("narrow")
 	m := f.cfg.Model("waits")
 	m.Targets[0].Credential = narrow.ID
 
 	claim, _ := f.r.take(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow})
-	time.AfterFunc(1500*time.Millisecond, func() {
+	time.AfterFunc(600*time.Millisecond, func() {
 		f.r.give(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow}, claim, nil)
 	})
 
