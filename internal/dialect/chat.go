@@ -26,6 +26,10 @@ type chatMessage struct {
 	ReasoningDetails []chatProof    `json:"reasoning_details,omitempty"`
 	ToolCalls        []chatCall     `json:"tool_calls,omitempty"`
 	ToolCallID       string         `json:"tool_call_id,omitzero"`
+
+	Audio *struct { // an answer spoken before, which OpenAI keeps
+		ID string `json:"id"`
+	} `json:"audio,omitzero"`
 }
 
 type chatCall struct {
@@ -186,6 +190,7 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 
 	var (
 		messages     []chatMessage
+		modalities   []string
 		tools        []chatTool
 		choice, stop jsontext.Value
 		format       chatFormat
@@ -198,6 +203,21 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 
 	if !take(o, "messages", &messages) {
 		return nil, errors.New("messages has to be a list of messages")
+	}
+
+	if take(o, "modalities", &modalities) {
+		for _, kind := range modalities {
+			if kind != "text" {
+				return nil, fmt.Errorf("the request asks for %s, and a translated answer holds only text", kind)
+			}
+		}
+	}
+
+	for _, m := range messages {
+		if m.Audio != nil {
+			return nil, errors.New("the conversation has a spoken answer that only its own upstream keeps: " +
+				"send its transcript instead")
+		}
 	}
 
 	take(o, "max_tokens", &r.MaxTokens)
