@@ -96,19 +96,23 @@ func Read(o *shallow.Object) Intent {
 			Thinking *bool  `json:"thinking"`
 			Effort   string `json:"reasoning_effort"`
 		}
+		args struct {
+			Enabled *bool `json:"enable_thinking"`
+		}
 		enabled *bool
 		effort  string
 
-		budget, tokenBudget, budgetTokens int
+		budget, tokenBudget, budgetTokens, reasoningBudget int
 	)
 
 	// A field that is not there must leave its variable alone: decoding nothing into a
 	// pointer still allocates it.
 	for key, v := range map[string]any{
 		"output_config": &output, "reasoning": &reasoning, "thinking": &thinking,
-		"chat_template_kwargs": &template, "enable_thinking": &enabled,
+		"chat_template_kwargs": &template, "chat_template_args": &args, "enable_thinking": &enabled,
 		"thinking_budget": &budget, "thinking_token_budget": &tokenBudget,
-		"thinking_budget_tokens": &budgetTokens, "reasoning_effort": &effort,
+		"thinking_budget_tokens": &budgetTokens, "reasoning_budget_tokens": &reasoningBudget,
+		"reasoning_effort": &effort,
 	} {
 		if o.Has(key) {
 			_ = json.Unmarshal(o.Get(key), v)
@@ -117,7 +121,9 @@ func Read(o *shallow.Object) Intent {
 
 	off := func(b *bool) bool { return b != nil && !*b }
 	named := func(field, wrote string) Intent {
-		count := cmp.Or(budget, tokenBudget, budgetTokens) // a cap may come beside the level
+		// A cap may come beside the level.
+		count := cmp.Or(budget, tokenBudget, reasoningBudget, budgetTokens)
+
 		return Intent{Level: level(wrote), Budget: count, Field: field, Wrote: wrote}
 	}
 	counted := func(field string, n int) Intent {
@@ -135,6 +141,8 @@ func Read(o *shallow.Object) Intent {
 		return Intent{Level: "none", Field: "chat_template_kwargs.enable_thinking"}
 	case off(template.Thinking):
 		return Intent{Level: "none", Field: "chat_template_kwargs.thinking"}
+	case off(args.Enabled):
+		return Intent{Level: "none", Field: "chat_template_args.enable_thinking"}
 	}
 
 	for _, c := range changes {
@@ -162,6 +170,8 @@ func Read(o *shallow.Object) Intent {
 		return counted("thinking_budget", budget)
 	case tokenBudget > 0:
 		return counted("thinking_token_budget", tokenBudget)
+	case reasoningBudget > 0:
+		return counted("reasoning_budget_tokens", reasoningBudget)
 	case budgetTokens > 0:
 		return counted("thinking_budget_tokens", budgetTokens)
 	case thinking.Type == "adaptive" || thinking.Type == "enabled":
@@ -174,6 +184,8 @@ func Read(o *shallow.Object) Intent {
 		return Intent{On: true, Field: "chat_template_kwargs.enable_thinking"}
 	case template.Thinking != nil:
 		return Intent{On: true, Field: "chat_template_kwargs.thinking"}
+	case args.Enabled != nil:
+		return Intent{On: true, Field: "chat_template_args.enable_thinking"}
 	}
 
 	return Intent{}

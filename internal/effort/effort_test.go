@@ -58,6 +58,10 @@ func TestRead(t *testing.T) {
 			Intent{Level: "medium", Budget: 9000, Field: "thinking_budget_tokens"}},
 		{`{"reasoning_effort":"high","thinking_token_budget":3072}`,
 			Intent{Level: "high", Budget: 3072, Field: "reasoning_effort", Wrote: "high"}},
+		{`{"reasoning_budget_tokens":9000,"thinking_budget_tokens":100}`,
+			Intent{Level: "medium", Budget: 9000, Field: "reasoning_budget_tokens"}},
+		{`{"chat_template_args":{"enable_thinking":false}}`,
+			Intent{Level: "none", Field: "chat_template_args.enable_thinking"}},
 		{`{"chat_template_kwargs":{"thinking":false}}`,
 			Intent{Level: "none", Field: "chat_template_kwargs.thinking"}},
 		{`{"chat_template_kwargs":{"enable_thinking":true,"reasoning_effort":"low"}}`,
@@ -344,6 +348,12 @@ func TestApply(t *testing.T) {
 			body:    `{"reasoning_effort":"high","reasoning":{"effort":"low","exclude":true},"enable_thinking":true}`,
 			efforts: some, target: Target{Dialect: "chat", Format: "toggle"},
 			want: `{"thinking":{"type":"enabled"},"reasoning_effort":"high"}`,
+		},
+		{
+			name:    "Baseten's switch and llama.cpp's budget go where neither is known",
+			body:    `{"chat_template_args":{"x":1,"enable_thinking":true},"reasoning_budget_tokens":20000}`,
+			efforts: some, target: Target{Dialect: "chat", Format: "qwen"},
+			want: `{"chat_template_args":{"x":1},"enable_thinking":true,"thinking_budget":20000}`,
 		},
 		{
 			name: "off leaves no summary of the thinking either",

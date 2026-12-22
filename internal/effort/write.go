@@ -122,9 +122,11 @@ func (in Intent) format(dialect string) string {
 	case "thinking":
 		return "string"
 
-	// vLLM and llama.cpp take a budget of their own beside what the template takes.
+	// vLLM and llama.cpp take a budget of their own beside what the template takes; Baseten has
+	// its own name for the template's.
 	case "chat_template_kwargs.enable_thinking", "chat_template_kwargs.thinking",
-		"chat_template_kwargs.reasoning_effort", "thinking_token_budget", "thinking_budget_tokens":
+		"chat_template_kwargs.reasoning_effort", "chat_template_args.enable_thinking",
+		"thinking_token_budget", "thinking_budget_tokens", "reasoning_budget_tokens":
 		return "template"
 	}
 
@@ -142,7 +144,7 @@ func (in Intent) replace(o *shallow.Object, ch Choice, efforts map[string]string
 		}
 
 	case "reasoning.max_tokens", "thinking.budget_tokens", "thinking_budget",
-		"thinking_token_budget", "thinking_budget_tokens":
+		"thinking_token_budget", "thinking_budget_tokens", "reasoning_budget_tokens":
 		// The budget is spent out of max_tokens, and has to stay under it.
 		budget := ch.Budget
 
@@ -235,16 +237,16 @@ var alien = map[string][]string{
 	"chat": {"output_config.effort"},
 	"responses": {
 		"reasoning_effort", "thinking", "enable_thinking", "thinking_budget",
-		"thinking_token_budget", "thinking_budget_tokens",
+		"thinking_token_budget", "thinking_budget_tokens", "reasoning_budget_tokens",
 		"reasoning.enabled", "reasoning.max_tokens", "output_config.effort",
 		"chat_template_kwargs.enable_thinking", "chat_template_kwargs.thinking",
-		"chat_template_kwargs.reasoning_effort",
+		"chat_template_kwargs.reasoning_effort", "chat_template_args.enable_thinking",
 	},
 	"messages": {
 		"reasoning_effort", "reasoning", "enable_thinking", "thinking_budget",
-		"thinking_token_budget", "thinking_budget_tokens",
+		"thinking_token_budget", "thinking_budget_tokens", "reasoning_budget_tokens",
 		"chat_template_kwargs.enable_thinking", "chat_template_kwargs.thinking",
-		"chat_template_kwargs.reasoning_effort",
+		"chat_template_kwargs.reasoning_effort", "chat_template_args.enable_thinking",
 	},
 }
 
@@ -272,6 +274,7 @@ func strip(o *shallow.Object, format, dialect string) {
 	if format != "template" {
 		o.Delete("thinking_token_budget")
 		o.Delete("thinking_budget_tokens")
+		o.Delete("reasoning_budget_tokens")
 	}
 
 	if format == "reasoning" || dialect == "responses" && format == "effort" {
@@ -282,6 +285,7 @@ func strip(o *shallow.Object, format, dialect string) {
 
 	without(o, "output_config", "effort")
 	without(o, "chat_template_kwargs", "enable_thinking", "thinking", "reasoning_effort")
+	without(o, "chat_template_args", "enable_thinking")
 
 	for _, c := range changes {
 		c.drop(o)
