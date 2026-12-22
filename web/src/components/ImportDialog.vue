@@ -32,9 +32,20 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
           span.dim Asking the upstream what it has.
 
         template(v-else)
-          q-input(v-model="find" :placeholder="`Find among ${listed.length}`" outlined dense)
-            template(#prepend)
-              q-icon(:name="symOutlinedSearch")
+          .lane
+            q-input.grow(
+              v-model="find"
+              :placeholder="`Find among ${listed.length}`"
+              outlined
+              dense
+            )
+              template(#prepend)
+                q-icon(:name="symOutlinedSearch")
+            q-btn(
+              :label="isAll ? 'None' : `All ${fresh.length}`"
+              :disable="!fresh.length"
+              @click="tick"
+            )
 
           q-virtual-scroll.box.found(
             v-slot="{ item }"
@@ -68,15 +79,17 @@ import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
 import { short } from '@/format'
-import { addModels, config, filed, folderFor, newModel, newTarget } from '@/stores/config'
+import { addModels, config, filed, folderFor, newModel, newTarget, usersOf } from '@/stores/config'
 import { type Model } from '@/stores/config'
 import { describe, upstreamModels, type Listed } from '@/stores/state'
 
-// The credential to list first; the first one otherwise.
+// The credential to list first; otherwise the newest that no model uses yet.
 const props = defineProps<{ from?: string }>()
 const emit = defineEmits<{ done: [] }>()
 
-const credential = ref(props.from ?? config.credentials[0]?.id ?? ''),
+const unused = config.credentials.findLast(c => !usersOf(c.id).length)
+
+const credential = ref(props.from ?? (unused ?? config.credentials[0])?.id ?? ''),
   folder = ref(''),
   find = ref('')
 
@@ -84,10 +97,18 @@ const listed = ref<Listed[]>(),
   ticked = ref<string[]>([]),
   refusal = ref('')
 
+// What is not here yet comes first.
 const shown = computed(() => {
   const q = find.value.toLowerCase()
-  return listed.value!.filter(l => l.id.toLowerCase().includes(q))
+  const found = listed.value!.filter(l => l.id.toLowerCase().includes(q))
+
+  return [...found.filter(l => !has(l.id)), ...found.filter(l => has(l.id))]
 })
+
+const fresh = computed(() => shown.value.filter(l => !has(l.id)).map(l => l.id))
+const isAll = computed(
+  () => fresh.value.length > 0 && fresh.value.every(id => ticked.value.includes(id))
+)
 
 async function list() {
   listed.value = undefined
@@ -104,6 +125,12 @@ async function list() {
   } catch (e) {
     if (asked === credential.value) refusal.value = (e as Error).message
   }
+}
+
+// All of what the search shows, or none of it; what it hides stays as it was.
+function tick() {
+  const others = ticked.value.filter(id => !fresh.value.includes(id))
+  ticked.value = isAll.value ? others : [...others, ...fresh.value]
 }
 
 function idOf(upstream: string) {

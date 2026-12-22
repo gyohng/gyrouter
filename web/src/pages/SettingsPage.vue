@@ -312,4 +312,14 @@ void load()
     > .name + *
       grid-row: auto
       order: 1
+
+  // a switch stays beside its name
+  .set:has(> .q-toggle)
+    grid-template-columns: minmax(0, 1fr) auto
+
+    > .q-toggle
+      order: 0
+
+    > .hint
+      grid-column: 1 / -1
 </style>

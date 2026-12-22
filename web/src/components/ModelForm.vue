@@ -100,7 +100,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
               i.st(:class="targetHealth(l.target).state")
               | {{ targetHealth(l.target).state }}
 
-  section.sec
+  section.sec(v-if="hasPolicy")
     header
       h2 Policy
     .lane
@@ -133,10 +133,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
       )
     EffortMap(v-model="form.efforts")
 
-  section.sec
-    header
-      h2 Metadata
-      span.hint What /v1/models reports. All of it optional.
+  FoldSection(title="Metadata" hint="What /v1/models reports.")
     .cols.c4
       label.field
         span.label Context, tokens
@@ -173,6 +170,8 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         NumberInput(v-model="form.meta.price.cacheWrite")
 
     q-checkbox(v-model="form.hidden" label="Hidden: routable, but absent from /v1/models" dense)
+    template(#said)
+      span.chip(v-for="s in said" :key="s") {{ s }}
 
   FoldSection(
     title="Extra fields"
@@ -209,6 +208,7 @@ import SaveBar from '@/components/SaveBar.vue'
 import TargetList from '@/components/TargetList.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
+import { short } from '@/format'
 import { strategies } from '@/strategies'
 import {
   clone,
@@ -338,6 +338,26 @@ const legs = computed(() => reached(form.targets, ''))
 const strategy = computed(() => {
   const policy = config.policies.find(p => p.id === (form.policy || DEFAULT_POLICY))
   return strategies.find(s => s.id === policy?.strategy)
+})
+
+// With one target and one policy there is nothing to choose.
+const hasPolicy = computed(
+  () => !!form.policy || form.targets.length > 1 || config.policies.length > 1
+)
+
+// What the closed metadata says.
+const said = computed(() => {
+  const { context, price, reasoning, tools } = form.meta
+  const { input, output } = price
+  const list: string[] = []
+
+  if (context) list.push(`${short(context)} context`)
+  if (input || output) list.push(`$${input.toFixed(2)} / $${output.toFixed(2)}`)
+  if (reasoning) list.push('reasoning')
+  if (tools) list.push('tools')
+  if (form.hidden) list.push('hidden')
+
+  return list
 })
 
 // The credentials a list of targets comes down to, and the model each was reached through.

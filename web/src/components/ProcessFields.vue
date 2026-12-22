@@ -28,10 +28,13 @@ section.sec
       q-input.mono(v-model="form.ready" outlined dense)
       span.hint A pattern the screen's last line, its trailing spaces aside, matches while the program waits.
 
-    label.field(:class="{ span2: form.method !== 'cli' }")
+    label.field.span2
       span.label Command
       q-input.mono(v-model="form.command" outlined dense)
       span.hint {{ COMMAND[form.method] }}
+
+FoldSection(title="Home, sandbox and limits" :hint="set.length ? '' : 'None set.'")
+  .cols
     label.field
       span.label Home directory
       q-input(v-model="form.dir" placeholder="its own, in the data directory" outlined dense)
@@ -68,10 +71,13 @@ section.sec
       span.label Concurrent requests
       NumberInput.short(v-model="form.limit")
       span.hint 0 is unlimited.
+  template(#said)
+    span.chip(v-for="s in set" :key="s") {{ s }}
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import FoldSection from '@/components/FoldSection.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import type { Credential } from '@/stores/config'
 import { state } from '@/stores/state'
@@ -111,6 +117,19 @@ const form = defineModel<Credential>({ required: true })
 const started = computed(() => {
   const preset = form.value.preset
   return preset ? `Started from the ${preset} preset. ` : ''
+})
+
+// What the closed section says.
+const set = computed(() => {
+  const { dir, env, sandbox, limit } = form.value
+  const list: string[] = []
+
+  if (dir) list.push('home')
+  if (env) list.push('environment')
+  if (sandbox) list.push(`sandbox: ${sandbox}`)
+  if (limit) list.push(`${limit} at once`)
+
+  return list
 })
 
 const confined = computed(() => {

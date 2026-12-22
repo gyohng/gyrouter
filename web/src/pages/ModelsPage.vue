@@ -35,7 +35,7 @@ q-page.page
           tr
             th(scope="col" style="width: 38%") Model
             th(scope="col" style="width: 12%") Targets
-            th(scope="col" style="width: 17%") Policy
+            th(v-if="hasPolicies" scope="col" style="width: 17%") Policy
             th.r.gt-xs(scope="col" style="width: 13%") Context
             th.r.gt-xs(scope="col" style="width: 20%" title="In / out, per million tokens") $ per 1M
         tbody
@@ -57,7 +57,7 @@ q-page.page
                   :class="targetHealth(t).state"
                   :title="targetHealth(t).text"
                 )
-            td {{ policyOf(m).name }}
+            td(v-if="hasPolicies") {{ policyOf(m).name }}
             td.r.gt-xs {{ short(m.meta.context) }}
             td.r.gt-xs {{ price(m) }}
 
@@ -126,6 +126,9 @@ const shown = computed(() => {
 
   return config.models.filter(m => (f === null || isIn(f, m.id)) && m.id.toLowerCase().includes(q))
 })
+
+// The policy is worth a column once some model has one of its own.
+const hasPolicies = computed(() => config.models.some(m => m.policy))
 
 const summary = computed(() => {
   const combos = config.models.filter(m => m.targets.some(t => t.use)).length
