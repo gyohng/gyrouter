@@ -7,7 +7,7 @@
 		{
 			"type": "thinking",
 			"thinking": "The user wants me to say one short sentence first, then call the tool. Let me do that.",
-			"signature": ""
+			"signature": "gy:chat:"
 		},
 		{
 			"type": "text",

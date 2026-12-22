@@ -740,6 +740,41 @@ func TestThoughtWithoutSummary(t *testing.T) {
 	}
 }
 
+// DeepSeek wants its thinking back, and a messages client may keep only what is signed.
+func TestUnsignedThoughtReturns(t *testing.T) {
+	events := []Event{{Kind: "thinking", Text: "Hm."}, {Kind: "text", Text: "Hello"}}
+
+	w := For(Messages).Writer(&Request{})
+
+	var stream []byte
+	for _, e := range events {
+		stream = append(stream, w.Write(e)...)
+	}
+
+	whole := For(Messages).Encode(&Request{}, events)
+	for _, got := range [][]byte{stream, whole} {
+		if !strings.Contains(string(got), `"signature":"gy:chat:"`) {
+			t.Errorf("thinking goes out unsigned: %s", got)
+		}
+	}
+
+	r, err := For(Messages).Parse([]byte(`{"max_tokens":9,"messages":[{"role":"user","content":"hi"},` +
+		string(whole) + `,{"role":"user","content":"and?"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	back, err := For(Chat).Render(r, Options{Compat: config.Compat{ReplayReasoning: true}})
+	if err != nil || !strings.Contains(string(back), `"reasoning_content":"Hm."`) {
+		t.Errorf("sent back as %s, %v", back, err)
+	}
+
+	back, err = For(Messages).Render(r, Options{})
+	if err != nil || strings.Contains(string(back), "Hm.") {
+		t.Errorf("another vendor's thinking went to Anthropic: %s, %v", back, err)
+	}
+}
+
 // An image sent without a caption may come with an empty one.
 func TestEmptyCaption(t *testing.T) {
 	r, err := For(Messages).Parse([]byte(`{"max_tokens":9,"messages":[{"role":"user","content":[` +

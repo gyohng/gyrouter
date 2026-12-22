@@ -193,6 +193,7 @@ type messagesWriter struct {
 	answer  messagesAnswer
 	started bool
 	open    string // the kind of the content block being written, "" between blocks
+	signed  bool   // the block is thinking, and its signature is written
 	index   int    // of the next content block
 	stop    string
 	usage   Usage
@@ -224,9 +225,7 @@ func (w *messagesWriter) Write(e Event) []byte {
 	out := w.start()
 
 	delta := func(kind, field, value string) {
-		out = append(out, sse("content_block_delta", fmt.Appendf(nil,
-			`{"type":"content_block_delta","index":%d,"delta":{"type":%q,%q:%s}}`,
-			w.index-1, kind, field, raw(value)))...)
+		out = append(out, w.delta(kind, field, value)...)
 	}
 
 	switch e.Kind {
@@ -241,6 +240,7 @@ func (w *messagesWriter) Write(e Event) []byte {
 	case "signature":
 		out = append(out, w.begin("thinking", `{"type":"thinking","thinking":"","signature":""}`)...)
 		delta("signature_delta", "signature", proof(e.Text, e.Origin, Messages))
+		w.signed = true
 		out = append(out, w.end()...)
 
 	case "redacted":
@@ -284,7 +284,7 @@ func (w *messagesWriter) begin(kind, block string) []byte {
 	}
 
 	out := w.end()
-	w.open = kind
+	w.open, w.signed = kind, false
 	w.index++
 
 	return append(out, sse("content_block_start", fmt.Appendf(nil,
@@ -296,11 +296,22 @@ func (w *messagesWriter) end() []byte {
 		return nil
 	}
 
+	var out []byte
+	if w.open == "thinking" && !w.signed {
+		out = w.delta("signature_delta", "signature", unsigned)
+	}
+
 	w.open = ""
 
 	closing := fmt.Appendf(nil, `{"type":"content_block_stop","index":%d}`, w.index-1)
 
-	return sse("content_block_stop", closing)
+	return append(out, sse("content_block_stop", closing)...)
+}
+
+func (w *messagesWriter) delta(kind, field, value string) []byte {
+	return sse("content_block_delta", fmt.Appendf(nil,
+		`{"type":"content_block_delta","index":%d,"delta":{"type":%q,%q:%s}}`,
+		w.index-1, kind, field, raw(value)))
 }
 
 func (w *messagesWriter) Close() []byte {
@@ -371,7 +382,7 @@ func (messagesCodec) Encode(r *Request, events []Event) []byte {
 				Type      string `json:"type"`
 				Thinking  string `json:"thinking"`
 				Signature string `json:"signature"`
-			}{b.Type, b.thought(), b.Signature})
+			}{b.Type, b.thought(), cmp.Or(b.Signature, unsigned)})
 		default:
 			if b.Type == "tool_use" && len(b.Input) == 0 {
 				b.Input = jsontext.Value("{}")

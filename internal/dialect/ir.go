@@ -671,6 +671,11 @@ func proof(signature, origin, through string) string {
 	return "gy:" + origin + ":" + signature
 }
 
+// unsigned is the mark of thinking that came without a proof. A messages client may take
+// thinking with an empty signature for cut short and send it back as text, and DeepSeek
+// refuses a conversation whose thinking does not come back.
+const unsigned = "gy:" + Chat + ":"
+
 func unproof(marked, through string) (signature, origin string) {
 	rest, ok := strings.CutPrefix(marked, "gy:")
 	if !ok {
