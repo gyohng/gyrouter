@@ -275,6 +275,9 @@ const REQUESTS = {
   messages: '/messages',
 }
 
+// This machine by its other names, the last being its name from inside a container.
+const HERE = /^(127\.0\.0\.1|\[::1\]|host\.docker\.internal)$/
+
 // fromURL is the credential an address starts: its preset's, or a custom one. The address may be a
 // bare host, or have the path of a request on its end, which tells the dialect, or of the list.
 // Without a scheme a port or a path tells it from a name: spark:8000, api.example.com/v1.
@@ -285,7 +288,8 @@ export function fromURL(text: string): Credential | undefined {
 
   if (!/^https?:/.test(address) || !URL.canParse(address)) return
 
-  const { origin, host, hostname, pathname } = new URL(address),
+  const { origin, hostname, pathname } = new URL(address),
+    asLocal = (url: string) => (HERE.test(hostname) ? url.replace(hostname, 'localhost') : url),
     path = pathname.replace(/(\/models)?\/*$/, ''),
     [api, end = ''] = Object.entries(REQUESTS).find(([, end]) => path.endsWith(end)) ?? [],
     baseURL = origin + (pathname === '/' ? '/v1' : path.slice(0, path.length - end.length))
@@ -293,13 +297,18 @@ export function fromURL(text: string): Credential | undefined {
   const all = groups.flatMap(g => g.presets),
     preset = all
       .filter(p => p.baseURL && !p.oauth && (!api || p.apis!.includes(api)))
-      .find(p => (path ? p.baseURL === baseURL : new URL(p.baseURL!).host === host))
+      .find(p => {
+        const known = p.baseURL!
+        return path ? known === asLocal(baseURL) : new URL(known).origin === asLocal(origin)
+      })
 
-  if (preset) return fresh(preset)
+  if (preset) {
+    return { ...fresh(preset), baseURL: preset.baseURL!.replace('localhost', hostname) }
+  }
 
   return {
     ...fresh(all.find(p => p.baseURL === '')!),
-    name: unused(hostname, config.credentials),
+    name: unused(asLocal(hostname).replace(/^localhost$/, 'Local'), config.credentials),
     apis: [api ?? (path.includes('/anthropic') ? 'messages' : 'chat')],
     baseURL,
   }

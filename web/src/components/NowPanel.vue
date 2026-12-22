@@ -11,6 +11,9 @@ section.sec(v-if="!config.models.length")
         b {{ s.what }}
         .hint {{ s.how }}
       q-btn(v-if="i === next" color="dark" :label="s.what" :to="s.to")
+  p.hint.moving(v-if="!next")
+    | Moving in? Bring #[router-link(to="/settings#from-9router") a 9router backup] or
+    | #[router-link(to="/settings#import") another gyrouter's config].
 
 section.now(v-else)
   .trends(v-if="isAnswered" :class="{ stale: !isRead }")
@@ -203,6 +206,13 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
     align-items: center
     gap: 14px
     min-height: 48px
+
+.moving
+  margin: 16px 0 0
+
+  a
+    text-decoration: underline
+    text-underline-offset: 2px
 
 .n, .done
   display: grid
