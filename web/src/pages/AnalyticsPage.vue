@@ -46,7 +46,7 @@ q-page.page
         )
         span.hint {{ per }}
         .legend(v-if="metric !== 'speed'")
-          span(v-for="(name, k) in series" :key="name")
+          span.ellipsis(v-for="(name, k) in series" :key="name" :title="name")
             i.key(:class="`s${k + 1}`")
             | {{ name }}
 
@@ -462,10 +462,10 @@ watch(
   display: flex
   flex-wrap: wrap
   gap: 4px 16px
+  min-width: 0
   margin-left: auto
   font-size: 12px
   line-height: 16px
-  white-space: nowrap
 
 .grid .key
   vertical-align: -1px

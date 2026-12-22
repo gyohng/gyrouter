@@ -430,6 +430,7 @@ async function drop() {
 
 // the id is a button that copies it, and looks like the title it is
 button.id
+  text-align: left
   padding: 0
   border: 0
   background: none
