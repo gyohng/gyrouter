@@ -26,7 +26,7 @@
         span.chip(v-if="node.isCombo") combo
 
     label.field
-      span.label Stores
+      span.label As patterns
       q-select(
         v-model="patterns"
         multiple

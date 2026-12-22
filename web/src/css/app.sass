@@ -602,7 +602,12 @@ button.chip
     max-width: 720px
 
   // Quasar wants a div at the top of a dialog, so a form sits one level in.
+  // Its head and its buttons stay while a tall one scrolls.
   > header, > form > header
+    position: sticky
+    top: 0
+    z-index: 1
+    background: var(--white)
     display: flex
     align-items: center
     gap: 8px
@@ -616,6 +621,10 @@ button.chip
     padding: 20px
 
   > footer, > form > footer
+    position: sticky
+    bottom: 0
+    z-index: 1
+    background: var(--white)
     display: flex
     align-items: center
     justify-content: flex-end

@@ -222,7 +222,7 @@ function pick(s: Sum) {
 function say(n: number) {
   if (!n) return '–'
   if (metric.value === 'requests' || metric.value === 'speed') return whole(n)
-  return metric.value === 'tokens' ? short(n) : n.toFixed(2)
+  return metric.value === 'tokens' ? short(n) : dollars(n, 2)
 }
 
 // ranked splits the sums by what under gives each, the group with the most of the metric
