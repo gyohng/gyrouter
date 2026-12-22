@@ -23,23 +23,29 @@ section.now(v-else)
       @hover="pointed = $event"
     )
 
+  .row(v-if="waiting.length > 1")
+    b.grow {{ state.cooling.length }} cooling down
+    q-btn.small(label="Try all" :loading="retrying.size > 1" @click="tryAgain(waiting)")
   .row(v-for="c in state.cooling" :key="c.key")
     i.st(:class="cooled(c).state")
     router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
     span.dim.grow.ellipsis(:title="c.message") {{ cooled(c).text }}
     q-btn.small(v-if="remedy(c)" v-bind="remedy(c)")
-    q-btn.small(v-else :label="isTriable(c.key) ? 'Try now' : 'Reset'" @click="retry(c.key)")
+    q-btn.small(
+      v-else
+      :label="canAsk(c.key) ? 'Try now' : 'Reset'"
+      :loading="retrying.has(c.key)"
+      @click="tryAgain([c.key])"
+    )
 
   .row(v-for="c in signedOut" :key="c.id")
     i.st.out
     span.grow {{ c.name }} #[span.dim is signed out]
     q-btn.small(v-bind="mending(c.id)")
-
-  TrialDialog(v-if="trial" :what="trial" @done="trial = undefined")
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { symOutlinedCheck } from '@quasar/extras/material-symbols-outlined'
 import SparkLine from '@/components/SparkLine.vue'
 import { attempt } from '@/attempt'
@@ -48,13 +54,11 @@ import { grouped } from '@/grouped'
 import { added, fetchSums, tokens, total } from '@/stores/analytics'
 import type { Cut, Sum } from '@/stores/analytics'
 import { caughtUp, follow, lapse } from '@/stores/arrivals'
-import { canTry, config, usedAt, type Target } from '@/stores/config'
+import { canAsk, retrying, tryAgain } from '@/retry'
+import { config } from '@/stores/config'
 import { cooled, cooledName, credentialHealth, mending } from '@/stores/state'
-import { remedy, reset, state } from '@/stores/state'
+import { remedy, state } from '@/stores/state'
 import { spanOf, stretches } from '@/timeline'
-
-// It brings a reader of YAML with it, which the page does without until something is tried.
-const TrialDialog = defineAsyncComponent(() => import('@/components/TrialDialog.vue'))
 
 const steps = [
   {
@@ -88,8 +92,7 @@ const day = computed<Cut>(() => ({ span: spanOf('24h'), by: ['key'] }))
 
 const sums = shallowRef<Sum[]>([]),
   isRead = ref(false),
-  pointed = ref<number>(),
-  trial = ref<{ credential: string; upstream: string }>()
+  pointed = ref<number>()
 
 const hours = computed(() => {
   const at = grouped(sums.value, s => s.t)
@@ -147,21 +150,8 @@ function credential(id: string) {
   return { path: '/credentials', query: { id } }
 }
 
-function isTriable(key: string) {
-  const isOf = (t: Target) => `${t.credential}/${t.model}` === key
-  const user = config.models.find(m => m.targets.some(isOf))
-
-  return !user || canTry(user)
-}
-
-// What was left alone is let go and asked something at once: it answers, or is left alone again.
-async function retry(key: string) {
-  const [credential, ...model] = key.split('/')
-  const upstream = model.join('/') || usedAt(credential!)
-
-  if (!(await attempt(() => reset(key))) || !isTriable(key)) return
-  trial.value = { credential: credential!, upstream }
-}
+// Those a new key or another target would not put right.
+const waiting = computed(() => state.cooling.filter(c => !remedy(c)).map(c => c.key))
 
 let turn = 0
 
