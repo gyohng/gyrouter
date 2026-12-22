@@ -102,6 +102,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		of:   func(c *config.Config) *[]config.Credential { return &c.Credentials },
 		id:   func(v *config.Credential) *string { return &v.ID },
 		name: func(v *config.Credential) string { return v.Name },
+		drop: dropUses,
 
 		// A credential's tokens are the server's own: the form never saw them.
 		keep: func(old, v *config.Credential) {

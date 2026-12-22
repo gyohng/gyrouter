@@ -210,7 +210,7 @@ q-form(:inert="isHeld" @submit="keep")
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { Notify, type QInput } from 'quasar'
+import type { QInput } from 'quasar'
 import {
   symOutlinedContentCopy,
   symOutlinedDelete,
@@ -243,7 +243,7 @@ import {
   save,
   unused,
   usedAt,
-  usersOf,
+  usesOf,
   type Credential,
 } from '@/stores/config'
 import { credentialHealth, isKeyRefused, reset } from '@/stores/state'
@@ -357,15 +357,22 @@ function test() {
   trial.value = { credential: props.item.id, upstream: usedAt(props.item.id) }
 }
 
+// The first few of many names.
+function some(names: string[]) {
+  const more = names.length - 5
+  return names.slice(0, 5).join(', ') + (more > 0 ? ` and ${more} more` : '')
+}
+
 async function drop() {
-  const users = usersOf(props.item.id).map(m => m.id)
+  const { id, name } = props.item,
+    { lost, others } = usesOf(id)
 
-  if (users.length) {
-    Notify.create({ type: 'negative', message: `Still used by ${users.join(', ')}.` })
-    return
-  }
+  const said = [`Delete ${name}?`]
+  if (lost.length) said.push(`With no other target, these go with it: ${some(lost)}.`)
+  if (others.length) said.push(`These lose a target: ${some(others)}.`)
+  if (config.trackers.some(t => t.credential === id)) said.push('Its quota tile goes too.')
 
-  if (!(await confirmed(`Delete ${props.item.name}?`, 'Delete'))) return
+  if (!(await confirmed(said.join(' '), 'Delete'))) return
 
   await attempt(() => remove('credentials', props.item.id), `${props.item.name} deleted`)
 }

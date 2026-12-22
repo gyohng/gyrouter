@@ -454,6 +454,21 @@ export function usersOf(credential: string) {
   return config.models.filter(m => m.targets.some(t => t.credential === credential))
 }
 
+// usesOf tells what a credential's end would do: the models with no other target, and in turn
+// those that use nothing else, are lost; others lose a target.
+export function usesOf(credential: string) {
+  const gone = new Set<string>()
+  const isGone = (t: Target) => t.credential === credential || gone.has(t.use ?? '')
+
+  for (let n = -1; n !== gone.size;) {
+    n = gone.size
+    for (const m of config.models) if (m.targets.every(isGone)) gone.add(m.id)
+  }
+
+  const others = config.models.filter(m => !gone.has(m.id) && m.targets.some(isGone))
+  return { lost: [...gone], others: others.map(m => m.id) }
+}
+
 // A hello tells nothing of a model for images or speech: its next request is the test.
 export function canTry(m: Model) {
   return ['', 'chat', 'embedding'].includes(config.kinds[m.id] ?? '')

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/http/cookiejar"
@@ -281,6 +282,34 @@ func TestPrivate(t *testing.T) {
 	d.ok("GET", "/api/config", "", nil)
 }
 
+func TestDeleteCredential(t *testing.T) {
+	d := newDesk(t)
+	a, b := d.account("first"), d.account("second")
+
+	of := func(id string) string { return fmt.Sprintf(`{"credential":%q,"model":"good"}`, id) }
+
+	d.ok("POST", "/api/models", `[
+		{"id":"only","targets":[`+of(a)+`]},
+		{"id":"both","targets":[`+of(a)+`,`+of(b)+`]},
+		{"id":"combo","targets":[{"use":"only"}]},
+		{"id":"combo-2","targets":[{"use":"combo"},{"use":"both"}]}]`, nil)
+	d.ok("POST", "/api/trackers", fmt.Sprintf(`{"name":"plan","credential":%q,"kind":"zai"}`, a), nil)
+
+	d.ok("DELETE", "/api/credentials/"+a, "", nil)
+
+	var cfg config.Config
+	d.ok("GET", "/api/config", "", &cfg)
+
+	left := map[string]int{}
+	for _, m := range cfg.Models {
+		left[m.ID] = len(m.Targets)
+	}
+
+	if !maps.Equal(left, map[string]int{"both": 1, "combo-2": 1}) || len(cfg.Trackers) != 0 {
+		t.Errorf("left are %v and trackers %v", left, cfg.Trackers)
+	}
+}
+
 func TestEntities(t *testing.T) {
 	d := newDesk(t)
 	a := d.account("first")
@@ -314,7 +343,6 @@ func TestEntities(t *testing.T) {
 		{"POST", "/api/models", `[{"id":"bad id",` + target + `}]`, 400, "a model id is a path"},
 		{"POST", "/api/models", `[{"id":"glm//flash",` + target + `}]`, 400, "one slash between names"},
 		{"POST", "/api/models", `[{"id":"none","targets":[]}]`, 400, "needs at least one target"},
-		{"DELETE", "/api/credentials/" + a, ``, 400, "names a credential that does not exist"},
 		{"DELETE", "/api/models/glm/flash", ``, 400, `uses model "glm/flash"`},
 		{"DELETE", "/api/policies/default", ``, 400, "can be edited, not deleted"},
 		{"PUT", "/api/credentials/nobody", `{"name":"x"}`, 404, "no such"},

@@ -75,9 +75,10 @@ var (
 type kind[T any] struct {
 	of    func(*config.Config) *[]T
 	id    func(*T) *string
-	fresh func(*T)        // what a new one is given beside its id
-	keep  func(old, v *T) // what the browser never saw, carried over on a save
-	name  func(*T) string // what the log goes on calling a deleted one
+	fresh func(*T)                          // what a new one is given beside its id
+	keep  func(old, v *T)                   // what the browser never saw, carried over on a save
+	name  func(*T) string                   // what the log goes on calling a deleted one
+	drop  func(c *config.Config, id string) // what goes with a deleted one
 }
 
 // lists registers making, saving and deleting for one kind.
@@ -175,6 +176,10 @@ func lists[T any](s *Server, mux *http.ServeMux, name string, k kind[T]) {
 			}
 
 			*k.of(c) = slices.Delete(*k.of(c), i, i+1)
+
+			if k.drop != nil {
+				k.drop(c, r.PathValue("id"))
+			}
 
 			return nil
 		})
@@ -362,6 +367,30 @@ func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
 
 		return nil
 	})
+}
+
+// dropUses takes out what a deleted credential was used for: its trackers, its targets, and the
+// models left without a target, with the targets that use those in turn.
+func dropUses(c *config.Config, id string) {
+	c.Trackers = slices.DeleteFunc(c.Trackers, func(t config.Tracker) bool { return t.Credential == id })
+
+	gone := map[string]bool{}
+	for n := -1; n != len(gone); {
+		n = len(gone)
+
+		for i := range c.Models {
+			m := &c.Models[i]
+			m.Targets = slices.DeleteFunc(m.Targets, func(t config.Target) bool {
+				return t.Credential == id || gone[t.Use]
+			})
+
+			if len(m.Targets) == 0 {
+				gone[m.ID] = true
+			}
+		}
+	}
+
+	c.Models = slices.DeleteFunc(c.Models, func(m config.Model) bool { return gone[m.ID] })
 }
 
 // deleteFolder deletes every model in a folder, or none where one is still used outside it.
