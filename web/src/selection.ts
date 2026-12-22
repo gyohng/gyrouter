@@ -15,13 +15,14 @@ export function useSelection<T extends { id: string }>(
 
   const draft = ref(null) as Ref<T | null>
   const drafts = ref(0)
+  const touched = ref<string>() // the one that was edited last
 
   const editing = computed(() => {
     if (draft.value) return draft.value
 
     // With room for both panes, the first is open to begin with. A tablet turned upright has
-    // no such room, but keeps what is being edited.
-    const first = opensFirst() || changes.value.length ? all()[0] : undefined
+    // no such room, but keeps what was being edited.
+    const first = opensFirst() ? all()[0] : all().find(x => x.id === touched.value)
     return all().find(x => x.id === route.query[param]) ?? first
   })
 
@@ -38,6 +39,7 @@ export function useSelection<T extends { id: string }>(
     // The address first: a dialog the next form opens would close when it changes.
     await router.replace({ query: id ? { [param]: id } : {} })
     draft.value = null
+    touched.value = undefined
   }
 
   async function start(item: T) {
@@ -54,6 +56,13 @@ export function useSelection<T extends { id: string }>(
     () => route.query[param],
     id => {
       if (id) draft.value = null
+    }
+  )
+
+  watch(
+    () => changes.value.length > 0,
+    isEdited => {
+      if (isEdited) touched.value = editing.value?.id
     }
   )
 

@@ -87,7 +87,7 @@ func (r *Router) Walk(
 func (r *Router) Insist(
 	ctx context.Context, cfg *config.Config, m *config.Model, session func() string, try Try,
 ) *Failure {
-	w := &walk{r: r, cfg: cfg, session: session, try: try, tried: map[string]bool{}, insists: true}
+	w := &walk{r: r, cfg: cfg, session: session, try: try, tried: map[string]bool{}, asked: r.now()}
 	return w.run(ctx, m)
 }
 
@@ -108,8 +108,8 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 			continue
 		}
 
-		if w.insists && !w.forced {
-			w.forced, w.inline = true, true
+		if w.asked.After(w.past) && (w.most == 0 || w.spent < w.most) {
+			w.past, w.inline = w.asked, true
 			continue
 		}
 
@@ -169,8 +169,8 @@ type walk struct {
 	aside  []chan struct{} // probes the walk started beside it, closed as each ends
 	inline bool            // they have been waited for: a target still due is probed here
 
-	insists bool // it asks cooling targets too, before it gives up
-	forced  bool // and has come to that
+	asked time.Time // when a test began, which asks what cooled before it too; zero for a request
+	past  time.Time // the same, once the test has come to that
 }
 
 // model walks m's targets and reports whether the walk is over.
@@ -204,7 +204,7 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 		return false
 	}
 
-	claim, until := w.r.take(l, w.forced)
+	claim, until := w.r.take(l, w.past)
 	if claim == nil {
 		if w.soonest.IsZero() || until.Before(w.soonest) {
 			w.soonest = until
@@ -392,8 +392,8 @@ const glance = 100 * time.Millisecond
 
 // take claims a leaf for one attempt. It is not free while its target or credential cools
 // down, while another request is probing either, or while the credential is at its limit;
-// until then says when to look again. Forced, it does not wait for a cooldown to run out.
-func (r *Router) take(l Leaf, forced bool) (*claim, time.Time) {
+// until then says when to look again. A cooldown booked before past does not hold it.
+func (r *Router) take(l Leaf, past time.Time) (*claim, time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -404,10 +404,10 @@ func (r *Router) take(l Leaf, forced bool) (*claim, time.Time) {
 	for _, c := range cools {
 		switch {
 		case c == nil:
-		case now.Before(c.until) && !forced:
-			return nil, c.until
 		case c.probing:
 			return nil, now.Add(glance)
+		case now.Before(c.until) && !c.booked.Before(past):
+			return nil, c.until
 		}
 	}
 

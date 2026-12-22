@@ -115,6 +115,7 @@ func newFixture(t *testing.T) *fixture {
 			model("least-combo", "least-busy", "use:other", "use:two"),
 			model("planned", "", "plan/m", "b/m"),
 			model("planned-other", "", "plan/other"),
+			model("plans", "", "plan/m", "plan/other"),
 			model("brief", "brief", "a/m", "b/m", "c/m"),
 		}
 
@@ -203,6 +204,7 @@ func TestInsist(t *testing.T) {
 	f := newFixture(t)
 	insist := func(model, trail string, answers bool) {
 		t.Helper()
+		f.clock = f.clock.Add(time.Second)
 
 		got, end := f.askBy(f.r.Insist, model)
 		if got != trail || (end == nil) != answers {
@@ -225,6 +227,36 @@ func TestInsist(t *testing.T) {
 
 	f.expect("one", "a/m", "")
 	insist("alone", "a/m", true)
+
+	// What a test finds spent it does not ask again through another of the account's models.
+	f.fails["plan/m"] = &Failure{Class: Quota}
+	insist("plans", "plan/m", false)
+	insist("plans", "plan/m", false)
+}
+
+// A request that may wait has the account a test is bringing back.
+func TestWaitForATest(t *testing.T) {
+	f := newFixture(t)
+	f.r.now = time.Now
+	f.r.Restore([]Cooling{{Key: "a/m", Class: Quota, Until: time.Now().Add(time.Hour)}})
+
+	asked, done := make(chan bool), make(chan bool)
+
+	go func() {
+		defer close(done)
+
+		f.r.Insist(t.Context(), f.cfg, f.cfg.Model("waits"), func() string { return "" },
+			func(context.Context, Leaf) *Failure {
+				close(asked)
+				time.Sleep(200 * time.Millisecond)
+
+				return nil
+			})
+	}()
+
+	<-asked
+	f.expect("waits", "a/m", "")
+	<-done
 }
 
 func TestAnswered(t *testing.T) {
@@ -599,7 +631,7 @@ func TestWaitForBusy(t *testing.T) {
 	m := f.cfg.Model("waits")
 	m.Targets[0].Credential = narrow.ID
 
-	claim, _ := f.r.take(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow}, false)
+	claim, _ := f.r.take(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow}, time.Time{})
 	time.AfterFunc(600*time.Millisecond, func() {
 		f.r.give(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow}, claim, nil)
 	})

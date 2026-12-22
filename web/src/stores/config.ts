@@ -253,6 +253,7 @@ type Sent = {
   credentials: Partial<Credential>[]
   models: (Partial<Model> & { targets: Partial<Target>[] })[]
   keys: Partial<Key>[]
+  kinds: Record<string, string>
   combos: Record<string, Partial<Meta>>
 }
 
@@ -278,9 +279,15 @@ export async function loadConfig() {
     credentials: sent.credentials.map(c => ({ ...newCredential(), ...c })),
     keys: sent.keys.map(k => ({ ...newKey(), ...k })),
     models,
-    combos: Object.fromEntries(Object.entries(sent.combos).map(([id, m]) => [id, metaOf(m)])),
+    kinds: byID(Object.entries(sent.kinds)),
+    combos: byID(Object.entries(sent.combos).map(([id, m]) => [id, metaOf(m)])),
     loaded: true,
   })
+}
+
+// byID holds nothing but its entries: a model may be named constructor.
+function byID<T>(entries: [string, T][]) {
+  return Object.assign(Object.create(null), Object.fromEntries(entries)) as Record<string, T>
 }
 
 function metaOf(sent?: Partial<Meta>): Meta {

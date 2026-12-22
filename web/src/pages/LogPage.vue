@@ -348,7 +348,7 @@ for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
 
 function select(id?: number) {
   const set = FILTERS.filter(f => log[f]).map(f => [f, log[f]])
-  void router.replace({ query: { ...Object.fromEntries(set), ...(id && { id }) } })
+  return router.replace({ query: { ...Object.fromEntries(set), ...(id && { id }) } })
 }
 
 const isFiltered = computed(() => FILTERS.some(f => log[f]))
@@ -365,7 +365,7 @@ function step(e: KeyboardEvent) {
   if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return
 
   const at = rows.value.findIndex(r => r.id === selected.value?.id)
-  if (e.key === 'Escape' && at >= 0) return select()
+  if (e.key === 'Escape' && at >= 0) return void select()
 
   const by = STEPS[e.key]
   if (!by || (at < 0 && e.key.startsWith('Arrow'))) return
@@ -376,8 +376,8 @@ function step(e: KeyboardEvent) {
   e.preventDefault()
 
   const next = rows.value[Math.min(Math.max(at + by, 0), rows.value.length - 1)]
-  select(next?.id)
-  void nextTick(() => document.querySelector('.log .sel')?.scrollIntoView({ block: 'nearest' }))
+  const focus = () => document.querySelector<HTMLElement>('.log .sel')?.focus()
+  void select(next?.id).then(() => nextTick(focus))
 }
 
 function stop(id: number) {
@@ -409,7 +409,7 @@ const picked = () => [
 
 watch(picked, () => {
   void logs.loadLog()
-  select(selected.value?.id)
+  void select(selected.value?.id)
 })
 
 // The running requests' durations count up.

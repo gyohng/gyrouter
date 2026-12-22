@@ -13,7 +13,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
         outlined
         dense
         autofocus
-        @keyup.enter="pickFirst"
+        @keydown.enter.prevent="pickFirst"
       )
         template(#prepend)
           q-icon(:name="symOutlinedSearch")
