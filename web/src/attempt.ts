@@ -23,13 +23,16 @@ export async function copy(text: string, what: string) {
   await attempt(put, `${what} copied`)
 }
 
+// Quasar's own is a bare word.
+const cancel = { label: 'Cancel', color: undefined }
+
 // asked asks for a line of text, beginning from the one there is; nothing is no answer.
 export function asked(message: string, model: string, ok: string) {
   return new Promise<string | undefined>(resolve => {
     const dialog = Dialog.create({
       message,
       prompt: { model, isValid: said => said.trim() !== '', outlined: true, dense: true },
-      cancel: true,
+      cancel,
       ok: { label: ok, color: 'dark' },
     })
 
@@ -41,7 +44,7 @@ export function asked(message: string, model: string, ok: string) {
 // confirmed asks before something that cannot be taken back.
 export function confirmed(message: string, ok: string) {
   return new Promise<boolean>(resolve => {
-    const asked = Dialog.create({ message, cancel: true, ok: { label: ok, color: 'dark' } })
+    const asked = Dialog.create({ message, cancel, ok: { label: ok, color: 'dark' } })
 
     asked.onOk(() => resolve(true))
     asked.onDismiss(() => resolve(false))

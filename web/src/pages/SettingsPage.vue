@@ -73,6 +73,7 @@ q-page.page
             aria-label="Requests"
             placeholder="all"
             suffix="requests"
+            :disable="!form.log.bodies"
           )
           span.hint The newest requests keep theirs; older ones lose them first. Leave it empty to keep them all.
 
@@ -266,15 +267,32 @@ async function change() {
   password.value = ''
 }
 
+type Holding = Record<'credentials' | 'models' | 'keys', unknown[]>
+
+// What a config holds, in a few words.
+function holding({ credentials = [], models = [], keys = [] }: Partial<Holding>) {
+  const [c, m, k] = [credentials.length, models.length, keys.length]
+  return `${count(c, 'credential')}, ${count(m, 'model')}, ${count(k, 'key')}`
+}
+
 async function replace(e: Event) {
   const input = e.target as HTMLInputElement
   const chosen = input.files![0]!
 
   input.value = '' // the same file can be chosen again
 
-  if (!(await confirmed(`Replace the whole config with ${chosen.name}?`, 'Replace'))) return
+  let theirs: Partial<Holding> = {}
+  const opened = async () => {
+    theirs = (read(await chosen.text()) ?? {}) as Partial<Holding>
+    if (!theirs.credentials && !theirs.models && !theirs.keys)
+      throw new Error(`${chosen.name} is not a config of gyrouter's`)
+  }
+  if (!(await attempt(opened))) return
 
-  const imported = async () => importConfig(read(await chosen.text()))
+  const question = `Replace the config here (${holding(config)}) with ${chosen.name} (${holding(theirs)})?`
+  if (!(await confirmed(question, 'Replace'))) return
+
+  const imported = () => importConfig(theirs)
   if (await attempt(imported, 'Config replaced')) Object.assign(form, clone(config.settings))
 }
 
