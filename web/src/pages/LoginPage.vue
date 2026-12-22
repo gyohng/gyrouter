@@ -77,15 +77,18 @@ document.title = 'Sign in · gyrouter'
 
 <style lang="sass" scoped>
 .login
+  position: relative
   display: grid
   place-items: center
-  min-height: 100vh
+  min-height: 100dvh
   overflow: hidden
 
   > *
     grid-area: 1 / 1
 
+// larger than a phone, and no part of its layout
 .halo
+  position: absolute
   color: var(--line-strong)
 
   :deep(*)
