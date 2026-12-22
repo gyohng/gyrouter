@@ -20,27 +20,10 @@ section.sec(v-if="row.trace?.length")
 
 section.sec(v-if="isCounted")
   h2 Tokens and cost
-  .cols
-    dl.kv
-      dt Input
-      dd {{ whole(row.input) }}
-      dt Cache read
-      dd {{ whole(row.cacheRead) }}
-      dt Cache write
-      dd {{ whole(row.cacheWrite) }}
-      dt First byte
-      dd {{ secs(row.ttft, 2) }}
-    dl.kv
-      dt Output
-      dd {{ whole(row.output) }}
-      dt Reasoning
-      dd {{ whole(row.reasoning) }}
-      dt Cost $
-      dd {{ dollars(row.cost) }}
-      dt Duration
-      dd {{ secs(row.duration, 2) }}
-      dt Tok/s
-      dd {{ rate(row.speed) }}
+  dl.facts
+    .kv(v-for="[name, value] in facts" :key="name")
+      dt {{ name }}
+      dd {{ value }}
 
 section.bodies
   q-tabs(v-model="tab" align="left" :breakpoint="0" dense)
@@ -71,7 +54,7 @@ section.bodies
       | {{ c.input }}
     p.dim(v-if="words.isShort")
       | {{ words.text ? 'It stops here' : 'It ended before it said anything' }}: the limit on output tokens was reached.
-  pre.code.grow(v-else-if="shown") {{ shown }}
+  pre.code(v-else-if="shown") {{ shown }}
   p.dim(v-else-if="bodies") {{ tab in bodies ? 'Nothing went this way.' : 'No bodies are kept of this request.' }}
 </template>
 
@@ -123,6 +106,24 @@ const tab = ref<keyof Bodies | 'words'>('request'),
 const isCounted = computed(() => {
   const { input, output, cacheRead, cacheWrite } = props.row
   return input + output + cacheRead + cacheWrite > 0
+})
+
+// What it came to, two to a line, without what there was none of.
+const facts = computed(() => {
+  const r = props.row
+  const all: [string, number, string][] = [
+    ['Input', r.input, whole(r.input)],
+    ['Output', r.output, whole(r.output)],
+    ['Cache read', r.cacheRead, whole(r.cacheRead)],
+    ['Cache write', r.cacheWrite, whole(r.cacheWrite)],
+    ['Reasoning', r.reasoning, whole(r.reasoning)],
+    ['Cost $', r.cost, dollars(r.cost)],
+    ['First byte', r.ttft, secs(r.ttft, 2)],
+    ['Duration', r.duration, secs(r.duration, 2)],
+    ['Tok/s', r.speed, rate(r.speed)],
+  ]
+
+  return all.filter(([, n]) => n).map(([name, , value]) => [name, value] as const)
 })
 
 const verdict = computed(() => {
@@ -203,13 +204,11 @@ void load()
   height: auto
   padding-block: 6px
 
-// side by side on a phone too, for what was said to be nearer
-.cols
+.facts
+  display: grid
   grid-template-columns: repeat(2, minmax(0, 1fr))
-  gap: 24px
-
-.kv
-  align-content: start
+  gap: 4px 24px
+  margin: 0
 
 .bodies
   flex: 1

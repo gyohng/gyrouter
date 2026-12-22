@@ -122,6 +122,7 @@ function copyCode(e: MouseEvent) {
       pre
         margin: 0
         background: none
+        box-shadow: none
 
     .scroll
       overflow-x: auto
