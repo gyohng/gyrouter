@@ -379,9 +379,17 @@ export function usersOf(credential: string) {
   return config.models.filter(m => m.targets.some(t => t.credential === credential))
 }
 
-// The name of a model at a credential's upstream that a model here uses, or '' for none.
+// A hello tells nothing of a model for images or speech: its next request is the test.
+export function canTry(m: Model) {
+  return ['', 'chat', 'embedding'].includes(config.kinds[m.id] ?? '')
+}
+
+// The name of a model at a credential's upstream that a model here uses and that can be tried,
+// or '' for none.
 export function usedAt(credential: string) {
-  const used = usersOf(credential).flatMap(m => m.targets)
+  const used = usersOf(credential)
+    .filter(canTry)
+    .flatMap(m => m.targets)
   return used.find(t => t.credential === credential)?.model ?? ''
 }
 

@@ -33,6 +33,7 @@ table.grid.dense.pick.flush
 import { computed, ref } from 'vue'
 import SpeedMap from '@/components/SpeedMap.vue'
 import { rate, secs, whole } from '@/format'
+import { grouped } from '@/grouped'
 import { bandsOf, percentile, spread } from '@/speed'
 import type { Point } from '@/stores/analytics'
 import type { Stretch } from '@/timeline'
@@ -59,7 +60,7 @@ const shown = computed(() => {
 const groups = computed(() => {
   const { lo, hi } = bandsOf(props.points.map(p => p.speed))
 
-  const list = [...Map.groupBy(props.points, props.group)].map(([id, of]) => {
+  const list = [...grouped(props.points, props.group)].map(([id, of]) => {
     const speeds = of.map(p => p.speed).sort((a, b) => a - b),
       firsts = of.map(p => p.ttft).sort((a, b) => a - b),
       counts = spread(speeds, lo, hi)

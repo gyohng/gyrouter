@@ -32,7 +32,7 @@ section.now(v-else)
       :label="isHTTP(c.key) ? 'Change the key' : 'Sign in'"
       :to="credential(c.key.split('/')[0]!)"
     )
-    q-btn.small(v-else :label="canTry(c.key) ? 'Try now' : 'Reset'" @click="retry(c.key)")
+    q-btn.small(v-else :label="isTriable(c.key) ? 'Try now' : 'Reset'" @click="retry(c.key)")
 
   .row(v-for="c in signedOut" :key="c.id")
     i.st.out
@@ -49,8 +49,9 @@ import SparkLine from '@/components/SparkLine.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
 import { money, rate, short, whole } from '@/format'
+import { grouped } from '@/grouped'
 import { fetchSums, tokens, total, type Sum } from '@/stores/analytics'
-import { config, credentialOf, usedAt, type Target } from '@/stores/config'
+import { canTry, config, credentialOf, usedAt, type Target } from '@/stores/config'
 import { cooled, cooledName, credentialHealth, reset, state } from '@/stores/state'
 import { HOUR, spanOf, stretches } from '@/timeline'
 
@@ -85,7 +86,7 @@ const sums = shallowRef<Sum[]>([]),
   trial = ref<{ credential: string; upstream: string }>()
 
 const hours = computed(() => {
-  const at = Map.groupBy(sums.value, s => s.t)
+  const at = grouped(sums.value, s => s.t)
   return stretches(day.value).map(h => ({ ...h, sum: total(at.get(h.t) ?? []) }))
 })
 
@@ -127,12 +128,11 @@ function isHTTP(key: string) {
   return c?.method === 'http' && c.auth !== 'oauth'
 }
 
-// A hello tells nothing of a model for images or speech: its next request is the test.
-function canTry(key: string) {
+function isTriable(key: string) {
   const isOf = (t: Target) => `${t.credential}/${t.model}` === key
   const user = config.models.find(m => m.targets.some(isOf))
 
-  return !user || ['', 'chat', 'embedding'].includes(config.kinds[user.id] ?? '')
+  return !user || canTry(user)
 }
 
 // What was left alone is let go and asked something at once: it answers, or is left alone again.
@@ -140,7 +140,7 @@ async function retry(key: string) {
   const [credential, ...model] = key.split('/')
   const upstream = model.join('/') || usedAt(credential!)
 
-  if (!(await attempt(() => reset(key))) || !canTry(key)) return
+  if (!(await attempt(() => reset(key))) || !isTriable(key)) return
   trial.value = { credential: credential!, upstream }
 }
 

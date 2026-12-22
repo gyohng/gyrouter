@@ -200,6 +200,7 @@ import PageBar from '@/components/PageBar.vue'
 import RequestPane from '@/components/RequestPane.vue'
 import SparkLine from '@/components/SparkLine.vue'
 import { clock, dollars, money, rate, secs, share, short, whole } from '@/format'
+import { grouped } from '@/grouped'
 import { tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
 import { config, credentialName, keyName } from '@/stores/config'
@@ -255,7 +256,7 @@ const tabs = computed(() => {
 const size = computed(() => (logs.WINDOWS[log.window] * 60_000) / logs.STRETCHES)
 
 const stretches = computed(() => {
-  const byStart = Map.groupBy(sums.value, s => s.t)
+  const byStart = grouped(sums.value, s => s.t)
   const at = (i: number) => total(byStart.get(log.from + i * size.value) ?? [])
 
   return Array.from({ length: logs.STRETCHES }, (_, i) => at(i))

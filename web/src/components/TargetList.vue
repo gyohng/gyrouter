@@ -73,7 +73,7 @@
           options-dense
           outlined
           dense
-          @filter="(typed, done) => suggest(t, typed, done)"
+          @filter="(typed, done, abort) => suggest(t, typed, done, abort)"
           @input-value="pick(t, $event)"
           @update:model-value="pick(t, $event)"
           @focus="opened = t.model ?? ''"
@@ -202,7 +202,7 @@ const opened = ref('') // the name in the field when it was entered: no search, 
 
 type Done = (apply: () => void, then?: (field: QSelect) => void) => void
 
-async function suggest(t: Target, typed: string, done: Done) {
+async function suggest(t: Target, typed: string, done: Done, abort: () => void) {
   const id = t.credential ?? ''
 
   if (!lists.has(id)) {
@@ -216,7 +216,7 @@ async function suggest(t: Target, typed: string, done: Done) {
     }
   }
 
-  if ((t.credential ?? '') !== id) return suggest(t, typed, done) // another was picked meanwhile
+  if ((t.credential ?? '') !== id) return abort() // another was picked meanwhile
 
   const q = typed === opened.value ? '' : typed.toLowerCase()
   const names = lists.get(id)!.map(l => l.id)

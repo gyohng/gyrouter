@@ -129,6 +129,7 @@ import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import SpeedPanel from '@/components/SpeedPanel.vue'
 import { count, dollars, money, rate, secs, share, short, whole } from '@/format'
+import { grouped } from '@/grouped'
 import { fetchSpeeds, fetchSums, split, tokens, total } from '@/stores/analytics'
 import type { Point, Sum } from '@/stores/analytics'
 import { config, credentialName, folderOf, keyName } from '@/stores/config'
@@ -242,7 +243,7 @@ const models = computed(() => ranked(...UNDER.model))
 
 // A cell is the total of its sums: a speed does not add up.
 const cells = computed(() => {
-  const at = Map.groupBy(sums.value, s => `${s.group[1]} ${s.group[0]}`)
+  const at = grouped(sums.value, s => `${s.group[1]} ${s.group[0]}`)
   return new Map([...at].map(([k, list]) => [k, pick(total(list))]))
 })
 
@@ -267,7 +268,7 @@ const series = computed(() => {
 })
 
 const bars = computed(() => {
-  const byStart = Map.groupBy(sums.value, s => s.t)
+  const byStart = grouped(sums.value, s => s.t)
   const top = groups.value.slice(0, 5).map(g => g.id)
 
   return stretches(span.value).map(stretch => {

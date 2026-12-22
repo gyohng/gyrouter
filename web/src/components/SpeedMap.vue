@@ -24,6 +24,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { rate, whole } from '@/format'
+import { grouped } from '@/grouped'
 import { bandsOf, edge, isDecade, percentile, scale, spread } from '@/speed'
 import type { Point } from '@/stores/analytics'
 import type { Stretch } from '@/timeline'
@@ -41,7 +42,7 @@ const bands = computed(() => {
 
 const cols = computed(() => {
   const start = props.stretches[0]!.t
-  const byStretch = Map.groupBy(props.points, p => Math.floor((p.ts - start) / props.size))
+  const byStretch = grouped(props.points, p => Math.floor((p.ts - start) / props.size))
 
   return props.stretches.map((s, i) => {
     const speeds = (byStretch.get(i) ?? []).map(p => p.speed).sort((a, b) => a - b)

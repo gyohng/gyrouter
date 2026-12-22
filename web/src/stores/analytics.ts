@@ -1,3 +1,4 @@
+import { grouped } from '@/grouped'
 import { api } from '@/api/http'
 
 // The traffic of one group in one stretch of time.
@@ -94,6 +95,6 @@ export function total(list: Sum[], group: string[] = []) {
 
 // split totals the sums that name gives the same word, the busiest group first.
 export function split(list: Sum[], name: (s: Sum) => string) {
-  const groups = [...Map.groupBy(list, name)].map(([group, of]) => total(of, [group]))
+  const groups = [...grouped(list, name)].map(([group, of]) => total(of, [group]))
   return groups.sort((a, b) => b.requests - a.requests)
 }

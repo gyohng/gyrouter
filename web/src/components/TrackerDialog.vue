@@ -88,7 +88,8 @@ const isChosen = ref(!!form.id) // the kind, by the operator
 // A kind nobody chose, or one that cannot read the credential, gives way to the one made for it.
 function settle() {
   const c = credentialOf(form.credential)
-  if (!isChosen.value || !kinds.value.some(k => k.value === form.kind)) form.kind = kindFor(c)
+  if (!kinds.value.some(k => k.value === form.kind)) isChosen.value = false
+  if (!isChosen.value) form.kind = kindFor(c)
 
   if (c && !form.id && form.name === suggested) form.name = suggested = `${c.name} limits`
 }

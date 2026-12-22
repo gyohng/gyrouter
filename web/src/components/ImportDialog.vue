@@ -1,5 +1,10 @@
 <template lang="pug">
-q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done')")
+q-dialog(
+  :model-value="true"
+  :maximized="Screen.width <= 760"
+  @before-hide="isGone = true"
+  @hide="emit('done')"
+)
   .dialog
     q-form(@submit="store")
       header
@@ -113,23 +118,25 @@ const isAll = computed(
   () => fresh.value.length > 0 && fresh.value.every(id => ticked.value.includes(id))
 )
 
+let asked = 0 // how many times
+
 async function list() {
   listed.value = undefined
   ticked.value = []
   refusal.value = ''
 
   // An answer that comes after another credential was picked is not for this list.
-  const asked = credential.value
-  folder.value = folderFor(asked)
+  const mine = ++asked
+  folder.value = folderFor(credential.value)
 
   try {
-    const models = await upstreamModels(asked)
-    if (asked !== credential.value) return
+    const models = await upstreamModels(credential.value)
+    if (mine !== asked) return
 
     listed.value = models
     if (fresh.value.length === 1) tick()
   } catch (e) {
-    if (asked === credential.value) refusal.value = (e as Error).message
+    if (mine === asked) refusal.value = (e as Error).message
   }
 }
 
@@ -166,8 +173,8 @@ function imported(l: Listed): Model {
 }
 
 // Whoever closed the dialog and went on is not called back.
-let isGone = false
-onUnmounted(() => (isGone = true))
+const isGone = ref(false)
+onUnmounted(() => (isGone.value = true))
 
 async function store() {
   const models = listed.value!.filter(l => ticked.value.includes(l.id)).map(imported)
@@ -176,7 +183,7 @@ async function store() {
   const isFirst = !config.models.length
 
   if (await attempt(() => addModels(models), said)) {
-    if (isFirst && !isGone) void router.push('/') // where the snippet to paste is
+    if (isFirst && !isGone.value) void router.push('/') // where the snippet to paste is
     emit('done')
     return
   }
