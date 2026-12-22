@@ -87,13 +87,15 @@ export async function retry(chat: Chat) {
 async function answer(chat: Chat, question?: Turn) {
   const { id, model, effort } = chat
   const turn = reactive<Turn>({ role: 'assistant', text: '', model, effort })
-  let was: Turn | undefined
+  let was: Turn | undefined,
+    failure = ''
 
   const stop = new AbortController()
   chats.running.set(id, { chat, stop })
 
   try {
-    await catchUp(chat)
+    const isNews = await catchUp(chat)
+    if (isNews && !question) throw new Error('This chat went on elsewhere. Here it is now.')
 
     if (question) chat.turns.push(question)
     else if (chat.turns.at(-1)?.role === 'assistant') was = chat.turns.pop()
@@ -110,33 +112,34 @@ async function answer(chat: Chat, question?: Turn) {
 
     await listen(turn, ask(asked, id, stop.signal))
   } catch (e) {
-    if (!stop.signal.aborted) turn.error = (e as Error).message
+    if (!stop.signal.aborted) turn.error = failure = (e as Error).message
   }
 
-  // The answer there was gives way only to another.
-  const isBack = was?.text && !turn.text
-  if (isBack) chat.turns.splice(-1, 1, was!)
+  // The answer there was gives way only to another, not to a piece of one.
+  if (was?.text && (failure || !turn.text)) chat.turns.splice(-1, 1, was)
 
   // Deleted while it was being answered, it stays deleted.
   if (!chats.running.delete(id)) return
 
   await keep(chat)
-  if (isBack && turn.error) throw new Error(turn.error)
+  if (failure && !question) throw new Error(failure)
 }
 
 // A chat may have gone on in another tab or on another device since it was opened here. With
-// the server out of reach it is asked as it stands, and the failure shows there.
+// the server out of reach it is asked as it stands, and the failure shows there. It answers
+// whether there was news.
 async function catchUp(chat: Chat) {
   try {
     await loadChats()
 
     const there = chats.list.find(c => c.id === chat.id)
-    if (!there || there.updated <= chat.updated) return
+    if (!there || there.updated <= chat.updated) return false
 
     const { turns, updated } = await api<Chat>(`/chats/${chat.id}`)
     Object.assign(chat, { turns, updated })
+    return true
   } catch {
-    return
+    return false
   }
 }
 
