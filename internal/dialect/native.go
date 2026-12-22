@@ -241,8 +241,8 @@ func ShortCalls(message *shallow.Object) bool {
 	return true
 }
 
-// LinkFiles turns the files of a chat message into links holding their data, and reports whether
-// there were any: Gemini reads a PDF from an image_url, and knows no file part.
+// LinkFiles turns the files of a chat message into links, to their data or the web, and reports
+// whether there were any: Gemini reads a PDF from an image_url, and knows no file part.
 func LinkFiles(message *shallow.Object) bool {
 	var parts []jsontext.Value
 	_ = json.Unmarshal(message.Get("content"), &parts)
@@ -250,7 +250,7 @@ func LinkFiles(message *shallow.Object) bool {
 	linked := false
 
 	for i, p := range parts {
-		if m := nativeFile(p); m != nil && m.Data != "" {
+		if m := nativeFile(p); m != nil && m.dataURL() != "" {
 			parts[i] = raw(chatPart{Type: "image_url", ImageURL: &chatLink{URL: m.dataURL()}})
 			linked = true
 		}

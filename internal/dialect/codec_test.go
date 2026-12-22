@@ -856,6 +856,33 @@ func TestUploadedFile(t *testing.T) {
 	}
 }
 
+// TestPDFs checks that a PDF reaches Claude as a document however a chat client sends it.
+func TestPDFs(t *testing.T) {
+	const (
+		inline = `"source":{"type":"base64","media_type":"application/pdf","data":"JVBERi0="}`
+		linked = `"source":{"type":"url","url":"https://example.com/a.pdf"}`
+	)
+
+	for _, tt := range []struct{ part, want string }{
+		{`{"type":"file","file":{"file_data":"data:application/pdf;base64,JVBERi0="}}`, inline},
+		{`{"type":"file","file":{"file_data":"JVBERi0=","filename":"a.pdf"}}`, inline},
+		{`{"type":"image_url","image_url":{"url":"data:application/pdf;base64,JVBERi0="}}`, inline},
+		{`{"type":"file","file":{"file_data":"https://example.com/a.pdf"}}`, linked},
+	} {
+		t.Run(tt.part, func(t *testing.T) {
+			r, err := For(Chat).Parse([]byte(`{"messages":[{"role":"user","content":[` + tt.part + `]}]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			out, err := For(Messages).Render(r, Options{Model: "m"})
+			if err != nil || !strings.Contains(string(out), `"type":"document",`+tt.want) {
+				t.Errorf("%s %v", out, err)
+			}
+		})
+	}
+}
+
 func TestWordsOfExcel(t *testing.T) {
 	for name, data := range map[string]string{
 		"UTF-8": "caf\u00e9", "Windows-1252": "caf\xe9",

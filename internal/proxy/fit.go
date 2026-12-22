@@ -82,7 +82,8 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 	most := t.know.MaxOutput
 
 	how.Format, how.Dialect, how.MaxOutput = t.compat.Thinking, t.to, l.Model.Meta.MaxOutput
-	how.Google = strings.Contains(l.Credential.BaseURL, "generativelanguage.googleapis.com")
+	how.Google = isGemini(l)
+
 	if most > 0 && (how.MaxOutput == 0 || most < how.MaxOutput) {
 		how.MaxOutput = most
 	}
@@ -139,6 +140,13 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 	if t.know.OneSampler && o.Has("temperature") {
 		o.Delete("top_p")
 	}
+}
+
+// isGemini tells Gemini, by either of Google's doors, from the other models behind Vertex.
+func isGemini(l route.Leaf) bool {
+	return strings.Contains(l.Credential.BaseURL, "generativelanguage.googleapis.com") ||
+		strings.Contains(l.Credential.BaseURL, "aiplatform.googleapis.com") &&
+			strings.HasPrefix(l.Target.Model, "google/")
 }
 
 func isKimi(url string) bool {

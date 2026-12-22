@@ -633,10 +633,11 @@ func (m *Media) filename() string {
 }
 
 // fileMedia is an OpenAI file part: its data, as a data URL or bare base64 as the reference
-// has it, of the type its name tells, or failing that its bytes; or its upload.
+// has it, of the type its name tells, or failing that its bytes; or its upload. OpenRouter
+// takes a link there too.
 func fileMedia(data, name, id string) *Media {
 	m := mediaFrom(data)
-	if m.URL != "" {
+	if m.URL != "" && !strings.HasPrefix(m.URL, "https://") && !strings.HasPrefix(m.URL, "http://") {
 		mt := mime.TypeByExtension(path.Ext(name))
 		if mt == "" {
 			b, _ := base64.StdEncoding.DecodeString(data)

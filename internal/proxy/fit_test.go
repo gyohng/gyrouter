@@ -9,7 +9,28 @@ import (
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
 	"github.com/gyohng/gyrouter/internal/quirk"
+	"github.com/gyohng/gyrouter/internal/route"
 )
+
+func TestIsGemini(t *testing.T) {
+	const vertex = "https://aiplatform.googleapis.com/v1/projects/p/locations/global/endpoints/openapi"
+
+	for _, tt := range []struct {
+		url, model string
+		want       bool
+	}{
+		{"https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash", true},
+		{vertex, "google/gemini-3.5-flash", true},
+		{vertex, "meta/llama-4", false},
+		{"https://openrouter.ai/api/v1", "google/gemini-3.5-flash", false},
+	} {
+		l := route.Leaf{Credential: &config.Credential{BaseURL: tt.url},
+			Target: &config.Target{Model: tt.model}}
+		if got := isGemini(l); got != tt.want {
+			t.Errorf("%s %s: %v", tt.url, tt.model, got)
+		}
+	}
+}
 
 func TestEffort(t *testing.T) {
 	some := map[string]string{"low": "low", "high": "high", "max": "max"}
