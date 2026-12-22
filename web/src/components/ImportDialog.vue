@@ -89,13 +89,7 @@ q-dialog(
           label="Try again"
           @click="list"
         )
-        q-btn(
-          v-else-if="refusal"
-          v-close-popup
-          color="dark"
-          :label="mending(credential).label"
-          :to="from === credential ? undefined : mending(credential).to"
-        )
+        q-btn(v-else-if="refusal" v-close-popup color="dark" v-bind="mending(credential)")
         q-btn(
           v-else
           type="submit"

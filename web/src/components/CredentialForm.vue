@@ -202,6 +202,7 @@ q-form(:inert="isHeld" @submit="keep")
 
   TerminalPane(
     v-if="isAtTerminal"
+    :key="logins"
     :credential="item.id"
     :login="login"
     :typing="isSigningUp"
@@ -300,6 +301,7 @@ const isShown = ref(false),
   isImporting = ref(props.isNew && !isProcess.value),
   isAtTerminal = ref(props.isNew && !!login.value),
   isSigningUp = ref(isAtTerminal.value), // the login is typed when it is what was asked for
+  logins = ref(0),
   isSigningIn = ref(false),
   trial = ref<{ credential: string; upstream: string } | null>(null)
 
@@ -348,6 +350,7 @@ function signIn() {
 
   isSigningUp.value = !!login.value
   isAtTerminal.value = true
+  logins.value++ // a terminal already open starts afresh, to have the login typed
 }
 
 async function signedIn() {
@@ -360,10 +363,7 @@ async function signedIn() {
 function listed(refusal: string) {
   isImporting.value = false
   isMending = !!refusal
-  if (!isKeyRefused(refusal)) return
-
-  if (keyField.value) keyField.value.select()
-  else signIn()
+  if (isKeyRefused(refusal)) keyField.value?.select()
 }
 
 function tried() {

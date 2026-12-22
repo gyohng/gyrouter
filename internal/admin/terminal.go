@@ -37,11 +37,18 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ended := make(chan struct{})
+
+	go func() {
+		shell.Wait()
+		close(ended)
+	}()
+
 	// Closing the terminal hangs up on whatever still runs in it.
 	defer func() {
 		tty.Close()
 		shell.Process.Kill()
-		shell.Wait()
+		<-ended
 	}()
 
 	ctx, cancel := context.WithCancel(r.Context())
@@ -55,7 +62,11 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 		for {
 			n, err := tty.Read(shown)
 			if err != nil {
-				conn.Close(websocket.StatusNormalClosure, "the shell has ended")
+				// Only a shell whose last command went well closes the socket as it should be.
+				if <-ended; shell.ProcessState.Success() {
+					conn.Close(websocket.StatusNormalClosure, "")
+				}
+
 				return
 			}
 
