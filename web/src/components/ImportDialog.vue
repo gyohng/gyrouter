@@ -68,7 +68,8 @@ import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
 import { short } from '@/format'
-import { addModels, config, credentialOf, newModel, newTarget, type Model } from '@/stores/config'
+import { addModels, config, filed, folderFor, newModel, newTarget } from '@/stores/config'
+import { type Model } from '@/stores/config'
 import { describe, upstreamModels, type Listed } from '@/stores/state'
 
 // The credential to list first; the first one otherwise.
@@ -95,8 +96,7 @@ async function list() {
 
   // An answer that comes after another credential was picked is not for this list.
   const asked = credential.value
-  const name = credentialOf(asked)?.name ?? ''
-  folder.value = name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  folder.value = folderFor(asked)
 
   try {
     const models = await upstreamModels(asked)
@@ -106,10 +106,8 @@ async function list() {
   }
 }
 
-// A family of models, one for each level, is one model named without the level.
 function idOf(upstream: string) {
-  const name = upstream.replace('-{effort}', '').replace(/[\s*!]+/g, '-')
-  return `${folder.value}/${name}`.split('/').filter(Boolean).join('/')
+  return filed(folder.value, upstream)
 }
 
 function has(upstream: string) {

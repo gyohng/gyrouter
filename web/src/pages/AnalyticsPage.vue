@@ -350,5 +350,5 @@ watch([span, only, metric], () => void loadSpeeds())
     margin-left: 0
 
   .grid
-    min-width: 720px
+    min-width: 900px
 </style>

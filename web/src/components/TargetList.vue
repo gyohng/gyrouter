@@ -39,6 +39,7 @@
       template(v-else)
         q-select.grow(
           v-model="t.credential"
+          :autofocus="!self && i === 0"
           :options="config.credentials"
           option-value="id"
           option-label="name"
@@ -48,8 +49,10 @@
           options-dense
           outlined
           dense
+          @update:model-value="offer(t)"
         )
         q-select.grow(
+          :ref="el => fields.set(t, el as QSelect)"
           :model-value="t.model"
           :options="found"
           aria-label="Upstream model"
@@ -64,7 +67,7 @@
           dense
           @filter="(typed, done) => suggest(t, typed, done)"
           @input-value="pick(t, $event)"
-          @update:model-value="pick(t, $event)"
+          @update:model-value="choose(t, $event)"
         )
         q-btn.icon.small(
           flat
@@ -137,7 +140,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
+import { QSelect } from 'quasar'
 import {
   symOutlinedArrowForward,
   symOutlinedClose,
@@ -167,6 +171,7 @@ import {
 // cannot be a target of its own.
 const props = defineProps<{ self: string; isWeighted: boolean }>()
 const targets = defineModel<Target[]>({ required: true })
+const emit = defineEmits<{ named: [Target] }>() // chosen from what the upstream has
 
 const open = reactive(new Set<Target>()),
   shown = reactive(new Set<object>())
@@ -216,6 +221,21 @@ function pick(t: Target, model: string) {
   t.model = model
   if (!isOwn) t.efforts = family(t)
   if (!lists.has(t.credential ?? '')) early.add(t)
+}
+
+function choose(t: Target, model: string) {
+  pick(t, model)
+  emit('named', t)
+}
+
+// With the credential picked, its models are what comes next.
+const fields = new WeakMap<Target, QSelect>()
+
+async function offer(t: Target) {
+  if (t.model) return
+
+  await nextTick()
+  fields.get(t)!.showPopup()
 }
 
 // A target keeps its row, and the editors in it, when the rows are reordered.
@@ -337,6 +357,12 @@ function learnedBy(t: Target) {
 @media (max-width: 760px)
   .target > .lane
     flex-wrap: wrap
+
+    > .ord + .grow
+      flex-basis: calc(100% - 60px)
+
+      + .grow
+        flex-basis: 140px
 
   .why, .more
     padding-left: 16px

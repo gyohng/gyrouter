@@ -39,7 +39,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
 
         TraceSteps(:steps="trial.trace")
 
-        pre.code {{ trial.answer }}
+        pre.code {{ answer }}
 
     footer
       q-btn(v-close-popup label="Close")
@@ -50,6 +50,7 @@ import { computed, ref } from 'vue'
 import { symOutlinedClose } from '@quasar/extras/material-symbols-outlined'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { test, upstreamModels, type Trial } from '@/stores/state'
+import { written } from '@/yaml'
 
 // One small prompt to a model, or to a credential under an upstream model's name, and how
 // it went. It is sent at once where the name is known, and again under any other.
@@ -65,6 +66,15 @@ const trial = ref<Trial>(),
 let names: string[] | undefined // what the upstream says it has, asked once
 
 const isOK = computed(() => trial.value!.status < 400)
+
+// An answer cut short, or an error page, is no JSON and is shown as it came.
+const answer = computed(() => {
+  try {
+    return written(JSON.parse(trial.value!.answer))
+  } catch {
+    return trial.value!.answer
+  }
+})
 
 async function run() {
   isRunning.value = true

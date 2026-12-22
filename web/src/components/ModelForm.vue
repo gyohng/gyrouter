@@ -47,8 +47,9 @@ q-form(
     .cols.c4
       label.field.span2
         span.label Id
-        q-input(v-model="form.id" placeholder="folder/name" :autofocus="!item.id" outlined dense)
-        span.hint The name clients ask for. A path files it in a folder.
+        q-input(v-model="form.id" placeholder="folder/name" outlined dense)
+        span.hint(v-if="form.id") The name clients ask for. A path files it in a folder.
+        span.hint(v-else) Pick a target below and the rest fills itself in.
       label.field
         span.label Display name
         q-input(v-model="form.meta.name" outlined dense)
@@ -75,7 +76,12 @@ q-form(
               q-item-section A credential
             q-item(clickable @click="add({ use: '' })")
               q-item-section Another model
-    TargetList(v-model="form.targets" :self="item.id" :is-weighted="strategy?.id === 'weighted'")
+    TargetList(
+      v-model="form.targets"
+      :self="item.id"
+      :is-weighted="strategy?.id === 'weighted'"
+      @named="begin"
+    )
 
   section.sec(v-if="isCombo")
     header
@@ -214,6 +220,8 @@ import {
   config,
   credentialOf,
   DEFAULT_POLICY,
+  filed,
+  folderFor,
   modelOf,
   newTarget,
   removeModel,
@@ -253,26 +261,61 @@ function begun(m: Model) {
 
   if (props.folder) m.id = `${props.folder}/`
   if (!m.targets.length) m.targets.push(newTarget())
+
+  const only = config.credentials.length === 1 ? config.credentials[0]!.id : ''
+  m.targets[0]!.credential ||= only
   return m
 }
 
 // What is found is laid over the form, there to be saved or discarded.
-async function discover() {
+async function learn() {
   const first = () => legs.value[0]?.target,
     { credential, model } = first()!
 
   isAsking.value = true
-  await attempt(async () => {
-    const found = await upstreamModel(credential!, model!),
-      was = JSON.stringify(form)
+  try {
+    const found = await upstreamModel(credential!, model!)
 
     // The target was changed meanwhile: this is about another model.
-    if (first()?.credential !== credential || first()?.model !== model) return
+    if (first()?.credential === credential && first()?.model === model) describe(form, found)
+  } finally {
+    isAsking.value = false
+  }
+}
 
-    describe(form, found)
-    if (JSON.stringify(form) === was) Notify.create({ message: 'Nothing new: it is all here' })
-  })
-  isAsking.value = false
+async function discover() {
+  const was = JSON.stringify(form)
+  const isNew = () => JSON.stringify(form) !== was
+
+  if ((await attempt(learn)) && !isNew()) {
+    Notify.create({ message: 'Nothing new: it is all here' })
+  }
+}
+
+// What was filled in for the target a new model began with. Another target replaces it, but
+// not what the operator wrote.
+let id = form.id,
+  told = about()
+
+function about() {
+  return JSON.stringify([form.meta, form.efforts])
+}
+
+async function begin(t: Target) {
+  if (props.item.id || form.targets[0] !== t) return
+
+  if (form.id === id) {
+    id = filed(props.folder || folderFor(t.credential!), t.model!)
+    form.id = id
+  }
+
+  if (about() !== told) return
+
+  const { meta, efforts } = clone(props.item)
+  Object.assign(form, { meta, efforts })
+
+  await learn().catch(() => {}) // a model its upstream does not list is described by hand
+  told = about()
 }
 
 function test() {

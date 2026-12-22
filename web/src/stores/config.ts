@@ -194,6 +194,18 @@ export function newTarget(): Target {
   return { extra: {}, compat: {}, efforts: {} }
 }
 
+// Where the models of a credential are filed unless said otherwise, and what one is called there.
+export function folderFor(credential: string) {
+  const name = credentialOf(credential)?.name ?? ''
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+}
+
+// A family of models, one for each level, is one model named without the level.
+export function filed(folder: string, upstream: string) {
+  const name = upstream.replace('-{effort}', '').replace(/[\s*!]+/g, '-')
+  return `${folder}/${name}`.split('/').filter(Boolean).join('/')
+}
+
 export function newModel(): Model {
   const price = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 
