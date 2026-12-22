@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
 )
 
 // fixture is three accounts, a few models over them, and a clock the test moves.
@@ -286,13 +287,16 @@ func TestRefusalCoolsNothing(t *testing.T) {
 
 func TestAuthCoolsTheCredential(t *testing.T) {
 	f := newFixture(t)
-	f.fails["a/m"] = &Failure{Class: Auth, Status: 401}
+	f.fails["a/m"] = &Failure{Class: Auth, Status: 401, Error: dialect.Error{Message: "bad key"}}
 
 	f.expect("one", "a/m b/m", "")
 
 	end := f.expect("other", "", RateLimit) // another model of the same account
 	if end.Code != "all_targets_cooling" || end.Wait != 5*time.Minute {
 		t.Errorf("got %q, back in %v", end.Code, end.Wait)
+	}
+	if !strings.HasSuffix(end.Message, "tried again in 5m0s, having said: bad key") {
+		t.Errorf("said %q", end.Message)
 	}
 }
 
@@ -644,7 +648,7 @@ func TestWaitForBusy(t *testing.T) {
 	m := f.cfg.Model("waits")
 	m.Targets[0].Credential = narrow.ID
 
-	claim, _ := f.r.take(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow}, time.Time{})
+	claim, _, _ := f.r.take(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow}, time.Time{})
 	time.AfterFunc(600*time.Millisecond, func() {
 		f.r.give(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow}, claim, nil)
 	})

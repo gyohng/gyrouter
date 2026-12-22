@@ -496,7 +496,7 @@ onUnmounted(() => {
   td.cost
     color: var(--ink)
 
-  tr.bad td
+  tr.bad:not(.sel) td
     background: var(--failed-wash)
 
 // a narrow table keeps what tells one request from another

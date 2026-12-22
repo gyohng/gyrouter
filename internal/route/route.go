@@ -98,7 +98,7 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 	var deadline time.Time
 
 	for {
-		w.soonest = time.Time{}
+		w.soonest, w.why = time.Time{}, ""
 		if w.model(ctx, m) {
 			return w.end
 		}
@@ -133,10 +133,14 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 		}
 	}
 
+	message := fmt.Sprintf("every upstream of %s is cooling down or busy", m.ID)
+	if w.why != "" {
+		left := max(w.soonest.Sub(r.now()), time.Second).Round(time.Second)
+		message += fmt.Sprintf("; the first is tried again in %s, having said: %s", left, w.why)
+	}
+
 	f := Failure{Class: RateLimit, Error: dialect.Error{
-		Type:    "rate_limit_error",
-		Code:    "all_targets_cooling",
-		Message: fmt.Sprintf("every upstream of %s is cooling down or busy", m.ID),
+		Type: "rate_limit_error", Code: "all_targets_cooling", Message: message,
 	}}
 
 	if w.last != nil {
@@ -168,6 +172,7 @@ type walk struct {
 	refusal *Failure        // the first refusal of the request itself
 	last    *Failure
 	soonest time.Time // when the first target that was skipped comes back
+	why     string    // what that one failed with; empty when it is only busy
 	end     *Failure  // what stopped the walk; nil for an answer
 
 	aside  []chan struct{} // probes the walk started beside it, closed as each ends
@@ -208,10 +213,10 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 		return false
 	}
 
-	claim, until := w.r.take(l, w.past)
+	claim, until, why := w.r.take(l, w.past)
 	if claim == nil {
 		if w.soonest.IsZero() || until.Before(w.soonest) {
-			w.soonest = until
+			w.soonest, w.why = until, why
 		}
 
 		return false
@@ -396,8 +401,9 @@ const glance = 100 * time.Millisecond
 
 // take claims a leaf for one attempt. It is not free while its target or credential cools
 // down, while another request is probing either, or while the credential is at its limit;
-// until then says when to look again. A cooldown booked before past does not hold it.
-func (r *Router) take(l Leaf, past time.Time) (*claim, time.Time) {
+// until then says when to look again, and what it cools down for. A cooldown booked before
+// past does not hold it.
+func (r *Router) take(l Leaf, past time.Time) (cl *claim, until time.Time, why string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -409,19 +415,19 @@ func (r *Router) take(l Leaf, past time.Time) (*claim, time.Time) {
 		switch {
 		case c == nil:
 		case c.probing:
-			return nil, now.Add(glance)
+			return nil, now.Add(glance), ""
 		case now.Before(c.until) && !c.booked.Before(past):
-			return nil, c.until
+			return nil, c.until, c.message
 		}
 	}
 
 	if limit := l.Credential.Limit; limit > 0 && r.busy[id] >= limit {
-		return nil, now.Add(glance)
+		return nil, now.Add(glance), ""
 	}
 
 	// A cooldown that has run out is not over until an attempt says so, and one request
 	// finds that out at a time.
-	cl := &claim{began: now}
+	cl = &claim{began: now}
 
 	for _, c := range cools {
 		if c != nil {
@@ -433,7 +439,7 @@ func (r *Router) take(l Leaf, past time.Time) (*claim, time.Time) {
 
 	r.busy[id]++
 
-	return cl, time.Time{}
+	return cl, time.Time{}, ""
 }
 
 // probeLimit is how long a probe aside may take: no client is waiting on it.
