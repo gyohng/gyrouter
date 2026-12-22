@@ -42,6 +42,13 @@ var kept = []string{
 	"previous_response_id", "conversation", "thread", "audio",
 }
 
+// Needs reports whether a request cannot do without a parameter: one that is kept, or
+// modalities that ask for more than text.
+func Needs(o *shallow.Object, name string) bool {
+	return slices.Contains(kept, name) ||
+		name == "modalities" && string(o.Get(name)) != `["text"]`
+}
+
 // keptSaid are the fields a message is made of.
 var keptSaid = []string{"role", "content", "tool_calls", "tool_call_id", "audio"}
 
@@ -272,12 +279,7 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 			// Only ever from the top level — tools.0.strict names tools — and only what
 			// was sent: a quoted word may as well be a model or a value.
 			name, _, _ := strings.Cut(strings.NewReplacer("[", ".", "/", ".").Replace(m[1]), ".")
-			if !sent.Has(name) || slices.Contains(kept, name) || slices.Contains(l.Drop, name) {
-				continue
-			}
-
-			// Only an answer in text can do without it.
-			if name == "modalities" && string(sent.Get(name)) != `["text"]` {
+			if !sent.Has(name) || Needs(sent, name) || slices.Contains(l.Drop, name) {
 				continue
 			}
 

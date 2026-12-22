@@ -514,3 +514,20 @@ func TestIsForced(t *testing.T) {
 		}
 	}
 }
+
+// What one request could do without, the next may be asking for.
+func TestModalities(t *testing.T) {
+	w := newWorld(t, nil)
+	if err := w.store.Learn("a/m/chat", quirk.Learned{Drop: []string{"modalities"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	for asked, stays := range map[string]bool{`["text"]`: false, `["image","text"]`: true} {
+		w.post("/v1/chat/completions",
+			`{"model":"one","modalities":`+asked+`,"messages":[{"role":"user","content":"hi"}]}`)
+
+		if sent := w.last().body; strings.Contains(sent, `"modalities"`) != stays {
+			t.Errorf("%s: upstream got %s", asked, sent)
+		}
+	}
+}

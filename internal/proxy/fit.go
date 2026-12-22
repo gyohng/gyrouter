@@ -141,7 +141,9 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 	}
 
 	for _, name := range t.know.Drop {
-		o.Delete(name)
+		if !quirk.Needs(o, name) { // the request that taught it may have asked for less
+			o.Delete(name)
+		}
 	}
 
 	extra(o, l, t.to)
