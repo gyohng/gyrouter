@@ -14,7 +14,7 @@ header.head
     .dim.ellipsis(v-if="row.client") from {{ row.client }}
   q-btn.icon.small(flat :icon="symOutlinedClose" aria-label="Close" @click="emit('close')")
 
-section.sec
+section.sec(v-if="row.attempts")
   h2 Trace
   TraceSteps(:steps="row.trace")
 
@@ -70,8 +70,7 @@ import TraceSteps from '@/components/TraceSteps.vue'
 import { copy } from '@/attempt'
 import { clock, dollars, rate, secs, whole } from '@/format'
 import { keyName } from '@/stores/config'
-import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
-import { reason } from '@/stores/state'
+import { bodiesOf, ending, failure, type Bodies, type Request } from '@/stores/log'
 import { isRaw, written } from '@/yaml'
 
 const BODIES = {
@@ -109,7 +108,7 @@ const verdict = computed(() => {
   const { status, error, attempts } = props.row
 
   if (error === 'cancelled') return 'The client left'
-  if (error) return `${reason(error)} · ${status}`
+  if (error) return `${failure(props.row)} · ${status}`
   return attempts > 1 ? `${status} after falling back` : `${status} answered`
 })
 
@@ -139,8 +138,8 @@ const curl = computed(() => {
 async function load() {
   const got = await bodiesOf(props.row.id)
 
-  // Of a failure, what the upstream said comes first.
-  if (props.row.error && got.received) tab.value = 'received'
+  // Of a failure, what the upstream said comes first, or what gyrouter did in its place.
+  if (props.row.error) tab.value = got.received ? 'received' : 'response'
   bodies.value = got
 }
 

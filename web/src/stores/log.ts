@@ -1,7 +1,7 @@
 import { reactive, shallowRef } from 'vue'
 import { api } from '@/api/http'
 import { fetchSums, type Sum } from '@/stores/analytics'
-import { state, type Step } from '@/stores/state'
+import { reason, state, type Step } from '@/stores/state'
 
 // One request as the log keeps it.
 export type Request = {
@@ -204,6 +204,13 @@ export function stop(id: number) {
 
 // The glyph a request ends with: answered, answered after falling back, failed, or left by
 // its client.
+// failure is why a request failed. One that no account was asked for met a limit of its key's,
+// or found them all left alone: what it was told says which.
+export function failure(r: Request) {
+  if (ending(r) !== 'failed') return ''
+  return r.attempts ? reason(r.error) : 'No account asked'
+}
+
 export function ending(r: Request) {
   if (r.error === 'cancelled') return 'out'
   if (r.error) return 'failed'

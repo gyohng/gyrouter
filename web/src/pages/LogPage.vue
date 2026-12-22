@@ -153,7 +153,7 @@ q-page.page
                   ModelName(:id="r.model")
                 td
                   .via(:title="where(r).upstream")
-                    | {{ where(r).credential }}
+                    b(v-if="where(r).credential") {{ where(r).credential }}
                     span(v-if="where(r).upstream && !failure(r)") {{ where(r).upstream }}
                     em(v-if="failure(r)") {{ failure(r) }}
                 td.spare {{ r.api }}
@@ -209,7 +209,7 @@ import { CLASSES, reason } from '@/stores/state'
 import type { Request } from '@/stores/log'
 import { vWalk } from '@/walk'
 
-const { log, rows, sums, ending } = logs
+const { log, rows, sums, ending, failure } = logs
 
 const route = useRoute(),
   router = useRouter()
@@ -332,10 +332,6 @@ function where(r: Request) {
 
 function told(r: Request) {
   return [keyName(r.key), where(r).credential, failure(r)].filter(Boolean).join(' · ')
-}
-
-function failure(r: Request) {
-  return ending(r) === 'failed' ? reason(r.error) : ''
 }
 
 // A bar grows by the square root of the time, so that tenths of a second and minutes both
@@ -511,9 +507,14 @@ onUnmounted(() => {
 
   em
     flex: none
-    margin-left: 10px
     font-style: normal
     color: var(--failed)
+
+  b
+    font-weight: inherit
+
+  b + em
+    margin-left: 10px
 
 .dur
   display: flex
