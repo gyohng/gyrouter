@@ -96,6 +96,10 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 		}
 	}
 
+	if t.know.FreeTools && isForced(o.Get("tool_choice")) {
+		in = effort.Intent{Level: "none"}
+	}
+
 	effort.Apply(o, in, t.efforts, how)
 
 	if t.to == dialect.Chat {
@@ -140,6 +144,21 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 	if t.know.OneSampler && o.Has("temperature") {
 		o.Delete("top_p")
 	}
+}
+
+// isForced reports a tool_choice, of any dialect, that leaves a model no answer but a tool call.
+func isForced(choice jsontext.Value) bool {
+	var how string
+	if json.Unmarshal(choice, &how) == nil {
+		return how == "required"
+	}
+
+	var of struct {
+		Type string `json:"type"`
+	}
+	_ = json.Unmarshal(choice, &of)
+
+	return !slices.Contains([]string{"", "auto", "none", "allowed_tools"}, of.Type)
 }
 
 // isGemini tells Gemini, by either of Google's doors, from the other models behind Vertex.

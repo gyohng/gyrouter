@@ -163,6 +163,22 @@ func TestTeach(t *testing.T) {
 		},
 
 		{
+			name:      "deepseek's forced tool",
+			complaint: "Thinking mode does not support this tool_choice",
+			learns:    Learned{FreeTools: true}, what: "freeTools: a forced tool goes without thinking",
+		},
+		{
+			name:      "kimi's",
+			complaint: "tool_choice 'required' is incompatible with thinking enabled",
+			learns:    Learned{FreeTools: true}, what: "freeTools: a forced tool goes without thinking",
+		},
+		{
+			name: "qwen's",
+			complaint: "The tool_choice parameter does not support being set to required or object " +
+				"in thinking mode.",
+			learns: Learned{FreeTools: true}, what: "freeTools: a forced tool goes without thinking",
+		},
+		{
 			name:      "mistral's tool call ids",
 			complaint: "Tool call id was call_abc_123 but must be a-z, A-Z, 0-9, with a length of 9.",
 			learns:    Learned{ShortCalls: true}, what: "shortCalls: tool call ids of nine characters",

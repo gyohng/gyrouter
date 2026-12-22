@@ -294,6 +294,16 @@ func TestLearns(t *testing.T) {
 				`{"role":"tool","tool_call_id":"aB3dE6gH9"}]}`,
 		},
 		{
+			name: "that it thinks only when no tool is forced",
+			edit: func(c *config.Config) { c.Credentials[0].Compat.Thinking = "toggle" },
+			path: "/chat/completions",
+			body: `{"model":"one","tools":[{"type":"function","function":{"name":"read"}}],` +
+				`"tool_choice":"required",` + hi + `}`,
+			complaint: "Thinking mode does not support this tool_choice",
+			fixed: `{"model":"m","tools":[{"type":"function","function":{"name":"read"}}],` +
+				`"tool_choice":"required",` + hi + `,"thinking":{"type":"disabled"}}`,
+		},
+		{
 			name:      "the levels it has",
 			path:      "/chat/completions",
 			body:      `{"model":"one","reasoning_effort":"xhigh",` + hi + `}`,
@@ -478,5 +488,17 @@ func TestBudgetUnderALearnedCap(t *testing.T) {
 	sent := w.last().body
 	if !strings.Contains(sent, `"max_tokens":8192`) || !strings.Contains(sent, `"budget_tokens":8191`) {
 		t.Errorf("upstream got %s", sent)
+	}
+}
+
+func TestIsForced(t *testing.T) {
+	for choice, want := range map[string]bool{
+		``: false, `"auto"`: false, `"none"`: false, `"required"`: true,
+		`{"type":"auto"}`: false, `{"type":"any"}`: true, `{"type":"tool","name":"read"}`: true,
+		`{"type":"function","function":{"name":"read"}}`: true,
+	} {
+		if got := isForced(jsontext.Value(choice)); got != want {
+			t.Errorf("%s: %v", choice, got)
+		}
 	}
 }

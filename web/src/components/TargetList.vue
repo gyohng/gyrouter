@@ -246,6 +246,7 @@ function lessons(l: Learned) {
     l.maxTokens && `maxTokens: ${l.maxTokens}`,
     l.noDeveloper && 'noDeveloper',
     l.shortCalls && 'short tool call ids',
+    l.freeTools && 'no thinking when a tool is forced',
     l.levels && `levels ${l.levels.join(' ')}`,
     l.maxOutput && `cap ${l.maxOutput}`,
     ...(l.drop ?? []).map(d => `drops ${d}`),
