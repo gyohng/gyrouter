@@ -98,7 +98,7 @@ q-page.page
             color="dark"
             :icon="symOutlinedArrowUpward"
             label="Send"
-            :disable="!text.trim() || !chat.model"
+            :disable="!text.trim() || !chat.model || isOpening"
             @click="send"
           )
 </template>
@@ -152,6 +152,12 @@ let isAtEnd = true
 
 const isRunning = computed(() => chats.running.has(chat.value.id))
 
+// Until the chat picked has come, the one before it is still shown, and is not to be written to.
+const isOpening = computed(() => {
+  const { id } = route.query
+  return id ? id !== chat.value.id : chat.value.turns.length > 0
+})
+
 const found = computed(() => models.value.filter(id => id.toLowerCase().includes(find.value)))
 
 // The levels the model lists, or every one where it lists none.
@@ -175,7 +181,9 @@ watch(efforts, offered => {
 async function show(id?: string) {
   if (route.path !== '/chat' || id === chat.value.id) return
 
-  await loadChats()
+  // A new chat is there at once, unless the model last used is still to be learned.
+  if (id || !chats.list.length) await loadChats()
+
   const next = id ? await openChat(id) : newChat(models.value[0])
   if (route.query.id !== id) return
 
@@ -186,7 +194,9 @@ async function show(id?: string) {
 
 watch(
   () => route.query.id as string | undefined,
-  id => attempt(() => show(id)),
+  async id => {
+    if (!(await attempt(() => show(id))) && id) pick()
+  },
   { immediate: true }
 )
 
@@ -219,7 +229,7 @@ async function send() {
     before = to.turns.length,
     said = text.value.trim()
 
-  if (!said || !to.model || isRunning.value) return
+  if (!said || !to.model || isRunning.value || isOpening.value) return
 
   text.value = ''
   isAtEnd = true
@@ -227,7 +237,8 @@ async function send() {
   await attempt(() => say(to, said))
 
   // What could not be said is there to be sent again.
-  if (to.turns.length === before) text.value ||= said
+  if (to.turns.length > before) return
+  text.value = text.value ? `${said}\n\n${text.value}` : said
 }
 
 // An answer is followed as it grows, unless one has scrolled up to read.
