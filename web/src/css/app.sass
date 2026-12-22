@@ -846,6 +846,21 @@ button.chip
   border-radius: 10px
   box-shadow: var(--shadow)
 
+// a list and its editor take turns where there is no room for both
+@media (max-width: 1000px)
+  .page > .split.picks
+    grid-template-columns: minmax(0, 1fr)
+
+    > .pane
+      border-left: 0
+
+    &.editing > .pane:not(:last-child), &:not(.editing) > .pane:last-child
+      display: none
+
+    .back
+      display: inline-flex
+      margin: 4px 0 0 4px
+
 @media (max-width: 760px)
   .bar
     padding: 0 8px

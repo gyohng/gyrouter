@@ -59,6 +59,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"POST /api/models":           s.addModel,
 		"PUT /api/models/{id...}":    s.putModel,
 		"DELETE /api/models/{id...}": s.deleteModel,
+		"POST /api/assign":           s.assign,
 
 		"PUT /api/folders/{path...}":    s.renameFolder,
 		"DELETE /api/folders/{path...}": s.deleteFolder,

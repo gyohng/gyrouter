@@ -1,32 +1,33 @@
 <template lang="pug">
 SpeedMap(:points="shown" :stretches="stretches" :size="size")
 
-table.grid.dense.pick.flush
-  thead
-    tr
-      th(scope="col" style="width: 28%") {{ title }}
-      th.r(scope="col") Answers
-      th.r(scope="col") 10%
-      th.r(scope="col") Median
-      th.r(scope="col") 90%
-      th.r(scope="col") TTFB
-      th(scope="col" style="width: 14%") Spread
-  tbody
-    tr(
-      v-for="g in groups"
-      :key="g.id"
-      :class="{ sel: g.id === picked }"
-      @click="picked = picked === g.id ? '' : g.id"
-    )
-      td.ellipsis(:title="label(g.id)") {{ label(g.id) }}
-      td.r {{ whole(g.n) }}
-      td.r {{ rate(g.p10) }}
-      td.r #[b {{ rate(g.p50) }}]
-      td.r {{ rate(g.p90) }}
-      td.r {{ secs(g.ttft, 2) }}
-      td
-        .spread
-          i(v-for="(n, k) in g.counts" :key="k" :style="{ height: `${(n / g.most) * 100}%` }")
+.overflow-auto
+  table.grid.dense.pick.flush
+    thead
+      tr
+        th(scope="col" style="width: 28%") {{ title }}
+        th.r(scope="col") Answers
+        th.r(scope="col") 10%
+        th.r(scope="col") Median
+        th.r(scope="col") 90%
+        th.r(scope="col") TTFB
+        th(scope="col" style="width: 14%") Spread
+    tbody
+      tr(
+        v-for="g in groups"
+        :key="g.id"
+        :class="{ sel: g.id === picked }"
+        @click="picked = picked === g.id ? '' : g.id"
+      )
+        td.ellipsis(:title="label(g.id)") {{ label(g.id) }}
+        td.r {{ whole(g.n) }}
+        td.r {{ rate(g.p10) }}
+        td.r #[b {{ rate(g.p50) }}]
+        td.r {{ rate(g.p90) }}
+        td.r {{ secs(g.ttft, 2) }}
+        td
+          .spread
+            i(v-for="(n, k) in g.counts" :key="k" :style="{ height: `${(n / g.most) * 100}%` }")
 </template>
 
 <script setup lang="ts">
@@ -83,6 +84,7 @@ const groups = computed(() => {
 
 <style lang="sass" scoped>
 .grid
+  min-width: 540px
   margin-top: 12px
 
 .spread

@@ -119,13 +119,12 @@ import { attempt, confirmed } from '@/attempt'
 import { count } from '@/format'
 import { strategies } from '@/strategies'
 import {
-  clone,
+  assign,
   config,
   DEFAULT_POLICY,
   policyOf,
   remove,
   save,
-  saveModel,
   type Model,
   type Policy,
 } from '@/stores/config'
@@ -185,7 +184,7 @@ function isUser(m: Model) {
 // turn puts a model on this policy, or back on the default one.
 function turn(m: Model) {
   const policy = isUser(m) || isDefault.value ? '' : props.item.id
-  void attempt(() => saveModel({ ...clone(m), policy }, m.id))
+  void attempt(() => assign(m.id, policy))
 }
 
 async function keep() {

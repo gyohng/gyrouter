@@ -3,7 +3,7 @@ q-page.page
   PageBar(title="Models")
     span.dim.ellipsis {{ summary }}
 
-  .split(:class="{ editing }")
+  .split.picks(:class="{ editing }")
     section.pane.folders(aria-label="Folders")
       header.head
         h2 Folders
@@ -38,7 +38,7 @@ q-page.page
           span {{ f.path || 'Top level' }}
           span.count {{ f.count }}
 
-    section.pane.list(aria-label="Models")
+    section.pane.list(:class="{ ruled: hasPolicies }" aria-label="Models")
       header.head
         q-input.grow(v-model="find" placeholder="Find a model" outlined dense)
           template(#prepend)
@@ -47,9 +47,9 @@ q-page.page
         q-btn(:icon="symOutlinedAdd" label="New model" @click="start(newModel())")
 
       //- Where there is no room for the tree, its folders are a menu.
-      .lane.filed(v-if="folders.length > 1")
+      .lane.filed(v-if="folder !== null || folders.some(f => f.path)")
         button.chip.big(type="button" :class="folder === null ? 'off' : 'on'")
-          | {{ folder === null ? 'All folders' : folder || 'Top level' }}
+          span.ellipsis {{ folder === null ? 'All folders' : folder || 'Top level' }}
           q-icon(:name="symOutlinedKeyboardArrowDown" size="14px")
           q-menu(auto-close)
             q-list(dense)
@@ -87,7 +87,7 @@ q-page.page
         thead
           tr
             th(scope="col" style="width: 38%") Model
-            th(scope="col" style="width: 12%") Targets
+            th(scope="col" style="width: 76px") Targets
             th(v-if="hasPolicies" scope="col" style="width: 17%") Policy
             th.r.gt-xs.context(scope="col" style="width: 13%") Context
             th.r.gt-xs.price(scope="col" style="width: 20%" title="In / out, per million tokens") $ per 1M
@@ -137,7 +137,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   symOutlinedAdd,
   symOutlinedArrowBack,
@@ -165,7 +165,7 @@ import {
   type Model,
 } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
-import { mayLeave, store } from '@/unsaved'
+import { discard, isHeld, mayLeave, store } from '@/unsaved'
 
 const { editing, key, select, start } = useSelection(() => config.models, 'model')
 useAsked(() => void start(newModel()))
@@ -191,6 +191,11 @@ const shown = computed(() => {
     f = folder.value
 
   return config.models.filter(m => (f === null || isIn(f, m.id)) && m.id.toLowerCase().includes(q))
+})
+
+// The last of a folder's models takes it along.
+watch(folders, list => {
+  if (!list.some(f => f.path === folder.value)) folder.value = null
 })
 
 // The policy is worth a column once some model has one of its own.
@@ -223,8 +228,13 @@ async function rename(path: string) {
   if (!to || to === path) return
 
   const open = editing.value?.id ?? ''
-  if (!(await attempt(() => renameFolder(path, to), `${path} is ${to} now`))) return
 
+  isHeld.value = true
+  const isRenamed = await attempt(() => renameFolder(path, to), `${path} is ${to} now`)
+  isHeld.value = false
+  if (!isRenamed) return
+
+  discard() // its targets may have new names
   folder.value = to
   if (isIn(path, open)) await select(to + open.slice(path.length))
 }
@@ -257,6 +267,10 @@ td .chip
   .price
     display: none
 
+@container (max-width: 565px)
+  .ruled .price
+    display: none
+
 @container (max-width: 340px)
   .context
     display: none
@@ -265,6 +279,9 @@ td .chip
   min-height: 40px
   padding: 4px 12px 4px 20px
   border-bottom: 1px solid var(--line)
+
+  > .chip
+    min-width: 0
 
 @media (max-width: 1200px)
   .split

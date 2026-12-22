@@ -8,7 +8,7 @@ import { discards, mayLeave } from '@/unsaved'
 export function useSelection<T extends { id: string }>(
   all: () => T[],
   param: string,
-  opensFirst = () => Screen.width > 760
+  opensFirst = () => Screen.width > 1000
 ) {
   const route = useRoute(),
     router = useRouter()

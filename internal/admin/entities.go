@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"path"
 	"slices"
@@ -246,9 +247,31 @@ func (s *Server) deleteModel(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// assign puts a model on a policy, leaving the rest of it as it is.
+func (s *Server) assign(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Model  string `json:"model"`
+		Policy string `json:"policy"` // empty for the default one
+	}
+	if !read(w, r, &in) {
+		return
+	}
+
+	s.change(w, struct{}{}, func(c *config.Config) error {
+		i := slices.IndexFunc(c.Models, func(m config.Model) bool { return m.ID == in.Model })
+		if i < 0 {
+			return errMissing
+		}
+
+		c.Models[i].Policy = in.Policy
+
+		return nil
+	})
+}
+
 // renameFolder files a folder's models, however deep, under another name, and what names them
-// follows. A key's glob follows too, so a name in use is refused: the key would reach the
-// models already there.
+// follows, a key's globs too. It is refused where a key would come to reach a model it did not,
+// or lose one.
 func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		To string `json:"to"`
@@ -260,15 +283,21 @@ func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
 	was, now := r.PathValue("path")+"/", in.To+"/"
 
 	s.change(w, struct{}{}, func(c *config.Config) error {
-		if in.To == "" || in.To != path.Clean(in.To) {
+		if in.To == "." || !fs.ValidPath(in.To) {
 			return errPath
 		}
 
-		for _, m := range c.Models {
-			if strings.HasPrefix(m.ID, now) && !strings.HasPrefix(m.ID, was) {
-				return fmt.Errorf("there is a folder %s already", in.To)
+		reach := func() (allowed []bool) {
+			for i := range c.Keys {
+				for _, m := range c.Models {
+					allowed = append(allowed, c.Keys[i].Allows(m.ID))
+				}
 			}
+
+			return allowed
 		}
+
+		before := reach()
 
 		moved := 0
 		move := func(name *string) {
@@ -301,6 +330,13 @@ func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
 					name = "!" + name
 				}
 				k.Models[j] = name
+			}
+		}
+
+		for i, allowed := range reach() {
+			if allowed != before[i] {
+				k, m := c.Keys[i/len(c.Models)], c.Models[i%len(c.Models)]
+				return fmt.Errorf("key %q would gain or lose %s: change what it may use first", k.Name, m.ID)
 			}
 		}
 

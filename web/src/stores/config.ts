@@ -254,8 +254,16 @@ type Sent = {
   keys: Partial<Key>[]
 }
 
+let asked = 0,
+  shown = 0
+
 export async function loadConfig() {
+  const mine = ++asked
   const sent = await api<Sent>('/config')
+
+  // Saves in quick succession each ask again, and an older answer may come last.
+  if (mine < shown) return
+  shown = mine
 
   const models = sent.models.map(m => {
     const blank = newModel()
@@ -331,6 +339,12 @@ export async function saveModel(model: Model, was?: string) {
 
 export async function removeModel(id: string) {
   await api(`/models/${pathOf(id)}`, undefined, 'DELETE')
+  await loadConfig()
+}
+
+// assign puts a model on a policy, or on the default one for ''.
+export async function assign(model: string, policy: string) {
+  await api('/assign', { model, policy })
   await loadConfig()
 }
 

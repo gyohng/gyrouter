@@ -369,7 +369,15 @@ func TestFolders(t *testing.T) {
 		status             int
 		says               string
 	}{
-		{"PUT", "/api/folders/old", `{"to":"taken"}`, 400, "a folder taken already"},
+		{"PUT", "/api/folders/old", `{"to":"taken"}`, 400, `key "k" would gain or lose taken/four`},
+		{"PUT", "/api/folders/older", `{"to":"old"}`, 400, `key "k" would gain or lose old/three`},
+		{"PUT", "/api/folders/old/deep", `{"to":"shallow"}`, 200, ""},
+		{"PUT", "/api/folders/shallow", `{"to":"old/deep"}`, 200, ""},
+		{"PUT", "/api/folders/old", `{"to":"."}`, 400, "a model id is a path"},
+		{"PUT", "/api/folders/old", `{"to":"../up"}`, 400, "a model id is a path"},
+		{"POST", "/api/assign", `{"model":"nobody"}`, 404, "no such"},
+		{"POST", "/api/assign", `{"model":"fast","policy":"none"}`, 400, "policy"},
+		{"POST", "/api/assign", `{"model":"fast","policy":"default"}`, 200, ""},
 		{"PUT", "/api/folders/old", `{"to":""}`, 400, "a model id is a path"},
 		{"PUT", "/api/folders/old", `{"to":"a//b"}`, 400, "a model id is a path"},
 		{"PUT", "/api/folders/ol", `{"to":"new"}`, 404, "no such"},

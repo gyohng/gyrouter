@@ -79,7 +79,7 @@ q-page.page.narrow
               th(scope="col" style="width: 26%") Key
               th.gt-xs(scope="col") May use
               th.gt-xs(v-if="hasNotes" scope="col" style="width: 22%") Note
-              th(scope="col" style="width: 7%") Enabled
+              th(scope="col" style="width: 68px") Enabled
               th(scope="col" style="width: 5%" aria-label="Edit")
           tbody
             tr(v-for="k in config.keys" :key="k.id")

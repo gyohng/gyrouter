@@ -355,6 +355,9 @@ watch([span, only, metric], () => void loadSpeeds())
 .grid .key
   vertical-align: -1px
 
+.grid
+  min-width: 980px
+
 @media (max-width: 760px)
   .tools > .lane
     flex-wrap: wrap
@@ -366,7 +369,4 @@ watch([span, only, metric], () => void loadSpeeds())
 
   .legend
     margin-left: 0
-
-  .grid
-    min-width: 900px
 </style>

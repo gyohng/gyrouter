@@ -10,7 +10,7 @@ q-page.page
       @click="isAiling = !isAiling"
     )
 
-  .split(:class="{ editing }")
+  .split.picks(:class="{ editing }")
     section.pane(aria-label="Credentials")
       header.head
         q-input.grow(v-model="find" placeholder="Find a credential" outlined dense)

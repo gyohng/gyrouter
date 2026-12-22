@@ -4,7 +4,7 @@ q-page.page
     span.dim.ellipsis.gt-xs How a model's targets are ordered, and what a failure costs
     q-btn(:icon="symOutlinedAdd" label="New policy" @click="start(newPolicy())")
 
-  .split(:class="{ editing, single: isSingle }")
+  .split.picks(:class="{ editing, single: isSingle }")
     section.pane(v-if="!isSingle" aria-label="Policies")
       table.grid.pick
         thead
@@ -49,7 +49,7 @@ import { config, DEFAULT_POLICY, newPolicy } from '@/stores/config'
 const { editing, key, select, start } = useSelection(
   () => config.policies,
   'id',
-  () => Screen.width > 760 || config.policies.length === 1
+  () => Screen.width > 1000 || config.policies.length === 1
 )
 useAsked(() => void start(newPolicy()))
 
