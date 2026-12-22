@@ -62,7 +62,12 @@ q-page.page
         | {{ find ? 'Nothing by that name.' : 'None needs a look now.' }}
 
     section.pane(aria-label="Credential")
-      q-btn.back(flat :icon="symOutlinedArrowBack" label="Credentials" @click="select()")
+      q-btn.icon.back(
+        flat
+        :icon="symOutlinedArrowBack"
+        aria-label="Back to the credentials"
+        @click="select()"
+      )
       CredentialForm(
         v-if="editing"
         :key="key"

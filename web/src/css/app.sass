@@ -1004,9 +1004,16 @@ div.dialog // as particular as Quasar's own corners
     &.editing > .pane:not(:last-child), &:not(.editing) > .pane:last-child
       display: none
 
+    // the way back lies over the start of the editor's head, and stays with it
     .back
-      display: inline-flex
-      margin: 4px 0 0 4px
+      display: flex
+      position: sticky
+      z-index: 3
+      top: 6px
+      margin: 6px 0 calc(-6px - var(--control)) 8px
+
+      + .q-form > .head
+        padding-left: 52px
 
 @media (max-width: 760px)
   .page > .bar
@@ -1040,22 +1047,29 @@ div.dialog // as particular as Quasar's own corners
     &.editing > .pane:not(:last-child), &:not(.editing) > .pane:last-child
       display: none
 
-  .back
-    display: inline-flex
-    margin: 4px 0 0 4px
+  .page > .split.picks .back + .q-form > .head
+    padding-left: 20px
 
-  // an editor's head: the name and Save on one line, the other actions beneath
+    > .lane
+      padding-left: 32px
+
+  // an editor's head: the way back and the actions on one line, the name beneath
   .head
     flex-wrap: wrap
 
     > .lane
-      order: 1
       flex-basis: 100%
       flex-wrap: wrap
+      justify-content: flex-end
+      order: -1
       gap: 4px
 
+      .q-btn
+        padding-inline: 10px
+
       .q-btn.icon
-        width: 40px
+        width: 36px
+        padding: 0
 
       // a word says enough where every button has to fit one line
       .q-btn:not(.icon) .q-icon

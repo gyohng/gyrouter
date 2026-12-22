@@ -27,11 +27,11 @@ q-page.page
             td.r {{ used(p.id) }}
 
     section.pane(aria-label="Policy")
-      q-btn.back(
+      q-btn.icon.back(
         v-if="!isSingle"
         flat
         :icon="symOutlinedArrowBack"
-        label="Policies"
+        aria-label="Back to the policies"
         @click="select()"
       )
       PolicyForm(v-if="editing" :key="key" :item="editing" @saved="select" @copy="start")

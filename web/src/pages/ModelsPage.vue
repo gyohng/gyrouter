@@ -191,7 +191,12 @@ q-page.page
         q-btn(v-if="named.length" label="Look in all folders" @click="folder = null")
 
     section.pane(aria-label="Model editor")
-      q-btn.back(flat :icon="symOutlinedArrowBack" label="Models" @click="select()")
+      q-btn.icon.back(
+        flat
+        :icon="symOutlinedArrowBack"
+        aria-label="Back to the models"
+        @click="select()"
+      )
       ModelForm(
         v-if="editing"
         :key="key"

@@ -270,6 +270,10 @@ async function drop() {
 
 // two icons fit beside the name, so it is the hint that goes beneath
 @media (max-width: 760px)
+  // so few actions leave the name room beside the way back
+  .back + .q-form > .head > h3
+    margin-left: 32px
+
   .head
     > .hint
       order: 1
