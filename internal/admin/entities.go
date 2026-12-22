@@ -30,17 +30,25 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	kinds := map[string]string{}
+	kinds, combos := map[string]string{}, map[string]config.Meta{}
+
 	for i := range c.Models {
-		if kind := c.Kind(&c.Models[i]); kind != "" {
-			kinds[c.Models[i].ID] = kind
+		m := &c.Models[i]
+
+		if kind := c.Kind(m); kind != "" {
+			kinds[m.ID] = kind
+		}
+
+		if m.Targets[0].Use != "" {
+			combos[m.ID], _ = c.Described(m)
 		}
 	}
 
 	reply(w, http.StatusOK, struct {
 		*config.Config
-		Kinds map[string]string `json:"kinds"` // what each model is for; none is chat
-	}{&c, kinds})
+		Kinds  map[string]string      `json:"kinds"`  // what each model is for; none is chat
+		Combos map[string]config.Meta `json:"combos"` // what /v1/models tells of them
+	}{&c, kinds, combos})
 }
 
 // change applies an edit to the config and answers with what was saved, or with the first

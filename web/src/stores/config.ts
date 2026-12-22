@@ -161,6 +161,7 @@ export const config = reactive({
   keys: [] as Key[],
   trackers: [] as Tracker[],
   kinds: {} as Record<string, string>, // what each model is for, worked out where not set
+  combos: {} as Record<string, Meta>, // what clients are told of them: often a member's
 })
 
 // The server leaves out whatever is zero. These are the zeros, and what a new one starts as.
@@ -252,6 +253,7 @@ type Sent = {
   credentials: Partial<Credential>[]
   models: (Partial<Model> & { targets: Partial<Target>[] })[]
   keys: Partial<Key>[]
+  combos: Record<string, Partial<Meta>>
 }
 
 let asked = 0,
@@ -266,9 +268,8 @@ export async function loadConfig() {
   shown = mine
 
   const models = sent.models.map(m => {
-    const blank = newModel()
-    const meta = { ...blank.meta, ...m.meta }
-    meta.price = { ...blank.meta.price, ...m.meta?.price }
+    const blank = newModel(),
+      meta = metaOf(m.meta)
 
     return { ...blank, ...m, meta, targets: m.targets.map(t => ({ ...newTarget(), ...t })) }
   })
@@ -277,8 +278,19 @@ export async function loadConfig() {
     credentials: sent.credentials.map(c => ({ ...newCredential(), ...c })),
     keys: sent.keys.map(k => ({ ...newKey(), ...k })),
     models,
+    combos: Object.fromEntries(Object.entries(sent.combos).map(([id, m]) => [id, metaOf(m)])),
     loaded: true,
   })
+}
+
+function metaOf(sent?: Partial<Meta>): Meta {
+  const { meta } = newModel()
+  return { ...meta, ...sent, price: { ...meta.price, ...sent?.price } }
+}
+
+// told is what clients are told of a model.
+export function told(m: Model) {
+  return config.combos[m.id] ?? m.meta
 }
 
 // A password given with the settings becomes the new one.

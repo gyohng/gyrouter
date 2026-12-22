@@ -1,6 +1,6 @@
 <template lang="pug">
 article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
-  q-resize-observer(@resize="height = $event.height")
+  q-resize-observer(:debounce="0" @resize="height = $event.height")
   header.lane
     q-icon.grip(
       :name="symOutlinedDragIndicator"

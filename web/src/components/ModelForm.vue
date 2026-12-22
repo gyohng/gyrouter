@@ -133,7 +133,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
       )
     EffortMap(v-model="form.efforts")
 
-  FoldSection(title="Metadata" hint="What /v1/models reports.")
+  FoldSection(title="Metadata" :hint="reports")
     .cols.c4
       label.field
         span.label Context, tokens
@@ -344,6 +344,11 @@ const strategy = computed(() => {
 const hasPolicy = computed(
   () => !!form.policy || form.targets.length > 1 || config.policies.length > 1
 )
+
+const reports = computed(() => {
+  const isLent = form.targets[0]?.use !== undefined
+  return `What /v1/models reports${isLent ? ": its first member's, while this is empty" : ''}.`
+})
 
 // What the closed metadata says.
 const said = computed(() => {

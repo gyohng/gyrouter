@@ -459,17 +459,22 @@ func TestLive(t *testing.T) {
 	d.ok("POST", "/api/models", `{"id":"works","targets":[`+target("good")+`]}`, nil)
 	d.ok("POST", "/api/models", `{"id":"limited","targets":[`+target("bad")+`]}`, nil)
 	d.ok("POST", "/api/models", `{"id":"voice","meta":{"kind":"speech"},"targets":[`+target("bad")+`]}`, nil)
-	d.ok("POST", "/api/models", `{"id":"unsaid","targets":[`+target("whisper-1")+`]}`, nil)
+	d.ok("POST", "/api/models", `{"id":"unsaid","meta":{"context":448},"targets":[`+target("whisper-1")+`]}`, nil)
 	d.ok("POST", "/api/models", `{"id":"through","targets":[{"use":"unsaid"}]}`, nil)
 
 	var known struct {
-		Kinds map[string]string `json:"kinds"`
+		Kinds  map[string]string      `json:"kinds"`
+		Combos map[string]config.Meta `json:"combos"`
 	}
 
 	d.ok("GET", "/api/config", "", &known)
 
 	if len(known.Kinds) != 3 || known.Kinds["through"] != "transcription" {
 		t.Errorf("the kinds told: %v", known.Kinds)
+	}
+
+	if len(known.Combos) != 1 || known.Combos["through"].Context != 448 {
+		t.Errorf("a combo is not told as its member: %+v", known.Combos)
 	}
 
 	// What happens is told as it happens.

@@ -117,7 +117,7 @@ q-page.page
                   :title="targetHealth(t).text"
                 )
             td(v-if="hasPolicies") {{ policyOf(m).name }}
-            td.r.gt-xs.context {{ short(m.meta.context) }}
+            td.r.gt-xs.context {{ short(told(m).context) }}
             td.r.gt-xs.price {{ price(m) }}
 
       .empty(v-if="!config.models.length")
@@ -168,6 +168,7 @@ import {
   removeFolder,
   renameFolder,
   saveModel,
+  told,
   type Model,
 } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
@@ -254,7 +255,7 @@ async function drop(path: string) {
 }
 
 function price(m: Model) {
-  const { input, output } = m.meta.price
+  const { input, output } = told(m).price
   return input || output ? `${input.toFixed(2)} / ${output.toFixed(2)}` : '–'
 }
 </script>

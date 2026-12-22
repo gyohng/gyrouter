@@ -148,7 +148,7 @@ import { attempt, copy } from '@/attempt'
 import { masked, short, span, whole } from '@/format'
 import { useAsked } from '@/selection'
 import { clients } from '@/snippets'
-import { allows, config, newKey, save, type Key } from '@/stores/config'
+import { allows, config, modelOf, newKey, save, told, type Key } from '@/stores/config'
 import { now, state } from '@/stores/state'
 
 const keyID = ref<string>(),
@@ -213,7 +213,8 @@ const keyless = computed(() => {
 
 function snippet(key: string) {
   const chosen = clients.find(c => c.name === client.value)!
-  const context = config.models.find(m => m.id === model.value)?.meta.context ?? 0
+  const m = modelOf(model.value),
+    context = m ? told(m).context : 0
 
   return chosen.snippet(base.value, key, model.value ?? 'MODEL', context)
 }

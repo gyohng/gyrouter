@@ -11,7 +11,7 @@ q-page.page.narrow
 
   .pane
     .tiles(:style="{ '--columns': columns }")
-      q-resize-observer(@resize="width = $event.width")
+      q-resize-observer(:debounce="0" @resize="width = $event.width")
       QuotaTile(
         v-for="(t, i) in config.trackers"
         :key="t.id"

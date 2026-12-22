@@ -23,6 +23,7 @@ export default defineConfigWithVueTs(
     languageOptions: { globals: globals.browser },
     rules: {
       '@typescript-eslint/consistent-type-imports': ['error', { prefer: 'type-imports' }],
+      '@typescript-eslint/no-unnecessary-type-assertion': 'off', // wrong on {} inside reactive()
       'vue/no-undef-properties': 'error', // the type checker does not read Pug
     },
   },
