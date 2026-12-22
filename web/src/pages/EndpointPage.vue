@@ -102,7 +102,7 @@ q-page.page.narrow
                     @click="copy(k.key, 'Key')"
                   )
               td.gt-xs
-                .lane
+                .chips
                   | {{ access(k) }}
                   span.chip(v-for="p in k.models.slice(0, 3)" :key="p") {{ p }}
                   span.chip.off(v-if="k.rate") {{ whole(k.rate) }}/min
@@ -131,12 +131,12 @@ q-page.page.narrow
       TailscaleTile
 
   //- a key just made is the one the snippet is for: Copy is all that is left
-  KeyDialog(v-if="editing" :item="editing" @made="keyID = $event" @done="editing = null")
+  KeyDialog(v-if="editing" :item="editing" @made="offer" @done="editing = null")
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watchEffect } from 'vue'
-import { Screen } from 'quasar'
+import { computed, onUnmounted, reactive, ref, watch, watchEffect } from 'vue'
+import { Notify, Screen } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedContentCopy,
@@ -239,6 +239,8 @@ function access(k: Key) {
 
 function used(k: Key) {
   const n = spent.value[k.id]
+  if (n === undefined) return `${short(k.daily)}/day`
+
   return `${n ? short(n) : 0} of ${short(k.daily)} today`
 }
 
@@ -246,7 +248,29 @@ async function readSpent() {
   if (config.keys.some(k => k.daily)) spent.value = await fetchSpent()
 }
 
-void readSpent()
+// Read again when the keys change, and by the minute; one that fails is made up for by the next.
+const reread = () => void readSpent().catch(() => {})
+watch(() => config.keys, reread, { immediate: true })
+
+const timer = setInterval(reread, 60_000)
+onUnmounted(() => clearInterval(timer))
+
+// A key is made to be given to somebody. The offer goes with the page, and so at signing out.
+let withdraw = () => {}
+
+function offer(id: string) {
+  const { name, key } = config.keys.find(k => k.id === id)!
+  keyID.value = id
+
+  withdraw()
+  withdraw = Notify.create({
+    message: `${name || 'The key'} is ready`,
+    timeout: 15_000,
+    actions: [{ label: 'Copy the key', color: 'white', handler: () => void copy(key, 'Key') }],
+  }) as () => void
+}
+
+onUnmounted(() => withdraw())
 
 function reveal(id: string) {
   if (!shown.delete(id)) shown.add(id)
@@ -279,6 +303,9 @@ async function enable(k: Key, enabled: boolean) {
 
 .keys
   min-width: 860px
+
+  .chips
+    padding-block: 6px
 
   // A key shown whole takes another line before it takes the buttons' place.
   .mono

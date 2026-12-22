@@ -103,12 +103,16 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 			return w.end
 		}
 
+		if w.most > 0 && w.spent >= w.most {
+			break
+		}
+
 		// Nothing else answered: what was probed aside may be back.
 		if w.joined(ctx) {
 			continue
 		}
 
-		if w.asked.After(w.past) && (w.most == 0 || w.spent < w.most) {
+		if w.asked.After(w.past) {
 			w.past, w.inline = w.asked, true
 			continue
 		}

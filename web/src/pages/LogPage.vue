@@ -178,7 +178,12 @@ q-page.page
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
       LogBreakdown(v-else)
 
-  q-dialog(:model-value="isNarrow && !!selected" :maximized="isPhone" @hide="select()")
+  q-dialog(
+    :model-value="isNarrow && !!selected"
+    :maximized="isPhone"
+    no-route-dismiss
+    @hide="select()"
+  )
     .dialog.rail
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
 </template>
@@ -380,7 +385,11 @@ function step(e: KeyboardEvent) {
   e.preventDefault()
 
   const next = rows.value[Math.min(Math.max(at + by, 0), rows.value.length - 1)]
-  const focus = () => document.querySelector<HTMLElement>('.log .sel')?.focus()
+  const focus = () => {
+    // a dialog over the list keeps the focus to itself
+    if (!isNarrow.value) document.querySelector<HTMLElement>('.log .sel')?.focus()
+  }
+
   void select(next?.id).then(() => nextTick(focus))
 }
 

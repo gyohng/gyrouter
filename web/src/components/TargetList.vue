@@ -406,7 +406,7 @@ function learnedBy(t: Target) {
   padding: 24px
 
 @media (max-width: 760px)
-  .target > .lane:has(.grow + .grow)
+  .target > .lane:has(.grow + .grow, .weight)
     flex-wrap: wrap
 
     > .ord + .grow

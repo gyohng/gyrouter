@@ -602,6 +602,14 @@ func TestAttempts(t *testing.T) {
 	f.fails["a/m"] = &Failure{Class: Request}
 	f.fails["b/m"] = &Failure{Class: Server}
 	f.expect("brief", "a/m b/m c/m", "")
+
+	// With its tries spent, a request does not wait for a target it may not ask.
+	f = newFixture(t)
+	f.fails["b/m"] = &Failure{Class: Server}
+	f.fails["c/m"] = &Failure{Class: Server}
+	f.r.Restore([]Cooling{{Key: "a/m", Class: Quota, Until: f.clock.Add(time.Minute)}})
+	f.cfg.Policy("brief").Wait = config.Duration(time.Hour)
+	f.expect("brief", "b/m c/m", Server)
 }
 
 func TestWait(t *testing.T) {

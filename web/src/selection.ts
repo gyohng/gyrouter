@@ -56,6 +56,7 @@ export function useSelection<T extends { id: string }>(
     () => route.query[param],
     id => {
       if (id) draft.value = null
+      touched.value = undefined
     }
   )
 

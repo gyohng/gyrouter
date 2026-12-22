@@ -2,7 +2,8 @@
 ol.trace
   li(v-for="(s, i) in steps" :key="i")
     i.st(:class="glyph(s)")
-    p(v-if="!s.credential") {{ s.note }}
+    //- no model: the request never came to an account
+    p(v-if="!s.model") {{ s.note }}
     div(v-else)
       .lane
         router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
