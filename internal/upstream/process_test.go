@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -669,5 +670,14 @@ func TestScriptHearsAll(t *testing.T) {
 		`{"type":"input_audio","input_audio":{"data":"AAAA","format":"wav"}}]}]}`, "")
 	if err != nil || !strings.Contains(got, "audio") {
 		t.Errorf("a script is not handed the sound: %q, %v", got, err)
+	}
+}
+
+// agy refuses an effort beside a model that is pinned to a level by its name.
+func TestAgyPinned(t *testing.T) {
+	args, _, err := agyStart(&turn{ask: Ask{Model: "gemini-helium-low", Effort: "high"}})
+
+	if err != nil || slices.Contains(args, "--effort") {
+		t.Errorf("started with %q, %v", args, err)
 	}
 }

@@ -483,8 +483,13 @@ func agyStart(t *turn) ([]string, string, error) {
 		"--input-format", "stream-json", "--output-format", "stream-json", "--model", t.ask.Model,
 	}
 
+	// It refuses an effort beside a model whose name ends in a level.
+	if _, level := leveled(t.ask.Model); level == "" {
+		args = t.withEffort(args, "--effort")
+	}
+
 	// -p takes the prompt as its value; an empty one leaves it to stdin.
-	args = append(t.withEffort(args, "--effort"), "-p=")
+	args = append(args, "-p=")
 
 	return args, t.userLine(`{"event":"user","message":%s}`, false), nil
 }
