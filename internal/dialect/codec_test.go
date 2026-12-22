@@ -868,6 +868,9 @@ func TestPDFs(t *testing.T) {
 		{`{"type":"file","file":{"file_data":"JVBERi0=","filename":"a.pdf"}}`, inline},
 		{`{"type":"image_url","image_url":{"url":"data:application/pdf;base64,JVBERi0="}}`, inline},
 		{`{"type":"file","file":{"file_data":"https://example.com/a.pdf"}}`, linked},
+		{`{"type":"image_url","image_url":{"url":"https://example.com/a.pdf"}}`, linked},
+		{`{"type":"image_url","image_url":{"url":"https://example.com/A.PDF?v=2"}}`,
+			`"source":{"type":"url","url":"https://example.com/A.PDF?v=2"}`},
 	} {
 		t.Run(tt.part, func(t *testing.T) {
 			r, err := For(Chat).Parse([]byte(`{"messages":[{"role":"user","content":[` + tt.part + `]}]}`))

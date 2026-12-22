@@ -339,7 +339,7 @@ func chatBlocks(content jsontext.Value) []Block {
 			b.Kind, b.Media = "image", mediaFrom(p.ImageURL.URL)
 			b.Media.Detail = p.ImageURL.Detail
 
-			if b.Media.MIME == "application/pdf" { // as Gemini is given one
+			if b.Media.isPDF() { // as Gemini is given one
 				b.Kind = "file"
 			}
 		case p.VideoURL != nil:

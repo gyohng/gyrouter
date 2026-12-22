@@ -11,6 +11,7 @@ import (
 	"hash/fnv"
 	"mime"
 	"net/http"
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -587,6 +588,13 @@ func mediaFrom(url string) *Media {
 	mt, _, _ = strings.Cut(mt, ";") // a charset is no part of what the file is
 
 	return &Media{MIME: mt, Data: data}
+}
+
+// isPDF goes by the type of data, and by the name at the end of a link.
+func (m *Media) isPDF() bool {
+	link, err := url.Parse(m.URL)
+
+	return m.MIME == "application/pdf" || err == nil && strings.EqualFold(path.Ext(link.Path), ".pdf")
 }
 
 // Words is a file's contents where its type says they are text.
