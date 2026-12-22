@@ -67,6 +67,14 @@ q-page.page
                 :label="t.model === chat.model ? 'Retry' : `Retry with ${chat.model}`"
                 @click="attempt(() => retry(chat))"
               )
+              q-btn.icon.small(
+                v-if="i === chat.turns.length - 1 && !isOpening && !isEditing(chat)"
+                flat
+                :icon="symOutlinedKeyboardArrowDown"
+                title="Ask another model"
+                aria-label="Ask another model"
+              )
+                ModelMenu(:models="talks" @pick="askOf")
               q-btn.small(
                 v-if="i === chat.turns.length - 1 && !isOpening && !isEditing(chat)"
                 flat
@@ -199,7 +207,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { QInput, Screen } from 'quasar'
 import {
@@ -210,6 +218,7 @@ import {
   symOutlinedDelete,
   symOutlinedEdit,
   symOutlinedForum,
+  symOutlinedKeyboardArrowDown,
   symOutlinedReceiptLong,
   symOutlinedRefresh,
   symOutlinedSearch,
@@ -219,11 +228,12 @@ import {
 import { attempt, confirmed, copy } from '@/attempt'
 import ChatTurn from '@/components/ChatTurn.vue'
 import GyroMark from '@/components/GyroMark.vue'
+import ModelMenu from '@/components/ModelMenu.vue'
 import PageBar from '@/components/PageBar.vue'
 import { ago } from '@/format'
 import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
 import { flip, isEditing, lastQuestion, retry, say, stopChat, type Chat } from '@/stores/chat'
-import { byName, config, LEVELS, modelOf } from '@/stores/config'
+import { config, LEVELS, modelOf, modelsByName } from '@/stores/config'
 import { requestAt } from '@/stores/log'
 import { isReady, modelHealth, now, targetHealth } from '@/stores/state'
 import { vWalk } from '@/walk'
@@ -231,10 +241,10 @@ import { vWalk } from '@/walk'
 const route = useRoute(),
   router = useRouter()
 
-const models = computed(() => {
-  const talks = config.models.filter(m => (config.kinds[m.id] || 'chat') === 'chat')
-  return talks.map(m => m.id)
-})
+const talks = computed(() =>
+  modelsByName.value.filter(m => (config.kinds[m.id] || 'chat') === 'chat')
+)
+const models = computed(() => talks.value.map(m => m.id))
 
 const chat = ref<Chat>(newChat(models.value[0])),
   find = ref(''),
@@ -269,9 +279,7 @@ const isOpening = computed(() => {
   return id ? id !== chat.value.id : chat.value.turns.length > 0
 })
 
-const found = computed(() =>
-  models.value.toSorted(byName).filter(id => id.toLowerCase().includes(find.value))
-)
+const found = computed(() => models.value.filter(id => id.toLowerCase().includes(find.value)))
 
 // Why the model may not answer: what its first target says, when none of them is ready. While
 // it answers here it may be busy with just that.
@@ -323,6 +331,14 @@ watch(
   },
   { immediate: true }
 )
+
+// askOf puts the last question to another model too.
+async function askOf(model: string) {
+  chat.value.model = model
+  await nextTick() // an effort it does not list is dropped
+
+  await attempt(() => retry(chat.value))
+}
 
 function pick(id?: string) {
   isListing.value = false

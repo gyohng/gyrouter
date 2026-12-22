@@ -13,28 +13,25 @@ article.answer(v-else)
     span.said {{ turn.error }}
     q-btn.small(v-if="fix" v-bind="fix")
 
+  //- every answer to the question, by its model and speed
+  .chips(v-if="turn.others")
+    button.chip.big(
+      v-for="(t, i) in takes(turn)"
+      :key="i"
+      type="button"
+      :class="i === at ? 'on' : 'off'"
+      :aria-pressed="i === at"
+      @click="i === at || emit('flip', i)"
+    )
+      | {{ t.model }}
+      span.fast(v-if="t.stats") {{ pace(t.stats) }}
+
   footer.hint
     i.st.busy(v-if="running")
-    .takes(v-if="turn.others")
-      q-btn.icon.small(
-        flat
-        :icon="symOutlinedChevronLeft"
-        aria-label="The answer before"
-        :disable="!at"
-        @click="emit('flip', at - 1)"
-      )
-      | {{ at + 1 }} of {{ turn.others.length + 1 }}
-      q-btn.icon.small(
-        flat
-        :icon="symOutlinedChevronRight"
-        aria-label="The next answer"
-        :disable="at === turn.others.length"
-        @click="emit('flip', at + 1)"
-      )
     ModelName(:id="turn.model!")
     span(v-if="turn.effort") {{ turn.effort }}
     template(v-if="turn.stats")
-      b {{ isGuess ? '≈ ' : '' }}{{ rate(speed(turn.stats)) }} tok/s
+      b {{ pace(turn.stats) }}
       span first after {{ secs(turn.stats.first) }}
       span {{ secs(turn.stats.duration) }} in all
       span(v-if="!isGuess") {{ counted }}
@@ -44,14 +41,13 @@ article.answer(v-else)
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import {
-  symOutlinedChevronLeft,
   symOutlinedChevronRight,
   symOutlinedKeyboardArrowDown,
 } from '@quasar/extras/material-symbols-outlined'
 import MarkdownText from '@/components/MarkdownText.vue'
 import ModelName from '@/components/ModelName.vue'
 import { rate, secs, whole } from '@/format'
-import { speed, type Turn } from '@/stores/chat'
+import { speed, takes, type Stats, type Turn } from '@/stores/chat'
 import { modelOf, type Target } from '@/stores/config'
 import { isRefused, mending, remedy, targetHealth } from '@/stores/state'
 
@@ -93,6 +89,10 @@ watch(isThinking, isStill => {
 })
 
 const isGuess = computed(() => props.turn.stats?.input === undefined)
+
+function pace(stats: Stats) {
+  return `${stats.input === undefined ? '≈ ' : ''}${rate(speed(stats))} tok/s`
+}
 
 const counted = computed(() => {
   const { input = 0, cached, output, reasoning } = props.turn.stats!
@@ -146,11 +146,10 @@ const counted = computed(() => {
   white-space: pre-wrap
   overflow-wrap: anywhere
 
-.takes
-  display: flex
-  align-items: center
-  margin-left: -6px
-  color: var(--ink-2)
+.fast
+  margin-left: 6px
+  font-weight: 400
+  color: var(--ink-3)
 
 footer
   display: flex
