@@ -55,6 +55,7 @@ q-page.page
             :turn="t"
             :running="isRunning && i === chat.turns.length - 1"
             :reading="!isAtEnd"
+            @read="isAtEnd = false"
           )
             .push(v-if="!isRunning || i < chat.turns.length - 1")
               q-btn.small(

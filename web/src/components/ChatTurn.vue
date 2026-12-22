@@ -2,7 +2,7 @@
 .asked(v-if="turn.role === 'user'") {{ turn.text }}
 article.answer(v-else)
   template(v-if="turn.thinking")
-    button.thinking(type="button" :aria-expanded="isOpen" @click="isOpen = !isOpen")
+    button.thinking(type="button" :aria-expanded="isOpen" @click="toggle")
       q-icon(:name="isOpen ? symOutlinedKeyboardArrowDown : symOutlinedChevronRight")
       | {{ isThinking ? 'Thinking…' : 'Thinking' }}
     MarkdownText.thought(v-if="isOpen" :text="turn.thinking")
@@ -36,6 +36,7 @@ import { rate, secs, whole } from '@/format'
 import { speed, type Turn } from '@/stores/chat'
 
 const props = defineProps<{ turn: Turn; running: boolean; reading: boolean }>()
+const emit = defineEmits<{ read: [] }>()
 
 const picked = ref<boolean>()
 
@@ -46,6 +47,11 @@ const isOpen = computed({
   get: () => picked.value ?? isThinking.value,
   set: open => (picked.value = open),
 })
+
+function toggle() {
+  isOpen.value = !isOpen.value
+  if (isOpen.value) emit('read')
+}
 
 watch(isThinking, isStill => {
   if (!isStill && props.reading) picked.value ??= true
