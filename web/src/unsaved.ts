@@ -38,11 +38,12 @@ export async function store<T extends { id: string }>(
 ) {
   if (isHeld.value) return false
 
-  const sent = clone(copy)
-  isHeld.value = !was || sent.id !== was
+  const sent = clone(copy),
+    isRemade = !was || sent.id !== was
+  if (isRemade) isHeld.value = true
 
   const isStored = await attempt(() => send(sent), done)
-  isHeld.value = false
+  if (isRemade) isHeld.value = false
 
   if (isStored && form.value === copy) saved.value = sent
   return isStored
