@@ -267,12 +267,12 @@ async function change() {
   password.value = ''
 }
 
-type Holding = Record<'credentials' | 'models' | 'keys', unknown[]>
+type Holding = Record<'credentials' | 'models' | 'keys' | 'policies', unknown[] | null>
 
 // What a config holds, in a few words.
-function holding({ credentials = [], models = [], keys = [] }: Partial<Holding>) {
-  const [c, m, k] = [credentials.length, models.length, keys.length]
-  return `${count(c, 'credential')}, ${count(m, 'model')}, ${count(k, 'key')}`
+function holding({ credentials, models, keys }: Partial<Holding>) {
+  const n = (list?: unknown[] | null) => list?.length ?? 0
+  return `${count(n(credentials), 'credential')}, ${count(n(models), 'model')}, ${count(n(keys), 'key')}`
 }
 
 async function replace(e: Event) {
@@ -284,7 +284,7 @@ async function replace(e: Event) {
   let theirs: Partial<Holding> = {}
   const opened = async () => {
     theirs = (read(await chosen.text()) ?? {}) as Partial<Holding>
-    if (!theirs.credentials && !theirs.models && !theirs.keys)
+    if (!theirs.credentials && !theirs.models && !theirs.keys && !theirs.policies)
       throw new Error(`${chosen.name} is not a config of gyrouter's`)
   }
   if (!(await attempt(opened))) return

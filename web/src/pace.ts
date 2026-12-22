@@ -6,14 +6,24 @@ const UNITS = { hour: HOUR, day: DAY, week: 7 * DAY }
 // When the period of a limit began: its name says how long it is, "5 hours" or "Month, code".
 // What is counted per hour or day is let go bit by bit, and has no beginning.
 function beganAt({ name, resetAt }: Quota) {
-  const [, n, unit] = /(\d+|five)?\s*(hour|day|week|month)/i.exec(name) ?? []
-  if (!resetAt || !unit || name.includes(' per ')) return
+  const said = name.toLowerCase()
+  const [, n, unit] = /(\d+|five)?\s*(hour|day|week|month)/.exec(said) ?? []
+  if (!resetAt || !unit || said.includes(' per ')) return
 
-  const many = n === 'five' ? 5 : Number(n ?? 1),
-    word = unit.toLowerCase()
-  if (word === 'month') return new Date(resetAt).setMonth(new Date(resetAt).getMonth() - many)
+  const many = n === 'five' ? 5 : Number(n ?? 1)
+  return unit === 'month'
+    ? monthsBefore(resetAt, many)
+    : resetAt - many * UNITS[unit as keyof typeof UNITS]
+}
 
-  return resetAt - many * UNITS[word as keyof typeof UNITS]
+// The same day of an earlier month, or the last of one too short to have it.
+function monthsBefore(t: number, many: number) {
+  const at = new Date(t),
+    day = at.getUTCDate()
+
+  at.setUTCMonth(at.getUTCMonth() - many)
+  if (at.getUTCDate() !== day) at.setUTCDate(0)
+  return at.getTime()
 }
 
 // paceOf is how much of a limit's period has passed, and when the limit is spent if it goes on

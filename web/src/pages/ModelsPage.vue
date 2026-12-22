@@ -143,6 +143,7 @@ q-page.page
               span.tick(title="Select all" @click="tickAll")
                 q-checkbox(
                   :model-value="picked.length ? isAllPicked || null : false"
+                  @update:model-value="tickAll"
                   aria-label="Select all"
                   dense
                   size="30px"
@@ -158,13 +159,14 @@ q-page.page
             :key="m.id"
             :class="{ sel: m.id === editing?.id }"
             @mousedown.shift.prevent
-            @click="$event.shiftKey || $event.metaKey || $event.ctrlKey ? tick(m.id, $event) : select(m.id)"
-            @keydown.space.self.prevent="tick(m.id, $event)"
+            @click="$event.shiftKey || $event.metaKey || $event.ctrlKey ? tick(m.id, $event.shiftKey) : select(m.id)"
+            @keydown.space.self.prevent="tick(m.id, $event.shiftKey)"
           )
             td
-              span.tick(@click.stop="tick(m.id, $event)")
+              span.tick(@click.stop="tick(m.id, $event.shiftKey)")
                 q-checkbox(
                   :model-value="picked.includes(m.id)"
+                  @update:model-value="tick(m.id)"
                   :aria-label="`Select ${m.id}`"
                   tabindex="-1"
                   dense
@@ -322,12 +324,12 @@ async function keep(form: Model) {
 }
 
 // With Shift, all from the one ticked last to this one.
-function tick(id: string, { shiftKey }: MouseEvent | KeyboardEvent) {
+function tick(id: string, isStretch = false) {
   const ids = shown.value.map(m => m.id),
     [from, to] = [ids.indexOf(last), ids.indexOf(id)].sort((a, b) => a - b) as [number, number]
   last = id
 
-  if (shiftKey && from >= 0) ticked.value = [...ticked.value, ...ids.slice(from, to + 1)]
+  if (isStretch && from >= 0) ticked.value = [...ticked.value, ...ids.slice(from, to + 1)]
   else if (ticked.value.includes(id)) ticked.value = ticked.value.filter(t => t !== id)
   else ticked.value = [...ticked.value, id]
 }

@@ -216,7 +216,12 @@ async function keep() {
   const send = async (sent: Policy) => (id = await save('policies', sent))
   if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
 
-  if (chosen.value.length) await attempt(() => assign(chosen.value, id))
+  if (chosen.value.length) {
+    isHeld.value = true // or it could be saved a second time
+    await attempt(() => assign(chosen.value, id))
+    isHeld.value = false
+  }
+
   emit('saved', id)
 }
 

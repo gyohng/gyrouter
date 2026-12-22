@@ -111,8 +111,8 @@ const shown = computed(() => {
 // What to ask each one listed for: what is cooling down there, or else any model in use.
 const askable = computed(() =>
   shown.value.flatMap(({ id }) => {
-    const cooling = state.cooling.map(c => c.key).filter(key => isOf(id, key))
-    return (cooling.length ? cooling : [id]).filter(canAsk)
+    const cooling = state.cooling.map(c => c.key).filter(key => isOf(id, key) && canAsk(key))
+    return cooling.length ? cooling : [id].filter(canAsk)
   })
 )
 

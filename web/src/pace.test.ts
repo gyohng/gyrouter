@@ -20,6 +20,16 @@ test('how far a period has run, and in how many hours its limit is spent', () =>
   expect(pace('Tools, 1 month', 2, 15 * DAY)).toEqual([52, undefined])
 })
 
+test('a month is as long as it is', () => {
+  const half = (from: number, to: number) => {
+    const q = { name: 'Month', amount: 10, limit: 100, unit: '%', resetAt: to }
+    return paceOf(q, (from + to) / 2, (from + to) / 2)?.passed
+  }
+
+  expect(half(Date.UTC(2026, 2, 1), Date.UTC(2026, 3, 1))).toBe(0.5)
+  expect(half(Date.UTC(2026, 1, 28), Date.UTC(2026, 2, 31))).toBe(0.5)
+})
+
 test('too early, or too little, to tell', () => {
   expect(pace('1 week', 30, 6.9 * DAY)).toEqual([1, undefined])
   expect(pace('1 week', 15, 6 * DAY)).toEqual([14, undefined])
