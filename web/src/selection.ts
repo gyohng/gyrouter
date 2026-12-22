@@ -1,4 +1,4 @@
-import { computed, ref, watch, type Ref } from 'vue'
+import { computed, nextTick, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import { changes, discards, mayLeave } from '@/unsaved'
@@ -27,6 +27,21 @@ export function useSelection<T extends { id: string }>(
 
     return named(route.query[param]) ?? named(touched.value) ?? first
   })
+
+  // On a phone the list and the form take turns on one page: a form begins at its top, and the
+  // list is come back to where it was left.
+  let left = 0
+
+  watch(
+    () => !!editing.value,
+    async isOpen => {
+      if (opensFirst()) return
+      if (isOpen) left = scrollY
+
+      await nextTick()
+      scrollTo(0, isOpen ? 0 : left)
+    }
+  )
 
   // What a form is made anew for: another thing, another draft, or the same as it was saved.
   const key = computed(() => {
