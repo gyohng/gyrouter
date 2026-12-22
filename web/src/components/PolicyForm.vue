@@ -94,24 +94,13 @@ q-form(:inert="isHeld" @submit="keep")
                 q-icon(:name="isUser(m) ? symOutlinedCheck : undefined" size="16px")
               q-item-section {{ m.id }}
               q-item-section.dim(v-if="!isUser(m) && m.policy" side) {{ policyOf(m).name }}
-    .chips
-      router-link.chip.big(
-        v-for="m in isWhole ? users : users.slice(0, 40)"
-        :key="m.id"
-        :to="{ path: '/models', query: { model: m.id } }"
-      ) {{ m.id }}
-      button.chip.big.off(
-        v-if="!isWhole && users.length > 40"
-        type="button"
-        @click="isWhole = true"
-      )
-        | {{ users.length - 40 }} more
+    ModelChips(:models="users")
 
   SaveBar(:is-new="!item.id")
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   symOutlinedCheck,
@@ -119,6 +108,7 @@ import {
   symOutlinedFileCopy,
 } from '@quasar/extras/material-symbols-outlined'
 import CooldownLine from '@/components/CooldownLine.vue'
+import ModelChips from '@/components/ModelChips.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import SaveBar from '@/components/SaveBar.vue'
 import StrategyPicture from '@/components/StrategyPicture.vue'
@@ -181,8 +171,7 @@ const form = edit(props.item)
 
 const isDefault = computed(() => props.item.id === DEFAULT_POLICY)
 
-const users = computed(() => modelsByName.value.filter(isUser)),
-  isWhole = ref(false) // every user is shown, however many
+const users = computed(() => modelsByName.value.filter(isUser))
 
 // A policy tells most where there are several targets to choose among.
 const choices = computed(() => {

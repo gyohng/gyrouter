@@ -144,5 +144,5 @@ function begin(c: Credential) {
 
 <style lang="sass" scoped>
 .split
-  grid-template-columns: min(620px, 44%) minmax(0, 1fr)
+  grid-template-columns: 40% minmax(0, 1fr)
 </style>

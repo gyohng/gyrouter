@@ -180,13 +180,25 @@ q-form(:inert="isHeld" @submit="keep")
       template(#said)
         span.chip(v-for="k in extras" :key="k") {{ k }}
 
-    FoldSection(title="Quirks" :hint="`${set.length} of 10 set`" :open="!!preset")
+    FoldSection(title="Quirks" :hint="`${set.length} of 10 set`")
       .lane(v-if="preset")
         q-btn.small(:label="`Use the settings for ${preset.name}`" @click="settleAs(preset)")
         span.hint What this endpoint is known to take.
       CompatFields(v-model="form.compat")
       template(#said)
         span.chip(v-for="q in set" :key="q") {{ q }}
+        q-btn.small(
+          v-if="preset"
+          :label="`Use the settings for ${preset.name}`"
+          title="What this endpoint is known to take"
+          @click.stop="settleAs(preset)"
+        )
+
+  section.sec(v-if="item.id")
+    header
+      h2 Used by
+      span.hint {{ count(users.length, 'model') }}
+    ModelChips(v-if="users.length" :models="users")
 
   TerminalPane(
     v-if="isAtTerminal"
@@ -227,6 +239,7 @@ import CompatFields from '@/components/CompatFields.vue'
 import ExtraFields from '@/components/ExtraFields.vue'
 import FoldSection from '@/components/FoldSection.vue'
 import ImportDialog from '@/components/ImportDialog.vue'
+import ModelChips from '@/components/ModelChips.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import ProcessFields from '@/components/ProcessFields.vue'
 import SaidText from '@/components/SaidText.vue'
@@ -234,6 +247,7 @@ import SaveBar from '@/components/SaveBar.vue'
 import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
+import { count } from '@/format'
 import { known, loginOf, type Preset } from '@/presets'
 import { leave } from '@/selection'
 import {
@@ -246,6 +260,7 @@ import {
   tollOf,
   unused,
   usedAt,
+  usersOf,
   type Credential,
 } from '@/stores/config'
 import { credentialHealth, isKeyRefused, reset } from '@/stores/state'
@@ -359,6 +374,8 @@ function settleAs({ compat, extra }: Preset) {
 function test() {
   trial.value = { credential: props.item.id, upstream: usedAt(props.item.id) }
 }
+
+const users = computed(() => usersOf(props.item.id))
 
 async function drop() {
   const { id, name } = props.item,
