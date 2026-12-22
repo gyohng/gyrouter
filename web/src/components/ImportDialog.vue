@@ -264,11 +264,11 @@ function imported(l: Listed): Model[] {
 
 // Only what the other account has is joined: a name taken by any other model is refused.
 async function add(models: Model[]) {
-  const joined = new Set(ticked.value.flatMap(shared).map(m => m.id)),
-    taken = models.find(m => !joined.has(m.id) && config.models.some(o => o.id === m.id))
+  const own = ticked.value.filter(id => !shared(id).length).map(id => filed(folder.value, id)),
+    taken = own.find(id => config.models.some(m => m.id === id))
 
-  if (taken) throw new Error(`There is a ${taken.id} already: pick another folder`)
-  await (joined.size ? joinModels : addModels)(models)
+  if (taken) throw new Error(`There is a ${taken} already: pick another folder`)
+  await (own.length < ticked.value.length ? joinModels : addModels)(models)
 }
 
 // Whoever closed the dialog and went on is not called back.

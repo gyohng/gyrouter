@@ -178,7 +178,7 @@ q-page.page
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
       LogBreakdown(v-else)
 
-  q-dialog(
+  q-dialog.routed(
     :model-value="isNarrow && !!selected"
     :maximized="isPhone"
     no-route-dismiss
@@ -206,6 +206,7 @@ import RequestPane from '@/components/RequestPane.vue'
 import SparkLine from '@/components/SparkLine.vue'
 import { clock, dollars, money, rate, secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
+import { leave } from '@/selection'
 import { tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
 import { config, credentialName, credentialsByName, keyName, modelsByName } from '@/stores/config'
@@ -355,9 +356,16 @@ const FILTERS = ['key', 'model', 'credential', 'error', 'outcome', 'text'] as co
 
 for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
 
-function select(id?: number) {
-  const set = FILTERS.filter(f => log[f]).map(f => [f, log[f]])
-  return router.replace({ query: { ...Object.fromEntries(set), ...(id && { id }) } })
+async function select(id?: number) {
+  const set = FILTERS.filter(f => log[f]).map(f => [f, log[f]]),
+    query = Object.fromEntries(set) as Record<string, string>
+
+  if (!id && route.query.id) return leave(router, query)
+
+  // Over the list, a request is a step, and Back returns from it.
+  const to = { query: { ...query, ...(id && { id }) } }
+  const isStep = id && isNarrow.value && !route.query.id
+  await (isStep ? router.push(to) : router.replace(to))
 }
 
 const isFiltered = computed(() => FILTERS.some(f => log[f]))

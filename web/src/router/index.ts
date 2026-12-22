@@ -7,7 +7,7 @@ import {
   NavigationFailureType,
   type RouteRecordRaw,
 } from 'vue-router'
-import { Notify } from 'quasar'
+import { Notify, Screen } from 'quasar'
 import { AWAY } from '@/api/http'
 import { attempt } from '@/attempt'
 import { remember } from '@/recent'
@@ -70,8 +70,38 @@ function isTalking() {
   return chats.running.size > 0 || [...chats.drafts.values()].some(Boolean)
 }
 
+// A dialog that is in the address closes by that, and one on its way out is closed.
+const OPEN = '.q-dialog:not(.routed) .q-dialog__inner:not([class*="-leave-"])'
+
+function closeTop() {
+  if (shell.drawer && Screen.width <= 760) {
+    shell.drawer = false
+    return true
+  }
+
+  if (!document.querySelector(OPEN)) return false
+
+  // Quasar closes the topmost on Esc, and has no other call for it.
+  for (const type of ['keydown', 'keyup']) {
+    window.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', keyCode: 27 }))
+  }
+
+  return true
+}
+
 export default defineRouter(() => {
-  const router = createRouter({ history: createWebHistory(), routes })
+  const history = createWebHistory(),
+    router = createRouter({ history, routes })
+
+  // Back closes what is open over the page, and only then goes back.
+  let isPop = false
+  history.listen(() => (isPop = true))
+
+  router.beforeEach(() => {
+    const isBack = isPop
+    isPop = false
+    return !(isBack && closeTop())
+  })
 
   router.beforeEach(mayLeave)
   router.beforeEach(async (to, from) => {

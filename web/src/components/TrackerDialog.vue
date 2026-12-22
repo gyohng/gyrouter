@@ -51,7 +51,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
           q-icon(:name="symOutlinedWarning")
           span This asks an endpoint outside the vendor's documentation. It can change without notice.
 
-        .lane(v-if="!form.id && others.length > 1")
+        .lane(v-if="isBusy || (!form.id && others.length > 1)")
           p.hint.grow
             | Or all at once: {{ some(others.map(c => c.name)) }}.
             template(v-if="unofficial.length")
@@ -63,7 +63,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
         q-btn(v-if="form.id" flat text-color="negative" label="Delete" @click="drop")
         q-space
         q-btn(v-close-popup label="Cancel")
-        q-btn(type="submit" color="dark" label="Save")
+        q-btn(type="submit" color="dark" label="Save" :disable="isBusy")
 </template>
 
 <script setup lang="ts">

@@ -1,5 +1,5 @@
 import { computed, nextTick, ref, watch, type Ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw, type Router } from 'vue-router'
 import { Screen } from 'quasar'
 import { changes, discards, mayLeave } from '@/unsaved'
 
@@ -49,12 +49,21 @@ export function useSelection<T extends { id: string }>(
     return `${id} ${drafts.value} ${discards.value}`
   })
 
+  // Where a form takes the place of the list, opening it is a step, and Back returns to the list.
+  function enter(query: LocationQueryRaw) {
+    // One that was deleted is still in the address.
+    const isStep = !editing.value && !route.query[param] && !opensFirst()
+    return isStep ? router.push({ query }) : router.replace({ query })
+  }
+
   async function select(id?: string) {
     if (!draft.value && id === editing.value?.id) return
     if (!(await mayLeave())) return
 
     // The address first: a dialog the next form opens would close when it changes.
-    await router.replace({ query: id ? { [param]: id } : {} })
+    if (id) await enter({ [param]: id })
+    else await leave(router, {})
+
     draft.value = null
     touched.value = undefined
   }
@@ -64,7 +73,7 @@ export function useSelection<T extends { id: string }>(
 
     // Without a name in the address, a jump to any other thing changes it, and is noticed. It
     // changes first here too, or it would close what the new form opens.
-    await router.replace({ query: {} })
+    await enter(opensFirst() ? {} : { draft: '' })
     draft.value = item
     drafts.value++
   }
@@ -78,6 +87,13 @@ export function useSelection<T extends { id: string }>(
   )
 
   watch(
+    () => 'draft' in route.query,
+    isDrafting => {
+      if (!isDrafting) draft.value = null
+    }
+  )
+
+  watch(
     () => changes.value.length > 0,
     isEdited => {
       if (isEdited) touched.value = editing.value?.id
@@ -85,6 +101,12 @@ export function useSelection<T extends { id: string }>(
   )
 
   return { editing, key, select, start }
+}
+
+// leave closes what the address names: by the step back where it was opened from there.
+export async function leave(router: Router, query: LocationQueryRaw) {
+  if (history.state.back === router.resolve({ query }).fullPath) router.back()
+  else await router.replace({ query })
 }
 
 // ?new in the address, as the jump list sends it, begins a new one once; another word begins
