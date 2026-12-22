@@ -46,13 +46,19 @@ article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
       |
       | The upstream said: “#[SaidText(:text="refused.message")]”
 
-  .quota(v-for="q in reading?.quotas" :key="q.name")
+  .quota(v-for="{ q, pace } in quotas" :key="q.name")
     span {{ q.name }}
     span
       b {{ figure(q) }}
       | {{ rest(q) }}
     .meter.big(v-if="q.limit && used(q)" :class="level(q)")
       i(:style="{ width: `${used(q)}%` }")
+      span.passed(
+        v-if="pace"
+        :style="{ left: `${pace.passed * 100}%` }"
+        :title="`${Math.round(pace.passed * 100)}% of the time has passed`"
+      )
+    span.hint(v-if="pace?.spentAt") At this pace it is spent in {{ span(pace.spentAt - now) }}.
 
   p.hint(v-if="reading?.note") {{ reading.note }}
 
@@ -77,6 +83,7 @@ import SaidText from '@/components/SaidText.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
 import { ago, clock, short, span, whole } from '@/format'
+import { paceOf } from '@/pace'
 import { credentialName, usedAt, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, UNOFFICIAL, type Quota } from '@/stores/quota'
 import { cooled, now, state } from '@/stores/state'
@@ -90,6 +97,10 @@ const isAsking = ref(false),
   height = ref(200)
 
 const reading = computed(() => quota.readings[props.tracker.id])
+
+const quotas = computed(() =>
+  reading.value?.quotas.map(q => ({ q, pace: paceOf(q, reading.value!.at, now.value) }))
+)
 
 // A limit no figure shows, as Kimi's monthly total, still shows in how the upstream answers:
 // the credential is cooling for its quota, or the tracker's own check was refused for it.
@@ -172,6 +183,21 @@ function level(q: Quota) {
 
   b
     font-weight: 600
+
+  .meter
+    position: relative
+
+  .hint
+    grid-column: 1 / -1
+
+// how far the period has run: use beyond it is faster than the limit lasts
+.passed
+  position: absolute
+  inset: -3px auto
+  width: 2px
+  border-radius: 1px
+  background: var(--ink)
+  box-shadow: 0 0 0 1px var(--paper)
 
 .hint .q-icon
   vertical-align: -2px

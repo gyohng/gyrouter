@@ -49,7 +49,7 @@ import { attempt } from '@/attempt'
 import { vDrag } from '@/drag'
 import { follow } from '@/stores/arrivals'
 import { config, reorder, type Tracker } from '@/stores/config'
-import { PASSING, quota, readAgain, readQuota } from '@/stores/quota'
+import { PASSING, quota, readAgain, readQuota, untracked } from '@/stores/quota'
 
 const editing = ref<Tracker>(),
   isReading = ref(false),
@@ -58,10 +58,12 @@ const editing = ref<Tracker>(),
 // Each tile keeps to its column, however tall the others get as they are read.
 const columns = computed(() => Math.max(Math.floor((width.value - 24) / 356), 1))
 
-// A new tracker is for the first credential that has none.
+// A new tracker is for the first credential that has none, one that states its limits before
+// one that may not.
 function blank(): Tracker {
   const isTracked = (id: string) => config.trackers.some(t => t.credential === id)
-  const next = config.credentials.find(c => !isTracked(c.id)) ?? config.credentials[0]
+  const all = [...untracked(), ...config.credentials]
+  const next = all.find(c => !isTracked(c.id)) ?? all[0]
 
   return { id: '', name: '', credential: next?.id ?? '', kind: '' }
 }
