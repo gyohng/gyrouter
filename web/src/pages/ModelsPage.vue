@@ -3,7 +3,19 @@ q-page.page
   PageBar(title="Models")
     span.dim.ellipsis.gt-xs {{ summary }}
 
-  .split.picks(:class="{ editing }")
+  .empty(v-if="!config.models.length && !editing")
+    span A model is a name clients ask for, and the credentials that answer for it.
+    .lane(v-if="config.credentials.length")
+      q-btn(
+        color="dark"
+        :icon="symOutlinedDownload"
+        label="Import from a credential"
+        @click="isImporting = true"
+      )
+      q-btn(:icon="symOutlinedAdd" label="New model" @click="start(newModel())")
+    q-btn(v-else color="dark" label="Add a credential" to="/credentials?new")
+
+  .split.picks(v-else :class="{ editing }")
     section.pane.folders(aria-label="Folders")
       header.head
         h2 Folders
@@ -119,14 +131,6 @@ q-page.page
             td(v-if="hasPolicies") {{ policyOf(m).name }}
             td.r.gt-xs.context {{ short(told(m).context) }}
             td.r.gt-xs.price {{ price(m) }}
-
-      .empty(v-if="!config.models.length")
-        span A model is a name clients ask for, and the credentials that answer for it.
-        q-btn(
-          :icon="symOutlinedDownload"
-          label="Import from a credential"
-          @click="isImporting = true"
-        )
 
     section.pane(aria-label="Model editor")
       q-btn.back(flat :icon="symOutlinedArrowBack" label="Models" @click="select()")

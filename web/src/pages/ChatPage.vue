@@ -82,10 +82,10 @@ q-page.page
           q-resize-observer(@resize="keepUp")
           .empty(v-if="!models.length")
             | There is no model to talk to yet.
-            q-btn(label="Add a model" to="/models?new")
+            q-btn(color="dark" label="Add a model" to="/models")
 
-      .composer.column
-        GyroMark.gyro-lead(v-if="!chat.turns.length && models.length" :size="36")
+      .composer.column(v-if="models.length")
+        GyroMark.gyro-lead(v-if="!chat.turns.length" :size="36")
         q-input(
           v-if="isDirecting"
           v-model="chat.system"

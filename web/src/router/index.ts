@@ -74,12 +74,12 @@ function isTalking() {
 const OPEN = '.q-dialog:not(.routed) .q-dialog__inner:not([class*="-leave-"])'
 
 function closeTop() {
-  if (shell.drawer && Screen.width <= 760) {
-    shell.drawer = false
-    return true
-  }
+  if (!document.querySelector(OPEN)) {
+    const isOver = shell.drawer && Screen.width <= 760
+    if (isOver) shell.drawer = false
 
-  if (!document.querySelector(OPEN)) return false
+    return isOver
+  }
 
   // Quasar closes the topmost on Esc, and has no other call for it.
   for (const type of ['keydown', 'keyup']) {
@@ -94,13 +94,13 @@ export default defineRouter(() => {
     router = createRouter({ history, routes })
 
   // Back closes what is open over the page, and only then goes back.
-  let isPop = false
-  history.listen(() => (isPop = true))
+  let isBack = false
+  history.listen((_to, _from, { delta }) => (isBack = delta < 0))
 
   router.beforeEach(() => {
-    const isBack = isPop
-    isPop = false
-    return !(isBack && closeTop())
+    const isClosed = isBack && closeTop()
+    isBack = false
+    return !isClosed
   })
 
   router.beforeEach(mayLeave)

@@ -10,7 +10,11 @@ q-page.page
       @click="isAiling = !isAiling"
     )
 
-  .split.picks(:class="{ editing }")
+  .empty(v-if="!config.credentials.length && !editing")
+    span A credential is one way to reach one account: an endpoint and its key, or a CLI and its login.
+    q-btn(color="dark" :icon="symOutlinedAdd" label="New credential" @click="isPicking = true")
+
+  .split.picks(v-else :class="{ editing }")
     section.pane(aria-label="Credentials")
       header.head
         q-input.grow(
@@ -45,10 +49,6 @@ q-page.page
             td.dim.ellipsis.gt-xs {{ c.command || hostOf(c.baseURL) }}
             td(:title="credentialHealth(c.id).text") {{ brief(credentialHealth(c.id)) }}
             td.r.gt-xs {{ usersOf(c.id).length }}
-
-      .empty(v-if="!config.credentials.length")
-        span A credential is one way to reach one account: an endpoint and its key, or a CLI and its login.
-        q-btn(:icon="symOutlinedAdd" label="New credential" @click="isPicking = true")
 
     section.pane(aria-label="Credential")
       q-btn.back(flat :icon="symOutlinedArrowBack" label="Credentials" @click="select()")

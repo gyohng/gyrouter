@@ -2,12 +2,18 @@
 q-page.page
   PageBar(title="Quota")
     q-btn(
+      v-if="config.trackers.length"
       :icon="symOutlinedRefresh"
       label="Read all"
       :loading="isReading"
       @click="readAll(readAgain)"
     )
-    q-btn(:icon="symOutlinedAdd" label="Add tracker" @click="editing = blank()")
+    q-btn(
+      v-if="config.trackers.length"
+      :icon="symOutlinedAdd"
+      label="Add tracker"
+      @click="editing = blank()"
+    )
 
   .pane
     .tiles(v-drag="move" :style="{ '--columns': columns }")
@@ -22,7 +28,14 @@ q-page.page
       )
     .empty(v-if="!config.trackers.length")
       span A tracker shows what an account has left: a name, a credential and where to read it.
-      q-btn(:icon="symOutlinedAdd" label="Add tracker" @click="editing = blank()")
+      q-btn(
+        v-if="config.credentials.length"
+        color="dark"
+        :icon="symOutlinedAdd"
+        label="Add tracker"
+        @click="editing = blank()"
+      )
+      q-btn(v-else color="dark" label="Add a credential" to="/credentials?new")
 
   TrackerDialog(v-if="editing" :item="editing" @done="editing = undefined")
 </template>

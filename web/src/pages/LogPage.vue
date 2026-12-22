@@ -171,7 +171,7 @@ q-page.page
                 td.r.cost {{ dollars(r.cost) }}
 
         .empty(v-if="!rows.length && !busy.length")
-          span No request in the last {{ log.window }} is like that.
+          span {{ isFiltered ? `No request in the last ${log.window} is like that.` : `No requests in the last ${log.window}.` }}
           q-btn(v-if="isFiltered" outline label="Clear the filters" @click="clear")
 
     aside.pane.rail(v-if="!isNarrow" aria-label="Selected request")
