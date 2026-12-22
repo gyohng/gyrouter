@@ -1,7 +1,7 @@
 <template lang="pug">
 q-page.page
   PageBar(title="Models")
-    span.dim.ellipsis {{ summary }}
+    span.dim.ellipsis.gt-xs {{ summary }}
 
   .split.picks(:class="{ editing }")
     section.pane.folders(aria-label="Folders")

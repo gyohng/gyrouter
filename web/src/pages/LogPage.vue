@@ -557,7 +557,7 @@ onUnmounted(() => {
 .card
   display: grid
   gap: 6px
-  padding: 10px 16px
+  padding: 10px 20px
   border-bottom: 1px solid var(--line)
 
   &.bad

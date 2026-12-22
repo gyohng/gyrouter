@@ -1,7 +1,7 @@
 <template lang="pug">
 q-page.page
   PageBar(title="Credentials")
-    span.dim.ellipsis {{ summary }}
+    span.dim.ellipsis.gt-xs {{ summary }}
     q-btn.small(
       v-if="ailing || isAiling"
       flat

@@ -19,7 +19,7 @@ section.now(v-else)
       :key="t.title"
       v-bind="t"
       :at="pointed"
-      :when="when ?? (i ? undefined : 'last 24h')"
+      :when="when ?? (i ? undefined : '24h')"
       @hover="pointed = $event"
     )
 

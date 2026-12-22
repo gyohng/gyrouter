@@ -907,8 +907,8 @@ button.chip
       margin: 4px 0 0 4px
 
 @media (max-width: 760px)
-  .bar
-    padding: 0 8px
+  .bar, .page.narrow > .bar
+    padding: 0 20px 0 8px
 
   .split
     display: block
@@ -993,3 +993,17 @@ button.chip
 
   .bar .q-btn:not(.icon, .seg *)
     padding: 0 10px
+
+@media (max-width: 350px)
+  .bar .q-btn:not(.icon) .q-icon
+    display: none
+
+  .bar .seg .q-btn
+    padding: 0 2px
+
+  .bar, .page.narrow > .bar
+    gap: 4px
+    padding-right: 8px
+
+  h1
+    font-size: 16px
