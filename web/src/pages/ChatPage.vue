@@ -395,5 +395,5 @@ function keepUp() {
       flex-basis: calc(100% - 60px)
 
   .effort
-    flex: 1
+    flex: 1 0 120px
 </style>
