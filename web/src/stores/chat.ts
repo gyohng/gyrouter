@@ -27,9 +27,12 @@ export type Turn = {
 type Listed = { id: string; title: string; model: string; effort: string; updated: number }
 export type Chat = Listed & { system?: string; turns: Turn[] }
 
+type Edit = { question: string; unsent: string } // as it was, and the draft it put aside
+
 export const chats = reactive({
   list: [] as Listed[],
   drafts: new Map<string, string>(), // what is being written, by chat
+  edits: new Map<string, Edit>(), // whose draft is the last question, changed
   running: new Map<string, { chat: Chat; stop: AbortController }>(),
 })
 
@@ -80,6 +83,8 @@ export function draftChat(text: string, model: string) {
 export async function dropChat(id: string) {
   stopChat(id)
   chats.running.delete(id)
+  chats.drafts.delete(id)
+  chats.edits.delete(id)
   chats.list = chats.list.filter(c => c.id !== id)
 
   // A save still on its way would bring the chat back.
@@ -119,15 +124,21 @@ export async function keepSystem(chat: Chat) {
 }
 
 // say asks a question, after what was said or, edited, in place of the last one and its answer.
-export async function say(chat: Chat, text: string, isEdited = false) {
-  const question: Turn = { role: 'user', text }
+export async function say(chat: Chat, text: string) {
+  const question: Turn = { role: 'user', text },
+    edit = isEditing(chat) && chats.edits.get(chat.id)
+
+  chats.edits.delete(chat.id)
 
   try {
-    await answer(chat, question, isEdited)
+    await answer(chat, question, !!edit)
   } finally {
     // What could not be said is there to be sent again: in its chat, or if that was not yet
     // begun, in the new one there is now.
-    if (!chat.turns.includes(question)) {
+    if (edit && edit.question === lastQuestion(chat)?.text && !chat.turns.includes(question)) {
+      chats.edits.set(chat.id, { ...edit, unsent: chats.drafts.get(chat.id) ?? '' })
+      chats.drafts.set(chat.id, text)
+    } else if (!chat.turns.includes(question)) {
       const { id } = chat.updated ? chat : blank!
       const since = [...new Set([chat.id, id])].map(i => chats.drafts.get(i))
       chats.drafts.set(id, [text, ...since].filter(Boolean).join('\n\n'))
@@ -147,7 +158,13 @@ export async function retry(chat: Chat) {
 }
 
 export function lastQuestion(chat: Chat) {
-  return chat.turns.findLastIndex(t => t.role === 'user')
+  return chat.turns.findLast(t => t.role === 'user')
+}
+
+// An edit is of the question it was begun on: the chat may have gone on elsewhere since.
+export function isEditing(chat: Chat) {
+  const edit = chats.edits.get(chat.id)
+  return !!edit && edit.question === lastQuestion(chat)?.text
 }
 
 async function answer(chat: Chat, question?: Turn, isEdited = false) {
@@ -177,7 +194,7 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
 
   try {
     if (isEdited) {
-      chat.turns.splice(lastQuestion(chat))
+      chat.turns.splice(chat.turns.indexOf(lastQuestion(chat)!))
       if (!chat.turns.length) chat.title = ''
     }
 

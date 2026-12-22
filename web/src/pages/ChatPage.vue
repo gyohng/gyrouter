@@ -43,20 +43,20 @@ q-page.page
           ChatTurn(
             v-for="(t, i) in chat.turns"
             :key="`${chat.id} ${i}`"
-            :class="{ replaced: isEditing && i >= lastQuestion(chat) }"
+            :class="{ replaced: isEditing(chat) && i >= chat.turns.indexOf(lastQuestion(chat)!) }"
             :turn="t"
             :running="isRunning && i === chat.turns.length - 1"
           )
             .push(v-if="!isRunning || i < chat.turns.length - 1")
               q-btn.small(
-                v-if="i === chat.turns.length - 1 && !isOpening && !isEditing"
+                v-if="i === chat.turns.length - 1 && !isOpening && !isEditing(chat)"
                 flat
                 :icon="symOutlinedRefresh"
                 :label="t.model === chat.model ? 'Retry' : `Retry with ${chat.model}`"
                 @click="attempt(() => retry(chat))"
               )
               q-btn.small(
-                v-if="i === chat.turns.length - 1 && !isOpening && !isEditing"
+                v-if="i === chat.turns.length - 1 && !isOpening && !isEditing(chat)"
                 flat
                 :icon="symOutlinedEdit"
                 label="Edit"
@@ -172,7 +172,7 @@ q-page.page
             :disable="!text.trim() || !chat.model || isOpening"
             @click="send"
           )
-        .row.no-wrap.items-center(v-if="isEditing")
+        .row.no-wrap.items-center(v-if="isEditing(chat)")
           p.hint.grow Sent, this takes the place of your last question and its answer.
           q-btn.small(label="Cancel" @click="unedit")
         p.hint(v-if="trouble") {{ trouble }}
@@ -201,7 +201,7 @@ import GyroMark from '@/components/GyroMark.vue'
 import PageBar from '@/components/PageBar.vue'
 import { ago } from '@/format'
 import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
-import { lastQuestion, retry, say, stopChat, type Chat } from '@/stores/chat'
+import { isEditing, lastQuestion, retry, say, stopChat, type Chat } from '@/stores/chat'
 import { byName, config, LEVELS, modelOf } from '@/stores/config'
 import { requestAt } from '@/stores/log'
 import { modelHealth, now, targetHealth } from '@/stores/state'
@@ -218,7 +218,6 @@ const models = computed(() => {
 const chat = ref<Chat>(newChat(models.value[0])),
   find = ref(''),
   seek = ref(''),
-  isEditing = ref(false), // the last question, to ask it again
   isDirecting = ref(false), // writing the system prompt
   isListing = ref(false) // on a phone, where the list and the chat take turns
 
@@ -289,7 +288,6 @@ async function show(id?: string) {
   if (route.query.id !== id) return
 
   chat.value = next
-  isEditing.value = false
   isAtEnd = true
   field.value?.focus()
 }
@@ -327,20 +325,19 @@ function search(typed: string, done: (change: () => void) => void) {
   done(() => (find.value = typed === chat.value.model ? '' : typed.toLowerCase()))
 }
 
-let unsent = '' // what stood in the field before a question was edited there
-
 function edit() {
-  unsent = text.value
-  text.value = chat.value.turns[lastQuestion(chat.value)]!.text
-  isEditing.value = true
+  const question = lastQuestion(chat.value)!.text
+
+  chats.edits.set(chat.value.id, { question, unsent: text.value })
+  text.value = question
   field.value?.focus()
 }
 
 function unedit() {
-  if (!isEditing.value) return
+  if (!isEditing(chat.value)) return
 
-  text.value = unsent
-  isEditing.value = false
+  text.value = chats.edits.get(chat.value.id)!.unsent
+  chats.edits.delete(chat.value.id)
 }
 
 function enter(e: KeyboardEvent) {
@@ -350,16 +347,14 @@ function enter(e: KeyboardEvent) {
 
 function send() {
   const to = chat.value,
-    said = text.value,
-    isEdited = isEditing.value
+    said = text.value
 
   if (!said.trim() || !to.model || isRunning.value || isOpening.value) return
 
-  text.value = ''
-  isEditing.value = false
+  text.value = chats.edits.get(to.id)?.unsent ?? ''
   isAtEnd = true
   void router.replace({ query: { id: to.id } })
-  void attempt(() => say(to, said, isEdited))
+  void attempt(() => say(to, said))
 }
 
 // An answer is followed as it grows, unless one has scrolled up to read.
