@@ -9,11 +9,14 @@ q-dialog(:model-value="true" @hide="emit('done')")
     .body
       form.lane(v-if="'credential' in what" @submit.prevent="run")
         q-select.grow(
+          ref="field"
           v-model="upstream"
+          :loading="isListing"
           :options="found"
           aria-label="Upstream model"
           placeholder="the upstream's name for a model"
           input-debounce="0"
+          new-value-mode="add-unique"
           use-input
           fill-input
           hide-selected
@@ -21,6 +24,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
           outlined
           dense
           @filter="suggest"
+          @update:model-value="run"
           @input-value="upstream = $event"
           @focus="opened = upstream"
         )
@@ -29,6 +33,8 @@ q-dialog(:model-value="true" @hide="emit('done')")
       .lane(v-if="isRunning")
         q-spinner(size="18px")
         span.dim Sending "Say hello." the way a client's request would go.
+
+      p.dim(v-else-if="isListing") Asking it what models it has.
 
       p(v-if="refusal") {{ refusal }}
 
@@ -55,6 +61,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { QSelect } from 'quasar'
 import { symOutlinedClose } from '@quasar/extras/material-symbols-outlined'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { test, upstreamModels, type Trial, type Tried } from '@/stores/state'
@@ -66,10 +73,13 @@ import { written } from '@/yaml'
 const props = defineProps<{ what: Tried; answered?: () => void }>()
 const emit = defineEmits<{ done: [] }>()
 
+const field = ref<QSelect>()
+
 const trial = ref<Trial>(),
   refusal = ref(''),
   isWhole = ref(false),
   isRunning = ref(false),
+  isListing = ref(false),
   upstream = ref('upstream' in props.what ? props.what.upstream : ''),
   opened = ref(''), // the name in the field when it was entered
   found = ref<string[]>([])
@@ -116,16 +126,37 @@ async function run() {
   }
 }
 
+// list asks the upstream what it has. That it will not say is an answer of its own.
+async function list(credential: string) {
+  isListing.value = true
+
+  try {
+    names = (await upstreamModels(credential)).map(l => l.id)
+  } catch (e) {
+    names = []
+    refusal.value = (e as Error).message
+  } finally {
+    isListing.value = false
+  }
+}
+
 async function suggest(typed: string, done: (apply: () => void) => void) {
   if (!('credential' in props.what)) return
-  names ??= (await upstreamModels(props.what.credential).catch(() => [])).map(l => l.id)
+  if (!names) await list(props.what.credential)
 
   // Opened, the list is whole: what stands in the field is the choice, not a search.
   const q = typed === opened.value ? '' : typed.toLowerCase()
   done(() => (found.value = names!.filter(m => m.toLowerCase().includes(q))))
 }
 
+// With no name to go by, the list is what is needed first.
+async function begin(credential: string) {
+  await list(credential)
+  if (names?.length) field.value?.showPopup()
+}
+
 if ('model' in props.what || upstream.value) void run()
+else void begin(props.what.credential)
 </script>
 
 <style lang="sass" scoped>
