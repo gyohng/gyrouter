@@ -11,7 +11,7 @@ func TestChat(t *testing.T) {
 	d := newDesk(t)
 
 	d.ok("POST", "/api/models", fmt.Sprintf(
-		`{"id":"works","targets":[{"credential":%q,"model":"good"}]}`, d.account("first")), nil)
+		`[{"id":"works","targets":[{"credential":%q,"model":"good"}]}]`, d.account("first")), nil)
 
 	var answer struct {
 		Output []struct {

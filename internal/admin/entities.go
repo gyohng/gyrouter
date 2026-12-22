@@ -183,20 +183,23 @@ func lists[T any](s *Server, mux *http.ServeMux, name string, k kind[T]) {
 
 // A model's id is its name, chosen by the operator, so it has calls of its own.
 
-func (s *Server) addModel(w http.ResponseWriter, r *http.Request) {
-	var m config.Model
-	if !read(w, r, &m) {
+// addModels makes every model of a list, or none when one of them is refused.
+func (s *Server) addModels(w http.ResponseWriter, r *http.Request) {
+	var list []config.Model
+	if !read(w, r, &list) {
 		return
 	}
 
-	m.Created = time.Now().Unix()
+	s.change(w, &list, func(c *config.Config) error {
+		for i := range list {
+			if list[i].ID != path.Clean(list[i].ID) {
+				return errPath
+			}
 
-	s.change(w, &m, func(c *config.Config) error {
-		if m.ID != path.Clean(m.ID) {
-			return errPath
+			list[i].Created = time.Now().Unix()
 		}
 
-		c.Models = append(c.Models, m)
+		c.Models = append(c.Models, list...)
 		return nil
 	})
 }

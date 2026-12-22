@@ -354,7 +354,7 @@ function pathOf(id: string) {
 // A model's id is its name, so the id it had says which one to replace.
 export async function saveModel(model: Model, was?: string) {
   if (was) await api(`/models/${pathOf(was)}`, model, 'PUT')
-  else await api('/models', model)
+  else await api('/models', [model])
 
   await loadConfig()
 }
@@ -381,13 +381,10 @@ export async function removeFolder(path: string) {
   await loadConfig()
 }
 
-// addModels makes several models; a refusal leaves the ones before it made.
+// addModels makes several models, or none where one of them is refused.
 export async function addModels(models: Model[]) {
-  try {
-    for (const m of models) await api('/models', m)
-  } finally {
-    await loadConfig()
-  }
+  await api('/models', models)
+  await loadConfig()
 }
 
 // unused is a name for one more of these: "Codex", or "Codex 2" where that is taken.

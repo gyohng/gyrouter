@@ -41,8 +41,10 @@ q-dialog(
             q-input.grow(
               v-model="find"
               :placeholder="`Find among ${listed.length}`"
+              :autofocus="Screen.width > 760"
               outlined
               dense
+              @keydown.enter="tickFirst"
             )
               template(#prepend)
                 q-icon(:name="symOutlinedSearch")
@@ -75,6 +77,7 @@ q-dialog(
           color="dark"
           :label="ticked.length ? `Import ${ticked.length}` : 'Import'"
           :disable="!ticked.length"
+          :loading="isBusy"
         )
 </template>
 
@@ -112,7 +115,8 @@ const credential = ref(props.from ?? (unused ?? config.credentials[0])?.id ?? ''
 
 const listed = ref<Listed[]>(),
   ticked = ref<string[]>([]),
-  refusal = ref('')
+  refusal = ref(''),
+  isBusy = ref(false)
 
 // What is not here yet comes first.
 const shown = computed(() => {
@@ -155,6 +159,18 @@ function tick() {
   ticked.value = isAll.value ? others : [...others, ...fresh.value]
 }
 
+// Enter ticks the first found and makes way for the next search; with none it imports.
+function tickFirst(e: KeyboardEvent) {
+  if (!find.value) return
+
+  e.preventDefault()
+  const [first] = fresh.value
+  if (!first) return
+
+  if (!ticked.value.includes(first)) ticked.value.push(first)
+  find.value = ''
+}
+
 function idOf(upstream: string) {
   return filed(folder.value, upstream)
 }
@@ -191,14 +207,13 @@ async function store() {
 
   const isFirst = !config.models.length
 
-  if (await attempt(() => addModels(models), said)) {
-    if (isFirst && !isGone.value) void router.push('/') // where the snippet to paste is
-    emit('done')
-    return
-  }
+  isBusy.value = true
+  const isStored = await attempt(() => addModels(models), said)
+  isBusy.value = false
+  if (!isStored) return
 
-  // Those before the one refused are here now.
-  ticked.value = ticked.value.filter(id => !has(id))
+  if (isFirst && !isGone.value) void router.push('/') // where the snippet to paste is
+  emit('done')
 }
 
 void list()

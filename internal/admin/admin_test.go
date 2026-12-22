@@ -287,7 +287,7 @@ func TestEntities(t *testing.T) {
 
 	var (
 		key config.Key
-		m   config.Model
+		m   []config.Model
 		cfg config.Config
 	)
 
@@ -299,18 +299,21 @@ func TestEntities(t *testing.T) {
 
 	target := fmt.Sprintf(`"targets":[{"credential":%q,"model":"good"}]`, a)
 
-	d.ok("POST", "/api/models", `{"id":"glm/flash",`+target+`}`, &m)
-	d.ok("POST", "/api/models", `{"id":"fast","targets":[{"use":"glm/flash"}]}`, nil)
+	d.ok("POST", "/api/models", `[{"id":"glm/flash",`+target+`}]`, &m)
+	d.ok("POST", "/api/models", `[{"id":"fast","targets":[{"use":"glm/flash"}]}]`, nil)
 
 	for _, tt := range []struct {
 		method, path, body string
 		status             int
 		says               string
 	}{
-		{"POST", "/api/models", `{"id":"glm/flash",` + target + `}`, 400, "exists twice"},
-		{"POST", "/api/models", `{"id":"bad id",` + target + `}`, 400, "a model id is a path"},
-		{"POST", "/api/models", `{"id":"glm//flash",` + target + `}`, 400, "one slash between names"},
-		{"POST", "/api/models", `{"id":"none","targets":[]}`, 400, "needs at least one target"},
+		{"POST", "/api/models", `[{"id":"glm/flash",` + target + `}]`, 400, "exists twice"},
+		{"POST", "/api/models", `[{"id":"half",` + target + `},{"id":"fast",` + target + `}]`, 400,
+			`"fast" exists twice`},
+		{"DELETE", "/api/models/half", ``, 404, "no such"},
+		{"POST", "/api/models", `[{"id":"bad id",` + target + `}]`, 400, "a model id is a path"},
+		{"POST", "/api/models", `[{"id":"glm//flash",` + target + `}]`, 400, "one slash between names"},
+		{"POST", "/api/models", `[{"id":"none","targets":[]}]`, 400, "needs at least one target"},
 		{"DELETE", "/api/credentials/" + a, ``, 400, "names a credential that does not exist"},
 		{"DELETE", "/api/models/glm/flash", ``, 400, `uses model "glm/flash"`},
 		{"DELETE", "/api/policies/default", ``, 400, "can be edited, not deleted"},
@@ -330,7 +333,7 @@ func TestEntities(t *testing.T) {
 	d.ok("GET", "/api/config", "", &cfg)
 
 	renamed, fast := cfg.Models[0], cfg.Models[1]
-	if renamed.ID != "glm/flash-2" || renamed.Created != m.Created || m.Created == 0 ||
+	if renamed.ID != "glm/flash-2" || renamed.Created != m[0].Created || m[0].Created == 0 ||
 		fast.Targets[0].Use != "glm/flash-2" || cfg.Keys[0].Models[0] != "glm/flash-2" {
 		t.Errorf("after the rename: %+v, %+v, key %v", renamed, fast, cfg.Keys[0].Models)
 	}
@@ -363,9 +366,9 @@ func TestFolders(t *testing.T) {
 	target := fmt.Sprintf(`"targets":[{"credential":%q,"model":"good"}]`, d.account("first"))
 
 	for _, id := range []string{"old/one", "old/deep/two", "older/three", "taken/four"} {
-		d.ok("POST", "/api/models", fmt.Sprintf(`{"id":%q,%s}`, id, target), nil)
+		d.ok("POST", "/api/models", fmt.Sprintf(`[{"id":%q,%s}]`, id, target), nil)
 	}
-	d.ok("POST", "/api/models", `{"id":"fast","targets":[{"use":"old/deep/two"}]}`, nil)
+	d.ok("POST", "/api/models", `[{"id":"fast","targets":[{"use":"old/deep/two"}]}]`, nil)
 	d.ok("POST", "/api/keys", `{"name":"k","enabled":true,"models":["old/*","!old/deep/*","old/one"]}`, nil)
 
 	for _, tt := range []struct {
@@ -460,11 +463,11 @@ func TestLive(t *testing.T) {
 		return fmt.Sprintf(`{"credential":%q,"model":%q}`, a, model)
 	}
 
-	d.ok("POST", "/api/models", `{"id":"works","targets":[`+target("good")+`]}`, nil)
-	d.ok("POST", "/api/models", `{"id":"limited","targets":[`+target("bad")+`]}`, nil)
-	d.ok("POST", "/api/models", `{"id":"voice","meta":{"kind":"speech"},"targets":[`+target("bad")+`]}`, nil)
-	d.ok("POST", "/api/models", `{"id":"unsaid","meta":{"context":448},"targets":[`+target("whisper-1")+`]}`, nil)
-	d.ok("POST", "/api/models", `{"id":"through","targets":[{"use":"unsaid"}]}`, nil)
+	d.ok("POST", "/api/models", `[{"id":"works","targets":[`+target("good")+`]}]`, nil)
+	d.ok("POST", "/api/models", `[{"id":"limited","targets":[`+target("bad")+`]}]`, nil)
+	d.ok("POST", "/api/models", `[{"id":"voice","meta":{"kind":"speech"},"targets":[`+target("bad")+`]}]`, nil)
+	d.ok("POST", "/api/models", `[{"id":"unsaid","meta":{"context":448},"targets":[`+target("whisper-1")+`]}]`, nil)
+	d.ok("POST", "/api/models", `[{"id":"through","targets":[{"use":"unsaid"}]}]`, nil)
 
 	var known struct {
 		Kinds  map[string]string      `json:"kinds"`
