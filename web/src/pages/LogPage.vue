@@ -364,16 +364,15 @@ const FILTERS = ['key', 'model', 'credential', 'error', 'outcome', 'text'] as co
 for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
 
 // What a link filters for may be days old.
-if (FILTERS.some(f => log[f])) {
-  const asked = route.query.window as keyof typeof logs.WINDOWS
-  log.window = asked in logs.WINDOWS ? asked : '7d'
-}
+const { window: asked } = route.query
+if (String(asked) in logs.WINDOWS) log.window = asked as typeof log.window
+else if (FILTERS.some(f => log[f])) log.window = '7d'
 
 async function select(id?: number) {
   const set = FILTERS.filter(f => log[f]).map(f => [f, log[f]]),
     query = Object.fromEntries(set) as Record<string, string>
 
-  if (set.length) query.window = log.window
+  if (set.length || log.window !== '1h') query.window = log.window
 
   if (!id && route.query.id) return leave(router, query)
 

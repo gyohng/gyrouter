@@ -3,6 +3,10 @@ import { useRoute, useRouter, type LocationQueryRaw, type Router } from 'vue-rou
 import { Screen } from 'quasar'
 import { changes, discards, mayLeave } from '@/unsaved'
 
+// The folder open on the Models page, kept for coming back to: null is every folder, '' the
+// top level.
+export const folder = ref<string | null>(null)
+
 // The one of a page's things that is open in its editor: the one the URL names, or one that
 // is being made and has not been saved yet.
 export function useSelection<T extends { id: string }>(

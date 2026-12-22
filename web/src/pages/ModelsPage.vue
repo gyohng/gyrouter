@@ -148,6 +148,7 @@ q-page.page
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   symOutlinedAdd,
   symOutlinedArrowBack,
@@ -163,7 +164,7 @@ import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import { asked, attempt, confirmed } from '@/attempt'
 import { count, short } from '@/format'
-import { useAsked, useSelection } from '@/selection'
+import { folder, useAsked, useSelection } from '@/selection'
 import {
   config,
   folderOf,
@@ -181,11 +182,11 @@ import { folderHealth, targetHealth } from '@/stores/state'
 import { discard, isHeld, mayLeave, store } from '@/unsaved'
 import { vWalk } from '@/walk'
 
+const route = useRoute()
 const { editing, key, select, start } = useSelection(() => modelsByName.value, 'model')
 useAsked(() => void start(newModel()))
 
 const find = ref(''),
-  folder = ref<string | null>(null), // null is every folder, '' the top level
   isImporting = ref(false)
 
 useAsked(() => (isImporting.value = true), 'import')
@@ -209,9 +210,22 @@ const shown = computed(() => {
 })
 
 // The last of a folder's models takes it along.
-watch(folders, list => {
-  if (!list.some(f => f.path === folder.value)) folder.value = null
-})
+watch(
+  folders,
+  list => {
+    if (!list.some(f => f.path === folder.value)) folder.value = null
+  },
+  { immediate: true }
+)
+
+// A model come to from elsewhere is not to be missing from the list.
+watch(
+  () => route.query.model,
+  id => {
+    if (id && folder.value !== null && !isIn(folder.value, String(id))) folder.value = null
+  },
+  { immediate: true }
+)
 
 // The policy is worth a column once some model has one of its own.
 const hasPolicies = computed(() => config.models.some(m => m.policy))
