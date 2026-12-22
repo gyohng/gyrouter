@@ -319,6 +319,16 @@ func enveloped(t *turn, line []byte) []dialect.Event {
 				Utilization float64 `json:"utilization"`
 				ResetsAt    int64   `json:"resetsAt"`
 			} `json:"unifiedWindows"`
+
+			// Limits some models have to themselves: the one this request counted toward,
+			// and the rest by id.
+			Scopes struct {
+				Claimed *struct {
+					Scope string `json:"usage_scope"`
+					scoped
+				} `json:"claimed"`
+				Others map[string]scoped `json:"others"`
+			} `json:"usageScopes"`
 		} `json:"rate_limit_info"`
 	}
 
@@ -354,7 +364,17 @@ func enveloped(t *turn, line []byte) []dialect.Event {
 	case "rate_limit_event":
 		windows := map[string]Window{}
 		for name, w := range l.Limit.Windows {
-			windows[name] = Window{w.Utilization, w.ResetsAt}
+			windows[name] = Window{Used: w.Utilization, ResetsAt: w.ResetsAt}
+		}
+
+		for id, s := range l.Limit.Scopes.Others {
+			windows[id] = s.window()
+		}
+
+		// The same limit is among the windows then, under a name that does not say whose.
+		if c := l.Limit.Scopes.Claimed; c != nil {
+			windows[c.Scope] = c.window()
+			delete(windows, "seven_day_overage_included")
 		}
 
 		t.local.saw(t.cr.ID, windows)

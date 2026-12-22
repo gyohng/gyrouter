@@ -250,6 +250,16 @@ func find(name string, env []string) (string, error) {
 type Window struct {
 	Used     float64 // 0 to 1
 	ResetsAt int64   // unix seconds
+	IsScoped bool    // for some models only, and by the id of the limit
+}
+
+type scoped struct {
+	Utilization float64 `json:"utilization"`
+	ResetsAt    int64   `json:"resets_at"`
+}
+
+func (s scoped) window() Window {
+	return Window{Used: s.Utilization, ResetsAt: s.ResetsAt, IsScoped: true}
 }
 
 func (p *Local) saw(credential string, w map[string]Window) {

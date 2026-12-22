@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -334,8 +335,32 @@ func TestEnvironment(t *testing.T) {
 	}
 
 	windows, _ := p.Windows("c1")
-	if w := windows["seven_day"]; w.Used != 0.44 || w.ResetsAt != 1798336800 {
+	want := map[string]Window{
+		"seven_day":    {Used: 0.44, ResetsAt: 1798336800},
+		"264d05e766ec": {Used: 1, ResetsAt: 1798336800, IsScoped: true},
+	}
+	if !maps.Equal(windows, want) {
 		t.Errorf("windows = %v", windows)
+	}
+}
+
+// What a request to a model with a limit of its own is told.
+func TestClaimedLimit(t *testing.T) {
+	p := &Local{}
+	enveloped(&turn{local: p, cr: &config.Credential{ID: "c1"}}, []byte(`{"type":"rate_limit_event",
+		"rate_limit_info":{"status":"rejected","unifiedWindows":{
+			"seven_day":{"utilization":0.68,"resetsAt":1798336800},
+			"seven_day_overage_included":{"utilization":1,"resetsAt":1798336800}},
+		"usageScopes":{"claimed":{"usage_scope":"264d05e766ec","utilization":1,
+			"resets_at":1798336800,"at_limit":true},"others":{}}}}`))
+
+	got, _ := p.Windows("c1")
+	want := map[string]Window{
+		"seven_day":    {Used: 0.68, ResetsAt: 1798336800},
+		"264d05e766ec": {Used: 1, ResetsAt: 1798336800, IsScoped: true},
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("windows = %v", got)
 	}
 }
 

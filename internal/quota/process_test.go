@@ -15,9 +15,12 @@ func TestWindows(t *testing.T) {
 
 	got := windows(map[string]upstream.Window{
 		"seven_day": {Used: 0.44, ResetsAt: 1798336800}, "five_hour": {Used: 0.125, ResetsAt: 1797800000},
+		"264d05e766ec": {Used: 1, ResetsAt: 1798336800, IsScoped: true},
+		"0123456789ab": {Used: 0.5, ResetsAt: 1798336800, IsScoped: true},
 	}, at)
 
-	want := "5 hours 12.5/100 % @1797800000000; 1 week 44/100 % @1798336800000"
+	want := "5 hours 12.5/100 % @1797800000000; 1 week 44/100 % @1798336800000; " +
+		"some models 50/100 % @1798336800000; 1 week, Fable 100/100 % @1798336800000"
 	if show(got) != want || got.At != at.UnixMilli() {
 		t.Errorf("got  %s at %d\nwant %s", show(got), got.At, want)
 	}

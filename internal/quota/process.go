@@ -12,7 +12,11 @@ import (
 	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
-var claudeWindows = map[string]string{"five_hour": span(5, "hour"), "seven_day": span(1, "week")}
+// A limit of some models only comes by an id. Which models those are was found by asking them.
+var claudeWindows = map[string]string{
+	"five_hour": span(5, "hour"), "seven_day": span(1, "week"),
+	"264d05e766ec": span(1, "week") + ", Fable",
+}
 
 // windows reads what Claude Code last said of its subscription, which it does as it
 // answers: like the headers kind, traffic that is passing anyway.
@@ -26,12 +30,22 @@ func windows(said map[string]upstream.Window, at time.Time) Reading {
 
 	r := Reading{At: at.UnixMilli()}
 
+	var some []Quota // the limits of some models only, which come last
+
 	for _, name := range slices.Sorted(maps.Keys(said)) {
 		w := said[name]
-		name = cmp.Or(claudeWindows[name], name)
+		q := Quota{cmp.Or(claudeWindows[name], name), w.Used * 100, 100, "%", w.ResetsAt * 1000}
 
-		r.Quotas = append(r.Quotas, Quota{name, w.Used * 100, 100, "%", w.ResetsAt * 1000})
+		if !w.IsScoped {
+			r.Quotas = append(r.Quotas, q)
+			continue
+		}
+
+		q.Name = cmp.Or(claudeWindows[name], "some models")
+		some = append(some, q)
 	}
+
+	r.Quotas = append(r.Quotas, some...)
 
 	return r
 }
