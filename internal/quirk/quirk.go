@@ -4,6 +4,7 @@
 package quirk
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"regexp"
 	"slices"
@@ -45,8 +46,14 @@ var kept = []string{
 // Needs reports whether a request cannot do without a parameter: one that is kept, or
 // modalities that ask for more than text.
 func Needs(o *shallow.Object, name string) bool {
-	return slices.Contains(kept, name) ||
-		name == "modalities" && string(o.Get(name)) != `["text"]`
+	if name == "modalities" {
+		var kinds []string
+		_ = json.Unmarshal(o.Get(name), &kinds)
+
+		return slices.ContainsFunc(kinds, func(kind string) bool { return kind != "text" })
+	}
+
+	return slices.Contains(kept, name)
 }
 
 // keptSaid are the fields a message is made of.

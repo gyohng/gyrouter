@@ -522,7 +522,7 @@ func TestModalities(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for asked, stays := range map[string]bool{`["text"]`: false, `["image","text"]`: true} {
+	for asked, stays := range map[string]bool{`[ "text" ]`: false, `["image","text"]`: true} {
 		w.post("/v1/chat/completions",
 			`{"model":"one","modalities":`+asked+`,"messages":[{"role":"user","content":"hi"}]}`)
 
