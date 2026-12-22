@@ -43,7 +43,7 @@ q-page.page
           ChatTurn(
             v-for="(t, i) in chat.turns"
             :key="`${chat.id} ${i}`"
-            :class="{ replaced: isEditing(chat) && i >= chat.turns.indexOf(lastQuestion(chat)!) }"
+            :class="{ replaced: isEditing(chat) && i >= lastQuestion(chat) }"
             :turn="t"
             :running="isRunning && i === chat.turns.length - 1"
           )
@@ -326,9 +326,10 @@ function search(typed: string, done: (change: () => void) => void) {
 }
 
 function edit() {
-  const question = lastQuestion(chat.value)!.text
+  const at = lastQuestion(chat.value),
+    question = chat.value.turns[at]!.text
 
-  chats.edits.set(chat.value.id, { question, unsent: text.value })
+  chats.edits.set(chat.value.id, { question, at, unsent: text.value })
   text.value = question
   field.value?.focus()
 }

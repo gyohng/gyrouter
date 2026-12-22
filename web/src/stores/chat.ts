@@ -27,7 +27,8 @@ export type Turn = {
 type Listed = { id: string; title: string; model: string; effort: string; updated: number }
 export type Chat = Listed & { system?: string; turns: Turn[] }
 
-type Edit = { question: string; unsent: string } // as it was, and the draft it put aside
+// The question as it was and its place in the chat, and the draft that the edit put aside.
+type Edit = { question: string; at: number; unsent: string }
 
 export const chats = reactive({
   list: [] as Listed[],
@@ -135,7 +136,7 @@ export async function say(chat: Chat, text: string) {
   } finally {
     // What could not be said is there to be sent again: in its chat, or if that was not yet
     // begun, in the new one there is now.
-    if (edit && edit.question === lastQuestion(chat)?.text && !chat.turns.includes(question)) {
+    if (edit && isOf(edit, chat) && !chat.turns.includes(question)) {
       chats.edits.set(chat.id, { ...edit, unsent: chats.drafts.get(chat.id) ?? '' })
       chats.drafts.set(chat.id, text)
     } else if (!chat.turns.includes(question)) {
@@ -158,13 +159,17 @@ export async function retry(chat: Chat) {
 }
 
 export function lastQuestion(chat: Chat) {
-  return chat.turns.findLast(t => t.role === 'user')
+  return chat.turns.findLastIndex(t => t.role === 'user')
 }
 
 // An edit is of the question it was begun on: the chat may have gone on elsewhere since.
 export function isEditing(chat: Chat) {
   const edit = chats.edits.get(chat.id)
-  return !!edit && edit.question === lastQuestion(chat)?.text
+  return !!edit && isOf(edit, chat)
+}
+
+function isOf({ question, at }: Edit, chat: Chat) {
+  return at === lastQuestion(chat) && question === chat.turns[at]?.text
 }
 
 async function answer(chat: Chat, question?: Turn, isEdited = false) {
@@ -194,7 +199,7 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
 
   try {
     if (isEdited) {
-      chat.turns.splice(chat.turns.indexOf(lastQuestion(chat)!))
+      chat.turns.splice(lastQuestion(chat))
       if (!chat.turns.length) chat.title = ''
     }
 
