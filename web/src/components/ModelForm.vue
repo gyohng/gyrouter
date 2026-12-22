@@ -42,8 +42,8 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
     .cols.c4
       label.field.span2
         span.label Id
-        q-input(v-model="form.id" placeholder="folder/name" outlined dense)
-        span.hint(v-if="form.id") The name clients ask for. A path files it in a folder.
+        q-input(v-model="form.id" placeholder="folder/name" :autofocus="isCopy" outlined dense)
+        span.hint(v-if="form.id || isCopy") The name clients ask for. A path files it in a folder.
         span.hint(v-else) Pick a target below and the rest fills itself in.
       label.field
         span.label Display name
@@ -332,6 +332,9 @@ function test() {
 }
 
 const saved = computed(() => modelOf(props.item.id))
+// A copy has it all but a name.
+const isCopy = !props.item.id && props.item.targets.some(t => t.model || t.use)
+
 const isCombo = computed(() => form.targets.some(t => t.use !== undefined))
 const legs = computed(() => reached(form.targets, ''))
 

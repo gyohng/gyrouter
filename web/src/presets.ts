@@ -1,4 +1,11 @@
-import { newCredential, type Compat, type Credential, type Extra } from '@/stores/config'
+import {
+  config,
+  newCredential,
+  unused,
+  type Compat,
+  type Credential,
+  type Extra,
+} from '@/stores/config'
 
 // A preset fills the credential form and nothing else: the server knows nothing of it, and
 // everything it fills stays editable.
@@ -244,7 +251,7 @@ export function loginOf({ command }: Credential) {
 export function fresh(p: Preset): Credential {
   return {
     ...newCredential(),
-    name: p.name,
+    name: unused(p.name, config.credentials),
     preset: p.name,
     method: p.method ?? 'http',
     apis: [...(p.apis ?? [])],

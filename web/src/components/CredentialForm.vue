@@ -26,7 +26,7 @@ q-form(:inert="isHeld" @submit="keep")
         flat
         :icon="symOutlinedFileCopy"
         aria-label="Duplicate"
-        @click="emit('copy', { ...clone(form), id: '', name: `${form.name} copy` })"
+        @click="emit('copy', { ...clone(form), id: '', name: unused(form.name, config.credentials) })"
       )
       q-btn.icon(
         v-if="item.id"
@@ -232,10 +232,12 @@ import { attempt, confirmed, copy } from '@/attempt'
 import { known, loginOf, type Preset } from '@/presets'
 import {
   clone,
+  config,
   kindsOf,
   quirks,
   remove,
   save,
+  unused,
   usedAt,
   usersOf,
   type Credential,

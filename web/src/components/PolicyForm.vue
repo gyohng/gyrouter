@@ -11,7 +11,7 @@ q-form(:inert="isHeld" @submit="keep")
         flat
         :icon="symOutlinedFileCopy"
         aria-label="Duplicate"
-        @click="emit('copy', { ...clone(form), id: '', name: `${form.name} copy` })"
+        @click="emit('copy', { ...clone(form), id: '', name: unused(form.name, config.policies) })"
       )
       q-btn.icon(
         v-if="item.id && !isDefault"
@@ -126,6 +126,7 @@ import {
   policyOf,
   remove,
   save,
+  unused,
   type Model,
   type Policy,
 } from '@/stores/config'

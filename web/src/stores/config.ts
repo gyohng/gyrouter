@@ -234,7 +234,7 @@ export function newModel(): Model {
 export function newPolicy(): Policy {
   return {
     id: '',
-    name: 'New policy',
+    name: unused('New policy', config.policies),
     strategy: 'failover',
     retries: 1,
     backoff: '2s',
@@ -378,6 +378,16 @@ export async function addModels(models: Model[]) {
   } finally {
     await loadConfig()
   }
+}
+
+// unused is a name for one more of these: "Codex", or "Codex 2" where that is taken.
+export function unused(name: string, others: { name: string }[]) {
+  const stem = name.replace(/ \d+$/, '')
+  const isTaken = (s: string) => others.some(o => o.name === s)
+
+  let n = 1
+  while (isTaken(name)) name = `${stem} ${++n}`
+  return name
 }
 
 // clone copies something out of the config, to be edited and saved or thrown away.
