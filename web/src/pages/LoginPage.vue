@@ -9,8 +9,9 @@ main.login
 
     label.field
       span.label Password
-      q-input.mono(
+      q-input(
         v-model="password"
+        :class="{ mono: isShown }"
         :type="isShown ? 'text' : 'password'"
         :error="!!refusal"
         :error-message="refusal"

@@ -42,10 +42,9 @@ section.now(v-else)
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, onUnmounted, ref, shallowRef } from 'vue'
 import { symOutlinedCheck } from '@quasar/extras/material-symbols-outlined'
 import SparkLine from '@/components/SparkLine.vue'
-import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
 import { money, rate, short, whole } from '@/format'
 import { grouped } from '@/grouped'
@@ -53,6 +52,9 @@ import { fetchSums, tokens, total, type Sum } from '@/stores/analytics'
 import { canTry, config, usedAt, type Target } from '@/stores/config'
 import { cooled, cooledName, credentialHealth, mending, reset, state } from '@/stores/state'
 import { HOUR, spanOf, stretches } from '@/timeline'
+
+// It brings a reader of YAML with it, which the page does without until something is tried.
+const TrialDialog = defineAsyncComponent(() => import('@/components/TrialDialog.vue'))
 
 const steps = [
   {
