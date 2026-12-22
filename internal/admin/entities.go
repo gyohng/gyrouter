@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path"
 	"slices"
 	"time"
 
@@ -172,10 +173,17 @@ func (s *Server) addModel(w http.ResponseWriter, r *http.Request) {
 	m.Created = time.Now().Unix()
 
 	s.change(w, &m, func(c *config.Config) error {
+		if m.ID != path.Clean(m.ID) {
+			return errPath
+		}
+
 		c.Models = append(c.Models, m)
 		return nil
 	})
 }
+
+// errPath refuses an id that is not the path it would be asked for at.
+var errPath = errors.New("a model id is a path like folder/name, with one slash between names")
 
 // putModel saves a model. Under a new id it is renamed, and whatever named it — another
 // model's target, a key's list — follows.
@@ -191,6 +199,10 @@ func (s *Server) putModel(w http.ResponseWriter, r *http.Request) {
 		i := slices.IndexFunc(c.Models, func(o config.Model) bool { return o.ID == was })
 		if i < 0 {
 			return errMissing
+		}
+
+		if m.ID != path.Clean(m.ID) {
+			return errPath
 		}
 
 		m.Created = c.Models[i].Created

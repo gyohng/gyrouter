@@ -109,7 +109,8 @@ async function list() {
 // A family of models, one for each level, is one model named without the level.
 function idOf(upstream: string) {
   const name = upstream.replace('-{effort}', '').replace(/[\s*!]+/g, '-')
-  return folder.value ? `${folder.value}/${name}` : name
+  const parts = folder.value.split('/').filter(Boolean)
+  return [...parts, name].join('/')
 }
 
 function has(upstream: string) {

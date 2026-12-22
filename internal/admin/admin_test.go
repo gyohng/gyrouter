@@ -289,6 +289,7 @@ func TestEntities(t *testing.T) {
 	}{
 		{"POST", "/api/models", `{"id":"glm/flash",` + target + `}`, 400, "exists twice"},
 		{"POST", "/api/models", `{"id":"bad id",` + target + `}`, 400, "a model id is a path"},
+		{"POST", "/api/models", `{"id":"glm//flash",` + target + `}`, 400, "one slash between names"},
 		{"POST", "/api/models", `{"id":"none","targets":[]}`, 400, "needs at least one target"},
 		{"DELETE", "/api/credentials/" + a, ``, 400, "names a credential that does not exist"},
 		{"DELETE", "/api/models/glm/flash", ``, 400, `uses model "glm/flash"`},
