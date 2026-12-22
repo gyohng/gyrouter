@@ -14,7 +14,6 @@ import { remember } from '@/recent'
 import { chats, loadChats } from '@/stores/chat'
 import { config } from '@/stores/config'
 import { asked, enter, shell } from '@/stores/session'
-import { state } from '@/stores/state'
 import { mayLeave } from '@/unsaved'
 
 // Without its list the page opens all the same, and says why.
@@ -47,16 +46,29 @@ let heading = '/' // the page last asked for
 // A tab opened before an upgrade asks for pages the server no longer has, and loads the one
 // asked for anew — once: a second failure within seconds is told, and so is a server that is
 // away, as there would be nothing to load.
-window.addEventListener('vite:preloadError', () => {
+window.addEventListener('vite:preloadError', () => void renew())
+
+async function renew() {
   const isTried = Date.now() - Number(sessionStorage.getItem('reloaded')) < 10_000
-  if (isTried || !state.live) {
-    Notify.create({ type: 'negative', message: AWAY })
+  const isUp = await fetch('/').then(
+    res => res.ok,
+    () => false
+  )
+
+  if (isTried || !isUp || isTalking()) {
+    const upgraded = 'gyrouter was upgraded. Finish or clear the chat, then open this page again.'
+    Notify.create({ type: 'negative', message: isUp && isTalking() ? upgraded : AWAY })
     return
   }
 
   sessionStorage.setItem('reloaded', String(Date.now()))
   window.location.assign(heading)
-})
+}
+
+// Something in a chat would be lost if the app was loaded anew.
+function isTalking() {
+  return chats.running.size > 0 || [...chats.drafts.values()].some(Boolean)
+}
 
 export default defineRouter(() => {
   const router = createRouter({ history: createWebHistory(), routes })
@@ -65,9 +77,8 @@ export default defineRouter(() => {
   router.beforeEach(async (to, from) => {
     heading = to.fullPath
 
-    // After an upgrade the next page is loaded anew, unless something in a chat would be lost.
-    const isTalking = chats.running.size > 0 || [...chats.drafts.values()].some(Boolean)
-    if (shell.isOld && to.path !== from.path && !isTalking) {
+    // After an upgrade the next page is loaded anew.
+    if (shell.isOld && to.path !== from.path && !isTalking()) {
       window.location.assign(heading)
       return false
     }
