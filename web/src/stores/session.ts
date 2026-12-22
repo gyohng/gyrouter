@@ -6,8 +6,10 @@ import { arrived, loadLog, loadRunning, log, moved } from '@/stores/log'
 import { signInEnded } from '@/stores/signin'
 import { loadState, state, tailscaleChanged } from '@/stores/state'
 
-// The navigation, open or not, where it is a drawer.
-export const shell = reactive({ drawer: false })
+export const shell = reactive({
+  drawer: false, // the navigation is open, where it is a drawer
+  isOld: false, // the server has other pages by now than this tab
+})
 
 // Where to go once signed in: the page asked for without a session.
 export const asked = { page: '/' }
@@ -27,11 +29,19 @@ function opened() {
   if (state.started) {
     void loadConfig()
     if (log.isOpen && !log.isPaused) void loadLog()
+    void compare()
   }
 
   void loadState()
   void loadRunning()
   state.live = true
+}
+
+// compare finds out whether the server was upgraded: its index then names another script.
+async function compare() {
+  const script = document.querySelector('script[src*="/assets/"]')?.getAttribute('src')
+  const res = await fetch('/')
+  if (script && res.ok) shell.isOld = !(await res.text()).includes(script)
 }
 
 export async function signIn(password: string) {

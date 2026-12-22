@@ -11,9 +11,9 @@ import { Notify } from 'quasar'
 import { AWAY } from '@/api/http'
 import { attempt } from '@/attempt'
 import { remember } from '@/recent'
-import { loadChats } from '@/stores/chat'
+import { chats, loadChats } from '@/stores/chat'
 import { config } from '@/stores/config'
-import { asked, enter } from '@/stores/session'
+import { asked, enter, shell } from '@/stores/session'
 import { state } from '@/stores/state'
 import { mayLeave } from '@/unsaved'
 
@@ -62,8 +62,16 @@ export default defineRouter(() => {
   const router = createRouter({ history: createWebHistory(), routes })
 
   router.beforeEach(mayLeave)
-  router.beforeEach(async to => {
+  router.beforeEach(async (to, from) => {
     heading = to.fullPath
+
+    // After an upgrade the next page is loaded anew, unless something in a chat would be lost.
+    const isTalking = chats.running.size > 0 || [...chats.drafts.values()].some(Boolean)
+    if (shell.isOld && to.path !== from.path && !isTalking) {
+      window.location.assign(heading)
+      return false
+    }
+
     if (to.path === '/login' || config.loaded) return true
 
     try {
