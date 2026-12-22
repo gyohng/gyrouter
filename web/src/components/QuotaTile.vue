@@ -24,7 +24,10 @@ article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
     )
 
   p.hint
-    | {{ credentialName(tracker.credential) }} ·
+    router-link.to(:to="{ path: '/credentials', query: { id: tracker.credential } }")
+      | {{ credentialName(tracker.credential) }}
+    |
+    | ·
     | {{ read }}
     template(v-if="UNOFFICIAL.includes(tracker.kind)")
       |

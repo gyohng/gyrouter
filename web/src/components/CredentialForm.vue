@@ -23,6 +23,13 @@ q-form(:inert="isHeld" @submit="keep")
         @click="isAtTerminal = !isAtTerminal"
       )
       q-btn.icon(
+        v-if="item.id"
+        flat
+        :icon="symOutlinedReceiptLong"
+        :to="{ path: '/log', query: { credential: item.id } }"
+        aria-label="Its requests in the log"
+      )
+      q-btn.icon(
         flat
         :icon="symOutlinedFileCopy"
         aria-label="Duplicate"
@@ -233,6 +240,7 @@ import {
   symOutlinedFileCopy,
   symOutlinedLogin,
   symOutlinedPlayArrow,
+  symOutlinedReceiptLong,
   symOutlinedTerminal,
   symOutlinedVisibility,
   symOutlinedVisibilityOff,

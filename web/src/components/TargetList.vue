@@ -103,8 +103,9 @@
     .why(v-if="health[i]")
       i.st(:class="health[i].state")
       span {{ health[i].text }}
+      q-btn.small.push(v-if="isRefused(t, health[i])" v-bind="mending(t.credential)")
       q-btn.small.push(
-        v-if="health[i].cooling"
+        v-else-if="health[i].cooling"
         label="Reset"
         @click="attempt(() => reset(health[i]!.cooling!.key))"
       )
@@ -174,7 +175,9 @@ import {
   reset,
   state,
   targetHealth,
+  mending,
   upstreamModels,
+  type Health,
   type Learned,
   type Listed,
 } from '@/stores/state'
@@ -322,6 +325,11 @@ function isSet(o: object) {
 }
 
 // Nothing is said of a target that is still being filled in.
+// The account itself is shut out, and waiting will not help.
+function isRefused(t: Target, { state, cooling }: Health) {
+  return !!t.credential && !t.parked && (cooling?.class === 'auth' || state === 'out')
+}
+
 const health = computed(() =>
   targets.value.map(t => {
     const isWhole = t.use ? modelOf(t.use) : t.credential && t.model

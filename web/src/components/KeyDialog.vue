@@ -59,6 +59,13 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
 
       footer
         q-btn(v-if="form.id" flat text-color="negative" label="Delete" @click="drop")
+        q-btn(
+          v-if="form.id"
+          v-close-popup
+          flat
+          label="Its requests"
+          :to="{ path: '/log', query: { key: form.id } }"
+        )
         q-space
         q-btn(v-close-popup label="Cancel")
         q-btn(type="submit" color="dark" label="Save")

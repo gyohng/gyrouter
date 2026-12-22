@@ -117,6 +117,12 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         dense
         @update:model-value="form.policy = $event === DEFAULT_POLICY ? '' : $event"
       )
+      q-btn.icon.small(
+        flat
+        :icon="symOutlinedArrowForward"
+        :to="{ path: '/policies', query: { id: form.policy || DEFAULT_POLICY } }"
+        aria-label="Open the policy"
+      )
       span.hint.grow {{ strategy?.says }}
 
   section.sec(v-if="isChat")
@@ -202,6 +208,7 @@ import { useRouter } from 'vue-router'
 import { Notify } from 'quasar'
 import {
   symOutlinedAdd,
+  symOutlinedArrowForward,
   symOutlinedDelete,
   symOutlinedFileCopy,
   symOutlinedPlayArrow,
@@ -439,5 +446,8 @@ button.id
 
 @media (max-width: 760px)
   .policy
-    width: 100%
+    flex: 1
+
+    ~ .hint
+      flex-basis: 100%
 </style>
