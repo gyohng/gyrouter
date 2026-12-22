@@ -2,7 +2,8 @@
 ol.trace
   li(v-for="(s, i) in steps" :key="i")
     i.st(:class="glyph(s)")
-    div
+    p(v-if="!s.credential") {{ s.note }}
+    div(v-else)
       .lane
         router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
           b {{ s.credential }}

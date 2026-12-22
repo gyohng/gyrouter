@@ -15,16 +15,13 @@ import (
 // the log, so those under way can carry a key past its day's worth.
 func (s *Server) over(k *config.Key, now time.Time) *route.Failure {
 	if k.Daily > 0 {
-		y, m, d := now.Date()
-		midnight := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
-
-		spent, err := s.Store.Spent(k.ID, midnight)
+		spent, err := s.Spent(k.ID, now)
 		if err != nil {
 			s.Log.Error("a key's tokens were not counted", "key", k.Name, "err", err)
 		}
 
 		if spent >= k.Daily {
-			return limited(route.Quota, midnight.AddDate(0, 0, 1).Sub(now),
+			return limited(route.Quota, midnight(now).AddDate(0, 0, 1).Sub(now),
 				"this key has used its %d tokens for today", k.Daily)
 		}
 	}
@@ -53,6 +50,16 @@ func (s *Server) over(k *config.Key, now time.Time) *route.Failure {
 	s.asked[k.ID] = append(last, now)
 
 	return nil
+}
+
+// Spent is how many tokens a key has used of its day, which begins at the server's midnight.
+func (s *Server) Spent(key string, now time.Time) (int, error) {
+	return s.Store.Spent(key, midnight(now))
+}
+
+func midnight(now time.Time) time.Time {
+	y, m, d := now.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, now.Location())
 }
 
 func limited(class route.Class, wait time.Duration, format string, args ...any) *route.Failure {

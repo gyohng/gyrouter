@@ -55,6 +55,11 @@ export function fetchSpeeds(from: number, to: number, only: Only = {}) {
   return api<Point[]>(`/speeds?${q}`)
 }
 
+// What each key with tokens for a day has used of them, by its id.
+export function fetchSpent() {
+  return api<Record<string, number>>('/spent')
+}
+
 export function tokens(s: Sum) {
   return s.input + s.output + s.cacheRead + s.cacheWrite
 }

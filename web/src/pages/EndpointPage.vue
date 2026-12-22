@@ -106,7 +106,11 @@ q-page.page.narrow
                   | {{ access(k) }}
                   span.chip(v-for="p in k.models.slice(0, 3)" :key="p") {{ p }}
                   span.chip.off(v-if="k.rate") {{ whole(k.rate) }}/min
-                  span.chip.off(v-if="k.daily") {{ short(k.daily) }}/day
+                  span.chip.off(
+                    v-if="k.daily"
+                    :class="{ spent: (spent[k.id] ?? 0) >= k.daily }"
+                    title="Tokens, since the server's midnight"
+                  ) {{ used(k) }}
               td.dim.gt-xs(v-if="hasNotes") {{ k.note }}
               td
                 q-toggle(
@@ -148,6 +152,7 @@ import { attempt, copy } from '@/attempt'
 import { masked, short, span, whole } from '@/format'
 import { useAsked } from '@/selection'
 import { clients } from '@/snippets'
+import { fetchSpent } from '@/stores/analytics'
 import { allows, config, modelOf, newKey, save, told, type Key } from '@/stores/config'
 import { now, state } from '@/stores/state'
 
@@ -156,6 +161,7 @@ const keyID = ref<string>(),
   client = ref(clients[0]!.name)
 
 const shown = reactive(new Set<string>())
+const spent = ref<Record<string, number>>({}) // tokens today, of the keys with a daily limit
 const editing = ref<Key | null>(null)
 
 useAsked(edit)
@@ -231,6 +237,17 @@ function access(k: Key) {
     .join(', ')
 }
 
+function used(k: Key) {
+  const n = spent.value[k.id]
+  return `${n ? short(n) : 0} of ${short(k.daily)} today`
+}
+
+async function readSpent() {
+  if (config.keys.some(k => k.daily)) spent.value = await fetchSpent()
+}
+
+void readSpent()
+
 function reveal(id: string) {
   if (!shown.delete(id)) shown.add(id)
 }
@@ -256,6 +273,9 @@ async function enable(k: Key, enabled: boolean) {
 
 .use
   grid-template-columns: 200px 280px
+
+.chip.spent
+  color: var(--failed)
 
 .keys
   min-width: 860px

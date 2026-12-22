@@ -50,7 +50,7 @@ func TestKeyLimits(t *testing.T) {
 	// The refusals are logged too, as nothing an upstream said.
 	turned := 0
 	for _, row := range w.logged(6) {
-		if row.Error == "unasked" {
+		if row.Error == "unasked" && strings.Contains(string(row.Trace), "2 requests a minute") {
 			turned++
 		}
 	}

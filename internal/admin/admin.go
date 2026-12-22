@@ -75,6 +75,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"GET /api/events":                    s.Events.serve,
 
 		"GET /api/requests":        s.requests,
+		"GET /api/spent":           s.spent,
 		"GET /api/requests/{id}":   s.bodies,
 		"GET /api/running":         s.running,
 		"DELETE /api/running/{id}": s.stop,

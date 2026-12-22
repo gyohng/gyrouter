@@ -706,16 +706,18 @@ func (c *call) record(model string, status int, f *route.Failure) {
 		CacheWrite: c.usage.CacheWrite, Reasoning: c.usage.Reasoning, Client: Client(c.r),
 	}
 
-	row.Trace, _ = json.Marshal(c.trace)
-
 	if f != nil {
 		row.Error = string(f.Class)
 
-		// Its key's own limit, or every target cooling: no upstream said any of it.
+		// Its key's own limit, or every target cooling: no upstream said any of it, and the
+		// trace tells which it was.
 		if len(c.trace) == 0 && f.Class != route.Cancelled {
 			row.Error = "unasked"
+			c.trace = []Step{{Class: f.Class, Note: f.Message}}
 		}
 	}
+
+	row.Trace, _ = json.Marshal(c.trace)
 
 	if c.committed {
 		row.Served, row.Credential = c.served.Model.ID, c.served.Credential.ID

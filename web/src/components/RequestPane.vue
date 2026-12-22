@@ -14,7 +14,7 @@ header.head
     .dim.ellipsis(v-if="row.client") from {{ row.client }}
   q-btn.icon.small(flat :icon="symOutlinedClose" aria-label="Close" @click="emit('close')")
 
-section.sec(v-if="row.attempts")
+section.sec(v-if="row.trace?.length")
   h2 Trace
   TraceSteps(:steps="row.trace")
 
