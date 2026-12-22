@@ -10,7 +10,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
         .cols
           label.field
             span.label Name
-            q-input(v-model="form.name" outlined dense autofocus)
+            q-input(v-model="form.name" outlined dense autofocus @focus="offer")
           label.field
             span.label Note
             q-input(v-model="form.note" outlined dense)
@@ -76,7 +76,7 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import ModelAccess from '@/components/ModelAccess.vue'
 import NumberInput from '@/components/NumberInput.vue'
-import { attempt, copy } from '@/attempt'
+import { attempt, confirmed, copy } from '@/attempt'
 import { masked } from '@/format'
 import { clone, remove, save, type Key } from '@/stores/config'
 
@@ -95,7 +95,15 @@ async function store() {
   emit('done')
 }
 
+// The name a new key is given is there to be typed over.
+function offer(e: Event) {
+  if (!form.id) (e.target as HTMLInputElement).select()
+}
+
 async function drop() {
+  const lost = `Delete ${form.name}? Every client using it is cut off.`
+  if (!(await confirmed(lost, 'Delete'))) return
+
   if (await attempt(() => remove('keys', form.id), `${form.name} deleted`)) emit('done')
 }
 </script>

@@ -12,6 +12,7 @@
 
   template(v-if="isLimited")
     q-tree.box.access(
+      v-model:expanded="expanded"
       :nodes="nodes"
       :ticked="ticked"
       node-key="key"
@@ -64,9 +65,18 @@ const choices = [
 
 const isLimited = ref(patterns.value.length > 0)
 
+// The folders with a tick inside are open to begin with, or it would not be seen.
+const expanded = ref(patterns.value.flatMap(foldersOf))
+
 const nodes = computed(() => nodesIn('', false))
 const all = computed(() => flat(nodes.value))
 const ticked = computed(() => all.value.filter(isTicked).map(n => n.key))
+
+// a/b/c is in a/* and a/b/*
+function foldersOf(pattern: string) {
+  const names = pattern.replace(/\/\*$/, '').split('/')
+  return names.slice(1).map((_, i) => `${names.slice(0, i + 1).join('/')}/*`)
+}
 
 function nodesIn(prefix: string, isCovered: boolean): Node[] {
   const inside = modelsByName.value.filter(m => m.id.startsWith(prefix))

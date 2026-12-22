@@ -324,7 +324,7 @@ async function copySnippet() {
   await copy(snippet(secret.value), 'Snippet')
 }
 
-function edit(item = newKey()) {
+function edit(item: Key = { ...newKey(), name: unused('Key', config.keys) }) {
   editing.value = item
 }
 
