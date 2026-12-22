@@ -217,7 +217,8 @@ function search(typed: string, done: (change: () => void) => void) {
 }
 
 function enter(e: KeyboardEvent) {
-  if (e.isComposing) return // the end of a word in Japanese or Chinese, not of the message
+  // The end of a word in Japanese or Chinese, not of the message: Safari says so by 229 alone.
+  if (e.isComposing || e.keyCode === 229) return
 
   e.preventDefault()
   send()
