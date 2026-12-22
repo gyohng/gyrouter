@@ -38,7 +38,7 @@ q-page.page
           span {{ f.path || 'Top level' }}
           span.count {{ f.count }}
 
-    section.pane(aria-label="Models")
+    section.pane.list(aria-label="Models")
       header.head
         q-input.grow(v-model="find" placeholder="Find a model" outlined dense)
           template(#prepend)
@@ -89,7 +89,7 @@ q-page.page
             th(scope="col" style="width: 38%") Model
             th(scope="col" style="width: 12%") Targets
             th(v-if="hasPolicies" scope="col" style="width: 17%") Policy
-            th.r.gt-xs(scope="col" style="width: 13%") Context
+            th.r.gt-xs.context(scope="col" style="width: 13%") Context
             th.r.gt-xs.price(scope="col" style="width: 20%" title="In / out, per million tokens") $ per 1M
         tbody
           tr(
@@ -111,7 +111,7 @@ q-page.page
                   :title="targetHealth(t).text"
                 )
             td(v-if="hasPolicies") {{ policyOf(m).name }}
-            td.r.gt-xs {{ short(m.meta.context) }}
+            td.r.gt-xs.context {{ short(m.meta.context) }}
             td.r.gt-xs.price {{ price(m) }}
 
       .empty(v-if="!config.models.length")
@@ -249,6 +249,18 @@ function price(m: Model) {
 td .chip
   margin-left: 6px
 
+// a figure cut short says nothing: its column goes first
+.list
+  container-type: inline-size
+
+@container (max-width: 480px)
+  .price
+    display: none
+
+@container (max-width: 340px)
+  .context
+    display: none
+
 .filed
   min-height: 40px
   padding: 4px 12px 4px 20px
@@ -258,7 +270,7 @@ td .chip
   .split
     grid-template-columns: minmax(0, 1fr) minmax(0, 640px)
 
-  .folders, .price
+  .folders
     display: none
 
 @media (min-width: 1201px)
