@@ -211,7 +211,7 @@ const REASONS: Record<string, string> = {
   rate_limit: 'Rate limited',
   overloaded: 'Overloaded',
   auth: 'Access refused',
-  not_found: 'No such model',
+  not_found: 'Model not offered', // it is not there, or not for this account
   server: 'Upstream error',
   network: 'Unreachable',
   request: 'Request refused',

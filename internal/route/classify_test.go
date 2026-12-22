@@ -32,6 +32,8 @@ func TestClassify(t *testing.T) {
 			`"message":"You are not allowed to sample from this model","type":"invalid_request_error"}}`},
 		{name: "a model not open to the account", status: 403, class: NotFound, body: `{"error":{` +
 			`"message":"Your team does not have access to the model grok-5.","type":"permission_error"}}`},
+		{name: "a model outside the GLM plan", status: 429, class: NotFound, body: `{"error":{` +
+			`"code":"1311","message":"Your plan does not yet include access to GLM-5"}}`},
 		{name: "an item stored elsewhere", status: 404, class: Request, body: `{"error":{` +
 			`"type":"invalid_request_error","message":"Item with id 'rs_1' not found."}}`},
 		{name: "an expired thread", status: 404, class: Request, body: `{"type":"error","error":{` +

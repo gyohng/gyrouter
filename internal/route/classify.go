@@ -57,6 +57,7 @@ var phrases = []struct {
 	{NotFound, []string{
 		"model not found", "no such model", "unknown model", "model permission blocked",
 		"access to model", "access to the model", "access to this model",
+		"not yet include access to",
 	}},
 }
 
