@@ -64,7 +64,7 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	// Only a model that lists its levels is known to take one beside an on-off switch.
 	_, listed := efforts[ch.Level]
 
-	strip(o, format)
+	strip(o, format, t.Dialect)
 	write(o, format, ch, t, listed, in.Field == "thinking.budget_tokens")
 }
 
@@ -260,8 +260,9 @@ func unspell(o *shallow.Object, dialect string) {
 }
 
 // strip removes every spelling of thinking from a body, and nothing beside them. The budgets
-// of vLLM and llama.cpp stay for the format that is theirs.
-func strip(o *shallow.Object, format string) {
+// of vLLM and llama.cpp stay for the format that is theirs, and what else a reasoning object
+// holds, as its summary, for an upstream that is still sent one.
+func strip(o *shallow.Object, format, dialect string) {
 	for _, key := range []string{
 		"reasoning_effort", "thinking", "enable_thinking", "thinking_budget",
 	} {
@@ -273,7 +274,12 @@ func strip(o *shallow.Object, format string) {
 		o.Delete("thinking_budget_tokens")
 	}
 
-	without(o, "reasoning", "effort", "max_tokens", "enabled")
+	if format == "reasoning" || dialect == "responses" && format == "effort" {
+		without(o, "reasoning", "effort", "max_tokens", "enabled")
+	} else {
+		o.Delete("reasoning")
+	}
+
 	without(o, "output_config", "effort")
 	without(o, "chat_template_kwargs", "enable_thinking", "thinking", "reasoning_effort")
 

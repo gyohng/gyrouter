@@ -343,7 +343,13 @@ func TestApply(t *testing.T) {
 			name:    "a set format replaces every other spelling",
 			body:    `{"reasoning_effort":"high","reasoning":{"effort":"low","exclude":true},"enable_thinking":true}`,
 			efforts: some, target: Target{Dialect: "chat", Format: "toggle"},
-			want: `{"reasoning":{"exclude":true},"thinking":{"type":"enabled"},"reasoning_effort":"high"}`,
+			want: `{"thinking":{"type":"enabled"},"reasoning_effort":"high"}`,
+		},
+		{
+			name: "off leaves no summary of the thinking either",
+			body: `{"model":"m","reasoning":{"effort":"high","summary":"auto"}}`, efforts: some,
+			target: Target{Dialect: "responses", Format: "off"},
+			want:   `{"model":"m"}`,
 		},
 		{
 			name: "toggle without a list of levels says only on",
