@@ -40,15 +40,16 @@ func TestChat(t *testing.T) {
 	d.ok("PUT", "/api/chats/c1", `{"title":"hi","model":"works","updated":5,"turns":[{"text":"hi"}]}`, nil)
 
 	var kept struct {
-		ID    string `json:"id"`
-		Turns []struct {
+		ID      string `json:"id"`
+		Updated int64  `json:"updated"`
+		Turns   []struct {
 			Text string `json:"text"`
 		} `json:"turns"`
 	}
 
 	d.ok("GET", "/api/chats/c1", "", &kept)
 
-	if kept.ID != "c1" || len(kept.Turns) != 1 || kept.Turns[0].Text != "hi" {
+	if kept.ID != "c1" || kept.Updated <= 5 || len(kept.Turns) != 1 || kept.Turns[0].Text != "hi" {
 		t.Errorf("kept %+v", kept)
 	}
 

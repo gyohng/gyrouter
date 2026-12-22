@@ -65,18 +65,22 @@ export function stopChat(id: string) {
   chats.running.get(id)?.stop.abort()
 }
 
+// The server says when a chat was saved: the clocks of two devices may differ.
 async function keep(chat: Chat) {
-  chat.updated = Date.now()
+  const { updated } = await api<Listed>(`/chats/${chat.id}`, chat, 'PUT')
+  chat.updated = updated
 
-  await api(`/chats/${chat.id}`, chat, 'PUT')
   await loadChats()
 }
 
 export async function say(chat: Chat, text: string) {
-  const [line] = text.trim().split('\n')
-  chat.title ||= [...line!].slice(0, 80).join('') // by character, not to cut an emoji in two
-
   await answer(chat, { role: 'user', text })
+}
+
+// A chat goes by its first line, cut by character: half an emoji is not text.
+function titled(text: string) {
+  const [line] = text.split('\n')
+  return [...line!].slice(0, 80).join('')
 }
 
 // retry asks for the last answer again, of the model now chosen.
@@ -103,8 +107,10 @@ async function answer(chat: Chat, question?: Turn) {
   }
 
   try {
-    if (question) chat.turns.push(question)
-    else if (chat.turns.at(-1)?.role === 'assistant') was = chat.turns.pop()
+    if (question) {
+      chat.title ||= titled(question.text)
+      chat.turns.push(question)
+    } else if (chat.turns.at(-1)?.role === 'assistant') was = chat.turns.pop()
 
     const asked: Asked = { model, stream: true, input: said(chat.turns) }
 
@@ -137,7 +143,7 @@ async function catchUp(chat: Chat) {
   await loadChats()
 
   const there = chats.list.find(c => c.id === chat.id)
-  if (!there || there.updated <= chat.updated) return false
+  if (!there || there.updated === chat.updated) return false
 
   const { turns, updated } = await api<Chat>(`/chats/${chat.id}`)
   Object.assign(chat, { turns, updated })

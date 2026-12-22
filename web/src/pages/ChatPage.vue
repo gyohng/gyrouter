@@ -216,6 +216,7 @@ function enter(e: KeyboardEvent) {
 
 async function send() {
   const to = chat.value,
+    before = to.turns.length,
     said = text.value.trim()
 
   if (!said || !to.model || isRunning.value) return
@@ -226,7 +227,7 @@ async function send() {
   await attempt(() => say(to, said))
 
   // What could not be said is there to be sent again.
-  if (!to.turns.some(t => t.text === said)) text.value ||= said
+  if (to.turns.length === before) text.value ||= said
 }
 
 // An answer is followed as it grows, unless one has scrolled up to read.

@@ -2,6 +2,7 @@ package admin
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/gyohng/gyrouter/internal/store"
 )
@@ -29,21 +30,22 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// saveChat keeps a session, new or changed, whole.
+// saveChat keeps a session, new or changed, whole, and answers with when it did.
 func (s *Server) saveChat(w http.ResponseWriter, r *http.Request) {
 	var c store.Chat
 	if !read(w, r, &c) {
 		return
 	}
 
-	c.ID = r.PathValue("id")
+	c.ID, c.Updated = r.PathValue("id"), time.Now().UnixMilli()
 
 	if err := s.Store.SaveChat(c); err != nil {
 		refuse(w, http.StatusInternalServerError, err)
 		return
 	}
 
-	reply(w, http.StatusOK, struct{}{})
+	c.Turns = nil
+	reply(w, http.StatusOK, c)
 }
 
 func (s *Server) dropChat(w http.ResponseWriter, r *http.Request) {
