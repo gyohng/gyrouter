@@ -10,6 +10,7 @@ main.login
     label.field
       span.label Password
       q-input(
+        ref="field"
         v-model="password"
         :class="{ mono: isShown }"
         :type="isShown ? 'text' : 'password'"
@@ -36,8 +37,9 @@ main.login
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
+import type { QInput } from 'quasar'
 import {
   symOutlinedVisibility,
   symOutlinedVisibilityOff,
@@ -53,6 +55,8 @@ const password = ref(''),
   isShown = ref(false),
   isBusy = ref(false)
 
+const field = useTemplateRef<QInput>('field')
+
 async function enter() {
   isBusy.value = true
 
@@ -62,6 +66,7 @@ async function enter() {
     asked.page = '/'
   } catch (e) {
     refusal.value = (e as Error).message
+    field.value!.select()
   } finally {
     isBusy.value = false
   }

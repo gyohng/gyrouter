@@ -50,8 +50,13 @@ q-page.page
           h2 Log
         #keep-requests.set
           span.name Keep requests for
-          NumberInput.short(v-model="form.log.days" aria-label="Days" suffix="days")
-          span.hint One small row per call. It feeds the Log, Analytics and cost. 0 keeps them for good.
+          NumberInput.short(
+            v-model="form.log.days"
+            aria-label="Days"
+            placeholder="all"
+            suffix="days"
+          )
+          span.hint One small row per call. It feeds the Log, Analytics and cost. Leave it empty to keep them for good.
         #keep-bodies.set
           span.name Keep bodies
           q-toggle(
@@ -63,8 +68,13 @@ q-page.page
           span.hint The four payloads of a request, as the Log shows them. Authorization headers never reach them.
         #bodies-kept.set
           span.name Bodies kept
-          NumberInput.short(v-model="form.log.bodyRows" aria-label="Requests" suffix="requests")
-          span.hint The newest requests keep theirs; older ones lose them first. 0 keeps them all.
+          NumberInput.short(
+            v-model="form.log.bodyRows"
+            aria-label="Requests"
+            placeholder="all"
+            suffix="requests"
+          )
+          span.hint The newest requests keep theirs; older ones lose them first. Leave it empty to keep them all.
 
       section.sec
         header
@@ -197,16 +207,31 @@ const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(
 
 let isStoring = false
 
+// The snippets put their own path after it, and want it whole.
+function completed(address: string) {
+  const bare = address.trim().replace(/(\/v1)?\/*$/, '')
+  return !bare || /^https?:\/\//.test(bare) ? bare : `https://${bare}`
+}
+
+async function keep(settings: Settings) {
+  const { publicURL } = settings
+  if (publicURL && !/^https?:\/\/[^\s/]+(\/\S*)?$/.test(publicURL))
+    throw new Error('The public URL has to be an address like https://llm.example.net')
+
+  await saveSettings(settings)
+}
+
 // A switch is saved at once, a field when it is left. What changes during a save is saved
 // after it.
 async function store() {
+  form.publicURL = completed(form.publicURL)
   if (isStoring || isSame(form, config.settings)) return
   isStoring = true
 
   let now: Settings
   do {
     const sent = (now = clone(form))
-    if (await attempt(() => saveSettings(sent), 'Saved')) continue
+    if (await attempt(() => keep(sent), 'Saved')) continue
 
     takeBack(sent)
     now = config.settings
