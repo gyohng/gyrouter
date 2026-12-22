@@ -69,7 +69,7 @@ import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-sym
 import { attempt } from '@/attempt'
 import { short } from '@/format'
 import { addModels, config, credentialOf, newModel, newTarget, type Model } from '@/stores/config'
-import { upstreamModels, type Listed } from '@/stores/state'
+import { describe, upstreamModels, type Listed } from '@/stores/state'
 
 // The credential to list first; the first one otherwise.
 const props = defineProps<{ from?: string }>()
@@ -125,19 +125,11 @@ function about(l: Listed) {
 }
 
 function imported(l: Listed): Model {
-  const levels = l.efforts ?? []
-
   const m = newModel()
 
   m.id = idOf(l.id)
   m.targets = [{ ...newTarget(), credential: credential.value, model: l.id }]
-  m.efforts = Object.fromEntries(levels.map(e => [e, e]))
-
-  m.meta.name = l.name ?? ''
-  m.meta.kind = l.kind ?? ''
-  m.meta.context = l.context ?? 0
-  m.meta.maxOutput = l.maxOutput ?? 0
-  m.meta.reasoning = levels.length > 0
+  describe(m, l)
 
   return m
 }

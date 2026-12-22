@@ -48,6 +48,7 @@ q-page.page
         :importing="!!made && editing.id === made"
         @saved="saved"
         @copy="start"
+        @discard="discard"
       )
 
   PresetGrid(v-if="isPicking" @pick="begin" @done="isPicking = false")
@@ -68,7 +69,7 @@ import { useAskedNew, useSelection } from '@/selection'
 import { config, usersOf, type Credential } from '@/stores/config'
 import { credentialHealth } from '@/stores/state'
 
-const { editing, key, select, start } = useSelection(() => config.credentials, 'id')
+const { editing, key, select, start, discard } = useSelection(() => config.credentials, 'id')
 
 const find = ref(''),
   isPicking = ref(false),
@@ -96,12 +97,12 @@ function hostOf(url: string) {
 
 function saved(id: string) {
   if (!editing.value?.id && editing.value?.method === 'http') made.value = id
-  select(id)
+  void select(id)
 }
 
 function begin(c: Credential) {
   isPicking.value = false
-  start(c)
+  void start(c)
 }
 </script>
 

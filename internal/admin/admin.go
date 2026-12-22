@@ -25,6 +25,7 @@ type Server struct {
 	Proxy     *proxy.Server
 	Quota     *quota.Reader
 	Tokens    *upstream.Tokens
+	Catalog   *upstream.Catalog
 	Tailnet   *tailnet.Node
 	Domains   []string // what built-in TLS has certificates for, kept in Dir/acme
 	Listeners []Listener
@@ -63,6 +64,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"POST /api/reset":                    s.reset,
 		"POST /api/test":                     s.test,
 		"GET /api/credentials/{id}/models":   s.upstreamModels,
+		"GET /api/credentials/{id}/model":    s.upstreamModel,
 		"GET /api/credentials/{id}/terminal": s.terminal,
 		"POST /api/credentials/{id}/signin":  s.beginSignIn,
 		"GET /api/events":                    s.Events.serve,

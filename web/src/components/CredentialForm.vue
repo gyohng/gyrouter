@@ -36,7 +36,6 @@ q-form(@submit="store")
         aria-label="Delete"
         @click="drop"
       )
-    q-btn(type="submit" color="dark" label="Save")
 
   ProcessFields(v-if="isProcess" :model-value="form")
   section.sec(v-if="!isProcess")
@@ -174,6 +173,8 @@ q-form(@submit="store")
 
   TerminalPane(v-if="isAtTerminal" :credential="item.id" @done="isAtTerminal = false")
 
+  SaveBar(:is-new="!item.id" @discard="emit('discard')")
+
   TrialDialog(v-if="trial" :what="trial" @done="trial = null")
   SignInDialog(
     v-if="isSigningIn"
@@ -185,7 +186,7 @@ q-form(@submit="store")
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, reactive, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { Dialog, Notify } from 'quasar'
 import {
   symOutlinedContentCopy,
@@ -204,11 +205,13 @@ import FoldSection from '@/components/FoldSection.vue'
 import ImportDialog from '@/components/ImportDialog.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import ProcessFields from '@/components/ProcessFields.vue'
+import SaveBar from '@/components/SaveBar.vue'
 import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { clone, kindsOf, quirks, remove, save, usersOf, type Credential } from '@/stores/config'
 import { credentialHealth } from '@/stores/state'
+import { edit, markSaved } from '@/unsaved'
 
 // The terminal brings its emulator along, so it is fetched when first opened.
 const TerminalPane = defineAsyncComponent(() => import('@/components/TerminalPane.vue'))
@@ -227,9 +230,9 @@ const HEADERS = 'One Name: value per line, sent on every request. {key} and {mod
 // The credential to edit; one without an id is made. The form is its own copy from then on.
 // importing: the credential was just made, and its models are the next thing to pick.
 const props = defineProps<{ item: Credential; importing?: boolean }>()
-const emit = defineEmits<{ saved: [id: string]; copy: [Credential] }>()
+const emit = defineEmits<{ saved: [id: string]; discard: []; copy: [Credential] }>()
 
-const form = reactive(clone(props.item))
+const form = edit(props.item)
 
 const isShown = ref(false),
   isImporting = ref(props.importing),
@@ -249,7 +252,10 @@ async function store() {
   let id = ''
 
   const done = async () => (id = await save('credentials', form))
-  if (await attempt(done, `${form.name} saved`)) emit('saved', id)
+  if (!(await attempt(done, `${form.name} saved`))) return
+
+  markSaved()
+  emit('saved', id)
 }
 
 // A credential that signs in needs somewhere to sign in at.

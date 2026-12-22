@@ -134,6 +134,7 @@ func run(log *slog.Logger) error {
 	ui := &admin.Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
 		Tokens: tokens, Tailnet: node, Domains: domains, Log: log, Version: version, Dir: dir,
+		Catalog: &upstream.Catalog{URL: "https://models.dev/api.json"},
 	}
 
 	pages := ui.Private(web.Pages())

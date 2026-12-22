@@ -37,7 +37,6 @@ q-form(@submit="emit('save', form)" @keydown.meta.enter="test" @keydown.ctrl.ent
         aria-label="Delete"
         @click="drop"
       )
-    q-btn(type="submit" color="dark" label="Save")
 
   section.sec
     .cols.c4
@@ -124,6 +123,14 @@ q-form(@submit="emit('save', form)" @keydown.meta.enter="test" @keydown.ctrl.ent
     header
       h2 Effort
       span.hint The levels this model takes, and the literal each one sends upstream.
+      q-btn.small.push(
+        :icon="symOutlinedTravelExplore"
+        label="Discover"
+        title="Fill in effort and metadata from the upstream's own list and models.dev"
+        :disable="!legs[0]?.target.model"
+        :loading="isAsking"
+        @click="discover"
+      )
     EffortMap(v-model="form.efforts")
 
   section.sec
@@ -176,17 +183,21 @@ q-form(@submit="emit('save', form)" @keydown.meta.enter="test" @keydown.ctrl.ent
 
   ModelSpeed(v-if="saved" :id="item.id")
 
+  SaveBar(:is-new="!item.id" @discard="emit('discard')")
+
   TrialDialog(v-if="isTesting" :what="{ model: item.id }" @done="isTesting = false")
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { Notify } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedDelete,
   symOutlinedFileCopy,
   symOutlinedPlayArrow,
   symOutlinedReceiptLong,
+  symOutlinedTravelExplore,
 } from '@quasar/extras/material-symbols-outlined'
 import EffortMap from '@/components/EffortMap.vue'
 import FoldSection from '@/components/FoldSection.vue'
@@ -194,6 +205,7 @@ import JsonField from '@/components/JsonField.vue'
 import ModelSpeed from '@/components/ModelSpeed.vue'
 import ModelName from '@/components/ModelName.vue'
 import NumberInput from '@/components/NumberInput.vue'
+import SaveBar from '@/components/SaveBar.vue'
 import TargetList from '@/components/TargetList.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
@@ -209,7 +221,8 @@ import {
   type Model,
   type Target,
 } from '@/stores/config'
-import { modelHealth, targetHealth } from '@/stores/state'
+import { describe, modelHealth, targetHealth, upstreamModel } from '@/stores/state'
+import { edit } from '@/unsaved'
 
 type Leg = { target: Target; through: string }
 
@@ -228,17 +241,36 @@ const MEDIA = [
 // is gone before it could say what it became.
 // folder: the one on show, where a new model is filed to begin with
 const props = defineProps<{ item: Model; folder?: string }>()
-const emit = defineEmits<{ save: [Model]; copy: [Model] }>()
+const emit = defineEmits<{ save: [Model]; discard: []; copy: [Model] }>()
 
-const form = reactive(clone(props.item))
+const form = edit(begun(clone(props.item)))
 
-// a new model begins with the one target it cannot answer without
-if (!props.item.id) {
-  if (props.folder) form.id ||= `${props.folder}/`
-  if (!form.targets.length) form.targets.push(newTarget())
+const isTesting = ref(false),
+  isAsking = ref(false)
+
+// A new model begins with the one target it cannot answer without.
+function begun(m: Model) {
+  if (m.id) return m
+
+  if (props.folder) m.id = `${props.folder}/`
+  if (!m.targets.length) m.targets.push(newTarget())
+  return m
 }
 
-const isTesting = ref(false)
+// What is found is laid over the form, there to be saved or discarded.
+async function discover() {
+  const { credential, model } = legs.value[0]!.target
+
+  isAsking.value = true
+  await attempt(async () => {
+    const found = await upstreamModel(credential!, model!),
+      was = JSON.stringify(form)
+
+    describe(form, found)
+    if (JSON.stringify(form) === was) Notify.create({ message: 'Nothing new: it is all here' })
+  })
+  isAsking.value = false
+}
 
 function test() {
   if (saved.value) isTesting.value = true

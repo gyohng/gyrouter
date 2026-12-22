@@ -1,7 +1,8 @@
 import { reactive, ref } from 'vue'
 import { api } from '@/api/http'
 import { clock, span } from '@/format'
-import { credentialOf, modelOf, type Model, type Settings, type Target } from '@/stores/config'
+import { credentialOf, modelOf } from '@/stores/config'
+import type { Meta, Model, Settings, Target } from '@/stores/config'
 
 // A target, or a whole credential, that the router is leaving alone.
 export type Cooling = {
@@ -49,6 +50,11 @@ export type Listed = {
   maxOutput?: number
   efforts?: string[]
   kind?: string
+  input?: string[]
+  output?: string[]
+  reasoning?: boolean
+  tools?: boolean
+  price?: Partial<Meta['price']>
 }
 
 // The node on the tailnet, as the server last told it.
@@ -145,6 +151,32 @@ export function test(what: { model: string } | { credential: string; upstream: s
 
 export function upstreamModels(credential: string) {
   return api<Listed[]>(`/credentials/${credential}/models`)
+}
+
+export function upstreamModel(credential: string, name: string) {
+  return api<Listed>(`/credentials/${credential}/model?name=${encodeURIComponent(name)}`)
+}
+
+// describe fills a model in with what is known of its upstream's. What is not known stays as
+// it was, and so do a name and a kind already given, and the literals of the levels.
+export function describe(m: Model, l: Listed) {
+  const { meta, efforts } = m
+
+  meta.name ||= l.name ?? ''
+  meta.kind ||= l.kind ?? ''
+  meta.context = l.context ?? meta.context
+  meta.maxOutput = l.maxOutput ?? meta.maxOutput
+  meta.input = l.input ?? meta.input
+  meta.output = l.output ?? meta.output
+  meta.reasoning = l.reasoning ?? meta.reasoning
+  meta.tools = l.tools ?? meta.tools
+  Object.assign(meta.price, l.price)
+
+  if (!l.efforts) return
+
+  const levels = l.efforts.map(e => [e, efforts[e] ?? e] as const)
+  m.efforts = Object.fromEntries(levels)
+  if (efforts.default && efforts.default in m.efforts) m.efforts.default = efforts.default
 }
 
 // A limit lifts on its own, so its target is cooling; anything else has failed.

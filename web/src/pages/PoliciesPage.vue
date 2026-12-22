@@ -31,7 +31,14 @@ q-page.page
 
     section.pane(aria-label="Policy")
       q-btn.back(flat :icon="symOutlinedArrowBack" label="Policies" @click="select()")
-      PolicyForm(v-if="editing" :key="key" :item="editing" @saved="select" @copy="start")
+      PolicyForm(
+        v-if="editing"
+        :key="key"
+        :item="editing"
+        @saved="select"
+        @copy="start"
+        @discard="discard"
+      )
 </template>
 
 <script setup lang="ts">
@@ -42,7 +49,7 @@ import { count } from '@/format'
 import { useSelection } from '@/selection'
 import { config, DEFAULT_POLICY, newPolicy } from '@/stores/config'
 
-const { editing, key, select, start } = useSelection(() => config.policies, 'id')
+const { editing, key, select, start, discard } = useSelection(() => config.policies, 'id')
 
 function used(policy: string) {
   return config.models.filter(m => (m.policy || DEFAULT_POLICY) === policy).length

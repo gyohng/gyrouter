@@ -1,6 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Screen } from 'quasar'
+import { mayLeave } from '@/unsaved'
 
 // The one of a page's things that is open in its editor: the one the URL names, or one that
 // is being made and has not been saved yet.
@@ -19,20 +20,29 @@ export function useSelection<T extends { id: string }>(all: () => T[], param: st
     return all().find(x => x.id === route.query[param]) ?? first
   })
 
-  // What a form is made anew for: another thing, or another draft.
-  const key = computed(() => (draft.value ? `new ${drafts.value}` : editing.value?.id))
+  // What a form is made anew for: another thing, another draft, or the same as it was saved.
+  const key = computed(() => `${draft.value ? '' : editing.value?.id} ${drafts.value}`)
 
-  function select(id?: string) {
+  async function select(id?: string) {
+    if (!draft.value && id === editing.value?.id) return
+    if (!(await mayLeave())) return
+
     draft.value = null
     void router.replace({ query: id ? { [param]: id } : {} })
   }
 
-  function start(item: T) {
+  async function start(item: T) {
+    if (!(await mayLeave())) return
+
     draft.value = item
     drafts.value++
   }
 
-  return { editing, key, select, start }
+  function discard() {
+    drafts.value++
+  }
+
+  return { editing, key, select, start, discard }
 }
 
 // ?new in the address, as the jump list sends it, begins a new one once. It is dropped first:

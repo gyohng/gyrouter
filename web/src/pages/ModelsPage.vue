@@ -78,6 +78,7 @@ q-page.page
         :folder="folder ?? ''"
         @save="store"
         @copy="start"
+        @discard="discard"
       )
 
   ImportDialog(v-if="isImporting" @done="isImporting = false")
@@ -100,9 +101,10 @@ import { count, short } from '@/format'
 import { useAskedNew, useSelection } from '@/selection'
 import { config, folderOf, newModel, policyOf, saveModel, type Model } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
+import { markSaved } from '@/unsaved'
 
-const { editing, key, select, start } = useSelection(() => config.models, 'model')
-useAskedNew(() => start(newModel()))
+const { editing, key, select, start, discard } = useSelection(() => config.models, 'model')
+useAskedNew(() => void start(newModel()))
 
 const find = ref(''),
   folder = ref<string | null>(null), // null is every folder, '' the top level
@@ -139,7 +141,10 @@ function isIn(path: string, id: string) {
 
 async function store(m: Model) {
   const done = () => saveModel(m, editing.value?.id)
-  if (await attempt(done, `${m.id} saved`)) select(m.id)
+  if (!(await attempt(done, `${m.id} saved`))) return
+
+  markSaved()
+  await select(m.id)
 }
 
 function price(m: Model) {

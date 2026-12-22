@@ -10,12 +10,16 @@ q-input.num(
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 // A number typed as text. An empty field is zero, which everywhere here means "not set".
-// The text is the field's own from then on: a form is made anew for each thing it edits.
+// The text is the field's own while it says the number: "1." is on its way to 1.5.
 const model = defineModel<number>()
 const text = ref(model.value ? String(model.value) : '')
+
+watch(model, n => {
+  if (n !== (Number(text.value) || 0)) text.value = n ? String(n) : ''
+})
 
 function take(v: string | number | null) {
   text.value = String(v ?? '')

@@ -286,18 +286,61 @@ func (s *Server) upstreamModels(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
+	models, err := s.listed(ctx, cr)
+	if err != nil {
+		refuse(w, http.StatusBadGateway, err)
+		return
+	}
+
+	if err := s.Catalog.Describe(ctx, cr, models); err != nil {
+		s.Log.Warn("models are listed without their details", "err", err)
+	}
+
+	reply(w, http.StatusOK, models)
+}
+
+func (s *Server) listed(ctx context.Context, cr *config.Credential) ([]upstream.Listed, error) {
 	list := upstream.Models
 	if cr.Method != "http" {
 		list = s.Proxy.Local.Models
 	}
 
 	models, err := list(ctx, cr)
-	if err != nil {
-		refuse(w, http.StatusBadGateway, err)
+
+	return upstream.Families(models), err
+}
+
+// upstreamModel is all there is to learn of one model of an upstream, listed there or not.
+func (s *Server) upstreamModel(w http.ResponseWriter, r *http.Request) {
+	cr := s.Config.Snapshot().Credential(r.PathValue("id"))
+	if cr == nil {
+		refuse(w, http.StatusNotFound, errMissing)
 		return
 	}
 
-	reply(w, http.StatusOK, upstream.Families(models))
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+
+	name := r.URL.Query().Get("name")
+	found := []upstream.Listed{{ID: name}}
+
+	models, unlisted := s.listed(ctx, cr)
+	for _, m := range models {
+		if m.ID == name {
+			found[0] = m
+		}
+	}
+
+	failed := cmp.Or(s.Catalog.Describe(ctx, cr, found), unlisted)
+
+	if m := found[0]; m.Context == 0 && len(m.Efforts) == 0 && len(m.Input) == 0 {
+		refuse(w, http.StatusNotFound, cmp.Or(failed, fmt.Errorf(
+			"neither %s nor models.dev says anything of %s", cr.Name, name)))
+
+		return
+	}
+
+	reply(w, http.StatusOK, found[0])
 }
 
 // beginSignIn starts the sign-in of a credential and answers with the code and the page to
@@ -339,10 +382,11 @@ func when(r *http.Request, name string) time.Time {
 // picked reads which rows of the log a page asks about; To is now when it is not given.
 func picked(r *http.Request) store.Query {
 	q := r.URL.Query()
+	id, _ := strconv.ParseInt(q.Get("id"), 10, 64)
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
 
 	return store.Query{
-		From: when(r, "from"), To: cmp.Or(when(r, "to"), time.Now()), Before: before,
+		From: when(r, "from"), To: cmp.Or(when(r, "to"), time.Now()), ID: id, Before: before,
 		Key: q.Get("key"), Model: q.Get("model"), Credential: q.Get("credential"),
 		Error: q.Get("error"), Outcome: q.Get("outcome"), Text: q.Get("text"),
 	}

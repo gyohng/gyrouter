@@ -114,7 +114,7 @@ func newDesk(t *testing.T) *desk {
 	}
 	d.s = &Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
-		Tokens: tokens, Log: quiet, Version: "test", Dir: dir,
+		Tokens: tokens, Log: quiet, Version: "test", Dir: dir, Catalog: new(upstream.Catalog),
 		Tailnet: &tailnet.Node{
 			Dir: filepath.Join(dir, "tailscale"), Changed: events.Tailscale, Log: quiet,
 		},
@@ -495,6 +495,13 @@ func TestLive(t *testing.T) {
 
 	if len(rows) != 1 || rows[0].Model != "limited" || rows[0].Key != "admin" {
 		t.Errorf("the log: %+v", rows)
+	}
+
+	id := rows[0].ID
+	d.ok("GET", fmt.Sprintf("/api/requests?id=%d", id), "", &rows)
+
+	if len(rows) != 1 || rows[0].ID != id {
+		t.Errorf("one request of the log: %+v", rows)
 	}
 
 	d.ok("GET", fmt.Sprintf("/api/requests/%d", rows[0].ID), "", &kept)

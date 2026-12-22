@@ -21,7 +21,6 @@ q-form(@submit="store")
         aria-label="Delete"
         @click="drop"
       )
-    q-btn(type="submit" color="dark" label="Save")
 
   section.sec
     header
@@ -76,20 +75,24 @@ q-form(@submit="store")
         :key="m.id"
         :to="{ path: '/models', query: { model: m.id } }"
       ) {{ m.id }}
+
+  SaveBar(:is-new="!item.id" @discard="emit('discard')")
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed } from 'vue'
 import {
   symOutlinedDelete,
   symOutlinedFileCopy,
   symOutlinedInfo,
 } from '@quasar/extras/material-symbols-outlined'
 import NumberInput from '@/components/NumberInput.vue'
+import SaveBar from '@/components/SaveBar.vue'
 import { attempt, confirmed } from '@/attempt'
 import { count } from '@/format'
 import { strategies } from '@/strategies'
 import { clone, config, DEFAULT_POLICY, remove, save, type Policy } from '@/stores/config'
+import { edit, markSaved } from '@/unsaved'
 
 const TIMES = [
   {
@@ -121,9 +124,9 @@ const TIMES = [
 
 // The policy to edit; one without an id is made. The form is its own copy from then on.
 const props = defineProps<{ item: Policy }>()
-const emit = defineEmits<{ saved: [id: string]; copy: [Policy] }>()
+const emit = defineEmits<{ saved: [id: string]; discard: []; copy: [Policy] }>()
 
-const form = reactive(clone(props.item))
+const form = edit(props.item)
 
 const isDefault = computed(() => props.item.id === DEFAULT_POLICY)
 
@@ -135,7 +138,10 @@ async function store() {
   let id = ''
 
   const done = async () => (id = await save('policies', form))
-  if (await attempt(done, `${form.name} saved`)) emit('saved', id)
+  if (!(await attempt(done, `${form.name} saved`))) return
+
+  markSaved()
+  emit('saved', id)
 }
 
 async function drop() {

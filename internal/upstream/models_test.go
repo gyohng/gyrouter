@@ -17,8 +17,8 @@ func TestListed(t *testing.T) {
 				`"max_input_tokens":200000,"max_tokens":64000,"capabilities":{"effort":{"supported":true,` +
 				`"low":{"supported":true},"medium":{"supported":true},"max":{"supported":false}}}}],` +
 				`"has_more":false}`,
-			want: []Listed{{"claude-haiku-5-5", "Claude Haiku 5.5",
-				200000, 64000, []string{"low", "medium"}, ""}},
+			want: []Listed{{ID: "claude-haiku-5-5", Name: "Claude Haiku 5.5",
+				Context: 200000, MaxOutput: 64000, Efforts: []string{"low", "medium"}}},
 		},
 		{
 			name: "Anthropic, where thinking can be switched off",
@@ -39,22 +39,23 @@ func TestListed(t *testing.T) {
 			name: "Kimi",
 			body: `{"data":[{"id":"kimi-for-coding","display_name":"K2.8 Preview","context_length":1048576,` +
 				`"think_efforts":{"support":true,"valid_efforts":["low","high","max"]}}]}`,
-			want: []Listed{{"kimi-for-coding", "K2.8 Preview",
-				1048576, 0, []string{"low", "high", "max"}, ""}},
+			want: []Listed{{ID: "kimi-for-coding", Name: "K2.8 Preview",
+				Context: 1048576, Efforts: []string{"low", "high", "max"}}},
 		},
 		{
 			name: "DeepSeek",
 			body: `{"data":[{"id":"deepseek-flash","name":"DeepSeek-V4.1-Flash","context_window":1048576,` +
 				`"max_output_tokens":393216,"effort":{"supported_levels":["low","high","max"],` +
 				`"default_level":"high"}}]}`,
-			want: []Listed{{"deepseek-flash", "DeepSeek-V4.1-Flash",
-				1048576, 393216, []string{"none", "low", "high", "max"}, ""}},
+			want: []Listed{{ID: "deepseek-flash", Name: "DeepSeek-V4.1-Flash",
+				Context: 1048576, MaxOutput: 393216, Efforts: []string{"none", "low", "high", "max"}}},
 		},
 		{
 			name: "OpenRouter",
 			body: `{"data":[{"id":"z-ai/glm-5.3","name":"Z.ai: GLM 5.3","context_length":200000,` +
 				`"top_provider":{"max_completion_tokens":65536}}]}`,
-			want: []Listed{{"z-ai/glm-5.3", "Z.ai: GLM 5.3", 200000, 65536, nil, ""}},
+			want: []Listed{{ID: "z-ai/glm-5.3", Name: "Z.ai: GLM 5.3",
+				Context: 200000, MaxOutput: 65536}},
 		},
 		{
 			name: "vLLM",

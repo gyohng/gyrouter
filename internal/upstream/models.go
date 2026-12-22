@@ -25,6 +25,13 @@ type Listed struct {
 	MaxOutput int      `json:"maxOutput,omitzero"`
 	Efforts   []string `json:"efforts,omitempty"` // the reasoning levels it takes
 	Kind      string   `json:"kind,omitzero"`     // as config.Meta has it; "" is chat, or unsaid
+
+	// These are only ever in the catalogue.
+	Input     []string     `json:"input,omitempty"`
+	Output    []string     `json:"output,omitempty"`
+	Reasoning bool         `json:"reasoning,omitzero"`
+	Tools     bool         `json:"tools,omitzero"`
+	Price     config.Price `json:"price,omitzero"`
 }
 
 // Models asks an http credential which models it has.

@@ -4,6 +4,7 @@ import { attempt } from '@/attempt'
 import { loadChats } from '@/stores/chat'
 import { config } from '@/stores/config'
 import { enter } from '@/stores/session'
+import { mayLeave } from '@/unsaved'
 
 // Without its list the page opens all the same, and says why.
 async function listChats() {
@@ -42,6 +43,7 @@ window.addEventListener('vite:preloadError', () => {
 export default defineRouter(() => {
   const router = createRouter({ history: createWebHistory(), routes })
 
+  router.beforeEach(mayLeave)
   router.beforeEach(async to => {
     if (to.path === '/login' || config.loaded) return true
 
