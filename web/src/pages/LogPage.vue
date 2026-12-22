@@ -152,9 +152,9 @@ q-page.page
                 td
                   ModelName(:id="r.model")
                 td
-                  .via
+                  .via(:title="where(r).upstream")
                     | {{ where(r).credential }}
-                    span(v-if="where(r).upstream") {{ where(r).upstream }}
+                    span(v-if="where(r).upstream && !failure(r)") {{ where(r).upstream }}
                     em(v-if="failure(r)") {{ failure(r) }}
                 td.spare {{ r.api }}
                 td.r {{ short(r.input) }}
@@ -482,8 +482,7 @@ onUnmounted(() => {
   .spare
     display: none
 
-// credential → upstream: the upstream's name is what gives way, never the credential or
-// the error
+// credential → upstream, or how it failed there: the upstream's name is what gives way
 .via
   display: flex
   align-items: baseline

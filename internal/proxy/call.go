@@ -486,9 +486,11 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 		c.s.Seen(l.Credential.ID, res.Header)
 	}
 
+	isRefused := res.StatusCode/100 != 2 // said in words, whatever it is labelled
+
 	switch kind := res.Header.Get("Content-Type"); {
 	case c.kept == nil:
-	case textual(kind):
+	case textual(kind) || isRefused:
 		res.Body = struct {
 			io.Reader
 			io.Closer
@@ -497,7 +499,7 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 		c.received.Write(note(kind))
 	}
 
-	if res.StatusCode/100 != 2 {
+	if isRefused {
 		said, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 
 		return route.Classify(res.StatusCode, res.Header, said, time.Now())

@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -131,6 +132,23 @@ func TestFormLogged(t *testing.T) {
 	if string(kept.Request) != "<multipart/form-data>" || string(kept.Sent) != "<multipart/form-data>" ||
 		string(kept.Received) != "<audio/mpeg>" || string(kept.Response) != "<audio/mpeg>" {
 		t.Errorf("kept %q %q %q %q", kept.Request, kept.Sent, kept.Received, kept.Response)
+	}
+}
+
+// A refusal is kept without a content type to say that it is text.
+func TestRefusalLogged(t *testing.T) {
+	w := newWorld(t, nil)
+	w.plays["a/solo"] = []http.HandlerFunc{func(w http.ResponseWriter, _ *http.Request) {
+		w.Header()["Content-Type"] = nil
+		w.WriteHeader(http.StatusUnauthorized)
+		io.WriteString(w, "unauthorized")
+	}}
+
+	w.post("/v1/chat/completions", strings.Replace(ask, `"one"`, `"folder/solo"`, 1))
+	w.logged(1)
+
+	if kept, _ := w.store.Bodies(1); string(kept.Received) != "unauthorized" {
+		t.Errorf("the refusal was kept as %q", kept.Received)
 	}
 }
 
