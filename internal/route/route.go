@@ -78,9 +78,10 @@ func (r *Router) Walk(
 	policy := cfg.Policy(m.Policy)
 	w := &walk{r: r, cfg: cfg, session: session, try: try, tried: map[string]bool{}}
 	w.most = policy.Attempts
-	wait := time.Duration(policy.Wait)
 
-	for pass := 0; ; pass++ {
+	var deadline time.Time
+
+	for {
 		w.soonest = time.Time{}
 		if w.model(ctx, m) {
 			return w.end
@@ -91,13 +92,18 @@ func (r *Router) Walk(
 			continue
 		}
 
-		// What was skipped may be back soon enough to be worth waiting for, once.
-		back := w.soonest.Sub(r.now())
-		if pass > 0 || w.soonest.IsZero() || back > wait {
+		// What was skipped may be back soon enough to be worth waiting for. A busy one is
+		// looked at every second until then.
+		now := r.now()
+		if deadline.IsZero() {
+			deadline = now.Add(time.Duration(policy.Wait))
+		}
+
+		if w.soonest.IsZero() || w.soonest.After(deadline) {
 			break
 		}
 
-		if !sleep(ctx, back) {
+		if !sleep(ctx, w.soonest.Sub(now)) {
 			return &Failure{Class: Cancelled}
 		}
 	}

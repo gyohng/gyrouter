@@ -511,6 +511,24 @@ func TestWait(t *testing.T) {
 	}
 }
 
+// A request waits for a busy credential as long as the policy says, not for one look.
+func TestWaitForBusy(t *testing.T) {
+	f := newFixture(t)
+	f.r.now = time.Now
+	f.cfg.Policy("patient").Wait = config.Duration(5 * time.Second)
+
+	narrow := f.cfg.Credential("narrow")
+	m := f.cfg.Model("waits")
+	m.Targets[0].Credential = narrow.ID
+
+	claim, _ := f.r.take(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow})
+	time.AfterFunc(1500*time.Millisecond, func() {
+		f.r.give(Leaf{Model: m, Target: &m.Targets[0], Credential: narrow}, claim, nil)
+	})
+
+	f.expect("waits", "narrow/m", "")
+}
+
 // settled waits for the router to say so of a cooldown, as a probe aside ends on its own.
 func (f *fixture) settled(cond func(c *cooldown) bool) {
 	f.t.Helper()
