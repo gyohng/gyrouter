@@ -80,6 +80,17 @@ export function clock(time: string | number) {
   return new Date(time).toLocaleTimeString('en-GB')
 }
 
+// The time today, and the date with it on another day.
+export function moment(time: number) {
+  const isToday = new Date(time).toDateString() === new Date().toDateString()
+  return isToday ? clock(time) : `${day(time)} ${clock(time).slice(0, 5)}`
+}
+
+// "6 Dec"
+export function day(time: number) {
+  return new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
+
 // A secret with only its ends showing.
 export function masked(secret: string) {
   if (secret.length < 16) return '•'.repeat(secret.length)

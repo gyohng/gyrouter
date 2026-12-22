@@ -334,7 +334,10 @@ function drill(id: string) {
 
 // The log is opened on the row, within what the page is narrowed to.
 function narrowed(id: string) {
-  const all = Object.entries({ ...only, [by.value]: id })
+  const days = range.value === 'custom' ? '30d' : range.value,
+    window = days === 'today' ? '24h' : days
+
+  const all = Object.entries({ ...only, [by.value]: id, window })
   return Object.fromEntries(all.filter(([, v]) => v))
 }
 

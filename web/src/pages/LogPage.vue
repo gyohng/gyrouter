@@ -71,7 +71,7 @@ q-page.page
               .lane
                 i.st.busy
                 ModelName.grow(:id="r.model")
-                span.dim {{ clock(r.ts) }}
+                span.dim {{ moment(r.ts) }}
               .lane.hint
                 span.grow.ellipsis {{ keyName(r.key) }} · {{ r.api }}
                 span.n {{ secs(now - r.ts) }}
@@ -90,7 +90,7 @@ q-page.page
               .lane
                 i.st(:class="ending(r)")
                 ModelName.grow(:id="r.model")
-                span.dim {{ clock(r.ts) }}
+                span.dim {{ moment(r.ts) }}
               .lane.hint
                 span.grow.ellipsis {{ told(r) }}
                 span.n {{ secs(r.duration) }}
@@ -101,23 +101,23 @@ q-page.page
             thead
               tr
                 th(scope="col" style="width: 2.9%" aria-label="Outcome")
-                th(scope="col" style="width: 7.4%") Time
-                th(scope="col" style="width: 7.5%") Key
-                th(scope="col" style="width: 14%") Model
-                th(scope="col" style="width: 16.1%") Credential → upstream
+                th(scope="col" style="width: 9.6%") Time
+                th(scope="col" style="width: 7.6%") Key
+                th(scope="col" style="width: 13%") Model
+                th(scope="col" style="width: 15.6%") Credential → upstream
                 th.spare(scope="col" style="width: 8.5%") API
                 th.r(scope="col" style="width: 5.5%") In
                 th.r.spare(scope="col" style="width: 6%") Cached
                 th.r(scope="col" style="width: 5.5%") Out
                 th.r(scope="col" style="width: 5%") Tok/s
                 th.r.spare(scope="col" style="width: 5.8%") TTFB
-                th(scope="col" style="width: 9%") Duration
-                th.r(scope="col" style="width: 6.8%") Cost $
+                th(scope="col" style="width: 7.8%") Duration
+                th.r(scope="col" style="width: 7.4%") Cost $
             tbody(v-walk)
               tr(v-for="r in busy" :key="`running ${r.id}`")
                 td
                   i.st.busy
-                td {{ clock(r.ts) }}
+                td {{ moment(r.ts) }}
                 td {{ keyName(r.key) }}
                 td
                   ModelName(:id="r.model")
@@ -147,7 +147,7 @@ q-page.page
               )
                 td
                   i.st(:class="ending(r)")
-                td {{ clock(r.ts) }}
+                td {{ moment(r.ts) }}
                 td {{ keyName(r.key) }}
                 td
                   ModelName(:id="r.model")
@@ -204,7 +204,7 @@ import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import RequestPane from '@/components/RequestPane.vue'
 import SparkLine from '@/components/SparkLine.vue'
-import { clock, dollars, money, rate, secs, share, short, whole } from '@/format'
+import { clock, day, dollars, moment, money, rate, secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { leave } from '@/selection'
 import { tokens, total } from '@/stores/analytics'
@@ -271,7 +271,7 @@ const stretches = computed(() => {
 
 // A stretch's count, as so many a minute.
 function perStretch(n: number) {
-  return perMinute(n * logs.STRETCHES)
+  return pace(n * logs.STRETCHES)
 }
 
 const trends = computed(() => {
@@ -281,8 +281,8 @@ const trends = computed(() => {
   return [
     {
       title: 'Requests',
-      value: perMinute(a.requests),
-      unit: '/min',
+      value: pace(a.requests),
+      unit: isLong.value ? '/day' : '/min',
       points: of(s => s.requests),
       bad: of(s => s.errors),
       format: perStretch,
@@ -296,8 +296,8 @@ const trends = computed(() => {
     },
     {
       title: 'Tokens',
-      value: perMinute(tokens(a)),
-      unit: '/min',
+      value: pace(tokens(a)),
+      unit: isLong.value ? '/day' : '/min',
       points: of(tokens),
       format: perStretch,
     },
@@ -313,17 +313,24 @@ const trends = computed(() => {
 
 // The stretch pointed at in any trend, and when it began.
 const pointed = ref<number>()
-const when = computed(() =>
-  pointed.value === undefined ? '' : clock(log.from + pointed.value * size.value).slice(0, 5)
-)
+const when = computed(() => {
+  if (pointed.value === undefined) return ''
+
+  const t = log.from + pointed.value * size.value
+  return isLong.value ? day(t) : clock(t).slice(0, 5)
+})
 
 const keys = computed(() => config.keys.map(k => ({ value: k.id, label: k.name }))),
   models = computed(() => modelsByName.value.map(m => ({ value: m.id, label: m.id }))),
   credentials = computed(() => credentialsByName.value.map(c => ({ value: c.id, label: c.name }))),
   errors = CLASSES.map(c => ({ value: c, label: reason(c) }))
 
-function perMinute(n: number) {
-  return short(Math.round(n / logs.WINDOWS[log.window])).replace('–', '0')
+// Over days, a minute has next to nothing.
+const isLong = computed(() => logs.WINDOWS[log.window] > 1440)
+
+function pace(n: number) {
+  const minutes = logs.WINDOWS[log.window] / (isLong.value ? 1440 : 1)
+  return short(Math.round(n / minutes)).replace('–', '0')
 }
 
 // Where a request ended: the credential that answered, or the last one tried.
@@ -356,9 +363,17 @@ const FILTERS = ['key', 'model', 'credential', 'error', 'outcome', 'text'] as co
 
 for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
 
+// What a link filters for may be days old.
+if (FILTERS.some(f => log[f])) {
+  const asked = route.query.window as keyof typeof logs.WINDOWS
+  log.window = asked in logs.WINDOWS ? asked : '7d'
+}
+
 async function select(id?: number) {
   const set = FILTERS.filter(f => log[f]).map(f => [f, log[f]]),
     query = Object.fromEntries(set) as Record<string, string>
+
+  if (set.length) query.window = log.window
 
   if (!id && route.query.id) return leave(router, query)
 
@@ -496,7 +511,7 @@ onUnmounted(() => {
   color: var(--ink-2)
 
   th:first-child, td:first-child
-    padding-left: 12px
+    padding: 0 0 0 12px
 
   th:last-child, td:last-child
     padding-right: 12px
@@ -594,6 +609,8 @@ onUnmounted(() => {
 
   .figs
     order: 1
+    flex-wrap: wrap
+    gap: 0 12px
     flex-basis: 100%
     padding-left: 12px
 

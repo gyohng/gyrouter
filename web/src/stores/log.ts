@@ -39,7 +39,14 @@ export type Bodies = { request: string; sent: string; received: string; response
 type Outcome = 'ok' | 'failed' | 'fellback'
 
 // How far back the log looks, in minutes.
-export const WINDOWS = { '15m': 15, '1h': 60, '6h': 360, '24h': 1440 }
+export const WINDOWS = {
+  '15m': 15,
+  '1h': 60,
+  '6h': 360,
+  '24h': 1440,
+  '7d': 7 * 1440,
+  '30d': 30 * 1440,
+}
 
 // A window's trends are drawn in this many stretches.
 export const STRETCHES = 30

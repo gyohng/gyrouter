@@ -4,7 +4,7 @@ header.head
     .lane
       i.st(:class="ending(row)")
       b {{ verdict }}
-      span.dim.push {{ clock(row.ts) }}
+      span.dim.push {{ moment(row.ts) }}
     .dim.ellipsis
       | {{ keyName(row.key) }} ·
       |
@@ -81,7 +81,7 @@ import { useRouter } from 'vue-router'
 import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { copy } from '@/attempt'
-import { clock, dollars, rate, secs, whole } from '@/format'
+import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
 import { draftChat } from '@/stores/chat'
 import { config, keyName, modelOf } from '@/stores/config'
