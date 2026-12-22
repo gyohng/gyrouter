@@ -22,6 +22,8 @@ export type Turn = {
   error?: string
   stats?: Stats
   began?: number // unix ms, by the server's clock: how the log has it
+  others?: Turn[] // the other answers to the same question
+  at?: number // its place among them
 }
 
 type Listed = { id: string; title: string; model: string; effort: string; updated: number }
@@ -173,7 +175,18 @@ function titled(text: string) {
   return [...line!].slice(0, 80).join('')
 }
 
-// retry asks for the last answer again, of the model now chosen.
+// Every answer to a question, in the order they came.
+export function takes({ others = [], at = 0, ...turn }: Turn): Turn[] {
+  return others.toSpliced(at, 0, turn)
+}
+
+// flip shows another answer to the question, and the chat goes on from that one.
+export function flip(chat: Chat, turn: Turn, at: number) {
+  const all = takes(turn)
+  chat.turns.splice(chat.turns.indexOf(turn), 1, { ...all[at]!, others: all.toSpliced(at, 1), at })
+}
+
+// retry asks for another answer to the last question, of the model now chosen.
 export async function retry(chat: Chat) {
   await answer(chat)
 }
@@ -248,9 +261,12 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
   }
 
   // The answer there was gives way only to another, not to a piece of one; thinking alone, to
-  // anything but a failure.
+  // anything but a failure. It is kept beside the new one, to be flipped back to.
   const isLost = failure ? was?.text || was?.thinking : was?.text && !turn.text
+  const before = was ? takes(was).filter(t => t.text) : []
+
   if (isLost) chat.turns.splice(-1, 1, was!)
+  else if (before.length) Object.assign(turn, { others: before, at: before.length })
 
   // Deleted while it was being answered, it stays deleted.
   if (!chats.running.has(id)) return

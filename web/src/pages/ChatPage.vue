@@ -57,6 +57,7 @@ q-page.page
             :running="isRunning && i === chat.turns.length - 1"
             :reading="!isAtEnd"
             @read="isAtEnd = false"
+            @flip="flip(chat, t, $event)"
           )
             .push(v-if="!isRunning || i < chat.turns.length - 1")
               q-btn.small(
@@ -221,7 +222,7 @@ import GyroMark from '@/components/GyroMark.vue'
 import PageBar from '@/components/PageBar.vue'
 import { ago } from '@/format'
 import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
-import { isEditing, lastQuestion, retry, say, stopChat, type Chat } from '@/stores/chat'
+import { flip, isEditing, lastQuestion, retry, say, stopChat, type Chat } from '@/stores/chat'
 import { byName, config, LEVELS, modelOf } from '@/stores/config'
 import { requestAt } from '@/stores/log'
 import { isReady, modelHealth, now, targetHealth } from '@/stores/state'

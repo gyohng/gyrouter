@@ -14,6 +14,22 @@ article.answer(v-else)
 
   footer.hint
     i.st.busy(v-if="running")
+    .takes(v-if="turn.others")
+      q-btn.icon.small(
+        flat
+        :icon="symOutlinedChevronLeft"
+        aria-label="The answer before"
+        :disable="!at"
+        @click="emit('flip', at - 1)"
+      )
+      | {{ at + 1 }} of {{ turn.others.length + 1 }}
+      q-btn.icon.small(
+        flat
+        :icon="symOutlinedChevronRight"
+        aria-label="The next answer"
+        :disable="at === turn.others.length"
+        @click="emit('flip', at + 1)"
+      )
     ModelName(:id="turn.model!")
     span(v-if="turn.effort") {{ turn.effort }}
     template(v-if="turn.stats")
@@ -27,6 +43,7 @@ article.answer(v-else)
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import {
+  symOutlinedChevronLeft,
   symOutlinedChevronRight,
   symOutlinedKeyboardArrowDown,
 } from '@quasar/extras/material-symbols-outlined'
@@ -36,7 +53,10 @@ import { rate, secs, whole } from '@/format'
 import { speed, type Turn } from '@/stores/chat'
 
 const props = defineProps<{ turn: Turn; running: boolean; reading: boolean }>()
-const emit = defineEmits<{ read: [] }>()
+// flip: another answer to the same question is to be shown.
+const emit = defineEmits<{ read: []; flip: [at: number] }>()
+
+const at = computed(() => props.turn.at ?? 0)
 
 const picked = ref<boolean>()
 
@@ -110,6 +130,12 @@ const counted = computed(() => {
 .said
   white-space: pre-wrap
   overflow-wrap: anywhere
+
+.takes
+  display: flex
+  align-items: center
+  margin-left: -6px
+  color: var(--ink-2)
 
 footer
   display: flex
