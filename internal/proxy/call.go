@@ -578,7 +578,14 @@ func (c *call) piped(l route.Leaf, t terms) (outgoing, error) {
 		o.SetValue("prompt_cache_key", dialect.CacheKey(session))
 	}
 
-	t.fit(o, l, c.intent(effort.Read(c.fields)), effort.Target{})
+	// Where that takes the thinking before an open tool call, there can be none after it.
+	mute := false
+	if dialect.Unmark(o) && t.to == dialect.Messages {
+		req, err := c.request()
+		mute = err == nil && req.Unthought()
+	}
+
+	t.fit(o, l, c.intent(effort.Read(c.fields)), effort.Target{Mute: mute})
 	out.body, out.fields = o.Bytes(), o
 
 	return out, nil

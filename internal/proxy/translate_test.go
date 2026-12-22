@@ -345,6 +345,26 @@ func TestNoPipe(t *testing.T) {
 	}
 }
 
+// A conversation that began on another vendor goes to Anthropic without that one's thinking,
+// and with none asked for while its tool call is open.
+func TestThinkingFromElsewhere(t *testing.T) {
+	w := newWorld(t, only(dialect.Messages))
+
+	w.post("/v1/messages", `{"model":"one","max_tokens":2000,`+
+		`"thinking":{"type":"enabled","budget_tokens":1024},"messages":[{"role":"user","content":"hi"},`+
+		`{"role":"assistant","content":[{"type":"thinking","thinking":"Hm.","signature":"gy:chat:"},`+
+		`{"type":"tool_use","id":"c","name":"f","input":{}}]},`+
+		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"c","content":"ok"}]}]}`)
+
+	const want = `{"model":"m","max_tokens":2000,"messages":[{"role":"user","content":"hi"},` +
+		`{"role":"assistant","content":[{"type":"tool_use","id":"c","name":"f","input":{}}]},` +
+		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"c","content":"ok"}]}]}`
+
+	if sent := w.last().body; sent != want {
+		t.Errorf("upstream got %s\nwant         %s", sent, want)
+	}
+}
+
 func TestEffortWrittenAnew(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) { c.Credentials[0].Compat.NoPipe = true })
 

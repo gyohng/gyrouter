@@ -1,8 +1,10 @@
 package dialect
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"slices"
 	"strings"
 
 	"github.com/gyohng/gyrouter/internal/shallow"
@@ -89,6 +91,68 @@ func nativeFile(part jsontext.Value) *Media {
 	}
 
 	return nil
+}
+
+// Unmark takes another vendor's thinking, known by the router's mark, out of a messages or
+// responses body on its way to a vendor that would refuse it, and reports whether there was
+// any. The vendor's own bears no mark, and stays.
+func Unmark(o *shallow.Object) bool {
+	if unmark(o, "input") {
+		return true
+	}
+
+	var messages, left []jsontext.Value
+	_ = json.Unmarshal(o.Get("messages"), &messages)
+
+	found := false
+
+	for _, m := range messages {
+		message, err := shallow.Parse(m)
+		if err == nil && unmark(message, "content") {
+			found = true
+			m = message.Bytes()
+
+			if string(message.Get("content")) == "[]" {
+				continue // it was cut short before it said anything
+			}
+		}
+
+		left = append(left, m)
+	}
+
+	if found {
+		o.Set("messages", raw(left))
+	}
+
+	return found
+}
+
+// unmark takes the marked items out of one list.
+func unmark(o *shallow.Object, key string) bool {
+	var items []jsontext.Value
+	if !bytes.Contains(o.Get(key), []byte(`"gy:`)) || json.Unmarshal(o.Get(key), &items) != nil {
+		return false
+	}
+
+	left := slices.DeleteFunc(slices.Clone(items), func(item jsontext.Value) bool {
+		var is struct {
+			Type      string `json:"type"`
+			Signature string `json:"signature"`
+			Encrypted string `json:"encrypted_content"`
+		}
+		_ = json.Unmarshal(item, &is)
+
+		return is.Type == "thinking" && strings.HasPrefix(is.Signature, "gy:") ||
+			is.Type == "reasoning" && strings.HasPrefix(is.Encrypted, "gy:")
+	})
+
+	if len(left) == len(items) {
+		return false
+	}
+
+	o.Set(key, raw(left))
+
+	return true
 }
 
 // Sign gives the calls in a chat body that another model made the stand-in Google documents

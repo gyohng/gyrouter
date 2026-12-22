@@ -147,6 +147,21 @@ func TestTeach(t *testing.T) {
 			what:      "thinking stripped: its signature belongs to another account",
 		},
 
+		{
+			name: "and as openai says it",
+			complaint: "The encrypted content for item rs_1 could not be verified. Reason: " +
+				"Encrypted content could not be decrypted or parsed.",
+			learns: Learned{NoThinking: true},
+			what:   "thinking stripped: its signature belongs to another account",
+		},
+		{
+			name: "and grok",
+			complaint: "Could not decrypt the provided encrypted_content. Ensure the value is the " +
+				"unmodified encrypted_content from a previous response.",
+			learns: Learned{NoThinking: true},
+			what:   "thinking stripped: its signature belongs to another account",
+		},
+
 		{name: "what decides the answer is never dropped", complaint: "tools.0.strict: Extra inputs are not permitted"},
 		{name: "nor what a message says", complaint: "Invalid value: messages[0].content"},
 		{name: "nor is the model", complaint: "The model 'x' is not supported"},

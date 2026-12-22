@@ -6,6 +6,45 @@ import (
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
+func TestUnmark(t *testing.T) {
+	for _, tt := range []struct{ name, body, want string }{
+		{
+			name: "messages keep the thinking Claude signed",
+			body: `{"messages":[{"role":"user","content":"hi"},` +
+				`{"role":"assistant","content":[{"type":"thinking","thinking":"A","signature":"sig"}]},` +
+				`{"role":"assistant","content":[{"type":"thinking","thinking":"B","signature":"gy:chat:"},` +
+				`{"type":"text","text":"Hello"}]},` +
+				`{"role":"assistant","content":[{"type":"thinking","thinking":"C","signature":"gy:chat:"}]}]}`,
+			want: `{"messages":[{"role":"user","content":"hi"},` +
+				`{"role":"assistant","content":[{"type":"thinking","thinking":"A","signature":"sig"}]},` +
+				`{"role":"assistant","content":[{"type":"text","text":"Hello"}]}]}`,
+		},
+		{
+			name: "responses keep OpenAI's own",
+			body: `{"input":[{"type":"reasoning","encrypted_content":"abc"},` +
+				`{"type":"reasoning","encrypted_content":"gy:messages:sig"},` +
+				`{"role":"user","content":"what is \"gy:?"}]}`,
+			want: `{"input":[{"type":"reasoning","encrypted_content":"abc"},` +
+				`{"role":"user","content":"what is \"gy:?"}]}`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			o, err := shallow.Parse([]byte(tt.body))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if !Unmark(o) || string(o.Bytes()) != tt.want {
+				t.Errorf("got  %s\nwant %s", o.Bytes(), tt.want)
+			}
+
+			if Unmark(o) {
+				t.Error("found more the second time")
+			}
+		})
+	}
+}
+
 func TestWordFiles(t *testing.T) {
 	for _, tt := range []struct{ name, body, want string }{
 		{

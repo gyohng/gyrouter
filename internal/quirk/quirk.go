@@ -267,7 +267,8 @@ var (
 	oneSampler   = regexp.MustCompile(`temperature\W+and\W+top_p\W+cannot both be`)
 	noSignature  = regexp.MustCompile(`missing an? \W*thought_?signature`)
 	badSignature = regexp.MustCompile(
-		`signature.*(invalid|not valid|does not match|could not be verified)|invalid\W+signature`)
+		`signature.*(invalid|not valid|does not match|could not be verified)|invalid\W+signature|` +
+			`encrypted.content.*could not be|could not decrypt.*encrypted.content`)
 
 	// The list ends with its sentence.
 	values = regexp.MustCompile(
