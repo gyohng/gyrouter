@@ -1,0 +1,203 @@
+<template lang="pug">
+//- Until there is a model to ask for, what is left to do; from then on, how it goes.
+section.sec(v-if="!config.models.length")
+  header
+    h2 Three steps to a first answer
+  ol.steps
+    li(v-for="(s, i) in steps" :key="s.what")
+      q-icon.done(v-if="i < next" :name="symOutlinedCheck" aria-label="Done")
+      span.n(v-else) {{ i + 1 }}
+      .grow
+        b {{ s.what }}
+        .hint {{ s.how }}
+      q-btn(v-if="i === next" color="dark" :label="s.what" :to="s.to")
+
+section.now(v-else)
+  .trends
+    SparkLine(
+      v-for="(t, i) in trends"
+      :key="t.title"
+      v-bind="t"
+      :at="pointed"
+      :when="when ?? (i ? undefined : 'last 24h')"
+      @hover="pointed = $event"
+    )
+
+  .row(v-for="c in state.cooling" :key="c.key")
+    i.st(:class="cooled(c).state")
+    router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
+    span.dim.grow.ellipsis(:title="c.message") {{ cooled(c).text }}
+    q-btn.small(label="Try now" @click="retry(c.key)")
+
+  .row(v-for="c in signedOut" :key="c.id")
+    i.st.out
+    span.grow {{ c.name }} #[span.dim is signed out]
+    q-btn.small(label="Sign in" :to="credential(c.id)")
+
+  TrialDialog(v-if="trial" :what="trial" @done="trial = undefined")
+</template>
+
+<script setup lang="ts">
+import { computed, onUnmounted, ref, shallowRef } from 'vue'
+import { symOutlinedCheck } from '@quasar/extras/material-symbols-outlined'
+import SparkLine from '@/components/SparkLine.vue'
+import TrialDialog from '@/components/TrialDialog.vue'
+import { attempt } from '@/attempt'
+import { rate, short, whole } from '@/format'
+import { fetchSums, tokens, total, type Sum } from '@/stores/analytics'
+import { config, usedAt } from '@/stores/config'
+import { cooled, cooledName, credentialHealth, reset, state } from '@/stores/state'
+import { HOUR, spanOf, stretches } from '@/timeline'
+
+const steps = [
+  {
+    what: 'Add a credential',
+    how: 'An endpoint and its key, or a CLI and its login.',
+    to: '/credentials?new',
+  },
+  {
+    what: 'Pick its models',
+    how: 'Each becomes a name clients can ask for.',
+    to: '/models?import',
+  },
+  {
+    what: 'Paste a snippet',
+    how: 'This page then has one for your client, with a key in it.',
+    to: '',
+  },
+]
+
+const next = computed(() => (config.credentials.length ? 1 : 0))
+
+const signedOut = computed(() =>
+  config.credentials.filter(c => credentialHealth(c.id).state === 'out')
+)
+
+// The last day, hour by hour.
+const sums = shallowRef<Sum[]>([]),
+  day = shallowRef(spanOf('24h')),
+  pointed = ref<number>(),
+  trial = ref<{ credential: string; upstream: string }>()
+
+const hours = computed(() => {
+  const at = Map.groupBy(sums.value, s => s.t)
+  return stretches(day.value).map(h => ({ ...h, sum: total(at.get(h.t) ?? []) }))
+})
+
+const when = computed(() => {
+  return pointed.value === undefined ? undefined : hours.value[pointed.value]?.title
+})
+
+function dollars(v: number) {
+  return `$${v.toFixed(2)}`
+}
+
+const trends = computed(() => {
+  const of = (figure: (s: Sum) => number) => hours.value.map(h => figure(h.sum))
+  const all = total(sums.value)
+
+  return [
+    {
+      title: 'Requests',
+      value: whole(all.requests),
+      unit: all.errors ? `${whole(all.errors)} failed` : '',
+      points: of(s => s.requests),
+      bad: of(s => s.errors),
+      format: whole,
+    },
+    { title: 'Tokens', value: short(tokens(all)), unit: '', points: of(tokens), format: short },
+    { title: 'Cost', value: dollars(all.cost), unit: '', points: of(s => s.cost), format: dollars },
+    {
+      title: 'Speed',
+      value: rate(all.speed),
+      unit: 'tokens/s',
+      points: of(s => s.speed),
+      format: rate,
+    },
+  ]
+})
+
+function credential(id: string) {
+  return { path: '/credentials', query: { id } }
+}
+
+// What was left alone is let go and asked something at once: it answers, or is left alone again.
+async function retry(key: string) {
+  const [credential, ...model] = key.split('/')
+  const upstream = model.join('/') || usedAt(credential!)
+
+  if (await attempt(() => reset(key))) trial.value = { credential: credential!, upstream }
+}
+
+async function load() {
+  const span = spanOf('24h')
+  sums.value = await fetchSums(span.from, span.to, 'key', `${HOUR / 1000}s`)
+  day.value = span
+}
+
+void attempt(load)
+
+// Kept up by the minute; one that fails is made up for by the next.
+const timer = setInterval(() => void load().catch(() => {}), 60_000)
+onUnmounted(() => clearInterval(timer))
+</script>
+
+<style lang="sass" scoped>
+.now
+  border-bottom: 1px solid var(--line)
+
+.trends
+  display: grid
+  grid-template-columns: repeat(4, minmax(0, 1fr))
+
+.row
+  display: flex
+  flex-wrap: nowrap // Quasar's own .row wraps
+  align-items: center
+  gap: 10px
+  min-height: 40px
+  padding: 0 20px
+  border-top: 1px solid var(--line)
+
+.steps
+  display: grid
+  gap: 8px
+  margin: 0
+  padding: 0
+  list-style: none
+
+  li
+    display: flex
+    align-items: center
+    gap: 14px
+    min-height: 48px
+
+.n, .done
+  display: grid
+  flex: none
+  place-items: center
+  width: 28px
+  height: 28px
+  border: 1px solid var(--line-strong)
+  border-radius: 50%
+  font-weight: 600
+
+.done
+  border-color: var(--healthy)
+  font-size: 18px
+  color: var(--healthy)
+
+@media (max-width: 1100px)
+  .trends
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+
+    // two and two: ruled between the columns and between the lines
+    :deep(.trend)
+      border-width: 0
+
+      &:nth-child(even)
+        border-left: 1px solid var(--line)
+
+      &:nth-child(n + 3)
+        border-top: 1px solid var(--line)
+</style>

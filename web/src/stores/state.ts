@@ -1,7 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
 import { clock, span } from '@/format'
-import { credentialOf, modelOf } from '@/stores/config'
+import { credentialName, credentialOf, modelOf } from '@/stores/config'
 import type { Meta, Model, Settings, Target } from '@/stores/config'
 
 // A target, or a whole credential, that the router is leaving alone.
@@ -191,6 +191,14 @@ const REASONS: Record<string, string> = {
   not_found: 'No such model upstream',
   server: 'Upstream error',
   network: 'Unreachable',
+}
+
+// "<credential>/<upstream model>", or a whole credential
+export function cooledName(key: string) {
+  const [credential, ...model] = key.split('/')
+  const whose = credentialName(credential!)
+
+  return model.length ? `${whose} → ${model.join('/')}` : `${whose}, every model`
 }
 
 export function cooled(c: Cooling): Health {

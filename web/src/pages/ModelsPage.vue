@@ -96,17 +96,19 @@ import ModelForm from '@/components/ModelForm.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import { count, short } from '@/format'
-import { useAskedNew, useSelection } from '@/selection'
+import { useAsked, useSelection } from '@/selection'
 import { config, folderOf, newModel, policyOf, saveModel, type Model } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
 import { store } from '@/unsaved'
 
 const { editing, key, select, start } = useSelection(() => config.models, 'model')
-useAskedNew(() => void start(newModel()))
+useAsked(() => void start(newModel()))
 
 const find = ref(''),
   folder = ref<string | null>(null), // null is every folder, '' the top level
   isImporting = ref(false)
+
+useAsked(() => (isImporting.value = true), 'import')
 
 const folders = computed(() => {
   const paths = [...new Set(config.models.map(m => folderOf(m.id)))].sort()

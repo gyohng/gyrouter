@@ -53,18 +53,18 @@ export function useSelection<T extends { id: string }>(all: () => T[], param: st
   return { editing, key, select, start }
 }
 
-// ?new in the address, as the jump list sends it, begins a new one once. It is dropped first:
-// a dialog closes when the route changes.
-export function useAskedNew(begin: () => void) {
+// ?new in the address, as the jump list sends it, begins a new one once; another word begins
+// something else. It is dropped first: a dialog closes when the route changes.
+export function useAsked(begin: () => void, word = 'new') {
   const route = useRoute(),
     router = useRouter()
 
-  async function asked(isNew: boolean) {
-    if (!isNew) return
+  async function asked(isAsked: boolean) {
+    if (!isAsked) return
 
     await router.replace({ query: {} })
     begin()
   }
 
-  watch(() => 'new' in route.query, asked, { immediate: true })
+  watch(() => word in route.query, asked, { immediate: true })
 }

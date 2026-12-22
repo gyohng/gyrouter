@@ -69,7 +69,7 @@ import CredentialForm from '@/components/CredentialForm.vue'
 import PageBar from '@/components/PageBar.vue'
 import PresetGrid from '@/components/PresetGrid.vue'
 import { count } from '@/format'
-import { useAskedNew, useSelection } from '@/selection'
+import { useAsked, useSelection } from '@/selection'
 import { config, usersOf, type Credential } from '@/stores/config'
 import { credentialHealth } from '@/stores/state'
 
@@ -80,7 +80,7 @@ const find = ref(''),
   isAiling = ref(false), // listing only those not healthy
   made = ref('') // an API credential just saved for the first time
 
-useAskedNew(() => (isPicking.value = true))
+useAsked(() => (isPicking.value = true))
 
 const shown = computed(() => {
   const q = find.value.toLowerCase()

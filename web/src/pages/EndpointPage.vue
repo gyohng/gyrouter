@@ -4,6 +4,7 @@ q-page.page.narrow
     span.dim.ellipsis(v-if="state.started") {{ state.version }} · up {{ span(now - state.started) }}
 
   .scroll.grow
+    NowPanel
     section.sec.top
       .stack
         h2 Base URLs
@@ -30,11 +31,14 @@ q-page.page.narrow
         p.hint OpenAI-style clients take the URL with #[span.mono /v1] on the end; Anthropic-style clients take it bare.
       TailscaleTile
 
-    section.sec
+    section.sec(v-if="config.models.length")
       header
         h2 Use it
       .cols.use
-        label.field
+        .field(v-if="!keys.length")
+          span.label Key
+          q-btn(:icon="symOutlinedAdd" label="New key" @click="edit()")
+        label.field(v-else)
           span.label Key
           q-select(
             v-model="keyID"
@@ -132,11 +136,12 @@ import {
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
 import KeyDialog from '@/components/KeyDialog.vue'
+import NowPanel from '@/components/NowPanel.vue'
 import TailscaleTile from '@/components/TailscaleTile.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, copy } from '@/attempt'
 import { masked, short, span, whole } from '@/format'
-import { useAskedNew } from '@/selection'
+import { useAsked } from '@/selection'
 import { clients } from '@/snippets'
 import { allows, config, newKey, save, type Key } from '@/stores/config'
 import { now, state } from '@/stores/state'
@@ -148,7 +153,7 @@ const keyID = ref<string>(),
 const shown = reactive(new Set<string>())
 const editing = ref<Key | null>(null)
 
-useAskedNew(edit)
+useAsked(edit)
 
 const urls = computed(() => {
   const rows = [{ name: 'This page', url: location.origin, reach: 'How this browser got here' }]

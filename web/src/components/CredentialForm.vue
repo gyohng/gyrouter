@@ -214,7 +214,16 @@ import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { known, type Preset } from '@/presets'
-import { clone, kindsOf, quirks, remove, save, usersOf, type Credential } from '@/stores/config'
+import {
+  clone,
+  kindsOf,
+  quirks,
+  remove,
+  save,
+  usedAt,
+  usersOf,
+  type Credential,
+} from '@/stores/config'
 import { credentialHealth } from '@/stores/state'
 import { edit, isHeld, store } from '@/unsaved'
 
@@ -274,10 +283,7 @@ function settleAs({ compat, extra }: Preset) {
 // A credential is tried under one of its upstream's names for a model: the one a model here
 // already uses, to begin with.
 function test() {
-  const used = usersOf(props.item.id).flatMap(m => m.targets)
-  const upstream = used.find(t => t.credential === props.item.id)?.model ?? ''
-
-  trial.value = { credential: props.item.id, upstream }
+  trial.value = { credential: props.item.id, upstream: usedAt(props.item.id) }
 }
 
 async function drop() {

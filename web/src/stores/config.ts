@@ -379,6 +379,12 @@ export function usersOf(credential: string) {
   return config.models.filter(m => m.targets.some(t => t.credential === credential))
 }
 
+// The name of a model at a credential's upstream that a model here uses, or '' for none.
+export function usedAt(credential: string) {
+  const used = usersOf(credential).flatMap(m => m.targets)
+  return used.find(t => t.credential === credential)?.model ?? ''
+}
+
 // The kinds of request a credential can be sent, each with extra JSON of its own.
 export function kindsOf(c?: Credential) {
   return [...(c?.apis ?? []), 'embeddings', 'images', 'audio']
