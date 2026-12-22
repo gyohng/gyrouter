@@ -29,6 +29,7 @@ q-dialog(:model-value="true" position="top" @hide="emit('done')")
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { symOutlinedAdd, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
+import { opened, recent } from '@/recent'
 import { config } from '@/stores/config'
 
 type Page = { to: string; label: string; icon: string }
@@ -54,22 +55,33 @@ function made(label: string, to: string): Place {
 }
 
 const places = computed(() => [
-  ...props.pages.map(p => ({ ...p, hint: 'Page' })),
   made('New model', '/models?new'),
+  made('Import models', '/models?import'),
   made('New credential', '/credentials?new'),
   made('New key', '/?new'),
+  ...props.pages.map(p => ({ ...p, hint: 'Page' })),
   ...config.models.map(m => place('/models', 'Model', m.id, `model=${m.id}`)),
   ...config.credentials.map(c => place('/credentials', 'Credential', c.name, `id=${c.id}`)),
   ...config.policies.map(p => place('/policies', 'Policy', p.name, `id=${p.id}`)),
   ...config.keys.map(k => place('/log', 'Key, its requests', k.name, `key=${k.id}`)),
 ])
 
+// With nothing typed, what was open lately comes first, save for what is open now.
+const lately = computed(() => {
+  const now = opened(router.currentRoute.value)
+  const known = recent().map(to => places.value.find(p => p.to === to))
+
+  return known.filter(p => p && p.to !== now) as Place[]
+})
+
 // Every word typed is somewhere in the name or what it is; a name that starts with the first
 // word comes first.
 const shown = computed(() => {
   const words = find.value.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return [...new Set([...lately.value, ...places.value])].slice(0, 40)
+
   const fits = (o: Place) => words.every(w => `${o.label} ${o.hint}`.toLowerCase().includes(w))
-  const starts = (o: Place) => (o.label.toLowerCase().startsWith(words[0] ?? '') ? 0 : 1)
+  const starts = (o: Place) => (o.label.toLowerCase().startsWith(words[0]!) ? 0 : 1)
 
   const list = places.value.filter(fits)
   return list.sort((a, b) => starts(a) - starts(b)).slice(0, 40)

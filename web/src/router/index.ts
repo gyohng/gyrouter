@@ -1,6 +1,7 @@
 import { defineRouter } from '#q-app'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { attempt } from '@/attempt'
+import { remember } from '@/recent'
 import { loadChats } from '@/stores/chat'
 import { config } from '@/stores/config'
 import { enter } from '@/stores/session'
@@ -53,6 +54,8 @@ export default defineRouter(() => {
       return '/login'
     }
   })
+
+  router.afterEach(remember)
 
   return router
 })

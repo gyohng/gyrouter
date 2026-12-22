@@ -1,14 +1,11 @@
 <template lang="pug">
 q-page.page
   PageBar(title="Policies")
-    span.dim.ellipsis How a model's targets are ordered, and what a failure costs
+    span.dim.ellipsis.gt-xs How a model's targets are ordered, and what a failure costs
+    q-btn(:icon="symOutlinedAdd" label="New policy" @click="start(newPolicy())")
 
-  .split(:class="{ editing }")
-    section.pane(aria-label="Policies")
-      header.head
-        h2.grow {{ count(config.policies.length, 'policy', 'policies') }}
-        q-btn(:icon="symOutlinedAdd" label="New policy" @click="start(newPolicy())")
-
+  .split(:class="{ editing: shown, single: isSingle }")
+    section.pane(v-if="!isSingle" aria-label="Policies")
       table.grid.pick
         thead
           tr
@@ -19,7 +16,7 @@ q-page.page
           tr(
             v-for="p in config.policies"
             :key="p.id"
-            :class="{ sel: p.id === editing?.id }"
+            :class="{ sel: p.id === shown?.id }"
             @click="select(p.id)"
           )
             td
@@ -30,19 +27,29 @@ q-page.page
             td.r {{ used(p.id) }}
 
     section.pane(aria-label="Policy")
-      q-btn.back(flat :icon="symOutlinedArrowBack" label="Policies" @click="select()")
-      PolicyForm(v-if="editing" :key="key" :item="editing" @saved="select" @copy="start")
+      q-btn.back(
+        v-if="!isSingle"
+        flat
+        :icon="symOutlinedArrowBack"
+        label="Policies"
+        @click="select()"
+      )
+      PolicyForm(v-if="shown" :key="key" :item="shown" @saved="select" @copy="start")
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { symOutlinedAdd, symOutlinedArrowBack } from '@quasar/extras/material-symbols-outlined'
 import PageBar from '@/components/PageBar.vue'
 import PolicyForm from '@/components/PolicyForm.vue'
-import { count } from '@/format'
 import { useSelection } from '@/selection'
 import { config, DEFAULT_POLICY, newPolicy } from '@/stores/config'
 
 const { editing, key, select, start } = useSelection(() => config.policies, 'id')
+
+// The only policy there is needs no list to be picked from.
+const isSingle = computed(() => config.policies.length === 1 && editing.value?.id !== '')
+const shown = computed(() => editing.value ?? (isSingle.value ? config.policies[0] : undefined))
 
 function used(policy: string) {
   return config.models.filter(m => (m.policy || DEFAULT_POLICY) === policy).length
@@ -52,4 +59,7 @@ function used(policy: string) {
 <style lang="sass" scoped>
 .split
   grid-template-columns: 360px minmax(0, 1fr)
+
+.single
+  grid-template-columns: minmax(0, 1fr)
 </style>
