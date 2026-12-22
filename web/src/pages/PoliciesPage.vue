@@ -21,9 +21,9 @@ q-page.page
           )
             td
               .lane
-                | {{ p.name }}
+                span.ellipsis(:title="p.name") {{ p.name }}
                 span.chip(v-if="p.id === DEFAULT_POLICY") default
-            td {{ p.strategy }}
+            td {{ strategies.find(s => s.id === p.strategy)?.name }}
             td.r {{ used(p.id) }}
 
     section.pane(aria-label="Policy")
@@ -45,6 +45,7 @@ import PageBar from '@/components/PageBar.vue'
 import PolicyForm from '@/components/PolicyForm.vue'
 import { useAsked, useSelection } from '@/selection'
 import { config, DEFAULT_POLICY, newPolicy } from '@/stores/config'
+import { strategies } from '@/strategies'
 import { vWalk } from '@/walk'
 
 const { editing, key, select, start } = useSelection(
