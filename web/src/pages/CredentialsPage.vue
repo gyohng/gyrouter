@@ -50,7 +50,7 @@ q-page.page
         v-if="editing"
         :key="key"
         :item="editing"
-        :importing="!!made && editing.id === made"
+        :is-new="!!made && editing.id === made"
         @saved="saved"
         @copy="start"
       )
@@ -78,7 +78,7 @@ const { editing, key, select, start } = useSelection(() => config.credentials, '
 const find = ref(''),
   isPicking = ref(false),
   isAiling = ref(false), // listing only those not healthy
-  made = ref('') // an API credential just saved for the first time
+  made = ref('') // one just saved for the first time
 
 useAsked(() => (isPicking.value = true))
 
@@ -106,7 +106,7 @@ function hostOf(url: string) {
 }
 
 function saved(id: string) {
-  if (!editing.value?.id && editing.value?.method === 'http') made.value = id
+  if (!editing.value?.id) made.value = id
   void select(id)
 }
 

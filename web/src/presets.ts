@@ -227,6 +227,19 @@ export function known({ baseURL, apis, compat }: Credential) {
   if (quirks.some(([k, v]) => compat[k as keyof Compat] !== v)) return preset
 }
 
+// How each CLI signs in where there is no browser beside it.
+const LOGINS: Record<string, string> = {
+  claude: 'claude auth login',
+  codex: 'codex login --device-auth',
+  agy: 'agy login --no-browser',
+  grok: 'grok login --device-code',
+  opencode: 'opencode auth login',
+}
+
+export function loginOf({ command }: Credential) {
+  return LOGINS[command.split(' ')[0]!]
+}
+
 // fresh is the credential a preset starts.
 export function fresh(p: Preset): Credential {
   return {

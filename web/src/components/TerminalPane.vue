@@ -2,7 +2,10 @@
 section.sec
   header
     h2 Terminal
-    span.hint A shell with this credential's home and environment. It is yours, and it is not sandboxed.
+    span.hint(v-if="typing") Press Enter to sign in, then import its models. The shell is yours, and not sandboxed.
+    span.hint(v-else)
+      | A shell with this credential's home and environment, yours and not sandboxed.
+      template(v-if="login") &nbsp;#[span.mono {{ login }}] signs in.
     q-btn.icon.small.push(
       flat
       :icon="symOutlinedClose"
@@ -21,7 +24,8 @@ import '@xterm/xterm/css/xterm.css'
 import { shell } from '@/api/terminal'
 
 // Where the operator signs a credential's CLI in, or installs one.
-const props = defineProps<{ credential: string }>()
+// login: the command that does it; typing: it is wanted now, and is typed for them.
+const props = defineProps<{ credential: string; login?: string; typing?: boolean }>()
 const emit = defineEmits<{ done: [] }>()
 
 const screen = useTemplateRef<HTMLElement>('screen')
@@ -66,6 +70,10 @@ onMounted(() => {
   }
 
   socket.onmessage = (e: MessageEvent<ArrayBuffer>) => term.write(new Uint8Array(e.data))
+
+  // Once the shell has said something, it is there to be typed to.
+  const type = () => send(typed.encode(props.login))
+  if (props.typing) socket.addEventListener('message', type, { once: true })
   socket.onclose = () => term.write('\r\nThe shell has ended.\r\n')
 })
 

@@ -183,7 +183,13 @@ q-form(:inert="isHeld" @submit="keep")
       template(#said)
         span.chip(v-for="q in set" :key="q") {{ q }}
 
-  TerminalPane(v-if="isAtTerminal" :credential="item.id" @done="isAtTerminal = false")
+  TerminalPane(
+    v-if="isAtTerminal"
+    :credential="item.id"
+    :login="login"
+    :typing="isNew"
+    @done="isAtTerminal = false"
+  )
 
   SaveBar(:is-new="!item.id")
 
@@ -221,7 +227,7 @@ import SaveBar from '@/components/SaveBar.vue'
 import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
-import { known, type Preset } from '@/presets'
+import { known, loginOf, type Preset } from '@/presets'
 import {
   clone,
   kindsOf,
@@ -254,19 +260,21 @@ const HEADERS = 'One Name: value per line, sent on every request. {key} and {mod
   SIGN_IN = 'Where the account is signed in to, by a code taken to a browser. A preset fills these.'
 
 // The credential to edit; one without an id is made. The form is its own copy from then on.
-// importing: the credential was just made, and its models are the next thing to pick.
-const props = defineProps<{ item: Credential; importing?: boolean }>()
+// isNew: it was just made. What comes next is its models, or, for a CLI, signing it in.
+const props = defineProps<{ item: Credential; isNew?: boolean }>()
 const emit = defineEmits<{ saved: [id: string]; copy: [Credential] }>()
 
 const form = edit(props.item)
 
+const isProcess = computed(() => form.method !== 'http')
+const login = computed(() => (isProcess.value ? loginOf(props.item) : undefined))
+
 const isShown = ref(false),
-  isImporting = ref(props.importing),
-  isAtTerminal = ref(false),
+  isImporting = ref(props.isNew && !isProcess.value),
+  isAtTerminal = ref(props.isNew && !!login.value),
   isSigningIn = ref(false),
   trial = ref<{ credential: string; upstream: string } | null>(null)
 
-const isProcess = computed(() => form.method !== 'http')
 const isSignedIn = computed(() => !!props.item.oauth?.expires)
 const health = computed(() => credentialHealth(props.item.id))
 const path = computed(() => PATHS[form.apis[0] ?? 'chat'] ?? `/${form.apis[0]}`)
