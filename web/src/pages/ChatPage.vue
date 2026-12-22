@@ -128,6 +128,13 @@ q-page.page
             dense
             @filter="search"
           )
+            template(v-if="modelOf(chat.model)" #prepend)
+              i.st(:class="modelHealth(modelOf(chat.model)!).state" :title="trouble")
+            template(#option="{ opt, itemProps }")
+              q-item(v-bind="itemProps")
+                span.state
+                  i.st(:class="modelHealth(modelOf(opt)!).state")
+                  | {{ opt }}
           q-select.effort(
             v-model="chat.effort"
             :options="efforts"
@@ -155,6 +162,7 @@ q-page.page
             :disable="!text.trim() || !chat.model || isOpening"
             @click="send"
           )
+        p.hint(v-if="trouble") {{ trouble }}
 </template>
 
 <script setup lang="ts">
@@ -182,7 +190,7 @@ import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
 import { retry, say, stopChat, type Chat } from '@/stores/chat'
 import { byName, config, LEVELS, modelOf } from '@/stores/config'
 import { requestAt } from '@/stores/log'
-import { now } from '@/stores/state'
+import { modelHealth, now, targetHealth } from '@/stores/state'
 import { vWalk } from '@/walk'
 
 const route = useRoute(),
@@ -230,6 +238,16 @@ const isOpening = computed(() => {
 const found = computed(() =>
   models.value.toSorted(byName).filter(id => id.toLowerCase().includes(find.value))
 )
+
+// Why the model may not answer: what its first target says, when none of them is ready. While
+// it answers here it may be busy with just that.
+const trouble = computed(() => {
+  const model = modelOf(chat.value.model)
+  if (!model || isRunning.value || modelHealth(model).state === 'healthy') return ''
+
+  const first = model.targets.find(t => !t.parked)
+  return first ? targetHealth(first).text : 'Every target is parked'
+})
 
 // The levels the model lists, or every one where it lists none.
 const efforts = computed(() => {
