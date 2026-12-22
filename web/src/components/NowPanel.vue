@@ -13,7 +13,7 @@ section.sec(v-if="!config.models.length")
       q-btn(v-if="i === next" color="dark" :label="s.what" :to="s.to")
 
 section.now(v-else)
-  .trends(:class="{ stale: !isRead }")
+  .trends(v-if="isAnswered" :class="{ stale: !isRead }")
     SparkLine(
       v-for="(t, i) in trends"
       :key="t.title"
@@ -42,7 +42,7 @@ section.now(v-else)
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { symOutlinedCheck } from '@quasar/extras/material-symbols-outlined'
 import SparkLine from '@/components/SparkLine.vue'
 import { attempt } from '@/attempt'
@@ -75,6 +75,9 @@ const steps = [
 ]
 
 const next = computed(() => (config.credentials.length ? 1 : 0))
+
+// Zeros would only stand between a first import and its snippet.
+const isAnswered = computed(() => Object.keys(state.answered).length > 0)
 
 const signedOut = computed(() =>
   config.credentials.filter(c => credentialHealth(c.id).state === 'out')
@@ -167,6 +170,7 @@ async function load() {
 }
 
 void attempt(load)
+watch(isAnswered, () => void attempt(load))
 
 // Kept up by the minute; one that fails is made up for by the next.
 const timer = setInterval(() => void load().catch(() => {}), 60_000)
@@ -176,6 +180,9 @@ onUnmounted(() => clearInterval(timer))
 <style lang="sass" scoped>
 .now
   border-bottom: 1px solid var(--line)
+
+  &:empty
+    display: none
 
 .trends
   display: grid
