@@ -64,7 +64,7 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	// Only a model that lists its levels is known to take one beside an on-off switch.
 	_, listed := efforts[ch.Level]
 
-	strip(o)
+	strip(o, format)
 	write(o, format, ch, t, listed, in.Field == "thinking.budget_tokens")
 }
 
@@ -259,13 +259,18 @@ func unspell(o *shallow.Object, dialect string) {
 	}
 }
 
-// strip removes every spelling of thinking from a body, and nothing beside them.
-func strip(o *shallow.Object) {
+// strip removes every spelling of thinking from a body, and nothing beside them. The budgets
+// of vLLM and llama.cpp stay for the format that is theirs.
+func strip(o *shallow.Object, format string) {
 	for _, key := range []string{
 		"reasoning_effort", "thinking", "enable_thinking", "thinking_budget",
-		"thinking_token_budget", "thinking_budget_tokens",
 	} {
 		o.Delete(key)
+	}
+
+	if format != "template" {
+		o.Delete("thinking_token_budget")
+		o.Delete("thinking_budget_tokens")
 	}
 
 	without(o, "reasoning", "effort", "max_tokens", "enabled")

@@ -56,6 +56,8 @@ func TestRead(t *testing.T) {
 			Intent{Level: "low", Budget: 4096, Field: "thinking_token_budget"}},
 		{`{"thinking":{"type":"enabled"},"thinking_budget_tokens":9000}`,
 			Intent{Level: "medium", Budget: 9000, Field: "thinking_budget_tokens"}},
+		{`{"reasoning_effort":"high","thinking_token_budget":3072}`,
+			Intent{Level: "high", Budget: 3072, Field: "reasoning_effort", Wrote: "high"}},
 		{`{"chat_template_kwargs":{"thinking":false}}`,
 			Intent{Level: "none", Field: "chat_template_kwargs.thinking"}},
 		{`{"chat_template_kwargs":{"enable_thinking":true,"reasoning_effort":"low"}}`,
@@ -407,6 +409,18 @@ func TestApply(t *testing.T) {
 			body: `{"reasoning_effort":"medium"}`, efforts: some,
 			target: Target{Dialect: "chat", Format: "template"},
 			want:   `{"chat_template_kwargs":{"enable_thinking":true},"reasoning_effort":"high"}`,
+		},
+		{
+			name:   "and with the client's cap on thinking",
+			body:   `{"reasoning_effort":"high","thinking_token_budget":3072}`,
+			target: Target{Dialect: "chat", Format: "template"},
+			want:   `{"thinking_token_budget":3072,"chat_template_kwargs":{"enable_thinking":true}}`,
+		},
+		{
+			name:   "which goes to Anthropic as its budget",
+			body:   `{"max_tokens":4096,"reasoning_effort":"high","thinking_token_budget":3072}`,
+			target: Target{Dialect: "messages"},
+			want:   `{"max_tokens":7168,"thinking":{"type":"enabled","budget_tokens":3072}}`,
 		},
 		{
 			name:   "an upstream that takes no spelling gets none",

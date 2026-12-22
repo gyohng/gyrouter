@@ -117,7 +117,8 @@ func Read(o *shallow.Object) Intent {
 
 	off := func(b *bool) bool { return b != nil && !*b }
 	named := func(field, wrote string) Intent {
-		return Intent{Level: level(wrote), Field: field, Wrote: wrote}
+		count := cmp.Or(budget, tokenBudget, budgetTokens) // a cap may come beside the level
+		return Intent{Level: level(wrote), Budget: count, Field: field, Wrote: wrote}
 	}
 	counted := func(field string, n int) Intent {
 		return Intent{Level: nearest(n), Budget: n, Field: field}
