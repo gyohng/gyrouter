@@ -65,7 +65,8 @@ export const log = reactive({
 
   isOpen: false,
   isPaused: false,
-  isReading: false,
+  isReading: false, // the rows
+  isSumming: false,
   failure: '', // why it could not be read
   hasOlder: false,
   from: 0, // where the sums start
@@ -95,6 +96,31 @@ let rowsTurn = 0,
 
 let took = 0 // ms, to read the sums
 
+// What was read before is of other filters.
+function fail(e: unknown) {
+  rowsTurn++
+  sumsTurn++
+  rows.value = sums.value = []
+
+  const failure = (e as Error).message
+  Object.assign(log, { isReading: false, isSumming: false, hasOlder: false, failure })
+}
+
+async function loadRows() {
+  const turn = ++rowsTurn
+  log.isReading = true
+
+  try {
+    const got = await api<Request[]>(`/requests?${picked()}`)
+    if (turn !== rowsTurn) return
+
+    rows.value = got
+    Object.assign(log, { isReading: false, hasOlder: got.length === PAGE })
+  } catch (e) {
+    if (turn === rowsTurn) fail(e)
+  }
+}
+
 async function loadSums() {
   const turn = ++sumsTurn
   const began = Date.now(),
@@ -103,38 +129,28 @@ async function loadSums() {
 
   const only = { key: log.key, model: log.model, credential: log.credential }
 
-  const got = await fetchSums(from, Date.now(), 'key,model,error', stretch, only)
-  if (turn !== sumsTurn) return
+  try {
+    const got = await fetchSums(from, Date.now(), 'key,model,error', stretch, only)
+    if (turn !== sumsTurn) return
 
-  took = Date.now() - began
-  sums.value = got
-  log.from = from
+    took = Date.now() - began
+    sums.value = got
+    Object.assign(log, { isSumming: false, from })
+  } catch (e) {
+    // Only brought up to date, they are still of these filters.
+    if (turn === sumsTurn && log.isSumming) fail(e)
+  }
 }
 
-// The sums are of every outcome, error and text, and stay as they are when only those change.
-export async function loadLog(isSummed = false) {
-  const turn = ++rowsTurn
-  Object.assign(log, { isReading: true, failure: '' })
+// The rows show without waiting for the sums. Those are of every outcome, error and text, and
+// stay as they are when only these change.
+export function loadLog(isSummed = false) {
+  log.failure = ''
+  void loadRows()
+  if (isSummed) return
 
-  try {
-    const [got] = await Promise.all([
-      api<Request[]>(`/requests?${picked()}`),
-      isSummed || loadSums(),
-    ])
-    if (turn !== rowsTurn) return
-
-    rows.value = got
-    log.hasOlder = got.length === PAGE
-  } catch (e) {
-    if (turn !== rowsTurn) return
-
-    // What was read before is of other filters.
-    sumsTurn++
-    rows.value = sums.value = []
-    Object.assign(log, { hasOlder: false, failure: (e as Error).message })
-  } finally {
-    if (turn === rowsTurn) log.isReading = false
-  }
+  log.isSumming = true
+  void loadSums()
 }
 
 export async function loadOlder() {
@@ -209,7 +225,7 @@ export function arrived(e: MessageEvent<string>) {
   if (!r.error) state.answered[`${r.credential}/${r.upstream}`] = new Date().toISOString()
 
   if (!log.isOpen || log.isPaused) return
-  if (log.failure) return void loadLog()
+  if (log.failure) return loadLog()
 
   // Its place is by when it began, as in what the server hands out.
   if (isPicked(r)) rows.value = [r, ...rows.value].sort((a, b) => b.ts - a.ts || b.id - a.id)

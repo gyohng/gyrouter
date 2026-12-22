@@ -28,7 +28,7 @@ function opened() {
   // A connection that came back: what is on screen may be stale.
   if (state.started) {
     void loadConfig()
-    if (log.isOpen && !log.isPaused) void loadLog()
+    if (log.isOpen && !log.isPaused) loadLog()
     void compare()
   }
 

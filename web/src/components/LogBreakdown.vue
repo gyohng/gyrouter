@@ -16,7 +16,7 @@ template(v-for="p in parts" :key="p.title")
     .meter(:class="{ full: p.filter === 'error' }")
       i(:style="{ width: r.width }")
 
-.empty(v-if="!sums.length && !log.isReading && !log.failure") Nothing has come through in this window.
+.empty(v-if="!sums.length && !log.isSumming && !log.failure") Nothing has come through in this window.
 </template>
 
 <script setup lang="ts">

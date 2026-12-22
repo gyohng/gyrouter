@@ -1,7 +1,7 @@
 <template lang="pug">
 q-page.page
   PageBar(title="Log")
-    .figs(:class="{ stale: isStale }")
+    .figs(:class="{ stale: isOld }")
       span
         b {{ whole(all.requests) }}
         | {{ all.requests === 1 ? 'request' : 'requests' }}
@@ -27,7 +27,7 @@ q-page.page
 
   .split(:class="isNarrow ? 'stacked' : 'wide'")
     section.pane.col(aria-label="Requests")
-      .trends(:class="{ stale: isStale }")
+      .trends(:class="{ stale: isOld }")
         SparkLine(
           v-for="t in trends"
           :key="t.title"
@@ -61,7 +61,7 @@ q-page.page
 
       .grow(:class="{ scroll: !isPhone }")
         q-infinite-scroll(
-          :class="{ stale: isStale }"
+          :class="{ stale: log.isReading }"
           :disable="!log.hasOlder"
           :offset="300"
           :scroll-target="isPhone ? 'body' : undefined"
@@ -183,7 +183,7 @@ q-page.page
 
     aside.pane.rail(
       v-if="!isNarrow"
-      :class="{ stale: isStale && !selected }"
+      :class="{ stale: isOld && !selected }"
       aria-label="Selected request"
     )
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
@@ -393,8 +393,8 @@ async function select(id?: number) {
   await (isStep ? router.push(to) : router.replace(to))
 }
 
-// Being read, or not to be had, it is not what was asked for.
-const isStale = computed(() => log.isReading || !!log.failure)
+// Being read, or not to be had, the figures are not of what was asked for.
+const isOld = computed(() => log.isSumming || !!log.failure)
 
 const isFiltered = computed(() => FILTERS.some(f => log[f]))
 
@@ -435,7 +435,7 @@ function stop(id: number) {
 
 function pause() {
   log.isPaused = !log.isPaused
-  if (!log.isPaused) void logs.loadLog()
+  if (!log.isPaused) logs.loadLog()
 }
 
 async function older(_: number, done: () => void) {
@@ -452,7 +452,7 @@ const summed = () => [log.window, log.key, log.model, log.credential],
 watch(picked, (_, was) => {
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 
-  void logs.loadLog(isSummed)
+  logs.loadLog(isSummed)
   void select(selected.value?.id)
 })
 
@@ -461,7 +461,7 @@ let tick = 0
 
 onMounted(() => {
   log.isOpen = true
-  void logs.loadLog()
+  logs.loadLog()
   tick = window.setInterval(() => (now.value = Date.now()), 1000)
   window.addEventListener('keydown', step)
 })

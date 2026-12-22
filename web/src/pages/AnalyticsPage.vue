@@ -406,7 +406,8 @@ function download() {
 // An answer to what was asked before is not shown.
 let turn = 0
 
-async function load() {
+// The sums stay as they are when it is only the speeds that are missing.
+async function load(isSummed = false) {
   const { from, to, size } = span.value,
     asked = ++turn
 
@@ -418,7 +419,9 @@ async function load() {
 
   try {
     const [got, fast] = await Promise.all([
-      fetchSums(from, to, 'key,model,credential,client', `${size / 1000}s`, only),
+      isSummed
+        ? sums.value
+        : fetchSums(from, to, 'key,model,credential,client', `${size / 1000}s`, only),
       metric.value === 'speed' ? fetchSpeeds(from, to, only) : NONE,
     ])
     if (asked !== turn) return
@@ -438,7 +441,7 @@ async function load() {
 
 watch([span, only], () => void load(), { immediate: true })
 watch(metric, now => {
-  if (now === 'speed') void load()
+  if (now === 'speed') void load(!isReading.value && !failure.value)
 })
 watch(metric, () => (order.value = byMetric()))
 
