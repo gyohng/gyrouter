@@ -101,7 +101,7 @@ async function leave() {
 
 <style lang="sass" scoped>
 .q-drawer-container :deep(.q-drawer)
-  background: var(--ground)
+  background: linear-gradient(var(--paper), var(--well))
   border-right: 1px solid var(--line)
 
 // a rail of labelled icons
@@ -160,6 +160,17 @@ async function leave() {
   .live
     gap: 7px
     padding-top: 10px
+
+// a low window still has room for all of them
+@media (max-height: 760px)
+  .nav
+    a, .live
+      padding-block: 4px 3px
+
+    .mark
+      flex: none
+      height: 40px
+      margin-bottom: 0
 
 // the same, as a drawer
 .q-drawer--mobile .nav

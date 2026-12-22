@@ -451,6 +451,9 @@ onUnmounted(() => {
 </script>
 
 <style lang="sass" scoped>
+.page
+  --width: 1760px
+
 .split.wide
   grid-template-columns: minmax(0, 1fr) 380px
 

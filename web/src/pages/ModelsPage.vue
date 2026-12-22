@@ -266,6 +266,9 @@ function price(m: Model) {
 </script>
 
 <style lang="sass" scoped>
+.page
+  --width: 1440px
+
 .split
   grid-template-columns: 184px minmax(0, 1fr) minmax(0, 640px)
 

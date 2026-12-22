@@ -1,5 +1,5 @@
 <template lang="pug">
-q-page.page.narrow
+q-page.page
   PageBar(title="Quota")
     q-btn(
       :icon="symOutlinedRefresh"
