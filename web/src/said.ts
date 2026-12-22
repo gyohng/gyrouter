@@ -38,6 +38,7 @@ type Event = Response & {
   choices?: Choice[]
   content?: Block[]
   content_block?: Block
+  item?: Block
   response?: Response
   delta?: string | { text?: string; partial_json?: string; stop_reason?: string | null }
 }
@@ -46,6 +47,7 @@ export type Call = { name: string; input: string }
 
 const WORDS = ['response.output_text.delta', 'response.refusal.delta']
 const LIMITS = ['length', 'max_tokens', 'max_output_tokens']
+const CALLS = ['function_call', 'custom_tool_call']
 const CUT = /^… \d+ bytes …$/m
 
 function parsed<T>(json: string): T | undefined {
@@ -67,35 +69,37 @@ function textOf(content: unknown): string {
     .join('\n')
 }
 
-// objectAt is the text of the JSON object that begins at i, or nothing if it is not whole.
-function objectAt(s: string, i: number) {
+// scan reads JSON from i until as many brackets have closed as opened, or to its end. It gives
+// where it stopped and how many are open there: less than none when more were closed.
+function scan(s: string, i: number) {
   let depth = 0,
     isQuoted = false
 
-  for (let j = i; j < s.length; j++) {
-    const c = s[j]
+  for (; i < s.length; i++) {
+    const c = s[i]!
 
-    if (c === '\\') j++
+    if (c === '\\') i++
     else if (c === '"') isQuoted = !isQuoted
     else if (isQuoted) continue
-    else if (c === '{') depth++
-    else if (c === '}' && !--depth) return s.slice(i, j + 1)
+    else if ('{['.includes(c)) depth++
+    else if ('}]'.includes(c) && !--depth) return { end: i + 1, depth }
   }
+
+  return { end: i, depth }
 }
 
-// turnsAfterCut finds the messages that are whole in what follows the cut. What is inside one,
-// such as the arguments of a call, is not looked into.
+// turnsAfterCut finds the messages that are whole in what follows the cut. One lies in a list
+// in the body, so two brackets close after it; after what looks like one in the arguments of a
+// call, more do.
 function turnsAfterCut(body: string) {
   const tail = body.split(CUT)[1] ?? ''
   const turns: Block[] = []
-  let end = 0
 
   for (const { index } of tail.matchAll(/\{\s*"(?:role|type|content|id)"/g)) {
-    const object = index >= end && objectAt(tail, index)
-    if (!object) continue
+    const { end, depth } = scan(tail, index)
+    if (depth || scan(tail, end).depth !== -2) continue
 
-    end = index + object.length
-    turns.push(parsed<Block>(object) ?? {})
+    turns.push(parsed<Block>(tail.slice(index, end)) ?? {})
   }
 
   return turns
@@ -128,7 +132,14 @@ export function answered(body = '') {
   let text = '',
     calls: Call[] = [],
     isShort = false, // it met the limit on its tokens
-    open: Call | undefined // the call of messages whose input is on its way
+    open: Call | undefined // the call being written, unless it is the text
+
+  function write(more = '') {
+    if (!more) return
+
+    text += more
+    open = undefined
+  }
 
   function called(name = '', input = '') {
     open = { name, input }
@@ -139,27 +150,30 @@ export function answered(body = '') {
     if (b.type === 'tool_use') called(b.name, JSON.stringify(b.input))
     else if (b.type === 'function_call') called(b.name, b.arguments)
     else if (b.type === 'custom_tool_call') called(b.name, String(b.input))
-    else if (b.type === 'message') text += textOf(b.content)
-    else if (b.type === 'text') text += b.text ?? ''
+    else if (b.type === 'message') write(textOf(b.content))
+    else if (b.type === 'text') write(b.text)
   }
 
   for (const e of events(body)) {
     // What follows the cut may belong to a call that began inside it.
     if (e.type === 'cut') {
-      const last = calls.at(-1)
-      if (last) last.input += ' … '
+      if (open) open.input += ' … '
       else text += ' … '
       open = undefined
     }
 
     const choice = e.choices?.find(c => !c.index)
     const message = choice?.message ?? choice?.delta
-    text += textOf(message?.content) || message?.refusal || choice?.text || ''
+    write(textOf(message?.content) || message?.refusal || choice?.text)
 
     for (const c of message?.tool_calls ?? []) {
-      const call = (calls[c.index ?? calls.length] ??= { name: '', input: '' })
-      call.name += c.function?.name ?? c.custom?.name ?? ''
-      call.input += c.function?.arguments ?? c.custom?.input ?? ''
+      const name = c.function?.name ?? c.custom?.name ?? ''
+
+      // Not every upstream counts its calls: there a name begins the next.
+      const at = c.index ?? Math.max(name ? calls.length : calls.length - 1, 0)
+      open = calls[at] ??= { name: '', input: '' }
+      open.name += name
+      open.input += c.function?.arguments ?? c.custom?.input ?? ''
     }
 
     const stop = typeof e.delta === 'object' ? e.delta.stop_reason : e.stop_reason
@@ -173,11 +187,13 @@ export function answered(body = '') {
     if (e.content_block?.type === 'tool_use') called(e.content_block.name)
 
     if (typeof e.delta === 'object') {
-      text += e.delta.text ?? ''
+      write(e.delta.text)
       if (open) open.input += e.delta.partial_json ?? ''
     }
 
-    if (typeof e.delta === 'string' && WORDS.includes(e.type ?? '')) text += e.delta
+    if (typeof e.delta === 'string' && WORDS.includes(e.type ?? '')) write(e.delta)
+
+    if (e.type === 'response.output_item.done' && CALLS.includes(e.item?.type ?? '')) block(e.item!)
 
     // A stream of responses ends by saying it all again, cut or not.
     if (e.response?.output?.length) {

@@ -68,7 +68,8 @@ export function draftChat(text: string, model: string) {
   const chat = newChat(),
     was = chats.drafts.get(chat.id)
 
-  chat.model = model
+  // The effort that stands there was chosen for another model.
+  if (model !== chat.model) Object.assign(chat, { model, effort: '' })
   chats.drafts.set(chat.id, was && was !== text ? `${was}\n\n${text}` : text)
 }
 

@@ -21,6 +21,7 @@ test('what was asked is the last thing the user said', () => {
     ['{"prompt":"Once"}', 'Once'],
     [`${cut}{"role":"user","content":"a \\"}\\" b"}],"stream":true}`, 'a "}" b'],
     [`${cut}{"role":"assistant","content":[{"input":{"role":"user","content":"no"}}]}]}`, ''],
+    ['{"messages":[{"input":"\n… 9 bytes …\n","x":{"role":"user","content":"no"}}]}]}', ''],
     ['{"messages":{"role":"user","content":"hi"}}', ''],
     ['{"model":"x"}', ''],
     ['not JSON', ''],
@@ -107,6 +108,11 @@ test('a stream that lost its middle says so', () => {
   const spliced = `${sse(block, more)}data: {\n… 99 bytes …\n}\n\n${sse(more)}`
   expect(answered(spliced).calls).toEqual([{ name: 'now', input: '{"a" … ' }])
 
+  // It is marked where it was made, in the text after a call.
+  const words = { type: 'content_block_delta', delta: { text: 'Hi' } }
+  const after = answered(`${sse(block, more, words)}data: {\n… 99 bytes …\n}\n\n${sse(words)}`)
+  expect(after).toMatchObject({ text: 'Hi … Hi', calls: [{ name: 'now', input: '{"a"' }] })
+
   const whole = { type: 'message', content: [{ text: 'All of it' }] }
   const ended = sse({ type: 'response.completed', response: { output: [whole] } })
   expect(answered(`data: {\n… 99 bytes …\n}\n\n${ended}`).text).toBe('All of it')
@@ -124,5 +130,18 @@ test('an answer that met the limit on its tokens is known for one', () => {
     sse({ type: 'response.incomplete', response: incomplete }),
   ]) {
     expect(answered(body)).toEqual({ text: '', calls: [], isShort: true })
+  }
+})
+
+test('calls are read from a stream that broke off, or does not count them', () => {
+  const item = { type: 'function_call', name: 'now', arguments: '{}' }
+  const ended = sse({ type: 'response.output_item.done', item })
+  const named = sse(
+    { choices: [{ delta: { tool_calls: [{ function: { name: 'now', arguments: '' } }] } }] },
+    { choices: [{ delta: { tool_calls: [{ function: { arguments: '{}' } }] } }] }
+  )
+
+  for (const body of [ended, named]) {
+    expect(answered(body).calls).toEqual([{ name: 'now', input: '{}' }])
   }
 })
