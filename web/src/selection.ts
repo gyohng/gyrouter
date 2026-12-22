@@ -59,7 +59,9 @@ export function useSelection<T extends { id: string }>(
   }
 
   async function select(id?: string) {
-    if (!draft.value && id === editing.value?.id) return
+    // The first of a list can be open while the address still has the name it went by.
+    const isNamed = [undefined, id].includes(route.query[param] as string | undefined)
+    if (!draft.value && isNamed && id === editing.value?.id) return
     if (!(await mayLeave())) return
 
     // The address first: a dialog the next form opens would close when it changes.

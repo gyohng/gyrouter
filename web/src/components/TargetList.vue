@@ -288,8 +288,11 @@ async function offer(t: Target) {
   if (t.model) return
 
   offered.add(t)
-  await nextTick()
-  fields.get(t)!.showPopup()
+  await new Promise(done => setTimeout(done)) // the menu it came from holds the focus till then
+
+  const field = fields.get(t)!
+  field.$el.scrollIntoView({ block: 'nearest' })
+  field.showPopup()
 }
 
 // A target keeps its row, and the editors in it, when the rows are reordered.
@@ -362,6 +365,9 @@ function learnedBy(t: Target) {
 </script>
 
 <style lang="sass" scoped>
+.q-select
+  scroll-margin-bottom: 280px // room for its list, and for the foot with Save
+
 .target
   + .target
     border-top: 1px solid var(--line)

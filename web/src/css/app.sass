@@ -84,7 +84,7 @@ b
 .q-toggle, .q-checkbox, .q-radio
   border-radius: 4px
 
-tr:focus-visible, .tree a:focus-visible, .seg .q-btn:focus-visible
+tr:focus-visible, .tree a:focus-visible, .q-item:focus-visible, .seg .q-btn:focus-visible
   outline-offset: -2px
 
 .set:focus-visible
@@ -1051,6 +1051,9 @@ div.dialog // as particular as Quasar's own corners
 
   .grid.pick td, .tree a
     height: 40px
+
+  .q-item
+    min-height: 40px
 
   // and a small thing takes a tap that lands beside it
   .q-btn.small, .seg .q-btn, .chip.big, .grip, .grid th button
