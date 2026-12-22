@@ -208,7 +208,7 @@ import { clock, dollars, money, rate, secs, share, short, whole } from '@/format
 import { grouped } from '@/grouped'
 import { tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
-import { config, credentialName, keyName } from '@/stores/config'
+import { config, credentialName, credentialsByName, keyName, modelsByName } from '@/stores/config'
 import * as logs from '@/stores/log'
 import { CLASSES, reason } from '@/stores/state'
 import type { Request } from '@/stores/log'
@@ -317,8 +317,8 @@ const when = computed(() =>
 )
 
 const keys = computed(() => config.keys.map(k => ({ value: k.id, label: k.name }))),
-  models = computed(() => config.models.map(m => ({ value: m.id, label: m.id }))),
-  credentials = computed(() => config.credentials.map(c => ({ value: c.id, label: c.name }))),
+  models = computed(() => modelsByName.value.map(m => ({ value: m.id, label: m.id }))),
+  credentials = computed(() => credentialsByName.value.map(c => ({ value: c.id, label: c.name }))),
   errors = CLASSES.map(c => ({ value: c, label: reason(c) }))
 
 function perMinute(n: number) {

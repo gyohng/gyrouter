@@ -163,6 +163,7 @@ import { useAsked, useSelection } from '@/selection'
 import {
   config,
   folderOf,
+  modelsByName,
   newModel,
   policyOf,
   removeFolder,
@@ -175,7 +176,7 @@ import { folderHealth, targetHealth } from '@/stores/state'
 import { discard, isHeld, mayLeave, store } from '@/unsaved'
 import { vWalk } from '@/walk'
 
-const { editing, key, select, start } = useSelection(() => config.models, 'model')
+const { editing, key, select, start } = useSelection(() => modelsByName.value, 'model')
 useAsked(() => void start(newModel()))
 
 const find = ref(''),
@@ -198,7 +199,8 @@ const shown = computed(() => {
   const q = find.value.toLowerCase(),
     f = folder.value
 
-  return config.models.filter(m => (f === null || isIn(f, m.id)) && m.id.toLowerCase().includes(q))
+  const said = (m: Model) => `${m.id} ${m.meta.name}`.toLowerCase()
+  return modelsByName.value.filter(m => (f === null || isIn(f, m.id)) && said(m).includes(q))
 })
 
 // The last of a folder's models takes it along.

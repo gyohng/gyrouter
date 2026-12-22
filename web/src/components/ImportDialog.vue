@@ -17,7 +17,7 @@ q-dialog(
             span.label From
             q-select(
               v-model="credential"
-              :options="config.credentials"
+              :options="credentialsByName"
               option-value="id"
               option-label="name"
               emit-value
@@ -85,7 +85,16 @@ import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
 import { short } from '@/format'
-import { addModels, config, filed, folderFor, newModel, newTarget, usersOf } from '@/stores/config'
+import {
+  addModels,
+  config,
+  credentialsByName,
+  filed,
+  folderFor,
+  newModel,
+  newTarget,
+  usersOf,
+} from '@/stores/config'
 import { type Model } from '@/stores/config'
 import { describe, upstreamModels, type Listed } from '@/stores/state'
 

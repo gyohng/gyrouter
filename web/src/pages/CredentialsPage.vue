@@ -76,11 +76,11 @@ import PageBar from '@/components/PageBar.vue'
 import PresetGrid from '@/components/PresetGrid.vue'
 import { count } from '@/format'
 import { useAsked, useSelection } from '@/selection'
-import { config, usersOf, type Credential } from '@/stores/config'
+import { config, credentialsByName, usersOf, type Credential } from '@/stores/config'
 import { credentialHealth, reason, type Health } from '@/stores/state'
 import { vWalk } from '@/walk'
 
-const { editing, key, select, start } = useSelection(() => config.credentials, 'id')
+const { editing, key, select, start } = useSelection(() => credentialsByName.value, 'id')
 
 const find = ref(''),
   isPicking = ref(false),
@@ -91,7 +91,7 @@ useAsked(() => (isPicking.value = true))
 
 const shown = computed(() => {
   const q = find.value.toLowerCase()
-  const named = config.credentials.filter(c => c.name.toLowerCase().includes(q))
+  const named = credentialsByName.value.filter(c => c.name.toLowerCase().includes(q))
 
   return isAiling.value ? named.filter(isUnwell) : named
 })

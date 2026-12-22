@@ -180,7 +180,7 @@ import PageBar from '@/components/PageBar.vue'
 import { ago } from '@/format'
 import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
 import { retry, say, stopChat, type Chat } from '@/stores/chat'
-import { config, LEVELS, modelOf } from '@/stores/config'
+import { byName, config, LEVELS, modelOf } from '@/stores/config'
 import { requestAt } from '@/stores/log'
 import { now } from '@/stores/state'
 import { vWalk } from '@/walk'
@@ -227,7 +227,9 @@ const isOpening = computed(() => {
   return id ? id !== chat.value.id : chat.value.turns.length > 0
 })
 
-const found = computed(() => models.value.filter(id => id.toLowerCase().includes(find.value)))
+const found = computed(() =>
+  models.value.toSorted(byName).filter(id => id.toLowerCase().includes(find.value))
+)
 
 // The levels the model lists, or every one where it lists none.
 const efforts = computed(() => {

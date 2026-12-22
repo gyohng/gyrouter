@@ -1,4 +1,4 @@
-import { reactive, toRaw } from 'vue'
+import { computed, reactive, toRaw } from 'vue'
 import { api } from '@/api/http'
 
 // The quirks of an endpoint. Every one left out is the ordinary behaviour.
@@ -406,6 +406,23 @@ export function clone<T>(v: T): T {
 export function folderOf(id: string) {
   return id.slice(0, Math.max(id.lastIndexOf('/'), 0))
 }
+
+// The lists are kept as things were added. These are for finding one among many: by name, and
+// models by their folders, those in none at the end.
+export const byName = new Intl.Collator('en', { numeric: true }).compare
+
+export const modelsByName = computed(() =>
+  config.models.toSorted((a, b) => {
+    const f = folderOf(a.id),
+      g = folderOf(b.id)
+
+    return Number(!f) - Number(!g) || byName(f, g) || byName(a.id, b.id)
+  })
+)
+
+export const credentialsByName = computed(() =>
+  config.credentials.toSorted((a, b) => byName(a.name, b.name))
+)
 
 export function credentialOf(id?: string) {
   return config.credentials.find(c => c.id === id)

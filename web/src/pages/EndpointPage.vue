@@ -53,7 +53,7 @@ q-page.page.narrow
           )
         label.field
           span.label Model
-          q-select(v-model="model" :options="models" options-dense outlined dense)
+          q-select(v-model="model" :options="models.toSorted(byName)" options-dense outlined dense)
       .lane
         q-tabs.grow(v-model="client" align="left" outside-arrows :breakpoint="0" dense)
           q-tab(v-for="c in clients" :key="c.name" :name="c.name" :label="c.name")
@@ -153,7 +153,7 @@ import { masked, short, span, whole } from '@/format'
 import { useAsked } from '@/selection'
 import { clients } from '@/snippets'
 import { fetchSpent } from '@/stores/analytics'
-import { allows, config, modelOf, newKey, save, told, type Key } from '@/stores/config'
+import { allows, byName, config, modelOf, newKey, save, told, type Key } from '@/stores/config'
 import { now, state } from '@/stores/state'
 
 const keyID = ref<string>(),

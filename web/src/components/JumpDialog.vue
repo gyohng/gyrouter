@@ -30,7 +30,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { symOutlinedAdd, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { opened, recent } from '@/recent'
-import { config } from '@/stores/config'
+import { config, credentialsByName, modelsByName } from '@/stores/config'
 
 type Page = { to: string; label: string; icon: string }
 type Place = { label: string; hint: string; to: string; icon: string }
@@ -61,8 +61,8 @@ const places = computed(() => [
   made('New key', '/?new'),
   made('New policy', '/policies?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page' })),
-  ...config.models.map(m => place('/models', 'Model', m.id, 'model', m.id)),
-  ...config.credentials.map(c => place('/credentials', 'Credential', c.name, 'id', c.id)),
+  ...modelsByName.value.map(m => place('/models', 'Model', m.id, 'model', m.id)),
+  ...credentialsByName.value.map(c => place('/credentials', 'Credential', c.name, 'id', c.id)),
   ...config.policies.map(p => place('/policies', 'Policy', p.name, 'id', p.id)),
   ...config.keys.map(k => place('/log', 'Key, its requests', k.name, 'key', k.id)),
 ])

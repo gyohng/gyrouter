@@ -42,7 +42,7 @@
           :ref="el => sources.set(t, el as QSelect)"
           v-model="t.credential"
           :autofocus="!self && i === 0"
-          :options="config.credentials"
+          :options="credentialsByName"
           option-value="id"
           option-label="name"
           aria-label="Credential"
@@ -166,7 +166,15 @@ import EffortMap from '@/components/EffortMap.vue'
 import ExtraFields from '@/components/ExtraFields.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import { attempt } from '@/attempt'
-import { config, credentialOf, kindsOf, modelOf, type Efforts, type Target } from '@/stores/config'
+import {
+  credentialOf,
+  credentialsByName,
+  kindsOf,
+  modelOf,
+  modelsByName,
+  type Efforts,
+  type Target,
+} from '@/stores/config'
 import {
   credentialHealth,
   forget,
@@ -190,7 +198,7 @@ const open = reactive(new Set<Target>()),
 const dragged = ref(0),
   found = ref<string[]>([])
 
-const others = computed(() => config.models.map(m => m.id).filter(id => id !== props.self))
+const others = computed(() => modelsByName.value.map(m => m.id).filter(id => id !== props.self))
 
 // What each credential's upstream says it has, asked once for as long as this list lives.
 const lists = new Map<string, Listed[]>()

@@ -122,6 +122,7 @@ import {
   assign,
   clone,
   config,
+  modelsByName,
   DEFAULT_POLICY,
   policyOf,
   remove,
@@ -176,7 +177,8 @@ const users = computed(() => config.models.filter(isUser))
 // A policy tells most where there are several targets to choose among.
 const choices = computed(() => {
   const isWide = (m: Model) => m.targets.length > 1
-  return [...config.models.filter(isWide), ...config.models.filter(m => !isWide(m))]
+  const all = modelsByName.value
+  return [...all.filter(isWide), ...all.filter(m => !isWide(m))]
 })
 
 function isUser(m: Model) {

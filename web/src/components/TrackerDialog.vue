@@ -16,7 +16,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
             span.label Credential
             q-select(
               v-model="form.credential"
-              :options="config.credentials"
+              :options="credentialsByName"
               option-value="id"
               option-label="name"
               emit-value
@@ -67,7 +67,7 @@ import {
   symOutlinedWarning,
 } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
-import { clone, config, credentialOf, remove, save, type Tracker } from '@/stores/config'
+import { clone, credentialOf, credentialsByName, remove, save, type Tracker } from '@/stores/config'
 import { kindFor, kindsFor, PASSING, readAgain, UNOFFICIAL } from '@/stores/quota'
 
 // The tracker to edit; one without an id is made.

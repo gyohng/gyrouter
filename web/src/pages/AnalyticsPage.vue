@@ -85,20 +85,23 @@ q-page.page.narrow
         thead
           tr
             th(scope="col" style="width: 20%") {{ GROUPS[by] }}
-            th.r(v-for="name in FIGURES" :key="name" scope="col") {{ name }}
+            th.r(
+              v-for="f in FIGURES"
+              :key="f.name"
+              scope="col"
+              :aria-sort="f.name !== order.by ? 'none' : order.isUp ? 'ascending' : 'descending'"
+            )
+              button.order(type="button" @click="arrange(f.name)")
+                | {{ f.name }}
+                span(v-if="f.name === order.by") {{ order.isUp ? ' ↑' : ' ↓' }}
             th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
         tbody
-          tr(
-            v-for="(g, i) in groups"
-            :key="g.id"
-            :class="{ pick: by in DRILL }"
-            @click="drill(g.id)"
-          )
+          tr(v-for="g in lines" :key="g.id" :class="{ pick: by in DRILL }" @click="drill(g.id)")
             td
-              i.key(:class="`s${Math.min(i, 5) + 1}`")
+              i.key(:class="`s${Math.min(groups.indexOf(g), 5) + 1}`")
               ModelName(v-if="by === 'model'" :id="g.id")
               template(v-else) {{ g.name }}
-            td.r(v-for="(v, n) in figures(g.sum)" :key="n") {{ v }}
+            td.r(v-for="f in FIGURES" :key="f.name") {{ f.say(g.sum) }}
             td.r(v-if="by in DRILL")
               q-btn.icon.small(
                 flat
@@ -110,7 +113,7 @@ q-page.page.narrow
         tfoot
           tr
             td {{ groups.length }} in all
-            td.r(v-for="(v, n) in figures(all)" :key="n") {{ v }}
+            td.r(v-for="f in FIGURES" :key="f.name") {{ f.say(all) }}
             td(v-if="by in DRILL")
 
     .empty(v-if="!sums.length") Nothing came through in this range.
@@ -132,7 +135,14 @@ import { count, dollars, money, rate, secs, share, short, whole } from '@/format
 import { grouped } from '@/grouped'
 import { fetchSpeeds, fetchSums, split, tokens, total } from '@/stores/analytics'
 import type { Point, Sum } from '@/stores/analytics'
-import { config, credentialName, folderOf, keyName } from '@/stores/config'
+import {
+  config,
+  credentialName,
+  credentialsByName,
+  folderOf,
+  keyName,
+  modelsByName,
+} from '@/stores/config'
 import { DAY, RANGES, spanOf, stretches, type Range } from '@/timeline'
 
 const SEG = { unelevated: true, toggleColor: 'white', toggleTextColor: 'dark' }
@@ -177,8 +187,25 @@ const DRILL = { key: 'model', model: 'credential', credential: 'model' } as cons
 const COUNTED = ['requests', 'errors', 'input', 'output', 'cacheRead', 'cacheWrite'] as const
 const COLUMNS = [...COUNTED, 'reasoning', 'cost', 'ttft', 'duration', 'speed'] as const
 
-const SPENT = ['Input', 'Cached %', 'Output', 'Reasoning']
-const FIGURES = ['Requests', 'Errors', ...SPENT, 'Cost $', 'First byte', 'Duration', 'Tok/s']
+// The table's columns: what each is ordered by, and says. Input counts only what was not
+// cached: the prompt is the three together.
+const prompt = (s: Sum) => s.input + s.cacheRead + s.cacheWrite
+const cached = (s: Sum) => (prompt(s) ? share(s.cacheRead, prompt(s)) : '–')
+
+type Figure = { name: string; of: (s: Sum) => number; say: (s: Sum) => string }
+
+const FIGURES: Figure[] = [
+  { name: 'Requests', of: s => s.requests, say: s => whole(s.requests) },
+  { name: 'Errors', of: s => s.errors / s.requests, say: s => share(s.errors, s.requests) },
+  { name: 'Input', of: s => s.input, say: s => short(s.input) },
+  { name: 'Cached %', of: s => s.cacheRead / (prompt(s) || 1), say: cached },
+  { name: 'Output', of: s => s.output, say: s => short(s.output) },
+  { name: 'Reasoning', of: s => s.reasoning, say: s => short(s.reasoning) },
+  { name: 'Cost $', of: s => s.cost, say: s => dollars(s.cost, 2) },
+  { name: 'First byte', of: s => s.ttft, say: s => secs(s.ttft, 2) },
+  { name: 'Duration', of: s => s.duration, say: s => secs(s.duration) },
+  { name: 'Tok/s', of: s => s.speed, say: s => rate(s.speed) },
+]
 
 const range = ref<Range>('7d'),
   by = ref<keyof typeof GROUPS>('model'),
@@ -197,8 +224,8 @@ const span = computed(() => spanOf(range.value, custom))
 // What each filter offers.
 const choices = computed(() => ({
   key: config.keys.map(k => ({ value: k.id, label: k.name })),
-  model: config.models.map(m => ({ value: m.id, label: m.id })),
-  credential: config.credentials.map(c => ({ value: c.id, label: c.name })),
+  model: modelsByName.value.map(m => ({ value: m.id, label: m.id })),
+  credential: credentialsByName.value.map(c => ({ value: c.id, label: c.name })),
 }))
 
 const all = computed(() => total(sums.value))
@@ -283,19 +310,21 @@ const bars = computed(() => {
   })
 })
 
-// Input counts only what was not cached: the prompt is the three together.
-function cached(s: Sum) {
-  const prompt = s.input + s.cacheRead + s.cacheWrite
-  return prompt ? share(s.cacheRead, prompt) : '–'
+// The table goes by the metric on the chart until a column is picked; picked again, it turns.
+const order = reactive({ by: '', isUp: false })
+
+function arrange(name: string) {
+  order.isUp = name === order.by && !order.isUp
+  order.by = name
 }
 
-function figures(s: Sum) {
-  const counts = [whole(s.requests), share(s.errors, s.requests)]
-  const spent = [short(s.input), cached(s), short(s.output), short(s.reasoning)]
-  const times = [secs(s.ttft, 2), secs(s.duration), rate(s.speed)]
+const lines = computed(() => {
+  const picked = FIGURES.find(f => f.name === order.by)
+  if (!picked) return groups.value
 
-  return [...counts, ...spent, dollars(s.cost, 2), ...times]
-}
+  const sign = order.isUp ? 1 : -1
+  return groups.value.toSorted((a, b) => sign * (picked.of(a.sum) - picked.of(b.sum)))
+})
 
 function drill(id: string) {
   if (!(by.value in DRILL)) return
@@ -331,6 +360,7 @@ async function loadSpeeds() {
 
 watch([span, only], () => void load(), { immediate: true })
 watch([span, only, metric], () => void loadSpeeds())
+watch(metric, () => (order.by = ''))
 </script>
 
 <style lang="sass" scoped>
@@ -357,6 +387,17 @@ watch([span, only, metric], () => void loadSpeeds())
 
 .grid
   min-width: 980px
+
+.order
+  padding: 0
+  border: 0
+  background: none
+  font: inherit
+  color: inherit
+  cursor: pointer
+
+  &:hover, span
+    color: var(--ink)
 
 @media (max-width: 760px)
   .tools > .lane
