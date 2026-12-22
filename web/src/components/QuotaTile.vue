@@ -35,7 +35,8 @@ article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
         |
         | undocumented
 
-  p(v-if="reading?.error") {{ reading.error }}
+  p(v-if="reading?.error")
+    SaidText(:text="reading.error")
   .lane(v-if="reading?.error && PASSING.includes(tracker.kind)")
     q-btn.small(label="Send it a request" @click="isAsking = true")
 
@@ -44,7 +45,7 @@ article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
     span
       b {{ refused.text }}.
       |
-      | The upstream said: “{{ refused.message }}”
+      | The upstream said: “#[SaidText(:text="refused.message")]”
 
   .quota(v-for="q in reading?.quotas" :key="q.name")
     span {{ q.name }}
@@ -73,6 +74,7 @@ import {
   symOutlinedRefresh,
   symOutlinedWarning,
 } from '@quasar/extras/material-symbols-outlined'
+import SaidText from '@/components/SaidText.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
 import { ago, clock, short, span, whole } from '@/format'

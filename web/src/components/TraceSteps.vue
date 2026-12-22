@@ -3,7 +3,8 @@ ol.trace
   li(v-for="(s, i) in steps" :key="i")
     i.st(:class="glyph(s)")
     //- no model: the request never came to an account
-    p(v-if="!s.model") {{ s.note }}
+    p(v-if="!s.model")
+      SaidText(:text="s.note!")
     div(v-else)
       .lane
         router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
@@ -17,10 +18,12 @@ ol.trace
         span.chip(v-if="s.via") as {{ s.via }}
         span.chip(v-if="s.wait") back in {{ s.wait }}
         span.chip(v-for="l in s.learned" :key="l") learned: {{ l }}
-      p(v-if="s.note") {{ s.note }}
+      p(v-if="s.note")
+        SaidText(:text="s.note")
 </template>
 
 <script setup lang="ts">
+import SaidText from '@/components/SaidText.vue'
 import { secs } from '@/format'
 import { config, modelOf } from '@/stores/config'
 import { LIMITS, reason, type Step } from '@/stores/state'

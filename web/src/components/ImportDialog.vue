@@ -33,7 +33,8 @@ q-dialog(
 
         .note(v-if="refusal")
           q-icon(:name="symOutlinedBlock")
-          span {{ refusal }}
+          span
+            SaidText(:text="refusal")
         .lane(v-else-if="!listed")
           q-spinner(size="18px")
           span.dim Asking the upstream what it has.
@@ -107,6 +108,7 @@ import {
   symOutlinedClose,
   symOutlinedSearch,
 } from '@quasar/extras/material-symbols-outlined'
+import SaidText from '@/components/SaidText.vue'
 import { attempt } from '@/attempt'
 import { short } from '@/format'
 import {

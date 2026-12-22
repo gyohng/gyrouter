@@ -94,7 +94,10 @@ q-form(:inert="isHeld" @submit="keep")
               aria-label="Copy"
               @click="copy(form.key, 'Key')"
             )
-        span.hint(v-if="isRefused") Refused by the upstream: {{ health.cooling?.message }}
+        span.hint(v-if="isRefused")
+          | Refused by the upstream:
+          |
+          SaidText(:text="health.cooling!.message")
 
   //- What shapes an HTTP request means nothing to a process.
   template(v-if="!isProcess")
@@ -225,6 +228,7 @@ import FoldSection from '@/components/FoldSection.vue'
 import ImportDialog from '@/components/ImportDialog.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import ProcessFields from '@/components/ProcessFields.vue'
+import SaidText from '@/components/SaidText.vue'
 import SaveBar from '@/components/SaveBar.vue'
 import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
