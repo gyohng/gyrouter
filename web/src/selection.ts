@@ -42,10 +42,11 @@ export function useSelection<T extends { id: string }>(
   async function start(item: T) {
     if (!(await mayLeave())) return
 
-    // Without a name in the address, a jump to any other thing changes it, and is noticed.
+    // Without a name in the address, a jump to any other thing changes it, and is noticed. It
+    // changes first here too, or it would close what the new form opens.
+    await router.replace({ query: {} })
     draft.value = item
     drafts.value++
-    void router.replace({ query: {} })
   }
 
   watch(

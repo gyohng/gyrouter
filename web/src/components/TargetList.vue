@@ -22,6 +22,7 @@
 
       template(v-if="t.use !== undefined")
         q-select.grow(
+          :ref="el => sources.set(t, el as QSelect)"
           v-model="t.use"
           :options="others"
           aria-label="Model"
@@ -38,6 +39,7 @@
 
       template(v-else)
         q-select.grow(
+          :ref="el => sources.set(t, el as QSelect)"
           v-model="t.credential"
           :autofocus="!self && i === 0"
           :options="config.credentials"
@@ -148,7 +150,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { QSelect } from 'quasar'
 import {
   symOutlinedArrowForward,
@@ -263,8 +265,21 @@ function settle(t: Target) {
   emit('named', t)
 }
 
-// With the credential picked, its models are what comes next.
-const fields = new WeakMap<Target, QSelect>()
+const sources = new WeakMap<Target, QSelect>(),
+  fields = new WeakMap<Target, QSelect>()
+
+// A target just added has its credential, or its model here, to be picked,
+async function begin(t?: Target) {
+  if (!t || (t.use ?? t.model)) return
+  if (t.credential) return offer(t)
+
+  await nextTick()
+  sources.get(t)?.showPopup()
+}
+
+watch(() => targets.value.at(-1), begin, { immediate: true })
+
+// and with that picked, its models are what comes next.
 
 async function offer(t: Target) {
   if (t.model) return

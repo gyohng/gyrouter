@@ -59,6 +59,7 @@ const places = computed(() => [
   made('Import models', '/models?import'),
   made('New credential', '/credentials?new'),
   made('New key', '/?new'),
+  made('New policy', '/policies?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page' })),
   ...config.models.map(m => place('/models', 'Model', m.id, 'model', m.id)),
   ...config.credentials.map(c => place('/credentials', 'Credential', c.name, 'id', c.id)),

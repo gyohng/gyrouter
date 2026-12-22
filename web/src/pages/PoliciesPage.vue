@@ -43,7 +43,7 @@ import { Screen } from 'quasar'
 import { symOutlinedAdd, symOutlinedArrowBack } from '@quasar/extras/material-symbols-outlined'
 import PageBar from '@/components/PageBar.vue'
 import PolicyForm from '@/components/PolicyForm.vue'
-import { useSelection } from '@/selection'
+import { useAsked, useSelection } from '@/selection'
 import { config, DEFAULT_POLICY, newPolicy } from '@/stores/config'
 
 const { editing, key, select, start } = useSelection(
@@ -51,6 +51,7 @@ const { editing, key, select, start } = useSelection(
   'id',
   () => Screen.width > 760 || config.policies.length === 1
 )
+useAsked(() => void start(newPolicy()))
 
 // The only policy there is needs no list to be picked from.
 const isSingle = computed(() => config.policies.length === 1 && editing.value?.id !== '')
