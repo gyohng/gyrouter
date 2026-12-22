@@ -1227,6 +1227,25 @@ func TestInterleavedCalls(t *testing.T) {
 
 // TestCallEdges are tool calls at the edges of what upstreams send: more than one in a
 // whole answer, a stream that ends with no reason given, and a call with no arguments.
+// TestCallIDs checks that a call Kimi made reaches a client under an id Claude takes back.
+func TestCallIDs(t *testing.T) {
+	const kimis = "functions.read:0"
+
+	call := Event{Kind: "call", Call: &Call{ID: kimis, Name: "read"}}
+	r := &Request{Model: "m"}
+
+	for _, to := range []string{Messages, Responses} {
+		streamed := string(For(to).Writer(r).Write(call))
+		whole := string(For(to).Encode(r, []Event{call}))
+
+		for _, got := range []string{streamed, whole} {
+			if strings.Contains(got, kimis) || !strings.Contains(got, plainID(kimis)) {
+				t.Errorf("%s: %s", to, got)
+			}
+		}
+	}
+}
+
 func TestCallEdges(t *testing.T) {
 	r := &Request{Model: "m"}
 

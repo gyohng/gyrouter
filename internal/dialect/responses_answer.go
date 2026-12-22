@@ -354,13 +354,13 @@ func (w *responsesWriter) Write(e Event) []byte {
 
 		item := map[string]any{
 			"id": newID("fc_"), "type": "function_call", "status": "in_progress",
-			"call_id": e.Call.ID, "name": name, "arguments": "",
+			"call_id": plainID(e.Call.ID), "name": name, "arguments": "",
 		}
 
 		if tool.Custom {
 			item = map[string]any{
 				"id": newID("ctc_"), "type": "custom_tool_call", "status": "in_progress",
-				"call_id": e.Call.ID, "name": name, "input": "",
+				"call_id": plainID(e.Call.ID), "name": name, "input": "",
 			}
 		}
 

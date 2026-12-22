@@ -252,7 +252,7 @@ func (w *messagesWriter) Write(e Event) []byte {
 	case "call":
 		out = append(out, w.end()...)
 		block := fmt.Sprintf(`{"type":"tool_use","id":%s,"name":%s,"input":{}}`,
-			raw(e.Call.ID), raw(e.Call.Name))
+			raw(plainID(e.Call.ID)), raw(e.Call.Name))
 		out = append(out, w.begin("call", block)...)
 
 	case "args":
@@ -353,7 +353,8 @@ func (messagesCodec) Encode(r *Request, events []Event) []byte {
 		case "redacted":
 			blocks = append(blocks, messagesBlock{Type: "redacted_thinking", Data: e.Text})
 		case "call":
-			blocks = append(blocks, messagesBlock{Type: "tool_use", ID: e.Call.ID, Name: e.Call.Name})
+			b := messagesBlock{Type: "tool_use", ID: plainID(e.Call.ID), Name: e.Call.Name}
+			blocks = append(blocks, b)
 		case "args":
 			blocks[len(blocks)-1].Input = append(blocks[len(blocks)-1].Input, e.Text...)
 		case "stop":
