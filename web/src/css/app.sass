@@ -318,6 +318,10 @@ h3
   > .lane
     flex: none
 
+  // an icon has room of its own around it, a button with a border has not
+  &:has(> .q-btn:not(.icon):last-child)
+    padding-right: 20px
+
   .model
     font-size: 15px
     letter-spacing: -0.008em
@@ -1041,8 +1045,11 @@ div.dialog // as particular as Quasar's own corners
   :root
     --control: 44px
 
+  .grid.pick td, .tree a
+    height: 40px
+
   // and a small thing takes a tap that lands beside it
-  .q-btn.small, .seg .q-btn, .chip.big, .q-toggle--dense
+  .q-btn.small, .seg .q-btn, .chip.big, .grip, .grid th button
     position: relative
 
     &:after
@@ -1050,8 +1057,22 @@ div.dialog // as particular as Quasar's own corners
       position: absolute
       inset: -6px -2px
 
-  .q-toggle--dense:after
+  .q-toggle--dense, .q-checkbox--dense, .q-radio--dense
+    position: relative
+
+    &:after
+      content: ''
+      position: absolute
+      inset: -12px -8px
+
+  .q-checkbox--dense:after, .q-radio--dense:after
+    inset: -8px
+
+  // Quasar holds what is drawn on an icon to the icon's size
+  .grip:after
     inset: -12px -8px
+    width: auto
+    height: auto
 
 @media (min-width: 761px)
   .page

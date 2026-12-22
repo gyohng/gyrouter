@@ -103,7 +103,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
   section.sec(v-if="hasPolicy")
     header
       h2 Policy
-    .lane
+    .lane.wrap
       q-select.policy(
         :model-value="form.policy || DEFAULT_POLICY"
         :options="config.policies"
@@ -436,4 +436,8 @@ button.id
   background: none
   font: inherit
   cursor: copy
+
+@media (max-width: 760px)
+  .policy
+    width: 100%
 </style>

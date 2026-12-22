@@ -483,6 +483,7 @@ watch(
   .tools > .lane
     flex-wrap: wrap
     gap: 4px
+    margin-left: 0
 
   .sec > header > .hint
     order: 0
