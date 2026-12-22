@@ -165,8 +165,10 @@ async function answer(chat: Chat, question?: Turn) {
     if (!stop.signal.aborted) turn.error = failure = (e as Error).message
   }
 
-  // The answer there was gives way only to another, not to a piece of one.
-  if (was?.text && (failure || !turn.text)) chat.turns.splice(-1, 1, was)
+  // The answer there was gives way only to another, not to a piece of one; thinking alone, to
+  // anything but a failure.
+  const isLost = failure ? was?.text || was?.thinking : was?.text && !turn.text
+  if (isLost) chat.turns.splice(-1, 1, was!)
 
   // Deleted while it was being answered, it stays deleted.
   if (!chats.running.has(id)) return
