@@ -2,7 +2,7 @@
 section.sec
   header
     h2 Terminal
-    span.hint(v-if="typing") Press Enter to sign in, then import its models. The shell is yours, and not sandboxed.
+    span.hint(v-if="typing") Press Enter to sign in; its models come next. The shell is yours, and not sandboxed.
     span.hint(v-else)
       | A shell with this credential's home and environment, yours and not sandboxed.
       template(v-if="login") &nbsp;#[span.mono {{ login }}] signs in.
@@ -26,7 +26,7 @@ import { shell } from '@/api/terminal'
 // Where the operator signs a credential's CLI in, or installs one.
 // login: the command that does it; typing: it is wanted now, and is typed for them.
 const props = defineProps<{ credential: string; login?: string; typing?: boolean }>()
-const emit = defineEmits<{ done: [] }>()
+const emit = defineEmits<{ done: []; signed: [] }>()
 
 const screen = useTemplateRef<HTMLElement>('screen')
 
@@ -72,9 +72,14 @@ onMounted(() => {
   socket.onmessage = (e: MessageEvent<ArrayBuffer>) => term.write(new Uint8Array(e.data))
 
   // Once the shell has said something, it is there to be typed to.
-  const type = () => send(typed.encode(props.login))
+  // It ends by itself after a login that went well.
+  const type = () => send(typed.encode(`${props.login} && exit`))
   if (props.typing) socket.addEventListener('message', type, { once: true })
-  socket.onclose = () => term.write('\r\nThe shell has ended.\r\n')
+
+  socket.onclose = e => {
+    if (props.typing && e.code === 1000) emit('signed')
+    else term.write('\r\nThe shell has ended.\r\n')
+  }
 })
 
 onBeforeUnmount(() => {

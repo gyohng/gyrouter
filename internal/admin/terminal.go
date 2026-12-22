@@ -54,7 +54,12 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 
 		for {
 			n, err := tty.Read(shown)
-			if err != nil || conn.Write(ctx, websocket.MessageBinary, shown[:n]) != nil {
+			if err != nil {
+				conn.Close(websocket.StatusNormalClosure, "the shell has ended")
+				return
+			}
+
+			if conn.Write(ctx, websocket.MessageBinary, shown[:n]) != nil {
 				return
 			}
 		}

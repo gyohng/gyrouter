@@ -194,11 +194,11 @@ q-form(:inert="isHeld" @submit="keep")
           @click.stop="settleAs(preset)"
         )
 
-  section.sec(v-if="item.id")
+  section.sec(v-if="users.length")
     header
       h2 Used by
       span.hint {{ count(users.length, 'model') }}
-    ModelChips(v-if="users.length" :models="users")
+    ModelChips(:models="users")
 
   TerminalPane(
     v-if="isAtTerminal"
@@ -206,6 +206,7 @@ q-form(:inert="isHeld" @submit="keep")
     :login="login"
     :typing="isSigningUp"
     @done="isAtTerminal = false"
+    @signed="signedIn"
   )
 
   SaveBar(:is-new="!item.id")
@@ -335,6 +336,11 @@ onMounted(offerKey)
 
 // A list that did not come is asked for again once what was wrong with the credential is saved.
 let isMending = false
+
+function signedIn() {
+  isAtTerminal.value = false
+  isImporting.value = true
+}
 
 function listed(refusal: string) {
   isImporting.value = false
