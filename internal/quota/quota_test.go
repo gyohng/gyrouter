@@ -1,6 +1,7 @@
 package quota
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -76,8 +77,10 @@ func TestKinds(t *testing.T) {
 			"two windows, the nearer first", "kimi",
 			`{"usage":{"limit":"100","used":"50","remaining":"50","resetTime":"2026-12-24T00:00:00Z"},
 			"usages":{"limit_7d":{"used_ratio":0.5,"reset_time":"2026-12-24T00:00:00Z"},
-			"limit_5h":{"used_ratio":0.25,"reset_time":"2026-12-20T20:00:00Z"}}}`,
-			"5 hours 25/100 % @1797796800000; 7 days 50/100 % @1798070400000",
+			"limit_5h":{"used_ratio":0.25,"reset_time":"2026-12-20T20:00:00Z"},
+			"limit_month_total":{"used_ratio":1,"reset_time":"2026-12-25T00:00:00Z"}}}`,
+			"5 hours 25/100 % @1797796800000; 7 days 50/100 % @1798070400000; " +
+				"Month 100/100 % @1798156800000",
 		},
 		{
 			"what is left, counted", "minimax",
@@ -215,6 +218,24 @@ func TestHeaders(t *testing.T) {
 
 	if got := limits(seen{}); got.Error == "" {
 		t.Error("a credential nothing has come from yet has limits to show")
+	}
+}
+
+// A page left while its trackers are read leaves the reading, not its own going away.
+func TestLeft(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, `{"code":0,"data":{"available_balance":49.5}}`)
+	}))
+	defer up.Close()
+
+	ctx, leave := context.WithCancel(t.Context())
+	leave()
+
+	cr := &config.Credential{ID: "a", Method: "http", Auth: "key", Key: "k", BaseURL: up.URL}
+
+	got := new(Reader).Read(ctx, config.Tracker{ID: "t", Kind: "moonshot"}, cr)
+	if got.Error != "" || len(got.Quotas) != 1 {
+		t.Errorf("read for a page that was left: %+v", got)
 	}
 }
 

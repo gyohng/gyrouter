@@ -587,27 +587,29 @@ func TestQuota(t *testing.T) {
 
 	var (
 		plan, passing config.Tracker
-		shown         map[string]quota.Reading
-		read          quota.Reading
+		asked, read   quota.Reading
 	)
 
 	tracker := `{"name":%q,"credential":%q,"kind":%q}`
 
 	d.ok("POST", "/api/trackers", fmt.Sprintf(tracker, "Plan", a, "zai"), &plan)
 	d.ok("POST", "/api/trackers", fmt.Sprintf(tracker, "Limits", a, "headers"), &passing)
-	d.ok("GET", "/api/quota", "", &shown)
+	d.ok("GET", "/api/quota/"+plan.ID, "", &asked)
 
-	asked := shown[plan.ID]
 	if asked.Plan != "pro" || len(asked.Quotas) != 1 || asked.Quotas[0].Name != "5 hours" ||
 		asked.Quotas[0].Amount != 12 || asked.Quotas[0].ResetAt != 1798000000000 {
 		t.Errorf("what the upstream was asked: %+v", asked)
 	}
 
-	if shown[passing.ID].Error == "" {
-		t.Errorf("limits before any answer: %+v", shown[passing.ID])
+	d.ok("GET", "/api/quota/"+passing.ID, "", &read)
+
+	if read.Error == "" {
+		t.Errorf("limits before any answer: %+v", read)
 	}
 
 	d.ok("POST", "/api/test", fmt.Sprintf(`{"credential":%q,"upstream":"good"}`, a), nil)
+
+	read = quota.Reading{}
 	d.ok("POST", "/api/quota/"+passing.ID, "", &read)
 
 	want := quota.Quota{Name: "Requests", Amount: 1, Limit: 100, Unit: "requests"}

@@ -57,6 +57,11 @@ export function dollars(usd: number, places = 4) {
   return usd ? usd.toFixed(places) : '–'
 }
 
+// 5.619 → "$5.62", and "$0.0045" for less than a cent: what a stretch of time came to
+export function money(usd: number) {
+  return `$${usd.toFixed(usd > 0 && usd < 0.01 ? 4 : 2)}`
+}
+
 // 17 of 1284 → "1.3%"
 export function share(part: number, all: number) {
   return `${((part / (all || 1)) * 100).toFixed(1)}%`

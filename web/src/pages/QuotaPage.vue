@@ -1,7 +1,12 @@
 <template lang="pug">
 q-page.page.narrow
   PageBar(title="Quota")
-    q-btn(:icon="symOutlinedRefresh" label="Read all" :loading="isReading" @click="readAll")
+    q-btn(
+      :icon="symOutlinedRefresh"
+      label="Read all"
+      :loading="isReading"
+      @click="readAll(readAgain)"
+    )
     q-btn(:icon="symOutlinedAdd" label="Add tracker" @click="editing = blank()")
 
   .pane
@@ -31,7 +36,7 @@ import QuotaTile from '@/components/QuotaTile.vue'
 import TrackerDialog from '@/components/TrackerDialog.vue'
 import { attempt } from '@/attempt'
 import { config, reorder, type Tracker } from '@/stores/config'
-import { loadQuota, readAgain } from '@/stores/quota'
+import { readAgain, readQuota } from '@/stores/quota'
 
 const editing = ref<Tracker>(),
   isReading = ref(false),
@@ -53,13 +58,14 @@ function move(from: number, to: number) {
   void attempt(() => reorder('trackers', ids))
 }
 
-async function readAll() {
+// Each shows as it comes: a slow account holds up no other.
+async function readAll(read: typeof readAgain) {
   isReading.value = true
-  await attempt(() => Promise.all(config.trackers.map(t => readAgain(t.id))))
+  await attempt(() => Promise.all(config.trackers.map(t => read(t.id))))
   isReading.value = false
 }
 
-void attempt(loadQuota)
+void readAll(readQuota)
 </script>
 
 <style lang="sass" scoped>

@@ -82,7 +82,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"PUT /api/chats/{id}":    s.saveChat,
 		"DELETE /api/chats/{id}": s.dropChat,
 
-		"GET /api/quota":       s.quota,
+		"GET /api/quota/{id}":  s.readQuota,
 		"POST /api/quota/{id}": s.readQuota,
 
 		"PUT /api/tailscale":        s.tailscale,

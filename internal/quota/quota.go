@@ -128,7 +128,8 @@ func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credent
 		return windows(r.Local.Windows(cr.ID))
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	// The reading is kept for whoever looks next, so it goes on when the page is left.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 	defer cancel()
 
 	var (

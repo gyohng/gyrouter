@@ -7,7 +7,9 @@ header.head
       span.dim.push {{ clock(row.ts) }}
     .dim.ellipsis
       | {{ keyName(row.key) }} ·
+      |
       router-link.to(:to="{ path: '/models', query: { model: row.model } }") {{ row.model }}
+      |
       | · {{ row.api }}{{ row.stream ? ' · stream' : '' }}
     .dim.ellipsis(v-if="row.client") from {{ row.client }}
   q-btn.icon.small(flat :icon="symOutlinedClose" aria-label="Close" @click="emit('close')")

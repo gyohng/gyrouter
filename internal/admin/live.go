@@ -22,7 +22,6 @@ import (
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
 	"github.com/gyohng/gyrouter/internal/quirk"
-	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
 	"github.com/gyohng/gyrouter/internal/tailnet"
@@ -468,28 +467,7 @@ func (s *Server) speeds(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, points)
 }
 
-// quota answers with what every tracker shows, by tracker.
-func (s *Server) quota(w http.ResponseWriter, r *http.Request) {
-	cfg := s.Config.Snapshot()
-	shown := make([]quota.Reading, len(cfg.Trackers))
-
-	var wg sync.WaitGroup
-
-	for i, t := range cfg.Trackers {
-		wg.Go(func() { shown[i] = s.Quota.Read(r.Context(), t, cfg.Credential(t.Credential)) })
-	}
-
-	wg.Wait()
-
-	byTracker := map[string]quota.Reading{}
-	for i, t := range cfg.Trackers {
-		byTracker[t.ID] = shown[i]
-	}
-
-	reply(w, http.StatusOK, byTracker)
-}
-
-// readQuota reads one tracker anew.
+// readQuota answers with what a tracker shows: GET is content with a fresh reading, POST asks anew.
 func (s *Server) readQuota(w http.ResponseWriter, r *http.Request) {
 	cfg, id := s.Config.Snapshot(), r.PathValue("id")
 
@@ -499,9 +477,13 @@ func (s *Server) readQuota(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	t := cfg.Trackers[i]
+	read := s.Quota.Read
+	if r.Method == http.MethodPost {
+		read = s.Quota.Again
+	}
 
-	reply(w, http.StatusOK, s.Quota.Again(r.Context(), t, cfg.Credential(t.Credential)))
+	t := cfg.Trackers[i]
+	reply(w, http.StatusOK, read(r.Context(), t, cfg.Credential(t.Credential)))
 }
 
 // Events is what the open pages are told as it happens. The zero value is ready.

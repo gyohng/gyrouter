@@ -43,7 +43,7 @@ import { symOutlinedCheck } from '@quasar/extras/material-symbols-outlined'
 import SparkLine from '@/components/SparkLine.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
-import { rate, short, whole } from '@/format'
+import { money, rate, short, whole } from '@/format'
 import { fetchSums, tokens, total, type Sum } from '@/stores/analytics'
 import { config, usedAt } from '@/stores/config'
 import { cooled, cooledName, credentialHealth, reset, state } from '@/stores/state'
@@ -88,10 +88,6 @@ const when = computed(() => {
   return pointed.value === undefined ? undefined : hours.value[pointed.value]?.title
 })
 
-function dollars(v: number) {
-  return `$${v.toFixed(2)}`
-}
-
 const trends = computed(() => {
   const of = (figure: (s: Sum) => number) => hours.value.map(h => figure(h.sum))
   const all = total(sums.value)
@@ -106,7 +102,7 @@ const trends = computed(() => {
       format: whole,
     },
     { title: 'Tokens', value: short(tokens(all)), unit: '', points: of(tokens), format: short },
-    { title: 'Cost', value: dollars(all.cost), unit: '', points: of(s => s.cost), format: dollars },
+    { title: 'Cost', value: money(all.cost), unit: '', points: of(s => s.cost), format: money },
     {
       title: 'Speed',
       value: rate(all.speed),

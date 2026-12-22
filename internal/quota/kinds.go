@@ -174,7 +174,10 @@ func credits(body []byte) (Reading, error) {
 	return r, nil
 }
 
-var kimiUnits = map[string]string{"m": "minute", "h": "hour", "d": "day", "w": "week"}
+var (
+	kimiUnits  = map[string]string{"m": "minute", "h": "hour", "d": "day", "w": "week"}
+	kimiMonths = map[string]string{"limit_month_total": "Month", "limit_month_code": "Month, code"}
+)
 
 func kimi(body []byte) (Reading, error) {
 	var got struct {
@@ -200,6 +203,8 @@ func kimi(body []byte) (Reading, error) {
 		if _, err := fmt.Sscanf(name, "limit_%d%s", &n, &unit); err == nil && kimiUnits[unit] != "" {
 			name = span(n, kimiUnits[unit])
 		}
+
+		name = cmp.Or(kimiMonths[name], name)
 
 		r.Quotas = append(r.Quotas, Quota{name, u.Used * 100, 100, "%", u.Reset.UnixMilli()})
 	}

@@ -58,25 +58,23 @@ export const UNOFFICIAL = ['zai', 'kimi', 'minimax', 'grok']
 const readings: Record<string, Reading> = {}, // by tracker
   reading: Record<string, boolean> = {} // the trackers being read now
 
-export const quota = reactive({ readings, reading, loading: false })
+export const quota = reactive({ readings, reading })
 
-// loadQuota shows what every tracker says; the server asks an upstream once a minute at most.
-export async function loadQuota() {
-  quota.loading = true
-
-  try {
-    quota.readings = await api<Record<string, Reading>>('/quota')
-  } finally {
-    quota.loading = false
-  }
+// Reading a tracker is content with what the server has from the last minute; readAgain asks
+// its upstream now.
+export function readQuota(id: string) {
+  return read(id, () => api<Reading>(`/quota/${id}`))
 }
 
-// readAgain asks a tracker's upstream now.
-export async function readAgain(id: string) {
+export function readAgain(id: string) {
+  return read(id, () => api<Reading>(`/quota/${id}`, {}))
+}
+
+async function read(id: string, ask: () => Promise<Reading>) {
   quota.reading[id] = true
 
   try {
-    quota.readings[id] = await api<Reading>(`/quota/${id}`, {})
+    quota.readings[id] = await ask()
   } finally {
     quota.reading[id] = false
   }

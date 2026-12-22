@@ -15,7 +15,7 @@ q-page.page
         b {{ short(all.output) }}
         | out
       span
-        b ${{ all.cost.toFixed(2) }}
+        b {{ money(all.cost) }}
         | cost
     q-btn-toggle.seg(
       v-model="log.window"
@@ -201,7 +201,7 @@ import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import RequestPane from '@/components/RequestPane.vue'
 import SparkLine from '@/components/SparkLine.vue'
-import { clock, dollars, rate, secs, share, short, whole } from '@/format'
+import { clock, dollars, money, rate, secs, share, short, whole } from '@/format'
 import { tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
 import { config, credentialName, keyName } from '@/stores/config'

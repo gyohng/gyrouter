@@ -12,7 +12,7 @@ q-page.page.narrow
         b {{ cached(all) }}
         | cached
       span
-        b ${{ all.cost.toFixed(2) }}
+        b {{ money(all.cost) }}
         | at list prices
     q-btn(:icon="symOutlinedDownload" label="CSV" @click="download")
 
@@ -126,7 +126,7 @@ import FilterChip from '@/components/FilterChip.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import SpeedPanel from '@/components/SpeedPanel.vue'
-import { count, dollars, rate, secs, share, short, whole } from '@/format'
+import { count, dollars, money, rate, secs, share, short, whole } from '@/format'
 import { fetchSpeeds, fetchSums, split, tokens, total } from '@/stores/analytics'
 import type { Point, Sum } from '@/stores/analytics'
 import { config, credentialName, folderOf, keyName } from '@/stores/config'
