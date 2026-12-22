@@ -22,9 +22,8 @@ q-page.page
         v-for="(t, i) in config.trackers"
         :key="t.id"
         :tracker="t"
-        :style="{ gridColumn: (i % columns) + 1 }"
+        :style="{ '--at': i }"
         @edit="editing = t"
-        @step="move(i, i + $event)"
       )
     .empty(v-if="!config.trackers.length")
       span A tracker shows what an account has left: a name, a credential and where to read it.
@@ -69,8 +68,6 @@ function blank(): Tracker {
 // The new order shows at once and is saved behind it.
 function move(from: number, to: number) {
   const list = [...config.trackers]
-  if (from === to || to < 0 || to >= list.length) return
-
   list.splice(to, 0, ...list.splice(from, 1))
   config.trackers = list
 
@@ -97,4 +94,9 @@ void readAll(readQuota)
   grid-auto-flow: dense
   gap: 0 16px
   padding: 20px 20px 4px
+
+  // across, then down
+  > .tile
+    order: var(--at)
+    grid-column: calc(mod(var(--at), var(--columns)) + 1)
 </style>

@@ -645,11 +645,15 @@ a.chip:hover, button.chip:hover
   touch-action: none
 
 .lifted
-  opacity: 0.5
+  position: relative
+  z-index: 3
+  border-radius: var(--radius-lg)
+  background: var(--white)
+  box-shadow: 0 0 0 1px var(--accent-line), var(--shadow)
 
-.over
-  outline: 2px solid var(--accent)
-  outline-offset: -2px
+  .grip
+    color: var(--accent)
+    cursor: grabbing
 
 // boxes, notes, dialogs
 

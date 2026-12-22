@@ -7,10 +7,6 @@ article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
       tabindex="0"
       role="button"
       aria-label="Move: drag it, or use the arrow keys"
-      @keydown.left.prevent="emit('step', -1)"
-      @keydown.up.prevent="emit('step', -1)"
-      @keydown.right.prevent="emit('step', 1)"
-      @keydown.down.prevent="emit('step', 1)"
     )
     h3.ellipsis {{ tracker.name }}
     span.chip(v-if="reading?.plan") {{ reading.plan }}
@@ -88,8 +84,7 @@ import { DAY } from '@/timeline'
 
 // What one tracker last read of its account.
 const props = defineProps<{ tracker: Tracker }>()
-// step: an arrow key moves it by one.
-const emit = defineEmits<{ edit: []; step: [by: number] }>()
+const emit = defineEmits<{ edit: [] }>()
 
 const isAsking = ref(false),
   height = ref(200)

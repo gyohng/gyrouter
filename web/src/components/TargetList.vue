@@ -1,16 +1,19 @@
 <template lang="pug">
-.box(v-drag="move")
-  .target(v-for="(t, i) in targets" :key="idOf(t)" :class="{ parked: t.parked }")
+.box.list(v-drag="move")
+  .target(
+    v-for="(t, i) in targets"
+    :key="idOf(t)"
+    :class="{ parked: t.parked }"
+    :style="{ '--at': i }"
+  )
     .lane
       q-icon.grip(
         :name="symOutlinedDragIndicator"
         tabindex="0"
         role="button"
         aria-label="Move: drag it, or use the arrow keys"
-        @keydown.up.prevent="move(i, i - 1)"
-        @keydown.down.prevent="move(i, i + 1)"
       )
-      span.ord {{ i + 1 }}
+      span.ord
 
       template(v-if="t.use !== undefined")
         q-select.grow(
@@ -363,9 +366,16 @@ function learnedBy(t: Target) {
 .q-select
   scroll-margin-bottom: 280px // room for its list, and for the foot with Save
 
+.list
+  display: grid
+  grid-template-columns: minmax(0, 1fr)
+
 .target
-  + .target
-    border-top: 1px solid var(--line)
+  order: var(--at)
+
+  // whichever comes first has it on the box's own line
+  &:not(.lifted)
+    box-shadow: 0 -1px var(--line)
 
   &.parked > .lane
     opacity: 0.5
@@ -377,10 +387,14 @@ function learnedBy(t: Target) {
     border-radius: 0 0 6px 6px
 
 .ord
+  counter-reset: place calc(var(--at) + 1)
   width: 14px
   font: 500 11px/1 var(--sans)
   color: var(--ink-3)
   text-align: center
+
+  &:before
+    content: counter(place)
 
 .weight
   width: 56px
