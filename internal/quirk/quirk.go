@@ -189,7 +189,7 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 	},
 
 	func(l *Learned, said string, _ *shallow.Object) string {
-		if !nineLong.MatchString(said) || l.ShortCalls {
+		if !longID.MatchString(said) || l.ShortCalls {
 			return ""
 		}
 
@@ -275,8 +275,9 @@ var (
 	wantsBudget = regexp.MustCompile(
 		`(adaptive|output_config)\W.*(unknown|unrecognized|not supported|not permitted|` +
 			`unexpected|does not match)|should be 'enabled' or 'disabled'`)
-	oneSampler   = regexp.MustCompile(`temperature\W+and\W+top_p\W+cannot both be`)
-	nineLong     = regexp.MustCompile(`tool call id was .* with a length of 9`)
+	oneSampler = regexp.MustCompile(`temperature\W+and\W+top_p\W+cannot both be`)
+	longID     = regexp.MustCompile(
+		`tool call id was .* with a length of 9|tool_call(_id|s\W+\d+\W+id)\W+string too long`)
 	noSignature  = regexp.MustCompile(`missing an? \W*thought_?signature`)
 	badSignature = regexp.MustCompile(
 		`signature.*(invalid|not valid|does not match|could not be verified)|invalid\W+signature|` +

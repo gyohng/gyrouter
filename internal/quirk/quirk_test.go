@@ -168,6 +168,18 @@ func TestTeach(t *testing.T) {
 			learns:    Learned{ShortCalls: true}, what: "shortCalls: tool call ids of nine characters",
 		},
 
+		{
+			name: "openai's, which only have to be shorter",
+			complaint: "Invalid 'messages[1].tool_calls[0].id': string too long. Expected a string " +
+				"with maximum length 64, but got a string with length 69 instead.",
+			learns: Learned{ShortCalls: true}, what: "shortCalls: tool call ids of nine characters",
+		},
+		{
+			name: "or of a result alone",
+			complaint: "Invalid 'messages[2].tool_call_id': string too long. Expected a string " +
+				"with maximum length 40, but got a string with length 69 instead.",
+			learns: Learned{ShortCalls: true}, what: "shortCalls: tool call ids of nine characters",
+		},
 		{name: "what decides the answer is never dropped", complaint: "tools.0.strict: Extra inputs are not permitted"},
 		{name: "nor what a message says", complaint: "Invalid value: messages[0].content"},
 		{name: "nor is the model", complaint: "The model 'x' is not supported"},
