@@ -46,25 +46,6 @@ q-form(:inert="isHeld" @submit="keep")
       label.field
         span.label Name
         q-input(v-model="form.name" :autofocus="!item.id && !form.preset" outlined dense)
-      .field
-        span.label Dialects
-        .lane.dialects(v-for="(apis, vendor) in DIALECTS" :key="vendor")
-          span.dim {{ vendor }}
-          q-checkbox(
-            v-for="api in apis"
-            :key="api"
-            v-model="form.apis"
-            :val="api"
-            :label="api"
-            dense
-          )
-        span.hint(v-if="form.apis.length > 1") Preferred first: {{ form.apis.join(', ') }}.
-
-      label.field.span2
-        span.label Base URL
-        q-input(v-model="form.baseURL" placeholder="https://" outlined dense)
-        span.hint Used as typed: gyrouter adds #[span.mono {{ path }}] and nothing else.
-
       //- Only what a preset has a sign-in for can do without a key.
       .field(v-if="form.oauth")
         span.label Signs in with
@@ -75,7 +56,7 @@ q-form(:inert="isHeld" @submit="keep")
           toggle-color="white"
           toggle-text-color="dark"
         )
-      .field(v-if="form.auth === 'oauth'")
+      .field.span2(v-if="form.auth === 'oauth'")
         span.label Account
         .lane
           span.state
@@ -88,7 +69,7 @@ q-form(:inert="isHeld" @submit="keep")
             @click="isSigningIn = true"
           )
         span.hint(v-if="!item.id || item.auth !== 'oauth'") Save it first, then sign in.
-      label.field(v-else :class="{ span2: !form.oauth }")
+      label.field(v-else :class="{ span2: form.oauth }")
         span.label Key
         q-input.mono(
           v-model="form.key"
@@ -113,20 +94,31 @@ q-form(:inert="isHeld" @submit="keep")
               @click="copy(form.key, 'Key')"
             )
 
-      label.field
-        span.label Outbound proxy
-        q-input(v-model="form.proxy" placeholder="none" outlined dense)
-        span.hint Optional. A URL this credential's requests leave through.
-      label.field
-        span.label Concurrent requests
-        NumberInput.short(v-model="form.limit")
-        span.hint 0 is unlimited.
-      .field
-        q-toggle(v-model="form.shared" label="Limits are the account's" dense)
-        span.hint A subscription's quota is shared: one refusal cools every model, not just the one.
-
   //- What shapes an HTTP request means nothing to a process.
   template(v-if="!isProcess")
+    FoldSection(title="Endpoint" :open="!isFilled")
+      .cols
+        label.field.span2
+          span.label Base URL
+          q-input(v-model="form.baseURL" placeholder="https://" outlined dense)
+          span.hint Used as typed: gyrouter adds #[span.mono {{ path }}] and nothing else.
+        .field.span2
+          span.label Dialects
+          .lane.dialects(v-for="(apis, vendor) in DIALECTS" :key="vendor")
+            span.dim {{ vendor }}
+            q-checkbox(
+              v-for="api in apis"
+              :key="api"
+              v-model="form.apis"
+              :val="api"
+              :label="api"
+              dense
+            )
+          span.hint(v-if="form.apis.length > 1") Preferred first: {{ form.apis.join(', ') }}.
+      template(#said)
+        span.chip(v-if="form.baseURL") {{ form.baseURL.split('/')[2] }}
+        span.chip(v-for="api in form.apis" :key="api") {{ api }}
+
     FoldSection(
       v-if="form.auth === 'oauth' && form.oauth"
       title="Sign-in"
@@ -148,6 +140,22 @@ q-form(:inert="isHeld" @submit="keep")
           q-input(v-model="form.oauth.scope" placeholder="none" outlined dense)
       template(#said)
         span.chip {{ form.oauth.deviceURL.split('/')[2] }}
+
+    FoldSection(title="Limits and proxy" :hint="bounds.length ? '' : 'None set.'")
+      .cols
+        label.field
+          span.label Outbound proxy
+          q-input(v-model="form.proxy" placeholder="none" outlined dense)
+          span.hint Optional. A URL this credential's requests leave through.
+        label.field
+          span.label Concurrent requests
+          NumberInput.short(v-model="form.limit")
+          span.hint 0 is unlimited.
+        .field
+          q-toggle(v-model="form.shared" label="Limits are the account's" dense)
+          span.hint A subscription's quota is shared: one refusal cools every model, not just the one.
+      template(#said)
+        span.chip(v-for="b in bounds" :key="b") {{ b }}
 
     FoldSection(title="Headers" :hint="HEADERS" :open="!!form.headers")
       q-input.mono(
@@ -266,6 +274,19 @@ const headers = computed(() => form.headers.split('\n').filter(h => h.trim()))
 const extras = computed(() => Object.keys(form.extra))
 const set = computed(() => quirks(form.compat))
 const preset = computed(() => known(form))
+
+// What the closed section says of the limits. A proxy's URL can hold a password.
+const bounds = computed(() => {
+  const said = []
+  if (form.proxy) said.push('proxy')
+  if (form.limit) said.push(`${form.limit} at once`)
+  if (form.shared) said.push("limits are the account's")
+
+  return said
+})
+
+// A hosted preset leaves only the key to give; a server of one's own has an address to check.
+const isFilled = !props.item.id && form.baseURL.startsWith('https://')
 
 async function keep() {
   let id = ''

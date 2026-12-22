@@ -1,7 +1,7 @@
 <template lang="pug">
 q-page.page.narrow
   PageBar(title="Analytics")
-    .figs.gt-xs
+    .figs.gt-sm
       span
         b {{ whole(all.requests) }}
         | requests
@@ -14,34 +14,45 @@ q-page.page.narrow
       span
         b {{ money(all.cost) }}
         | at list prices
-    q-btn(:icon="symOutlinedDownload" label="CSV" @click="download")
+    q-btn-toggle.seg(v-model="range" :options="options(RANGES)" v-bind="SEG")
 
   .pane
     .tools
-      .lane
-        span.hint Range
-        q-btn-toggle.seg(v-model="range" :options="options(RANGES)" v-bind="SEG")
-        template(v-if="range === 'custom'")
-          q-input(v-model="custom.from" type="date" aria-label="From" outlined dense)
-          q-input(v-model="custom.to" type="date" aria-label="To" outlined dense)
-      .lane
-        span.hint Group by
-        q-btn-toggle.seg(v-model="by" :options="options(GROUPS)" v-bind="SEG")
-      .lane
-        span.hint Metric
-        q-btn-toggle.seg(v-model="metric" :options="options(METRICS)" v-bind="SEG")
-      .lane
-        span.hint Only
-        FilterChip(v-model="only.key" label="Key" :options="choices.key")
-        FilterChip(v-model="only.model" label="Model" :options="choices.model")
-        FilterChip(v-model="only.credential" label="Credential" :options="choices.credential")
+      span.hint.gt-xs By
+      q-btn-toggle.seg(v-model="by" :options="options(GROUPS)" aria-label="Group by" v-bind="SEG")
+      .lane(v-if="range === 'custom'")
+        q-input(v-model="custom.from" type="date" aria-label="From" outlined dense)
+        span.dim to
+        q-input(v-model="custom.to" type="date" aria-label="To" outlined dense)
+      .lane.push
+        FilterChip(v-model="only.key" label="Any key" :options="choices.key")
+        FilterChip(v-model="only.model" label="Any model" :options="choices.model")
+        FilterChip(v-model="only.credential" label="Any credential" :options="choices.credential")
+        q-btn.icon(
+          flat
+          :icon="symOutlinedDownload"
+          title="Download as CSV"
+          aria-label="Download as CSV"
+          @click="download"
+        )
 
-    section.sec(v-if="metric === 'speed'")
+    section.sec
       header
-        h2 Speed, tokens a second
-        span.hint While each answer was being written. Pick a row to see its own.
+        q-btn-toggle.seg(
+          v-model="metric"
+          :options="options(METRICS)"
+          aria-label="Metric"
+          v-bind="SEG"
+        )
+        span.hint {{ per }}
+        .legend(v-if="metric !== 'speed'")
+          span(v-for="(name, k) in series" :key="name")
+            i.key(:class="`s${k + 1}`")
+            | {{ name }}
+
+      BarChart(v-if="metric !== 'speed'" :bars="bars" :series="series" :say="say")
       SpeedPanel(
-        v-if="points.length"
+        v-else-if="points.length"
         :points="points"
         :stretches="stretches(span)"
         :size="span.size"
@@ -50,15 +61,6 @@ q-page.page.narrow
         :label="UNDER[by][1]"
       )
       p.dim(v-else) No answer in this range wrote anything.
-
-    section.sec(v-else)
-      header
-        h2 {{ METRICS[metric] }} per {{ span.size < DAY ? 'hour' : 'day' }}
-        .legend
-          span(v-for="(name, k) in series" :key="name")
-            i.key(:class="`s${k + 1}`")
-            | {{ name }}
-      BarChart(:bars="bars" :series="series" :say="say")
 
     .overflow-auto(v-if="metric !== 'speed'")
       table.grid.dense(v-if="by === 'pivot'")
@@ -191,7 +193,7 @@ const sums = shallowRef<Sum[]>([]),
 // The range as times, and the length of a bar.
 const span = computed(() => spanOf(range.value, custom))
 
-// What each chip under Only offers.
+// What each filter offers.
 const choices = computed(() => ({
   key: config.keys.map(k => ({ value: k.id, label: k.name })),
   model: config.models.map(m => ({ value: m.id, label: m.id })),
@@ -199,6 +201,13 @@ const choices = computed(() => ({
 }))
 
 const all = computed(() => total(sums.value))
+
+const per = computed(() => {
+  if (metric.value === 'speed')
+    return 'Tokens a second, while each answer was being written. Pick a row to see its own.'
+
+  return span.value.size < DAY ? 'per\xa0hour' : 'per\xa0day'
+})
 
 function options(labels: Record<string, string>) {
   return Object.entries(labels).map(([value, label]) => ({ value, label }))
@@ -325,7 +334,7 @@ watch([span, only, metric], () => void loadSpeeds())
   display: flex
   flex-wrap: wrap
   align-items: center
-  gap: 8px 24px
+  gap: 8px
   min-height: 44px
   padding: 6px 20px
   border-bottom: 1px solid var(--line)
