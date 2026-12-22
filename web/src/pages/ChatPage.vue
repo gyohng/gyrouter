@@ -370,7 +370,9 @@ function keepUp() {
 </script>
 
 <style lang="sass" scoped>
+// the chats stay at the left edge, and only the talk is centred
 .page
+  --width: 100vw
   height: 100dvh
 
 .split
