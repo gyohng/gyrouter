@@ -70,7 +70,8 @@ import TraceSteps from '@/components/TraceSteps.vue'
 import { copy } from '@/attempt'
 import { clock, dollars, rate, secs, whole } from '@/format'
 import { keyName } from '@/stores/config'
-import { bodiesOf, ending, failure, type Bodies, type Request } from '@/stores/log'
+import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
+import { reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
 
 const BODIES = {
@@ -108,7 +109,7 @@ const verdict = computed(() => {
   const { status, error, attempts } = props.row
 
   if (error === 'cancelled') return 'The client left'
-  if (error) return `${failure(props.row)} · ${status}`
+  if (error) return `${reason(error)} · ${status}`
   return attempts > 1 ? `${status} after falling back` : `${status} answered`
 })
 

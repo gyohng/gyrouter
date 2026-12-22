@@ -195,6 +195,7 @@ const REASONS: Record<string, string> = {
   server: 'Upstream error',
   network: 'Unreachable',
   request: 'Request refused',
+  unasked: 'No account asked', // its key's own limit, or every target cooling
 }
 
 export const CLASSES = Object.keys(REASONS)

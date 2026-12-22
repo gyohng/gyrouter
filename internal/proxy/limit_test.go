@@ -47,7 +47,17 @@ func TestKeyLimits(t *testing.T) {
 		t.Errorf("a minute later: %s", f.Message)
 	}
 
-	w.logged(6) // the refusals too
+	// The refusals are logged too, as nothing an upstream said.
+	turned := 0
+	for _, row := range w.logged(6) {
+		if row.Error == "unasked" {
+			turned++
+		}
+	}
+
+	if turned != 2 {
+		t.Errorf("%d of the requests are logged as unasked", turned)
+	}
 
 	// An answer takes seven tokens: the second goes past the ten, the third is refused.
 	for i, want := range []int{200, 200, 429} {

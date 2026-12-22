@@ -710,6 +710,11 @@ func (c *call) record(model string, status int, f *route.Failure) {
 
 	if f != nil {
 		row.Error = string(f.Class)
+
+		// Its key's own limit, or every target cooling: no upstream said any of it.
+		if len(c.trace) == 0 && f.Class != route.Cancelled {
+			row.Error = "unasked"
+		}
 	}
 
 	if c.committed {

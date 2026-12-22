@@ -209,7 +209,7 @@ import { CLASSES, reason } from '@/stores/state'
 import type { Request } from '@/stores/log'
 import { vWalk } from '@/walk'
 
-const { log, rows, sums, ending, failure } = logs
+const { log, rows, sums, ending } = logs
 
 const route = useRoute(),
   router = useRouter()
@@ -328,6 +328,10 @@ function where(r: Request) {
     credential: credentialName(r.credential || (last?.credential ?? '')),
     upstream: r.upstream || last?.upstream,
   }
+}
+
+function failure(r: Request) {
+  return ending(r) === 'failed' ? reason(r.error) : ''
 }
 
 function told(r: Request) {

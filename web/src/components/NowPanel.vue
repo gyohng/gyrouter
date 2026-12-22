@@ -212,6 +212,7 @@ onUnmounted(() => clearInterval(timer))
 
     > .dim
       grid-area: 2 / 2
+      white-space: normal
 
     > .q-btn
       grid-area: 1 / 3 / span 2
