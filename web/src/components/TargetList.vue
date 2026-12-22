@@ -370,7 +370,7 @@ function learnedBy(t: Target) {
 .ord
   width: 14px
   font: 500 11px/1 var(--sans)
-  color: var(--ink-4)
+  color: var(--ink-3)
   text-align: center
 
 .weight

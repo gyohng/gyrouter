@@ -365,7 +365,7 @@ h3
 .count
   margin-left: 5px
   font: 500 11px/1 var(--sans)
-  color: var(--ink-4)
+  color: var(--ink-3)
 
 .chip
   display: inline-flex
@@ -970,6 +970,18 @@ button.chip
   // a finger needs more than a pointer does
   :root
     --control: 44px
+
+  // and a small thing takes a tap that lands beside it
+  .q-btn.small, .seg .q-btn, .chip.big, .q-toggle--dense
+    position: relative
+
+    &:after
+      content: ''
+      position: absolute
+      inset: -6px -2px
+
+  .q-toggle--dense:after
+    inset: -12px -8px
 
 @media (min-width: 761px)
   .page
