@@ -66,7 +66,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { Screen } from 'quasar'
+import { Notify, Screen } from 'quasar'
 import {
   symOutlinedClose,
   symOutlinedContentCopy,
@@ -78,7 +78,7 @@ import ModelAccess from '@/components/ModelAccess.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import { attempt, copy } from '@/attempt'
 import { masked } from '@/format'
-import { clone, remove, save, type Key } from '@/stores/config'
+import { clone, config, remove, save, type Key } from '@/stores/config'
 
 // The key to edit; one without an id is made.
 const props = defineProps<{ item: Key }>()
@@ -92,7 +92,17 @@ async function store() {
   if (!(await attempt(async () => (id = await save('keys', form))))) return
 
   if (!props.item.id) emit('made', id)
+  if (!form.key) offer(config.keys.find(k => k.id === id)!)
   emit('done')
+}
+
+// A new key is made to be given to somebody.
+function offer({ name, key }: Key) {
+  Notify.create({
+    message: `${name || 'The key'} is ready`,
+    timeout: 15_000,
+    actions: [{ label: 'Copy the key', color: 'white', handler: () => void copy(key, 'Key') }],
+  })
 }
 
 async function drop() {
