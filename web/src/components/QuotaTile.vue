@@ -39,6 +39,8 @@ article.box.tile
       | undocumented endpoint
 
   p(v-if="reading?.error") {{ reading.error }}
+  .lane(v-if="reading?.error && PASSING.includes(tracker.kind)")
+    q-btn.small(label="Send it a request" @click="isAsking = true")
 
   .note.refused(v-if="refused")
     q-icon(:name="symOutlinedBlock")
@@ -56,10 +58,16 @@ article.box.tile
       i(:style="{ width: `${used(q)}%` }")
 
   p.hint(v-if="reading?.note") {{ reading.note }}
+
+  TrialDialog(
+    v-if="isAsking"
+    :what="{ credential: tracker.credential, upstream: usedAt(tracker.credential) }"
+    @done="asked"
+  )
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import {
   symOutlinedBlock,
   symOutlinedDragIndicator,
@@ -67,9 +75,10 @@ import {
   symOutlinedRefresh,
   symOutlinedWarning,
 } from '@quasar/extras/material-symbols-outlined'
+import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
 import { clock, short, span, whole } from '@/format'
-import { credentialName, type Tracker } from '@/stores/config'
+import { credentialName, usedAt, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, UNOFFICIAL, type Quota } from '@/stores/quota'
 import { cooled, now, state } from '@/stores/state'
 
@@ -77,6 +86,8 @@ import { cooled, now, state } from '@/stores/state'
 const props = defineProps<{ tracker: Tracker }>()
 // lift: it is being dragged; step: an arrow key moves it by one.
 const emit = defineEmits<{ edit: []; lift: []; step: [by: number] }>()
+
+const isAsking = ref(false)
 
 const reading = computed(() => quota.readings[props.tracker.id])
 
@@ -98,6 +109,12 @@ const read = computed(() => {
 
   return reading.value.error ? 'nothing read' : `from the answer at ${clock(reading.value.at)}`
 })
+
+// The answer to a trial states the limits like any other.
+function asked() {
+  isAsking.value = false
+  void attempt(() => readAgain(props.tracker.id))
+}
 
 function used(q: Quota) {
   return Math.round((q.amount / q.limit) * 100)

@@ -55,7 +55,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
             span.label Tokens a day
             NumberInput(v-model="form.daily" placeholder="no limit")
             span.hint Cached ones count too. It starts over at the server's midnight.
-        q-toggle(v-model="form.enabled" label="Enabled" dense)
+        q-toggle(v-if="form.id" v-model="form.enabled" label="Enabled" dense)
 
       footer
         q-btn(v-if="form.id" flat text-color="negative" label="Delete" @click="drop")

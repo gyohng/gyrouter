@@ -40,7 +40,7 @@ section.sec(v-if="isCounted")
       dt Duration
       dd {{ secs(row.duration, 2) }}
       dt Speed
-      dd {{ row.speed ? `${rate(row.speed)} tokens/s` : '–' }}
+      dd {{ row.speed ? `${rate(row.speed)} tok/s` : '–' }}
 
 section.bodies
   q-tabs(v-model="tab" align="left" :breakpoint="0" dense)

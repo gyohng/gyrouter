@@ -165,11 +165,8 @@ q-page.page
                 td
                   .dur
                     span
-                      i(:style="{ width: bar(r.ttft) }")
-                      b(
-                        v-if="r.duration - r.ttft >= 500"
-                        :style="{ width: bar(r.duration - r.ttft) }"
-                      )
+                      i(:style="{ width: bar(r, r.ttft) }")
+                      b(:style="{ width: bar(r, r.duration - r.ttft) }")
                     | {{ secs(r.duration) }}
                 td.r.cost {{ dollars(r.cost) }}
 
@@ -335,9 +332,11 @@ function failure(r: Request) {
   return ending(r) === 'failed' ? reason(r.error) : ''
 }
 
-// A second is a pixel wide: a glance tells a long request from a short one.
-function bar(ms: number) {
-  return `${Math.min(Math.max(Math.round(ms / 1000), 1), 38)}px`
+// A bar grows by the square root of the time, so that tenths of a second and minutes both
+// show; its two parts share it as they shared the time.
+function bar(r: Request, part: number) {
+  const width = Math.min(6 * Math.sqrt(r.duration / 1000), 44)
+  return `${r.duration ? (width * part) / r.duration : 0}px`
 }
 
 // The filters live in the address as well, so a filtered log can be linked to and kept.
