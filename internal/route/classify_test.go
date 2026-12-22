@@ -28,6 +28,10 @@ func TestClassify(t *testing.T) {
 			`"message":"Flagged","metadata":{"reasons":["violence"],"flagged_input":"…"}}}`},
 		{name: "a refused prompt", status: 403, class: Request, body: `{"error":{"code":403,` +
 			`"message":"Refused","metadata":{"error_type":"content_policy_violation"}}}`},
+		{name: "a chat with an embedding model", status: 403, class: Request, body: `{"error":{` +
+			`"message":"You are not allowed to sample from this model","type":"invalid_request_error"}}`},
+		{name: "a model not open to the account", status: 403, class: NotFound, body: `{"error":{` +
+			`"message":"Your team does not have access to the model grok-5.","type":"permission_error"}}`},
 		{name: "an item stored elsewhere", status: 404, class: Request, body: `{"error":{` +
 			`"type":"invalid_request_error","message":"Item with id 'rs_1' not found."}}`},
 		{name: "an expired thread", status: 404, class: Request, body: `{"type":"error","error":{` +
