@@ -18,11 +18,18 @@ header.head
 section.sec(v-if="row.trace?.length")
   header
     h2 Trace
-    q-btn.small.push(
-      v-if="isAlone"
-      label="Add a fallback"
-      :to="{ path: '/models', query: { model: row.model, fallback: '' } }"
-    )
+    .lane.push
+      q-btn.small(
+        v-if="row.error && !isAmongLike"
+        label="Others like it"
+        :title="`${reason(row.error)} for ${row.model}`"
+        @click="Object.assign(log, like)"
+      )
+      q-btn.small(
+        v-if="isAlone"
+        label="Add a fallback"
+        :to="{ path: '/models', query: { model: row.model, fallback: '' } }"
+      )
   TraceSteps(:steps="row.trace")
 
 section.sec(v-if="isCounted")
@@ -75,7 +82,7 @@ import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
 import { draftChat } from '@/stores/chat'
 import { config, keyName, modelOf } from '@/stores/config'
-import { bodiesOf, ending, type Bodies, type Request } from '@/stores/log'
+import { bodiesOf, ending, log, type Bodies, type Request } from '@/stores/log'
 import { LIMITS, reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
 
@@ -124,6 +131,10 @@ const isAlone = computed(() => {
 
   return isPassing && !isKeys && targets?.length === 1
 })
+
+// The filters that leave the log with the same failure of the same model.
+const like = computed(() => ({ model: props.row.model, error: props.row.error }))
+const isAmongLike = computed(() => log.model === like.value.model && log.error === like.value.error)
 
 // What it came to, two to a line, without what there was none of.
 const facts = computed(() => {

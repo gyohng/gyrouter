@@ -44,10 +44,15 @@ q-page.page
               | {{ t.label }}
               span.count {{ whole(t.count) }}
         .chips.push
-          FilterChip(v-model="log.key" label="Key" :options="keys")
+          FilterChip(v-model="log.key" label="Key" :options="keys" :name-of="keyName")
           FilterChip(v-model="log.model" label="Model" :options="models")
-          FilterChip(v-model="log.credential" label="Credential" :options="credentials")
-          FilterChip(v-model="log.error" label="Error" :options="errors")
+          FilterChip(
+            v-model="log.credential"
+            label="Credential"
+            :options="credentials"
+            :name-of="credentialName"
+          )
+          FilterChip(v-model="log.error" label="Error" :options="errors" :name-of="reason")
         .lane
           q-input.search(v-model="log.text" placeholder="Search" debounce="300" outlined dense)
             template(#prepend)
@@ -485,7 +490,7 @@ watch(picked, (_, was) => {
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 
   logs.loadLog(isSummed)
-  void select(selected.value?.id)
+  void select(isNarrow.value ? undefined : selected.value?.id) // there it hides the list
 })
 
 watch(now, logs.moveOn)

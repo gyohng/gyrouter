@@ -27,9 +27,14 @@ q-page.page
         span.dim to
         q-input(v-model="custom.to" type="date" aria-label="To" outlined dense)
       .lane.push
-        FilterChip(v-model="only.key" label="Any key" :options="choices.key")
+        FilterChip(v-model="only.key" label="Any key" :options="choices.key" :name-of="keyName")
         FilterChip(v-model="only.model" label="Any model" :options="choices.model")
-        FilterChip(v-model="only.credential" label="Any credential" :options="choices.credential")
+        FilterChip(
+          v-model="only.credential"
+          label="Any credential"
+          :options="choices.credential"
+          :name-of="credentialName"
+        )
         q-btn.icon.gt-xs(
           flat
           :icon="symOutlinedDownload"

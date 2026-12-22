@@ -1,6 +1,6 @@
 <template lang="pug">
-button.chip.big(type="button" :class="chosen ? 'on' : 'off'")
-  | {{ chosen?.label ?? label }}
+button.chip.big(type="button" :class="model ? 'on' : 'off'")
+  | {{ model ? chosen : label }}
   q-icon(:name="symOutlinedKeyboardArrowDown" size="14px")
   q-menu(auto-close)
     q-list(dense)
@@ -21,8 +21,16 @@ import { computed } from 'vue'
 import { symOutlinedKeyboardArrowDown } from '@quasar/extras/material-symbols-outlined'
 
 // A filter that is one of a list, or nothing: the chip names what it narrows to.
-const props = defineProps<{ label: string; options: { value: string; label: string }[] }>()
+// nameOf tells the name of one that is no longer on the list.
+const props = defineProps<{
+  label: string
+  options: { value: string; label: string }[]
+  nameOf?: (value: string) => string
+}>()
 const model = defineModel<string>({ required: true })
 
-const chosen = computed(() => props.options.find(o => o.value === model.value))
+const chosen = computed(() => {
+  const listed = props.options.find(o => o.value === model.value)
+  return listed?.label ?? props.nameOf?.(model.value) ?? model.value
+})
 </script>
