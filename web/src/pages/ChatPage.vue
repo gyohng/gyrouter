@@ -79,7 +79,7 @@ q-page.page
                 @click="copy(t.text, 'Answer')"
               )
 
-          q-resize-observer(@resize="keepUp")
+          q-resize-observer(:debounce="0" @resize="keepUp")
           .empty(v-if="!models.length")
             | There is no model to talk to yet.
             q-btn(color="dark" label="Add a model" to="/models")
@@ -358,14 +358,28 @@ function send() {
   void attempt(() => say(to, said))
 }
 
-// An answer is followed as it grows, unless one has scrolled up to read.
+// An answer is followed as it grows, until one scrolls up to read, and again from its end on.
+// Being short of the end says nothing: a fast answer has grown on by the time a scroll is told
+// of. Nor does a move up with less to scroll, as when the thinking folds away.
+let was = { top: 0, height: 0 }
+
 function follow() {
-  const el = turns.value!
-  isAtEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+  const { scrollTop: top, scrollHeight: height, clientHeight } = turns.value!
+  const isUp = top < was.top && height >= was.height,
+    left = height - top - clientHeight
+
+  if (left <= 1 || (left < 40 && !isUp)) isAtEnd = true
+  else if (isUp) isAtEnd = false
+
+  was = { top, height }
 }
 
 function keepUp() {
-  if (isAtEnd) turns.value!.scrollTop = turns.value!.scrollHeight
+  if (!isAtEnd) return
+
+  const el = turns.value!
+  el.scrollTop = el.scrollHeight
+  was = { top: el.scrollTop, height: el.scrollHeight }
 }
 </script>
 
