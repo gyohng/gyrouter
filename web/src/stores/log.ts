@@ -227,8 +227,12 @@ export function arrived(e: MessageEvent<string>) {
   if (!log.isOpen || log.isPaused) return
   if (log.failure) return loadLog()
 
-  // Its place is by when it began, as in what the server hands out.
-  if (isPicked(r)) rows.value = [r, ...rows.value].sort((a, b) => b.ts - a.ts || b.id - a.id)
+  // Its place is by when it began, as in what the server hands out. One that would come last is
+  // among the older rows still to be fetched.
+  if (isPicked(r)) {
+    const all = [r, ...rows.value].sort((a, b) => b.ts - a.ts || b.id - a.id)
+    if (!log.hasOlder || all.at(-1) !== r) rows.value = all
+  }
 
   // The sums follow a moment later, once for however many arrived together, and the later the
   // longer they take.
