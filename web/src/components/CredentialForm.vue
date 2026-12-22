@@ -335,8 +335,10 @@ async function keep() {
   if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
 
   emit('saved', id)
-  isImporting.value = isMending
-  if (isNewKey && (await attempt(() => reset(id)))) test()
+  if (isNewKey && !(await attempt(() => reset(id)))) return
+
+  if (isMending) isImporting.value = true
+  else if (isNewKey) test()
 }
 
 // The quirks become the preset's; extra JSON already written here stays.

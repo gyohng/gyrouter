@@ -3,7 +3,7 @@ q-dialog(
   :model-value="true"
   :maximized="Screen.width <= 760"
   @before-hide="isGone = true"
-  @hide="emit('done', refusal)"
+  @hide="emit('done', from === credential ? refusal : '')"
 )
   .dialog
     q-form(@submit="store")

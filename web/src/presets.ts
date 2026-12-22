@@ -267,30 +267,36 @@ export function ownerOf(key: string) {
   return groups.flatMap(g => g.presets).find(p => p.keys?.test(key))
 }
 
-// What a request adds to a base URL.
-const REQUEST = /(\/(chat\/completions|completions|responses|messages|models))?\/*$/
+// What a request adds to a base URL, by dialect.
+const REQUESTS = {
+  chat: '/chat/completions',
+  completions: '/completions',
+  responses: '/responses',
+  messages: '/messages',
+}
 
 // fromURL is the credential an address starts: its preset's, or a custom one. The address may be a
-// bare host, or have the path of a request on its end.
+// bare host, or have the path of a request on its end, which tells the dialect.
 export function fromURL(address: string): Credential | undefined {
   if (!/^https?:/.test(address) || !URL.canParse(address)) return
 
-  const baseURL = address.replace(REQUEST, ''),
-    { host, hostname, pathname } = new URL(baseURL),
-    isBare = pathname === '/'
+  const { origin, host, hostname, pathname } = new URL(address),
+    path = pathname.replace(/\/+$/, ''),
+    [api, end = ''] = Object.entries(REQUESTS).find(([, end]) => path.endsWith(end)) ?? [],
+    baseURL = origin + (path ? path.slice(0, path.length - end.length) : '/v1')
 
   const all = groups.flatMap(g => g.presets),
     preset = all
-      .filter(p => p.baseURL && !p.oauth)
-      .find(p => (isBare ? new URL(p.baseURL!).host === host : p.baseURL === baseURL))
+      .filter(p => p.baseURL && !p.oauth && (!api || p.apis!.includes(api)))
+      .find(p => (path ? p.baseURL === baseURL : new URL(p.baseURL!).host === host))
 
   if (preset) return fresh(preset)
 
   return {
     ...fresh(all.find(p => p.baseURL === '')!),
     name: unused(hostname, config.credentials),
-    apis: baseURL.includes('/anthropic') ? ['messages'] : ['chat'],
-    baseURL: isBare ? `${baseURL}/v1` : baseURL,
+    apis: [api ?? (path.includes('/anthropic') ? 'messages' : 'chat')],
+    baseURL,
   }
 }
 

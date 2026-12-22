@@ -55,5 +55,7 @@ test('a pasted address starts its preset, or a custom one', () => {
     'https://api.z.ai/api/anthropic/v1',
     'messages',
   ])
+  expect(start('http://spark:8000/chat/completions?v=1')?.[1]).toBe('http://spark:8000')
+  expect(start('http://spark:8000/v1/responses')?.[2]).toBe('responses')
   expect(start('spark')).toBeUndefined()
 })
