@@ -90,6 +90,11 @@ export function readAgain(id: string) {
   return read(id, () => api<Reading>(`/quota/${id}`, {}))
 }
 
+// told takes what answers passing through have just said.
+export function told(readings: Record<string, Reading>) {
+  Object.assign(quota.readings, readings)
+}
+
 const turns: Record<string, number> = {}
 
 // Of two readings under way the later asked for counts, whichever comes first.

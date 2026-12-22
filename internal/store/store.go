@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS stated (source TEXT PRIMARY KEY, reading TEXT NOT NUL
 type Store struct {
 	w, r    *sql.DB // one connection does all the writing; reading goes on beside it
 	log     *slog.Logger
-	written func(Request)
+	written func([]Request)
 
 	queue   chan Request
 	stop    chan struct{}
@@ -85,8 +85,8 @@ type Store struct {
 }
 
 // Open opens gyrouter.db in dir, making it if it is not there, and starts writing what
-// Add is given. written, when not nil, is told of each row once it is in the log.
-func Open(dir string, log *slog.Logger, written func(Request)) (*Store, error) {
+// Add is given. written, when not nil, is told of the rows once they are in the log.
+func Open(dir string, log *slog.Logger, written func([]Request)) (*Store, error) {
 	path, err := filepath.Abs(filepath.Join(dir, "gyrouter.db"))
 	if err != nil {
 		return nil, err
@@ -217,10 +217,8 @@ func (s *Store) flush(batch []Request) {
 		return
 	}
 
-	for _, r := range batch {
-		if s.written != nil {
-			s.written(r)
-		}
+	if s.written != nil {
+		s.written(batch)
 	}
 }
 

@@ -72,12 +72,11 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"GET /api/credentials/{id}/model":    s.upstreamModel,
 		"GET /api/credentials/{id}/terminal": s.terminal,
 		"POST /api/credentials/{id}/signin":  s.beginSignIn,
-		"GET /api/events":                    s.Events.serve,
+		"GET /api/live":                      s.socket,
 
 		"GET /api/requests":        s.requests,
 		"GET /api/spent":           s.spent,
 		"GET /api/requests/{id}":   s.bodies,
-		"GET /api/running":         s.running,
 		"DELETE /api/running/{id}": s.stop,
 		"GET /api/analytics":       s.analytics,
 		"GET /api/speeds":          s.speeds,

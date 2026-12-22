@@ -71,6 +71,8 @@ type Reader struct {
 	asked   map[string]int     // by tracker: how often it was read
 	headers map[string]seen    // by credential: what its latest response said of limits
 	before  map[string]Reading // by kind/credential: what was stated before a restart
+
+	told map[string]int64 // by tracker: when what News last told of it was said
 }
 
 type seen struct {
@@ -127,6 +129,28 @@ func (r *Reader) stated(kind, credential string) Reading {
 	}
 
 	return got
+}
+
+// News is what answers have said of the limits these trackers show since it was last asked.
+// It is for one caller, who tells the pages.
+func (r *Reader) News(trackers []config.Tracker) map[string]Reading {
+	news := map[string]Reading{}
+	if r.told == nil {
+		r.told = map[string]int64{}
+	}
+
+	for _, t := range trackers {
+		if !isStated(t.Kind) {
+			continue
+		}
+
+		got := r.stated(t.Kind, t.Credential)
+		if got.Error == "" && got.At > r.told[t.ID] {
+			news[t.ID], r.told[t.ID] = got, got.At
+		}
+	}
+
+	return news
 }
 
 // Stated is what answers have said of the limits these trackers show, for Restore to put

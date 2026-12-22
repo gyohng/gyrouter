@@ -45,11 +45,13 @@ import SparkLine from '@/components/SparkLine.vue'
 import { attempt } from '@/attempt'
 import { money, rate, short, whole } from '@/format'
 import { grouped } from '@/grouped'
-import { fetchSums, tokens, total, type Sum } from '@/stores/analytics'
+import { added, fetchSums, tokens, total } from '@/stores/analytics'
+import type { Cut, Sum } from '@/stores/analytics'
+import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import { canTry, config, usedAt, type Target } from '@/stores/config'
 import { cooled, cooledName, credentialHealth, mending } from '@/stores/state'
 import { remedy, reset, state } from '@/stores/state'
-import { HOUR, spanOf, stretches } from '@/timeline'
+import { spanOf, stretches } from '@/timeline'
 
 // It brings a reader of YAML with it, which the page does without until something is tried.
 const TrialDialog = defineAsyncComponent(() => import('@/components/TrialDialog.vue'))
@@ -82,15 +84,16 @@ const signedOut = computed(() =>
 )
 
 // The last day, hour by hour.
+const day = computed<Cut>(() => ({ span: spanOf('24h'), by: ['key'] }))
+
 const sums = shallowRef<Sum[]>([]),
-  day = shallowRef(spanOf('24h')),
   isRead = ref(false),
   pointed = ref<number>(),
   trial = ref<{ credential: string; upstream: string }>()
 
 const hours = computed(() => {
   const at = grouped(sums.value, s => s.t)
-  return stretches(day.value).map(h => ({ ...h, sum: total(at.get(h.t) ?? []) }))
+  return stretches(day.value.span).map(h => ({ ...h, sum: total(at.get(h.t) ?? []) }))
 })
 
 const when = computed(() => {
@@ -160,19 +163,19 @@ async function retry(key: string) {
   trial.value = { credential: credential!, upstream }
 }
 
+let turn = 0
+
 async function load() {
-  const span = spanOf('24h')
-  sums.value = await fetchSums(span.from, span.to, 'key', `${HOUR / 1000}s`)
-  day.value = span
+  const asked = ++turn
+  const [got, more] = await caughtUp(until => fetchSums(day.value, {}, until))
+  if (asked !== turn) return
+
+  sums.value = added(got, more, day.value, {})
   isRead.value = true
 }
 
-void attempt(load)
-watch(isAnswered, () => void attempt(load))
-
-// Kept up by the minute; one that fails is made up for by the next.
-const timer = setInterval(() => void load().catch(() => {}), 60_000)
-onUnmounted(() => clearInterval(timer))
+watch([day, lapse], () => void attempt(load), { immediate: true })
+onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))))
 </script>
 
 <style lang="sass" scoped>

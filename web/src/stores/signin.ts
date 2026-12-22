@@ -25,8 +25,7 @@ export async function beginSignIn(credential: string) {
 
 // signInEnded hears how a sign-in ended, this page's or another's. One that went well
 // changed the config.
-export function signInEnded(e: MessageEvent<string>) {
-  const { credential, error } = JSON.parse(e.data) as { credential: string; error: string }
+export function signInEnded({ credential, error }: { credential: string; error: string }) {
   if (!error) void loadConfig()
 
   if (credential === signing.credential) Object.assign(signing, { isOver: true, failure: error })

@@ -123,6 +123,7 @@ func TestLog(t *testing.T) {
 			{Query{From: day, Outcome: "fellback"}, "1"},
 			{Query{From: day, Text: "moved"}, "1"},
 			{Query{From: day, Before: 3}, "2 1"},
+			{Query{From: day, After: 1, Until: 2}, "2"},
 			{Query{From: day.Add(90 * time.Minute), To: day.Add(150 * time.Minute)}, "3"},
 		} {
 			got, err := s.Requests(tt.q)

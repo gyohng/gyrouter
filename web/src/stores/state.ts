@@ -74,8 +74,20 @@ export type Health = {
   cooling?: Cooling
 }
 
-const busy: Record<string, number> = {}, // requests in flight, by credential
-  learned: Record<string, Learned> = {}, // by "<credential>/<upstream model>/<dialect>"
+// A request still being answered.
+export type Running = {
+  id: number
+  ts: number // unix ms at arrival
+  key: string
+  model: string
+  api: string
+  stream: boolean
+  credential: string // the one being asked now; '' before the first
+  upstream: string
+  isOver?: boolean
+}
+
+const learned: Record<string, Learned> = {}, // by "<credential>/<upstream model>/<dialect>"
   tailscale: Tailnet = { state: 'off' }
 
 export const state = reactive({
@@ -83,12 +95,13 @@ export const state = reactive({
   version: '',
   started: 0,
   cooling: [] as Cooling[],
-  busy,
+  running: [] as Running[], // the longest first
   answered: {} as Record<string, string>, // when each target last answered, by its key
   learned,
   sandbox: '', // what a credential's sandbox "auto" means on this machine
   tailscale,
   domains: [] as string[], // served over built-in TLS
+  logged: 0, // the id of the last request this page knows of
 })
 
 // The time, for whatever counts down.
@@ -99,12 +112,14 @@ export async function loadState() {
   Object.assign(state, await api('/state'))
 }
 
-export function tailscaleChanged(e: MessageEvent<string>) {
-  state.tailscale = JSON.parse(e.data) as Tailnet
+// moved is told of a request as it begins, as each target is asked, and as it ends.
+export function moved(r: Running) {
+  const others = state.running.filter(o => o.id !== r.id)
+  state.running = r.isOver ? others : [...others, r].sort((a, b) => a.id - b.id)
 }
 
 // setTailscale turns the node on or off, under a name, with or without Funnel; how that
-// goes arrives as tailscale events.
+// goes arrives by itself.
 export function setTailscale(set: Settings['tailscale']) {
   return api('/tailscale', set, 'PUT')
 }
@@ -233,7 +248,7 @@ export function cooled(c: Cooling): Health {
 export const failures = computed(() => state.cooling.filter(c => !LIMITS.includes(c.class)).length)
 
 function working(credential: string): Health {
-  const n = state.busy[credential] ?? 0
+  const n = state.running.filter(r => r.credential === credential).length
   const limit = credentialOf(credential)?.limit
 
   if (limit && n >= limit) return { state: 'busy', text: `Busy, ${n} of ${limit} in flight` }

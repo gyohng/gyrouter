@@ -1,5 +1,7 @@
 import { grouped } from '@/grouped'
 import { api } from '@/api/http'
+import type { Request } from '@/stores/log'
+import type { Span } from '@/timeline'
 
 // The traffic of one group in one stretch of time.
 export type Sum = {
@@ -26,12 +28,61 @@ const ADDED = ['requests', 'errors', 'fellBack', 'cost', ...TOKENS] as const
 // Which rows of the log to sum: one key, model or credential, or all of them.
 export type Only = { key?: string; model?: string; credential?: string }
 
-// The log summed between two times, by columns and in stretches counted from the first.
-export function fetchSums(from: number, to: number, by: string, bucket: string, only: Only = {}) {
-  const q = new URLSearchParams({ from: String(from), to: String(to), by, bucket })
-  for (const [k, v] of Object.entries(only)) if (v) q.set(k, v)
+// How the log is summed: over which time, in stretches of what size, grouped by what.
+export type Cut = { span: Span; by: ('key' | 'model' | 'credential' | 'client' | 'error')[] }
+
+function query({ from, to }: Span, only: Only, until: number) {
+  const { key, model, credential } = only
+  const all = Object.entries({ key, model, credential, from, to, until }).filter(([, v]) => v)
+
+  return new URLSearchParams(all.map(([k, v]) => [k, String(v)]))
+}
+
+// The log summed, up to a request.
+export function fetchSums({ span, by }: Cut, only: Only, until: number) {
+  const q = query(span, only, until)
+  q.set('by', by.join())
+  q.set('bucket', `${span.size / 1000}s`)
 
   return api<Sum[]>(`/analytics?${q}`)
+}
+
+export function isAmong(r: Request, { key, model, credential }: Only) {
+  if (key && r.key !== key) return false
+  if (credential && r.credential !== credential) return false
+  return !model || r.model === model || r.served === model
+}
+
+function isWithin(r: Request, { from, to }: Span) {
+  return r.ts >= from && r.ts < to
+}
+
+// added counts requests into sums, as the server would have.
+export function added(sums: Sum[], rows: Request[], { span, by }: Cut, only: Only) {
+  const news = rows.filter(r => isWithin(r, span) && isAmong(r, only))
+  if (!news.length) return sums
+
+  const place = (s: Sum) => [s.t, ...s.group].join('\n')
+  const at = new Map(sums.map(s => [place(s), s]))
+
+  for (const r of news) {
+    const t = r.ts - ((r.ts - span.from) % span.size),
+      group = by.map(column => r[column])
+
+    const one: Sum = {
+      ...r,
+      group,
+      t,
+      requests: 1,
+      errors: r.error && r.error !== 'cancelled' ? 1 : 0,
+      fellBack: !r.error && r.attempts > 1 ? 1 : 0,
+    }
+
+    const was = at.get(place(one))
+    at.set(place(one), was ? { ...total([was, one], group), t } : one)
+  }
+
+  return [...at.values()]
 }
 
 // The speed of one answer, for drawing how speeds are spread.
@@ -49,13 +100,17 @@ export type Point = {
 
 export type Speeds = { each: number; points: Point[] }
 
-// The speed of the answers between two times that generated anything, oldest first: of every
-// one, or of one in each so many.
-export function fetchSpeeds(from: number, to: number, only: Only = {}) {
-  const q = new URLSearchParams({ from: String(from), to: String(to) })
-  for (const [k, v] of Object.entries(only)) if (v) q.set(k, v)
+// The speed of the answers in a span that wrote anything, oldest first: of every one, or of
+// one in each so many.
+export function fetchSpeeds(span: Span, only: Only, until: number) {
+  return api<Speeds>(`/speeds?${query(span, only, until)}`)
+}
 
-  return api<Speeds>(`/speeds?${q}`)
+export function addedSpeeds({ each, points }: Speeds, rows: Request[], span: Span, only: Only) {
+  const isNew = (r: Request) => r.output > 0 && r.id % each === 0
+  const news = rows.filter(r => isNew(r) && isWithin(r, span) && isAmong(r, only))
+
+  return { each, points: news.length ? [...points, ...news] : points }
 }
 
 // What each key with tokens for a day has used of them, by its id.

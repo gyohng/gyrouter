@@ -1,7 +1,8 @@
 import { reactive, shallowRef } from 'vue'
 import { api } from '@/api/http'
-import { fetchSums, type Sum } from '@/stores/analytics'
-import { state, type Step } from '@/stores/state'
+import { added, fetchSums, isAmong, type Cut, type Sum } from '@/stores/analytics'
+import { caughtUp } from '@/stores/arrivals'
+import { state, type Running, type Step } from '@/stores/state'
 
 // One request as the log keeps it.
 export type Request = {
@@ -29,9 +30,6 @@ export type Request = {
   client: string // the address it came from; '' in rows from before that was kept
   speed: number // output tokens a second; 0 for none
 }
-
-// A request still being answered.
-export type Running = Pick<Request, 'id' | 'ts' | 'key' | 'model' | 'api' | 'stream'>
 
 // What a request carried, each way: from the client, to the upstream, and back.
 export type Bodies = { request: string; sent: string; received: string; response: string }
@@ -63,29 +61,38 @@ export const log = reactive({
   error: '', // a class of failure
   text: '',
 
-  isOpen: false,
   isFitting: false, // an empty window gives way to one with requests in it
   isPaused: false,
   isReading: false, // the rows
   isSumming: false,
   failure: '', // why it could not be read
   hasOlder: false,
-  from: 0, // where the sums start
+  from: 0, // where the window starts, which moves on a stretch at a time
 })
 
-export const rows = shallowRef<Request[]>([]),
-  running = shallowRef<Running[]>([])
+export const rows = shallowRef<Request[]>([])
 
 // The window by key, model and class of error, in stretches.
 export const sums = shallowRef<Sum[]>([])
 
+// The length of a stretch, in ms.
+export function stretch() {
+  return (WINDOWS[log.window] * 60_000) / STRETCHES
+}
+
+// The last stretch is the one it is now.
 function since() {
-  return Date.now() - WINDOWS[log.window] * 60_000
+  return Date.now() - (STRETCHES - 1) * stretch()
+}
+
+function cut(): Cut {
+  const span = { from: log.from, to: log.from + STRETCHES * stretch(), size: stretch() }
+  return { span, by: ['key', 'model', 'error'] }
 }
 
 function picked(more: Record<string, number> = {}) {
-  const { key, model, credential, error, outcome, text } = log
-  const all = { from: since(), key, model, credential, error, outcome, text, ...more }
+  const { key, model, credential, error, outcome, text, from } = log
+  const all = { from, key, model, credential, error, outcome, text, ...more }
   const set = Object.entries(all).filter(([, v]) => v)
 
   return new URLSearchParams(set.map(([k, v]) => [k, String(v)]))
@@ -94,8 +101,6 @@ function picked(more: Record<string, number> = {}) {
 // An answer to filters changed since is not shown.
 let rowsTurn = 0,
   sumsTurn = 0
-
-let took = 0 // ms, to read the sums
 
 // What was read before is of other filters.
 function fail(e: unknown) {
@@ -112,15 +117,18 @@ async function loadRows() {
   log.isReading = true
 
   try {
-    const got = await api<Request[]>(`/requests?${picked()}`)
+    const [got, more] = await caughtUp(until => {
+      return api<Request[]>(`/requests?${picked({ until })}`)
+    })
     if (turn !== rowsTurn) return
 
-    const isShort = log.isFitting && !got.length && log.window !== '30d'
+    const isShort = log.isFitting && !got.length && !more.length && log.window !== '30d'
     log.isFitting = false
     if (isShort) return await widen(turn)
 
     rows.value = got
     Object.assign(log, { isReading: false, hasOlder: got.length === PAGE })
+    place(more)
   } catch (e) {
     if (turn === rowsTurn) fail(e)
   }
@@ -134,27 +142,23 @@ async function widen(turn: number) {
   const age = last ? (Date.now() - last.ts) / 60_000 : Infinity
   const names = Object.keys(WINDOWS) as (typeof log.window)[]
   const longer = names.slice(names.indexOf(log.window) + 1)
-  log.window = longer.find(w => WINDOWS[w] > age) ?? '30d'
+  log.window = longer.find(w => (WINDOWS[w] * (STRETCHES - 1)) / STRETCHES > age) ?? '30d'
 }
 
 async function loadSums() {
-  const turn = ++sumsTurn
-  const began = Date.now(),
-    from = since()
-  const stretch = `${(WINDOWS[log.window] * 60) / STRETCHES}s`
-
-  const only = { key: log.key, model: log.model, credential: log.credential }
+  const turn = ++sumsTurn,
+    now = cut(),
+    { key, model, credential } = log
+  const only = { key, model, credential }
 
   try {
-    const got = await fetchSums(from, Date.now(), 'key,model,error', stretch, only)
+    const [got, more] = await caughtUp(until => fetchSums(now, only, until))
     if (turn !== sumsTurn) return
 
-    took = Date.now() - began
-    sums.value = got
-    Object.assign(log, { isSumming: false, from })
+    sums.value = added(got, more, now, only)
+    log.isSumming = false
   } catch (e) {
-    // Only brought up to date, they are still of these filters.
-    if (turn === sumsTurn && log.isSumming) fail(e)
+    if (turn === sumsTurn) fail(e)
   }
 }
 
@@ -162,6 +166,8 @@ async function loadSums() {
 // stay as they are when only these change.
 export function loadLog(isSummed = false) {
   log.failure = ''
+  if (!isSummed) log.from = since()
+
   void loadRows()
   if (isSummed) return
 
@@ -211,63 +217,61 @@ const OUTCOMES: Record<Outcome, (r: Request) => boolean> = {
 
 // The filters as the server applies them, for a row that arrives by itself.
 function isPicked(r: Request) {
-  const said = `${r.model} ${r.served} ${r.upstream} ${JSON.stringify(r.trace)}`.toLowerCase()
+  const names = `${r.model} ${r.served} ${r.upstream} ${r.client}`
+  const said = `${names} ${JSON.stringify(r.trace)}`.toLowerCase()
 
-  if (log.key && r.key !== log.key) return false
-  if (log.credential && r.credential !== log.credential) return false
+  if (!isAmong(r, log)) return false
   if (log.error && r.error !== log.error) return false
-  if (log.model && r.model !== log.model && r.served !== log.model) return false
   if (log.outcome && !OUTCOMES[log.outcome](r)) return false
   return said.includes(log.text.toLowerCase())
 }
 
-// The running requests the filters let through. None has an outcome yet, nor a credential
-// that answered.
+// The running requests the filters let through. None has an outcome yet.
 export function pickedRunning() {
-  if (log.outcome || log.credential || log.error) return []
+  if (log.outcome || log.error) return []
 
-  const { key, model } = log,
+  const { key, model, credential } = log,
     text = log.text.toLowerCase()
-  const isPicked = (r: Running) => (!key || r.key === key) && (!model || r.model === model)
 
-  return running.value.filter(r => isPicked(r) && r.model.toLowerCase().includes(text))
+  const isPicked = (r: Running) =>
+    (!key || r.key === key) &&
+    (!model || r.model === model) &&
+    (!credential || r.credential === credential)
+
+  return state.running.filter(r => isPicked(r) && r.model.toLowerCase().includes(text))
 }
 
-let refresh = 0
+// place puts requests among the rows by when they began, as the server does. One that would
+// come after the last is among the older rows still to be fetched.
+function place(more: Request[]) {
+  const last = (log.hasOlder && rows.value.at(-1)?.ts) || log.from
+  const fits = more.filter(r => r.ts >= last && isPicked(r))
 
-// arrived is told of every request as it is logged.
-export function arrived(e: MessageEvent<string>) {
-  const r = JSON.parse(e.data) as Request
-  if (!r.error) state.answered[`${r.credential}/${r.upstream}`] = new Date().toISOString()
+  if (fits.length) rows.value = [...fits, ...rows.value].sort((a, b) => b.ts - a.ts || b.id - a.id)
+}
 
-  if (!log.isOpen || log.isPaused) return
+// arrived keeps the log up with the requests that have just been logged.
+export function arrived(more: Request[]) {
+  if (log.isPaused) return
   if (log.failure) return loadLog()
 
-  // Its place is by when it began, as in what the server hands out. One that would come last is
-  // among the older rows still to be fetched.
-  if (isPicked(r)) {
-    const all = [r, ...rows.value].sort((a, b) => b.ts - a.ts || b.id - a.id)
-    if (!log.hasOlder || all.at(-1) !== r) rows.value = all
-  }
-
-  // The sums follow a moment later, once for however many arrived together, and the later the
-  // longer they take.
-  refresh ||= window.setTimeout(
-    () => {
-      refresh = 0
-      void loadSums()
-    },
-    1500 + 10 * took
-  )
+  moveOn()
+  place(more)
+  sums.value = added(sums.value, more, cut(), log)
 }
 
-export async function loadRunning() {
-  running.value = await api<Running[]>('/running')
-}
+// moveOn has the window start later by as many stretches as have passed.
+export function moveOn() {
+  const passed = Math.ceil((Date.now() - cut().span.to) / stretch())
+  if (passed <= 0 || log.isPaused) return
 
-// moved is told what is running each time that changes.
-export function moved(e: MessageEvent<string>) {
-  running.value = JSON.parse(e.data) as Running[]
+  log.from += passed * stretch()
+  sums.value = sums.value.filter(s => s.t >= log.from)
+
+  const left = rows.value.filter(r => r.ts >= log.from)
+  if (left.length === rows.value.length) return
+  rows.value = left
+  log.hasOlder = false
 }
 
 export function stop(id: number) {

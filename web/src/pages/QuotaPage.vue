@@ -40,15 +40,16 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import { symOutlinedAdd, symOutlinedRefresh } from '@quasar/extras/material-symbols-outlined'
 import PageBar from '@/components/PageBar.vue'
 import QuotaTile from '@/components/QuotaTile.vue'
 import TrackerDialog from '@/components/TrackerDialog.vue'
 import { attempt } from '@/attempt'
 import { vDrag } from '@/drag'
+import { follow } from '@/stores/arrivals'
 import { config, reorder, type Tracker } from '@/stores/config'
-import { readAgain, readQuota } from '@/stores/quota'
+import { PASSING, quota, readAgain, readQuota } from '@/stores/quota'
 
 const editing = ref<Tracker>(),
   isReading = ref(false),
@@ -83,6 +84,34 @@ async function readAll(read: typeof readAgain) {
 }
 
 void readAll(readQuota)
+
+// An account that was just used is asked again, but once a minute and only while looked at.
+// What comes with the answers comes by itself.
+const due = new Map<string, number>()
+
+function readSoon(id: string) {
+  if (due.has(id)) return
+
+  const age = Date.now() - (quota.readings[id]?.at ?? 0)
+  const read = () => {
+    due.delete(id)
+    if (!document.hidden) void readQuota(id).catch(() => {})
+  }
+
+  due.set(id, window.setTimeout(read, Math.max(61_000 - age, 2000)))
+}
+
+const stop = follow(rows => {
+  const used = new Set(rows.map(r => r.credential))
+  const isAsked = (t: Tracker) => used.has(t.credential) && !PASSING.includes(t.kind)
+
+  for (const t of config.trackers.filter(isAsked)) readSoon(t.id)
+})
+
+onUnmounted(() => {
+  stop()
+  for (const timer of due.values()) clearTimeout(timer)
+})
 </script>
 
 <style lang="sass" scoped>

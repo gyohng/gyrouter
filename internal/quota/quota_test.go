@@ -246,6 +246,15 @@ func TestStated(t *testing.T) {
 	if got := show(is.stated("headers", "a")); got != "Requests 6/10 requests @0" {
 		t.Errorf("after another answer: %s", got)
 	}
+
+	// The pages are told of it once.
+	told := []config.Tracker{{ID: "1", Kind: "headers", Credential: "a"}, {ID: "2", Kind: "headers", Credential: "b"}}
+	if news := is.News(told); len(news) != 1 || show(news["1"]) != "Requests 6/10 requests @0" {
+		t.Errorf("news %+v", news)
+	}
+	if news := is.News(told); len(news) != 0 {
+		t.Errorf("told again %+v", news)
+	}
 }
 
 // A page left while its trackers are read leaves the reading, not its own going away.

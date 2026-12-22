@@ -51,10 +51,12 @@ export const vDrag: Directive<HTMLElement, Move> = {
       return all.filter(i => i.querySelector('.grip'))
     }
 
+    const isHolding = () => !!list.querySelector('.lifted') // one at a time
+
     list.addEventListener('keydown', e => {
       const grip = (e.target as Element).closest<HTMLElement>('.grip')
       const by = STEPS[e.key]
-      if (!grip || !by) return
+      if (!grip || !by || isHolding()) return
 
       e.preventDefault()
 
@@ -69,7 +71,7 @@ export const vDrag: Directive<HTMLElement, Move> = {
 
     list.addEventListener('pointerdown', e => {
       const grip = (e.target as Element).closest<HTMLElement>('.grip')
-      if (!grip || e.button) return
+      if (!grip || e.button || isHolding()) return
 
       const items = itemsOf(),
         held = items.find(i => i.contains(grip))!,

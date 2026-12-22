@@ -1,12 +1,12 @@
 package admin
 
 import (
-	"bufio"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"encoding/pem"
 	"fmt"
@@ -93,14 +93,19 @@ func newDesk(t *testing.T) *desk {
 
 	events := new(Events)
 
-	kept, err := store.Open(t.TempDir(), quiet, events.Request)
+	kept, err := store.Open(t.TempDir(), quiet, events.Requests)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { kept.Close() })
 
 	router := route.New()
-	router.Changed = events.State
+	router.Changed = func() {
+		events.State("cooling", func() any {
+			cooling, _, _ := router.State()
+			return cooling
+		})
+	}
 
 	local := &upstream.Local{Dir: dir, Sandbox: "none"}
 	t.Cleanup(local.Stop)
@@ -111,13 +116,13 @@ func newDesk(t *testing.T) *desk {
 
 	api := &proxy.Server{
 		Config: cfg, Router: router, Store: kept, Log: quiet, Local: local, Tokens: tokens,
-		Seen: limits.Seen,
+		Seen: limits.Seen, Moved: events.Running,
 	}
 	d.s = &Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
 		Tokens: tokens, Log: quiet, Version: "test", Dir: dir, Catalog: new(upstream.Catalog),
 		Tailnet: &tailnet.Node{
-			Dir: filepath.Join(dir, "tailscale"), Changed: events.Tailscale, Log: quiet,
+			Dir: filepath.Join(dir, "tailscale"), Changed: func(tailnet.Status) {}, Log: quiet,
 		},
 	}
 
@@ -179,6 +184,44 @@ func (d *desk) ok(method, path, body string, into any) {
 	}
 }
 
+// told is one message of the socket.
+type told struct {
+	Event string         `json:"event"`
+	Data  jsontext.Value `json:"data"`
+}
+
+// listen opens the socket as a page that knows the log up to a row. What it returns waits for
+// the next message.
+func (d *desk) listen(after int64) func() told {
+	d.t.Helper()
+
+	at := fmt.Sprintf("%s/api/live?after=%d", d.url, after)
+
+	conn, _, err := websocket.Dial(d.t.Context(), at, &websocket.DialOptions{HTTPClient: d.client})
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	d.t.Cleanup(func() { conn.CloseNow() })
+
+	conn.SetReadLimit(1 << 20)
+
+	return func() (m told) {
+		d.t.Helper()
+
+		ctx, cancel := context.WithTimeout(d.t.Context(), 3*time.Second)
+		defer cancel()
+
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			d.t.Fatal(err)
+		}
+
+		json.Unmarshal(data, &m)
+
+		return m
+	}
+}
+
 // account makes a credential on the test upstream and returns its id.
 func (d *desk) account(name string) string {
 	d.t.Helper()
@@ -197,7 +240,7 @@ func TestSession(t *testing.T) {
 
 	stranger := &http.Client{}
 
-	for _, path := range []string{"/api/config", "/api/state", "/api/events", "/api/export"} {
+	for _, path := range []string{"/api/config", "/api/state", "/api/live", "/api/export"} {
 		res, err := stranger.Get(d.url + path)
 		if err != nil || res.StatusCode != http.StatusUnauthorized {
 			t.Errorf("%s without a session: %v, %v", path, res.StatusCode, err)
@@ -541,26 +584,7 @@ func TestLive(t *testing.T) {
 	}
 
 	// What happens is told as it happens.
-	req, _ := http.NewRequest("GET", d.url+"/api/events", nil)
-
-	stream, err := d.client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stream.Body.Close()
-
-	told := make(chan string, 16)
-
-	go func() {
-		lines := bufio.NewScanner(stream.Body)
-		lines.Buffer(nil, 1<<20)
-
-		for lines.Scan() {
-			if event, ok := strings.CutPrefix(lines.Text(), "event: "); ok {
-				told <- event
-			}
-		}
-	}()
+	next := d.listen(0)
 
 	var (
 		trial proxy.Trial
@@ -622,20 +646,38 @@ func TestLive(t *testing.T) {
 		t.Errorf("the upstream's models: %+v", listed)
 	}
 
-	// Three requests, one cooldown begun and one ended.
-	heard := map[string]int{}
+	// Three requests that each began, asked one target and ended, a cooldown begun and one over.
+	var logged []store.Request
 
-	for range 5 {
-		select {
-		case event := <-told:
-			heard[event]++
-		case <-time.After(3 * time.Second):
-			t.Fatalf("heard only %v", heard)
+	moves, cooled := 0, 0
+
+	for len(logged) < 3 || moves < 9 || cooled < 2 {
+		switch m := next(); m.Event {
+		case "requests":
+			var rows []store.Request
+			json.Unmarshal(m.Data, &rows)
+			logged = append(logged, rows...)
+		case "running":
+			moves++
+		case "state":
+			cooled++
 		}
 	}
 
-	if heard["request"] != 3 || heard["state"] != 2 {
-		t.Errorf("heard %v", heard)
+	// A page that was away is told of what it missed, unless that is not to be had.
+	var greeted hello
+
+	json.Unmarshal(d.listen(logged[0].ID)().Data, &greeted)
+
+	if len(greeted.Missed) != 2 || greeted.Missed[0].ID != logged[2].ID || greeted.IsStale ||
+		greeted.State.Logged != logged[2].ID || greeted.State.Version != "test" {
+		t.Errorf("after an absence: %+v", greeted)
+	}
+
+	json.Unmarshal(d.listen(logged[2].ID+1)().Data, &greeted)
+
+	if !greeted.IsStale || len(greeted.Missed) != 0 {
+		t.Errorf("after a log begun anew: %+v", greeted)
 	}
 
 	var (
@@ -882,13 +924,7 @@ func TestSignIn(t *testing.T) {
 		"apis":["responses"],"baseURL":%q,"auth":"oauth","oauth":{"deviceURL":%q,"tokenURL":%q,
 		"clientID":"gy"}}`, d.up.URL+"/v1", d.up.URL+"/device", d.up.URL+"/token"), &cr)
 
-	req, _ := http.NewRequest("GET", d.url+"/api/events", nil)
-
-	stream, err := d.client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stream.Body.Close()
+	next := d.listen(0)
 
 	d.ok("POST", "/api/credentials/"+cr.ID+"/signin", "", &device)
 
@@ -897,20 +933,17 @@ func TestSignIn(t *testing.T) {
 		t.Errorf("shown %+v", device)
 	}
 
-	want := fmt.Sprintf(`data: {"credential":%q,"error":""}`, cr.ID)
+	var ended map[string]string
 
-	for lines := bufio.NewScanner(stream.Body); ; {
-		if !lines.Scan() {
-			t.Fatal("the pages were not told how the sign-in ended")
-		}
+	m := next()
+	for m.Event != "signin" {
+		m = next()
+	}
 
-		if strings.HasPrefix(lines.Text(), "data: ") {
-			if lines.Text() != want {
-				t.Errorf("told %s, want %s", lines.Text(), want)
-			}
+	json.Unmarshal(m.Data, &ended)
 
-			break
-		}
+	if ended["credential"] != cr.ID || ended["error"] != "" {
+		t.Errorf("told %s", m.Data)
 	}
 
 	held := d.s.Config.Snapshot().Credential(cr.ID).OAuth

@@ -269,6 +269,8 @@ func (s *Server) learn(target string, know quirk.Learned) {
 	if err := s.Store.Learn(target, know); err != nil {
 		s.Log.Error("what was learned could not be kept", "err", err)
 	}
+
+	s.taught()
 }
 
 // Learned is what the upstreams have taught so far, by target.
@@ -279,11 +281,19 @@ func (s *Server) Learned() map[string]quirk.Learned {
 	return maps.Clone(s.lessons())
 }
 
+func (s *Server) taught() {
+	if s.Taught != nil {
+		s.Taught()
+	}
+}
+
 // Forget drops what a target has taught: it will be asked plainly again.
 func (s *Server) Forget(target string) error {
 	s.mu.Lock()
 	delete(s.lessons(), target)
 	s.mu.Unlock()
+
+	s.taught()
 
 	return s.Store.Forget(target)
 }

@@ -8,18 +8,22 @@ import (
 
 // Running is a request still being answered, as the log shows it.
 type Running struct {
-	ID     int64  `json:"id"`
-	TS     int64  `json:"ts"` // unix ms at arrival
-	Key    string `json:"key"`
-	Model  string `json:"model"`
-	API    string `json:"api"`
-	Stream bool   `json:"stream"`
+	ID         int64  `json:"id"`
+	TS         int64  `json:"ts"` // unix ms at arrival
+	Key        string `json:"key"`
+	Model      string `json:"model"`
+	API        string `json:"api"`
+	Stream     bool   `json:"stream"`
+	Credential string `json:"credential"` // the id of the one being asked now, "" before the first
+	Upstream   string `json:"upstream"`   // the model's name there
+	IsOver     bool   `json:"isOver,omitzero"`
 
 	stop context.CancelFunc
 }
 
-// begin counts r as running until end is called; Stop can cut it short through stop.
-func (s *Server) begin(r Running, stop context.CancelFunc) (end func()) {
+// begin counts r as running until end is given the id it returns; Stop can cut it short
+// through stop.
+func (s *Server) begin(r Running, stop context.CancelFunc) int64 {
 	s.runs.Lock()
 	defer s.runs.Unlock()
 
@@ -30,32 +34,39 @@ func (s *Server) begin(r Running, stop context.CancelFunc) (end func()) {
 	s.next++
 	r.ID, r.stop = s.next, stop
 	s.running[r.ID] = &r
-	s.moved()
+	s.moved(r)
 
-	return func() {
-		s.runs.Lock()
-		defer s.runs.Unlock()
+	return r.ID
+}
 
-		delete(s.running, r.ID)
-		s.moved()
+func (s *Server) end(id int64) {
+	s.runs.Lock()
+	defer s.runs.Unlock()
+
+	r := *s.running[id]
+	r.IsOver = true
+
+	delete(s.running, id)
+	s.moved(r)
+}
+
+// asks notes the target a running request is at. A probe of the router's own is not among them.
+func (s *Server) asks(id int64, credential, upstream string) {
+	s.runs.Lock()
+	defer s.runs.Unlock()
+
+	if r, ok := s.running[id]; ok {
+		r.Credential, r.Upstream = credential, upstream
+		s.moved(*r)
 	}
 }
 
-// moved tells whoever listens what is running now. It is called with runs held, so the
-// lists it tells arrive in the order they were made.
-func (s *Server) moved() {
+// moved tells whoever listens of a request. It is called with runs held, so that what it
+// tells arrives in the order it happened.
+func (s *Server) moved(r Running) {
 	if s.Moved != nil {
-		s.Moved(s.list())
+		s.Moved(r)
 	}
-}
-
-func (s *Server) list() []Running {
-	all := make([]Running, 0, len(s.running))
-	for _, id := range slices.Sorted(maps.Keys(s.running)) {
-		all = append(all, *s.running[id])
-	}
-
-	return all
 }
 
 // Running is what is being answered now, oldest first.
@@ -63,7 +74,12 @@ func (s *Server) Running() []Running {
 	s.runs.Lock()
 	defer s.runs.Unlock()
 
-	return s.list()
+	all := make([]Running, 0, len(s.running))
+	for _, id := range slices.Sorted(maps.Keys(s.running)) {
+		all = append(all, *s.running[id])
+	}
+
+	return all
 }
 
 // Stop cancels a running request; one that has ended already is left as it is.

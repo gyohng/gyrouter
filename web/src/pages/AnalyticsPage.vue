@@ -133,7 +133,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import { exportFile, Screen } from 'quasar'
 import {
@@ -149,8 +149,10 @@ import SpeedPanel from '@/components/SpeedPanel.vue'
 import { count, dollars, money, rate, secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { arranged, type Order } from '@/order'
-import { fetchSpeeds, fetchSums, split, tokens, total } from '@/stores/analytics'
-import type { Point, Speeds, Sum } from '@/stores/analytics'
+import { added, addedSpeeds, fetchSpeeds, fetchSums } from '@/stores/analytics'
+import { split, tokens, total } from '@/stores/analytics'
+import type { Cut, Point, Speeds, Sum } from '@/stores/analytics'
+import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import {
   config,
   credentialName,
@@ -159,6 +161,7 @@ import {
   keyName,
   modelsByName,
 } from '@/stores/config'
+import type { Request } from '@/stores/log'
 import { DAY, RANGES, spanOf, stretches, type Range } from '@/timeline'
 
 const SEG = { unelevated: true, toggleColor: 'white', toggleTextColor: 'dark' }
@@ -285,6 +288,11 @@ const sums = shallowRef<Sum[]>([]),
 
 // The range as times, and the length of a bar.
 const span = computed(() => spanOf(range.value, custom))
+
+const cut = computed<Cut>(() => ({
+  span: span.value,
+  by: ['key', 'model', 'credential', 'client'],
+}))
 
 // What each filter offers.
 const choices = computed(() => ({
@@ -428,7 +436,7 @@ let turn = 0
 
 // The sums stay as they are when it is only the speeds that are missing.
 async function load(isSummed = false) {
-  const { from, to, size } = span.value,
+  const { from, to } = span.value,
     asked = ++turn
 
   // a date is being typed
@@ -438,16 +446,16 @@ async function load(isSummed = false) {
   failure.value = ''
 
   try {
-    const [got, fast] = await Promise.all([
-      isSummed
-        ? sums.value
-        : fetchSums(from, to, 'key,model,credential,client', `${size / 1000}s`, only),
-      metric.value === 'speed' ? fetchSpeeds(from, to, only) : NONE,
-    ])
+    const [[got, fast], more] = await caughtUp(until =>
+      Promise.all([
+        isSummed ? undefined : fetchSums(cut.value, only, until),
+        metric.value === 'speed' ? fetchSpeeds(span.value, only, until) : NONE,
+      ])
+    )
     if (asked !== turn) return
 
-    sums.value = got
-    speeds.value = fast
+    if (got) sums.value = added(got, more, cut.value, only)
+    speeds.value = addedSpeeds(fast, more, span.value, only)
   } catch (e) {
     if (asked !== turn) return
 
@@ -459,7 +467,15 @@ async function load(isSummed = false) {
   }
 }
 
-watch([span, only], () => void load(), { immediate: true })
+// What is on show is counted on, request by request, and read again as the hour or day turns.
+function keepUp(rows: Request[]) {
+  sums.value = added(sums.value, rows, cut.value, only)
+  if (metric.value === 'speed') speeds.value = addedSpeeds(speeds.value, rows, span.value, only)
+}
+
+onUnmounted(follow(keepUp))
+
+watch([span, only, lapse], () => void load(), { immediate: true })
 watch(metric, now => {
   if (now === 'speed') void load(!isReading.value && !failure.value)
 })

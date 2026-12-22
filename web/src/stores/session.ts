@@ -1,10 +1,11 @@
 import { reactive } from 'vue'
 import { api } from '@/api/http'
-import { hangUp, listen } from '@/api/events'
+import { hangUp, listen, type Hello } from '@/api/live'
+import { arrive, startOver } from '@/stores/arrivals'
 import { config, loadConfig } from '@/stores/config'
-import { arrived, loadLog, loadRunning, log, moved } from '@/stores/log'
+import { told } from '@/stores/quota'
 import { signInEnded } from '@/stores/signin'
-import { loadState, state, tailscaleChanged } from '@/stores/state'
+import { loadState, moved, state } from '@/stores/state'
 
 export const shell = reactive({
   drawer: false, // the navigation is open, where it is a drawer
@@ -17,24 +18,27 @@ export const asked = { page: '/' }
 // enter loads what every page shows and starts listening. It throws when nobody is signed
 // in, which is how a session is checked.
 export async function enter() {
-  await loadConfig()
-  const lost = () => (state.live = false)
-  const changed = () => void loadState()
-  const on = { open: opened, lost, state: changed, request: arrived, signin: signInEnded }
-  listen({ ...on, running: moved, tailscale: tailscaleChanged })
+  await Promise.all([loadConfig(), loadState()])
+
+  const changed = (now: Partial<typeof state>) => void Object.assign(state, now)
+  const on = { hello: greeted, requests: arrive, running: moved, state: changed }
+  const last = () => state.logged,
+    lost = () => (state.live = false)
+
+  listen({ on: { ...on, quota: told, signin: signInEnded }, last, lost })
 }
 
-function opened() {
-  // A connection that came back: what is on screen may be stale.
-  if (state.started) {
-    void loadConfig()
-    if (log.isOpen && !log.isPaused) loadLog()
-    void compare()
-  }
+let isBack = false // the connection was lost, and made again
 
-  void loadState()
-  void loadRunning()
-  state.live = true
+function greeted({ state: now, missed, isStale }: Hello) {
+  if (now.started !== state.started) void compare()
+  if (isBack) void loadConfig()
+  isBack = true
+
+  const { logged = 0, ...rest } = now
+  Object.assign(state, rest, { live: true })
+  if (isStale) startOver(logged)
+  else arrive(missed)
 }
 
 // compare finds out whether the server was upgraded: its index then names another script.
@@ -51,6 +55,7 @@ export async function signIn(password: string) {
 
 export async function signOut() {
   hangUp()
+  isBack = false
   await api('/logout', {})
 
   config.loaded = false

@@ -163,6 +163,7 @@ import { masked, short, span, whole } from '@/format'
 import { useAsked } from '@/selection'
 import { clients } from '@/snippets'
 import { fetchSpent } from '@/stores/analytics'
+import { follow, lapse } from '@/stores/arrivals'
 import {
   allows,
   byName,
@@ -175,6 +176,7 @@ import {
   type Key,
 } from '@/stores/config'
 import { now, state } from '@/stores/state'
+import { quarter } from '@/timeline'
 
 const keyID = ref<string>(),
   model = ref<string>(),
@@ -282,12 +284,11 @@ async function readSpent() {
   if (config.keys.some(k => k.daily)) spent.value = await fetchSpent()
 }
 
-// Read again when the keys change, and by the minute; one that fails is made up for by the next.
+// Read again when the keys change, when one of these was used, and as a day may begin.
 const reread = () => void readSpent().catch(() => {})
-watch(() => config.keys, reread, { immediate: true })
+watch([() => config.keys, quarter, lapse], reread, { immediate: true })
 
-const timer = setInterval(reread, 60_000)
-onUnmounted(() => clearInterval(timer))
+onUnmounted(follow(rows => rows.some(r => r.key in spent.value) && reread()))
 
 // A key is made to be given to somebody. The offer goes with the page, and so at signing out.
 let withdraw = () => {}

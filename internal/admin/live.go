@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/x509"
-	"encoding/json/v2"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -16,7 +15,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
@@ -30,29 +28,45 @@ import (
 
 var started = time.Now()
 
-// state is what the router knows that the config does not say.
+// State is what the router knows that the config does not say.
+type State struct {
+	Version  string                   `json:"version"`
+	Started  int64                    `json:"started"` // unix milliseconds
+	Cooling  []route.Cooling          `json:"cooling"`
+	Running  []proxy.Running          `json:"running"`
+	Answered map[string]time.Time     `json:"answered"` // when each target last answered
+	Learned  map[string]quirk.Learned `json:"learned"`  // by target
+	Sandbox  string                   `json:"sandbox"`  // what auto means on this machine
+	Logged   int64                    `json:"logged"`   // the id of the request logged last
+
+	Tailscale tailnet.Status `json:"tailscale"`
+	Domains   []string       `json:"domains"` // served over built-in TLS
+}
+
+func (s *Server) now() (State, error) {
+	cooling, _, answered := s.Router.State()
+	logged, err := s.Store.Last()
+
+	return State{
+		Version: s.Version, Started: started.UnixMilli(), Cooling: cooling,
+		Running: s.Proxy.Running(), Answered: answered, Learned: s.Proxy.Learned(),
+		Sandbox: s.Proxy.Local.Sandbox, Logged: logged,
+		Tailscale: s.Tailnet.Status(), Domains: s.Domains,
+	}, err
+}
+
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
-	cooling, busy, answered := s.Router.State()
+	st, err := s.now()
+	if err != nil {
+		refuse(w, http.StatusInternalServerError, err)
+		return
+	}
 
-	reply(w, http.StatusOK, struct {
-		Version  string                   `json:"version"`
-		Started  int64                    `json:"started"` // unix milliseconds
-		Cooling  []route.Cooling          `json:"cooling"`
-		Busy     map[string]int           `json:"busy"`     // requests in flight, by credential
-		Answered map[string]time.Time     `json:"answered"` // when each target last answered
-		Learned  map[string]quirk.Learned `json:"learned"`  // by target
-		Sandbox  string                   `json:"sandbox"`  // what auto means on this machine
-
-		Tailscale tailnet.Status `json:"tailscale"`
-		Domains   []string       `json:"domains"` // served over built-in TLS
-	}{
-		s.Version, started.UnixMilli(), cooling, busy, answered, s.Proxy.Learned(),
-		s.Proxy.Local.Sandbox, s.Tailnet.Status(), s.Domains,
-	})
+	reply(w, http.StatusOK, st)
 }
 
 // tailscale saves whether the node is on, its name and Funnel, and brings it up or down to
-// match. How that goes comes as tailscale events.
+// match. How that goes comes over the socket.
 func (s *Server) tailscale(w http.ResponseWriter, r *http.Request) {
 	var set config.Tailscale
 	if !read(w, r, &set) {
@@ -212,8 +226,6 @@ func (s *Server) reset(w http.ResponseWriter, r *http.Request) {
 			refuse(w, http.StatusInternalServerError, err)
 			return
 		}
-
-		s.Events.State()
 	}
 
 	reply(w, http.StatusOK, struct{}{})
@@ -344,7 +356,7 @@ func (s *Server) upstreamModel(w http.ResponseWriter, r *http.Request) {
 }
 
 // beginSignIn starts the sign-in of a credential and answers with the code and the page to
-// take it to. How it ended comes as an event.
+// take it to. How it ended comes over the socket.
 func (s *Server) beginSignIn(w http.ResponseWriter, r *http.Request) {
 	cr := s.Config.Snapshot().Credential(r.PathValue("id"))
 
@@ -384,10 +396,12 @@ func picked(r *http.Request) store.Query {
 	q := r.URL.Query()
 	id, _ := strconv.ParseInt(q.Get("id"), 10, 64)
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
+	until, _ := strconv.ParseInt(q.Get("until"), 10, 64)
 
 	return store.Query{
 		From: when(r, "from"), To: cmp.Or(when(r, "to"), time.Now()), ID: id, Before: before,
-		Key: q.Get("key"), Model: q.Get("model"), Credential: q.Get("credential"),
+		Until: until,
+		Key:   q.Get("key"), Model: q.Get("model"), Credential: q.Get("credential"),
 		Error: q.Get("error"), Outcome: q.Get("outcome"), Text: q.Get("text"),
 	}
 }
@@ -421,10 +435,6 @@ func (s *Server) spent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	reply(w, http.StatusOK, used)
-}
-
-func (s *Server) running(w http.ResponseWriter, r *http.Request) {
-	reply(w, http.StatusOK, s.Proxy.Running())
 }
 
 // stop cancels a running request; its row in the log says so.
@@ -505,126 +515,4 @@ func (s *Server) readQuota(w http.ResponseWriter, r *http.Request) {
 
 	t := cfg.Trackers[i]
 	reply(w, http.StatusOK, read(r.Context(), t, cfg.Credential(t.Credential)))
-}
-
-// Events is what the open pages are told as it happens. The zero value is ready.
-type Events struct {
-	mu     sync.Mutex
-	subs   map[chan string]bool
-	closed bool
-}
-
-// Close ends every open stream: a server waits for its connections before it stops, and
-// these would never finish by themselves.
-func (e *Events) Close() {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	for sub := range e.subs {
-		close(sub)
-	}
-
-	e.subs, e.closed = nil, true
-}
-
-// Request tells of a request that has just been logged.
-func (e *Events) Request(r store.Request) {
-	data, _ := json.Marshal(r)
-	e.publish("request", string(data))
-}
-
-// Running tells what is being answered now.
-func (e *Events) Running(all []proxy.Running) {
-	data, _ := json.Marshal(all)
-	e.publish("running", string(data))
-}
-
-// State tells that a cooldown began or ended, or something was learned or forgotten: the
-// page asks for the state again.
-func (e *Events) State() { e.publish("state", "{}") }
-
-// SignIn tells how the sign-in of a credential ended; without a failure it went well.
-func (e *Events) SignIn(credential, failure string) {
-	data, _ := json.Marshal(struct {
-		Credential string `json:"credential"`
-		Error      string `json:"error"`
-	}{credential, failure})
-	e.publish("signin", string(data))
-}
-
-// Tailscale tells where the node is now.
-func (e *Events) Tailscale(st tailnet.Status) {
-	data, _ := json.Marshal(st)
-	e.publish("tailscale", string(data))
-}
-
-func (e *Events) publish(event, data string) {
-	frame := "event: " + event + "\ndata: " + data + "\n\n"
-
-	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	for sub := range e.subs {
-		select {
-		case sub <- frame:
-		default:
-			// A page too slow to keep up is let go; it reconnects and reads afresh.
-			delete(e.subs, sub)
-			close(sub)
-		}
-	}
-}
-
-func (e *Events) serve(w http.ResponseWriter, r *http.Request) {
-	sub := make(chan string, 256)
-
-	e.mu.Lock()
-	if e.closed {
-		e.mu.Unlock()
-		return
-	}
-
-	if e.subs == nil {
-		e.subs = map[chan string]bool{}
-	}
-
-	e.subs[sub] = true
-	e.mu.Unlock()
-
-	defer func() {
-		e.mu.Lock()
-		delete(e.subs, sub)
-		e.mu.Unlock()
-	}()
-
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("X-Accel-Buffering", "no")
-
-	out := http.NewResponseController(w)
-	fmt.Fprint(w, ": hello\n\n")
-	out.Flush()
-
-	// A line now and then keeps a proxy from closing a quiet stream.
-	alive := time.NewTicker(25 * time.Second)
-	defer alive.Stop()
-
-	for {
-		select {
-		case frame, ok := <-sub:
-			if !ok {
-				return
-			}
-
-			fmt.Fprint(w, frame)
-		case <-alive.C:
-			fmt.Fprint(w, ": still here\n\n")
-		case <-r.Context().Done():
-			return
-		}
-
-		if out.Flush() != nil {
-			return
-		}
-	}
 }

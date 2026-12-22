@@ -1,3 +1,6 @@
+import { computed } from 'vue'
+import { now } from '@/stores/state'
+
 export const HOUR = 3_600_000,
   DAY = 24 * HOUR
 
@@ -14,20 +17,29 @@ export type Stretch = { t: number; title: string; tick: string }
 const day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }),
   weekday = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' })
 
-// A day begins at this browser's midnight; custom dates are both taken whole.
+// The quarter of an hour it is: in any time zone, hours and days begin with one.
+const QUARTER = HOUR / 4
+export const quarter = computed(() => now.value - (now.value % QUARTER))
+
+// A day begins at this browser's midnight; custom dates are both taken whole. The others end
+// with the stretch it is now, and move on with the time.
 export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
-  const now = Date.now(),
-    midnight = new Date().setHours(0, 0, 0, 0)
+  if (range === 'custom') {
+    const from = new Date(`${custom.from}T00:00`).getTime(),
+      to = new Date(`${custom.to}T00:00`).getTime() + DAY
 
-  if (range === 'today') return { from: midnight, to: now, size: HOUR }
-  if (range === '24h') return { from: now - (now % HOUR) - 23 * HOUR, to: now, size: HOUR }
-  if (range === '7d') return { from: midnight - 6 * DAY, to: now, size: DAY }
-  if (range === '30d') return { from: midnight - 29 * DAY, to: now, size: DAY }
+    return { from, to, size: to - from > 2 * DAY ? DAY : HOUR }
+  }
 
-  const from = new Date(`${custom.from}T00:00`).getTime(),
-    to = new Date(`${custom.to}T00:00`).getTime() + DAY
+  const midnight = new Date(quarter.value).setHours(0, 0, 0, 0),
+    hour = quarter.value - (quarter.value % HOUR)
 
-  return { from, to, size: to - from > 2 * DAY ? DAY : HOUR }
+  if (range === '24h') return { from: hour - 23 * HOUR, to: hour + HOUR, size: HOUR }
+  if (range === '7d') return { from: midnight - 6 * DAY, to: midnight + DAY, size: DAY }
+  if (range === '30d') return { from: midnight - 29 * DAY, to: midnight + DAY, size: DAY }
+
+  const hours = Math.floor((quarter.value - midnight) / HOUR) + 1
+  return { from: midnight, to: midnight + hours * HOUR, size: HOUR }
 }
 
 export function stretches(span: Span): Stretch[] {

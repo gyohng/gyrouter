@@ -1013,8 +1013,8 @@ func TestStreamFailsOnce(t *testing.T) {
 func TestStop(t *testing.T) {
 	w := newWorld(t, nil)
 
-	moved := make(chan []Running, 4)
-	w.s.Moved = func(all []Running) { moved <- all }
+	moved := make(chan Running, 4)
+	w.s.Moved = func(r Running) { moved <- r }
 
 	w.plays["a/m"] = []http.HandlerFunc{func(rw http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
@@ -1023,20 +1023,24 @@ func TestStop(t *testing.T) {
 	answered := make(chan answer)
 	go func() { answered <- w.post("/v1/chat/completions", ask) }()
 
-	running := <-moved
-	if len(running) != 1 || running[0].Model != "one" || running[0].Key != "k1" {
-		t.Fatalf("running %+v, want the one request", running)
+	began, asks := <-moved, <-moved
+	if began.Model != "one" || began.Key != "k1" || began.Credential != "" {
+		t.Errorf("began %+v", began)
 	}
 
-	w.s.Stop(running[0].ID)
+	if asks.ID != began.ID || asks.Credential != "a" || asks.Upstream != "m" {
+		t.Errorf("asks %+v", asks)
+	}
+
+	w.s.Stop(began.ID)
 
 	got := <-answered
 	if got.status != 499 || !strings.Contains(got.body, "stopped from gyrouter's log") {
 		t.Errorf("the client got %d %s", got.status, got.body)
 	}
 
-	if after := <-moved; len(after) != 0 {
-		t.Errorf("still running %+v", after)
+	if over := <-moved; over.ID != began.ID || !over.IsOver || len(w.s.Running()) != 0 {
+		t.Errorf("still running %+v", over)
 	}
 }
 

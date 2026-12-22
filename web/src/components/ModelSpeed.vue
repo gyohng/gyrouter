@@ -23,9 +23,10 @@ section.sec
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import SpeedPanel from '@/components/SpeedPanel.vue'
-import { fetchSpeeds, type Speeds } from '@/stores/analytics'
+import { addedSpeeds, fetchSpeeds, type Speeds } from '@/stores/analytics'
+import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import { credentialName } from '@/stores/config'
 import { spanOf, stretches, type Range } from '@/timeline'
 
@@ -46,9 +47,16 @@ function name(group: string) {
   return `${via}${credentialName(credential!)} → ${upstream.join(' ')}`
 }
 
+const only = { model: props.id }
+
+let turn = 0
+
 async function load() {
-  speeds.value = await fetchSpeeds(span.value.from, span.value.to, { model: props.id })
+  const asked = ++turn
+  const [got, more] = await caughtUp(until => fetchSpeeds(span.value, only, until))
+  if (asked === turn) speeds.value = addedSpeeds(got, more, span.value, only)
 }
 
-watch(span, () => void load(), { immediate: true })
+watch([span, lapse], () => void load(), { immediate: true })
+onUnmounted(follow(rows => (speeds.value = addedSpeeds(speeds.value, rows, span.value, only))))
 </script>

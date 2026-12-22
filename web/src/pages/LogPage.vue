@@ -122,7 +122,10 @@ q-page.page
                 td {{ keyName(r.key) }}
                 td
                   ModelName(:id="r.model")
-                td.dim answering
+                td
+                  .via(v-if="r.credential" :title="r.upstream")
+                    b {{ credentialName(r.credential) }}
+                    span {{ r.upstream }}
                 td.spare {{ r.api }}
                 td
                 td.spare
@@ -238,8 +241,9 @@ import { leave } from '@/selection'
 import { tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
 import { config, credentialName, credentialsByName, keyName, modelsByName } from '@/stores/config'
+import { follow, lapse } from '@/stores/arrivals'
 import * as logs from '@/stores/log'
-import { CLASSES, reason } from '@/stores/state'
+import { CLASSES, now, reason } from '@/stores/state'
 import type { Request } from '@/stores/log'
 import { vWalk } from '@/walk'
 
@@ -256,9 +260,7 @@ const isPhone = computed(() => Screen.width <= 760),
   isCompact = computed(() => Screen.width <= 900),
   isNarrow = computed(() => Screen.width <= 1200)
 
-const now = ref(Date.now())
-
-// The request the address names: a row of the table, or one from outside its window.
+// The request the address names, kept when its row moves out of the window or was never in it.
 const linked = ref<Request>()
 
 const selected = computed(() =>
@@ -275,7 +277,7 @@ function near(by: number) {
 watch(
   () => route.query.id as string | undefined,
   async id => {
-    if (id && !selected.value) linked.value = await logs.requestOf(id)
+    if (id) linked.value = selected.value ?? (await logs.requestOf(id))
   },
   { immediate: true }
 )
@@ -295,7 +297,7 @@ const tabs = computed(() => {
 })
 
 // The window stretch by stretch, each the sum of whatever fell into it.
-const size = computed(() => (logs.WINDOWS[log.window] * 60_000) / logs.STRETCHES)
+const size = computed(logs.stretch)
 
 const stretches = computed(() => {
   const byStart = grouped(sums.value, s => s.t)
@@ -486,21 +488,17 @@ watch(picked, (_, was) => {
   void select(selected.value?.id)
 })
 
-// The running requests' durations count up.
-let tick = 0
+watch(now, logs.moveOn)
+watch(lapse, () => log.isPaused || logs.loadLog())
+
+onUnmounted(follow(logs.arrived))
 
 onMounted(() => {
-  log.isOpen = true
   logs.loadLog()
-  tick = window.setInterval(() => (now.value = Date.now()), 1000)
   window.addEventListener('keydown', step)
 })
 
-onUnmounted(() => {
-  log.isOpen = false
-  window.clearInterval(tick)
-  window.removeEventListener('keydown', step)
-})
+onUnmounted(() => window.removeEventListener('keydown', step))
 </script>
 
 <style lang="sass" scoped>

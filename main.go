@@ -81,7 +81,12 @@ func run(log *slog.Logger) error {
 
 	events := new(admin.Events)
 
-	kept, err := store.Open(dir, log, events.Request)
+	limits := new(quota.Reader)
+
+	kept, err := store.Open(dir, log, func(rows []store.Request) {
+		events.Requests(rows)
+		events.Quota(limits.News(cfg.Snapshot().Trackers))
+	})
 	if err != nil {
 		return err
 	}
@@ -119,7 +124,10 @@ func run(log *slog.Logger) error {
 			log.Warn("keep cooling", "err", err)
 		}
 
-		events.State()
+		events.State("cooling", func() any {
+			cooling, _, _ := router.State()
+			return cooling
+		})
 	}
 
 	local, err := processes(dir, cfg, log)
@@ -128,7 +136,7 @@ func run(log *slog.Logger) error {
 	}
 	defer local.Stop()
 
-	limits := &quota.Reader{Local: local}
+	limits.Local = local
 
 	stated, err := kept.Stated()
 	if err != nil {
@@ -143,12 +151,14 @@ func run(log *slog.Logger) error {
 		Config: cfg, Router: router, Store: kept, Log: log, Local: local, Tokens: tokens,
 		Seen: limits.Seen, Moved: events.Running,
 	}
+	api.Taught = func() { events.State("learned", func() any { return api.Learned() }) }
 	router.Probe = api.Probe
 	domains := strings.FieldsFunc(os.Getenv("ACME_DOMAINS"), func(r rune) bool {
 		return r == ',' || r == ' '
 	})
 
-	node := &tailnet.Node{Dir: filepath.Join(dir, "tailscale"), Changed: events.Tailscale, Log: log}
+	node := &tailnet.Node{Dir: filepath.Join(dir, "tailscale"), Log: log}
+	node.Changed = func(tailnet.Status) { events.State("tailscale", func() any { return node.Status() }) }
 
 	ui := &admin.Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,

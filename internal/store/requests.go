@@ -87,6 +87,8 @@ type Query struct {
 
 	ID     int64 // this row alone; 0 for any
 	Before int64 // rows that come after this one, the newest first; 0 for the first of them
+
+	After, Until int64 // rows logged later than one, and no later than another; 0 for any, and -1 for none
 }
 
 // outcomes are the ways a request ends that the log can be narrowed to. One that fell back
@@ -111,6 +113,14 @@ func (q Query) where() (string, []any) {
 
 	if q.ID > 0 {
 		add("id = ?", q.ID)
+	}
+
+	if q.After > 0 {
+		add("id > ?", q.After)
+	}
+
+	if q.Until != 0 {
+		add("id <= ?", q.Until)
 	}
 
 	if q.Before > 0 {
@@ -142,12 +152,15 @@ func (q Query) where() (string, []any) {
 	return strings.Join(where, " AND "), args
 }
 
-// Requests returns up to 300 rows, the newest first.
+// Page is how many rows Requests hands out at a time.
+const Page = 300
+
+// Requests returns a page of rows, the newest first.
 func (s *Store) Requests(q Query) ([]Request, error) {
 	where, args := q.where()
 
 	rows, err := s.r.Query(`SELECT id, `+columns+` FROM requests WHERE `+where+
-		` ORDER BY ts DESC, id DESC LIMIT 300`, args...)
+		` ORDER BY ts DESC, id DESC LIMIT ?`, append(args, Page)...)
 	if err != nil {
 		return nil, err
 	}
@@ -171,6 +184,11 @@ func (s *Store) Requests(q Query) ([]Request, error) {
 // Count is how many requests the log holds.
 func (s *Store) Count() (n int, err error) {
 	return n, s.r.QueryRow(`SELECT COUNT(*) FROM requests`).Scan(&n)
+}
+
+// Last is the id of the row logged last, 0 when there is none.
+func (s *Store) Last() (id int64, err error) {
+	return id, s.r.QueryRow(`SELECT COALESCE(MAX(id), 0) FROM requests`).Scan(&id)
 }
 
 // Answered is when each target last answered, by "<credential>/<upstream model>".

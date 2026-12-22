@@ -43,6 +43,7 @@ type call struct {
 	wantsUsage bool            // and for the usage chunk that closes a chat stream
 	level      string          // the effort the model's name carried, as in glm-5(high)
 	isTest     bool            // it asks even what is cooling down
+	running    int64           // its id among what is running; 0 for a probe
 
 	session func() string                    // the conversation it belongs to, found once
 	request func() (*dialect.Request, error) // the body in no dialect's terms, read once
@@ -157,10 +158,10 @@ func (c *call) run(m *config.Model) {
 	defer stop(nil)
 	c.r = c.r.WithContext(ctx)
 
-	end := c.s.begin(Running{
+	c.running = c.s.begin(Running{
 		TS: c.began.UnixMilli(), Key: c.key.ID, Model: m.ID, API: c.ep.kind, Stream: c.stream,
 	}, func() { stop(errStopped) })
-	defer end()
+	defer c.s.end(c.running)
 
 	// With its key, this finds the request in the log.
 	c.w.Header().Set("X-Gyrouter-Began", strconv.FormatInt(c.began.UnixMilli(), 10))
@@ -325,6 +326,7 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	l = c.leveled(l)
 	step := Step{Model: l.Model.ID, Credential: l.Credential.Name, Upstream: l.Target.Model}
 	began := time.Now()
+	c.s.asks(c.running, l.Credential.ID, l.Target.Model)
 
 	// What a failed attempt counted is not what the target that answers spent.
 	c.usage = dialect.Usage{}

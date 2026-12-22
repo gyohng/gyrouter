@@ -35,8 +35,11 @@ type Server struct {
 	// Seen, when set, is shown the headers of every answer a credential gives.
 	Seen func(credential string, h http.Header)
 
-	// Moved, when set, is told what is running each time that changes.
-	Moved func([]Running)
+	// Moved, when set, is told of a request as it begins, as each target is asked, and as it ends.
+	Moved func(Running)
+
+	// Taught, when set, is called after something was learned or forgotten.
+	Taught func()
 
 	mu      sync.Mutex
 	learned map[string]quirk.Learned // by target; read from the store when first asked
