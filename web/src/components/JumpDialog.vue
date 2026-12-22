@@ -11,7 +11,7 @@ q-dialog(:model-value="true" position="top" @hide="emit('done')")
     )
       template(#prepend)
         q-icon(:name="symOutlinedSearch")
-    .list
+    .list(ref="list")
       a.item(
         v-for="(o, i) in shown"
         :key="`${o.hint} ${o.label}`"
@@ -26,7 +26,7 @@ q-dialog(:model-value="true" position="top" @hide="emit('done')")
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { symOutlinedAdd, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { opened, recent } from '@/recent'
@@ -63,6 +63,8 @@ const props = defineProps<{ pages: Page[] }>()
 const emit = defineEmits<{ done: [] }>()
 
 const router = useRouter()
+
+const list = useTemplateRef<HTMLElement>('list')
 
 const find = ref(''),
   at = ref(0)
@@ -118,8 +120,8 @@ const shown = computed(() => {
     return said.includes(words[0]!) ? 1 : 2
   }
 
-  const list = places.value.filter(o => rank(o) >= 0)
-  return list.sort((a, b) => rank(a) - rank(b)).slice(0, 40)
+  const found = places.value.filter(o => rank(o) >= 0)
+  return found.sort((a, b) => rank(a) - rank(b)).slice(0, 40)
 })
 
 watch(find, () => (at.value = 0))
@@ -134,6 +136,7 @@ function move(e: KeyboardEvent) {
   else return
 
   e.preventDefault()
+  void nextTick(() => list.value?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }))
 }
 
 function go(o: Place) {

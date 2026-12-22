@@ -88,7 +88,12 @@ q-page.page
             SortHead(v-for="f in FIGURES" :key="f.name" v-model="order" :name="f.name")
             th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
         tbody
-          tr(v-for="g in lines" :key="g.id" :class="{ pick: by in DRILL }" @click="drill(g.id)")
+          tr(
+            v-for="g in lines"
+            :key="g.id"
+            :class="{ pick: g.id && by in DRILL }"
+            @click="drill(g.id)"
+          )
             td
               i.key(:class="`s${Math.min(groups.indexOf(g), 5) + 1}`")
               ModelName(v-if="by === 'model'" :id="g.id")
@@ -98,7 +103,7 @@ q-page.page
               q-btn.icon.small(
                 flat
                 :icon="symOutlinedReceiptLong"
-                :to="{ path: '/log', query: { [by]: g.id } }"
+                :to="{ path: '/log', query: narrowed(g.id) }"
                 aria-label="Its requests in the log"
                 @click.stop
               )
@@ -158,7 +163,7 @@ const UNDER: Record<keyof typeof GROUPS, [(s: Sum) => string, (id: string) => st
   key: [s => s.group[0]!, keyName],
   pivot: [s => s.group[0]!, keyName],
   model: [s => s.group[1]!, id => id],
-  credential: [s => s.group[2]!, credentialName],
+  credential: [s => s.group[2]!, id => (id ? credentialName(id) : 'none reached')],
   folder: [s => folderOf(s.group[1]!), id => id || 'no folder'],
   client: [s => s.group[3]!, id => id || 'not recorded'],
 }
@@ -320,11 +325,17 @@ const lines = computed(() => {
 })
 
 function drill(id: string) {
-  if (!(by.value in DRILL)) return
+  if (!id || !(by.value in DRILL)) return
 
   const was = by.value as keyof typeof DRILL
   only[was] = id
   by.value = DRILL[was]
+}
+
+// The log is opened on the row, within what the page is narrowed to.
+function narrowed(id: string) {
+  const all = Object.entries({ ...only, [by.value]: id })
+  return Object.fromEntries(all.filter(([, v]) => v))
 }
 
 function download() {
