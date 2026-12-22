@@ -55,7 +55,7 @@ article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
     span
       b {{ figure(q) }}
       | {{ rest(q) }}
-    .meter.big(v-if="q.limit" :class="level(q)")
+    .meter.big(v-if="q.limit && used(q)" :class="level(q)")
       i(:style="{ width: `${used(q)}%` }")
 
   p.hint(v-if="reading?.note") {{ reading.note }}
