@@ -75,6 +75,12 @@ func TestTeach(t *testing.T) {
 			what:      "levels: none minimal low medium high",
 		},
 		{
+			name:      "a level refused by Grok",
+			complaint: "This model does not support `reasoning_effort` value `none`.",
+			learns:    Learned{Levels: []string{"minimal", "low", "medium", "high", "xhigh", "max"}},
+			what:      "levels: minimal low medium high xhigh max",
+		},
+		{
 			name: "no developer role",
 			complaint: "Invalid value: 'developer'. Supported values are: 'system', 'assistant', " +
 				"'user', 'function', and 'tool'.",

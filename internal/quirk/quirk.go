@@ -325,7 +325,8 @@ var (
 	values = regexp.MustCompile(
 		`(?:supported values are|input should be|must be|expected one of)\W*([^.]*)`)
 	struck = regexp.MustCompile(
-		`(?:unsupported|invalid|not supported)\W+(?:reasoning_effort|effort|reasoning)\W+([a-z]+)`)
+		`(?:unsupported|invalid|not support(?:ed)?)\W+` +
+			`(?:reasoning_effort|effort|reasoning)\W+(?:value\W+)?([a-z]+)`)
 	words = regexp.MustCompile(`[a-z_]+`)
 
 	// "max_tokens: 100000 > 64000, which is the maximum allowed number of output tokens"
