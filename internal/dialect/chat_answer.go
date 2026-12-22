@@ -32,7 +32,8 @@ type chatCounts struct {
 	Completion    int `json:"completion_tokens"`
 	Total         int `json:"total_tokens"`
 	PromptDetails struct {
-		Cached int `json:"cached_tokens"`
+		Cached     int `json:"cached_tokens"`
+		CacheWrite int `json:"cache_write_tokens"`
 	} `json:"prompt_tokens_details"`
 	CompletionDetails struct {
 		Reasoning int `json:"reasoning_tokens"`
@@ -42,7 +43,7 @@ type chatCounts struct {
 func chatCountsOf(u Usage) *chatCounts {
 	c := &chatCounts{Prompt: u.Input + u.CacheRead + u.CacheWrite, Completion: u.Output}
 	c.Total = c.Prompt + c.Completion
-	c.PromptDetails.Cached = u.CacheRead
+	c.PromptDetails.Cached, c.PromptDetails.CacheWrite = u.CacheRead, u.CacheWrite
 	c.CompletionDetails.Reasoning = u.Reasoning
 
 	return c

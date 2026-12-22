@@ -486,8 +486,10 @@ func (w *responsesWriter) Close() []byte {
 
 	w.response["output"] = w.output
 	w.response["usage"] = map[string]any{
-		"input_tokens":          in,
-		"input_tokens_details":  map[string]any{"cached_tokens": u.CacheRead},
+		"input_tokens": in,
+		"input_tokens_details": map[string]any{
+			"cached_tokens": u.CacheRead, "cache_write_tokens": u.CacheWrite,
+		},
 		"output_tokens":         u.Output,
 		"output_tokens_details": map[string]any{"reasoning_tokens": u.Reasoning},
 		"total_tokens":          in + u.Output,

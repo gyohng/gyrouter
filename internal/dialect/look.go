@@ -275,7 +275,8 @@ type responsesUsage struct {
 	Input        int `json:"input_tokens"`
 	Output       int `json:"output_tokens"`
 	InputDetails struct {
-		Cached int `json:"cached_tokens"`
+		Cached     int `json:"cached_tokens"`
+		CacheWrite int `json:"cache_write_tokens"`
 	} `json:"input_tokens_details"`
 	OutputDetails struct {
 		Reasoning int `json:"reasoning_tokens"`
@@ -283,11 +284,14 @@ type responsesUsage struct {
 }
 
 func (u *responsesUsage) usage() *Usage {
+	read, write := u.InputDetails.Cached, u.InputDetails.CacheWrite
+
 	return &Usage{
-		Input:     max(u.Input-u.InputDetails.Cached, 0),
-		Output:    u.Output,
-		CacheRead: u.InputDetails.Cached,
-		Reasoning: u.OutputDetails.Reasoning,
+		Input:      max(u.Input-read-write, 0),
+		Output:     u.Output,
+		CacheRead:  read,
+		CacheWrite: write,
+		Reasoning:  u.OutputDetails.Reasoning,
 	}
 }
 

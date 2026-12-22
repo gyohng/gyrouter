@@ -82,10 +82,11 @@ func TestLook(t *testing.T) {
 			data: `{"type":"response.output_item.added"}`, want: want{output: true}},
 		{name: "responses completed", dialect: Responses, event: "response.completed",
 			data: `{"type":"response.completed","response":{"usage":{"input_tokens":50,` +
-				`"output_tokens":8,"input_tokens_details":{"cached_tokens":30},` +
+				`"output_tokens":8,` +
+				`"input_tokens_details":{"cached_tokens":30,"cache_write_tokens":5},` +
 				`"output_tokens_details":{"reasoning_tokens":2}}}}`,
 			want: want{output: true, end: true,
-				usage: &Usage{Input: 20, Output: 8, CacheRead: 30, Reasoning: 2}}},
+				usage: &Usage{Input: 15, Output: 8, CacheRead: 30, CacheWrite: 5, Reasoning: 2}}},
 		{name: "responses failed", dialect: Responses, event: "response.failed",
 			data: `{"type":"response.failed","response":{"error":{"code":"server_error",` +
 				`"message":"boom"}}}`,
