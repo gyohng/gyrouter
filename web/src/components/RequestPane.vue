@@ -39,8 +39,8 @@ section.sec(v-if="isCounted")
       dd {{ dollars(row.cost) }}
       dt Duration
       dd {{ secs(row.duration, 2) }}
-      dt Speed
-      dd {{ row.speed ? `${rate(row.speed)} tok/s` : '–' }}
+      dt Tok/s
+      dd {{ rate(row.speed) }}
 
 section.bodies
   q-tabs(v-model="tab" align="left" :breakpoint="0" dense)
@@ -201,8 +201,11 @@ void load()
 // three lines, where a dialog's own head has one
 .head
   height: auto
+  padding-block: 6px
 
+// side by side on a phone too, for what was said to be nearer
 .cols
+  grid-template-columns: repeat(2, minmax(0, 1fr))
   gap: 24px
 
 .kv
