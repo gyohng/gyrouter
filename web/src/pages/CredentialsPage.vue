@@ -37,7 +37,7 @@ q-page.page
                 i.st(:class="credentialHealth(c.id).state")
                 span.ellipsis {{ c.name }}
             td.dim.ellipsis.gt-xs {{ c.command || hostOf(c.baseURL) }}
-            td(:title="credentialHealth(c.id).text") {{ credentialHealth(c.id).text }}
+            td(:title="credentialHealth(c.id).text") {{ brief(credentialHealth(c.id)) }}
             td.r.gt-xs {{ usersOf(c.id).length }}
 
       .empty(v-if="!config.credentials.length")
@@ -71,7 +71,7 @@ import PresetGrid from '@/components/PresetGrid.vue'
 import { count } from '@/format'
 import { useAsked, useSelection } from '@/selection'
 import { config, usersOf, type Credential } from '@/stores/config'
-import { credentialHealth } from '@/stores/state'
+import { credentialHealth, reason, type Health } from '@/stores/state'
 
 const { editing, key, select, start } = useSelection(() => config.credentials, 'id')
 
@@ -103,6 +103,11 @@ function isUnwell(c: Credential) {
 
 function hostOf(url: string) {
   return url.replace(/^https?:\/\//, '').split('/')[0]
+}
+
+// The list says what is wrong; its tooltip and the editor, when it is tried again.
+function brief({ cooling, text }: Health) {
+  return cooling ? reason(cooling.class) : text
 }
 
 function saved(id: string) {

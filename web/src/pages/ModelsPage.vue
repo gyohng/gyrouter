@@ -86,11 +86,11 @@ q-page.page
       table.grid.dense.pick
         thead
           tr
-            th(scope="col" style="width: 38%") Model
-            th(scope="col" style="width: 76px") Targets
+            th(scope="col") Model
+            th(scope="col" style="width: 66px") Targets
             th(v-if="hasPolicies" scope="col" style="width: 17%") Policy
-            th.r.gt-xs.context(scope="col" style="width: 13%") Context
-            th.r.gt-xs.price(scope="col" style="width: 20%" title="In / out, per million tokens") $ per 1M
+            th.r.gt-xs.context(scope="col" style="width: 66px") Context
+            th.r.gt-xs.price(scope="col" style="width: 106px" title="In / out, per million tokens") $ per 1M
         tbody
           tr(
             v-for="m in shown"
@@ -264,7 +264,7 @@ td .chip
   container-type: inline-size
 
 @container (max-width: 480px)
-  .price
+  .price, .ruled .context
     display: none
 
 @container (max-width: 565px)
