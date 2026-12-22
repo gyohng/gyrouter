@@ -12,7 +12,7 @@ q-page.page
             th(scope="col" style="width: 44%") Name
             th(scope="col" style="width: 32%") Strategy
             th.r(scope="col" style="width: 24%") Models
-        tbody
+        tbody(v-walk)
           tr(
             v-for="p in config.policies"
             :key="p.id"
@@ -45,6 +45,7 @@ import PageBar from '@/components/PageBar.vue'
 import PolicyForm from '@/components/PolicyForm.vue'
 import { useAsked, useSelection } from '@/selection'
 import { config, DEFAULT_POLICY, newPolicy } from '@/stores/config'
+import { vWalk } from '@/walk'
 
 const { editing, key, select, start } = useSelection(
   () => config.policies,

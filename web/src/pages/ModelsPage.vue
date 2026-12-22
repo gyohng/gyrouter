@@ -23,7 +23,7 @@ q-page.page
             aria-label="Delete the folder"
             @click="drop(folder)"
           )
-      nav.tree(aria-label="Folders")
+      nav.tree(v-walk aria-label="Folders")
         a(:aria-current="folder === null || undefined" @click="folder = null")
           i.st
           | All models
@@ -40,7 +40,13 @@ q-page.page
 
     section.pane.list(:class="{ ruled: hasPolicies }" aria-label="Models")
       header.head
-        q-input.grow(v-model="find" placeholder="Find a model" outlined dense)
+        q-input.grow(
+          v-model="find"
+          placeholder="Find a model"
+          outlined
+          dense
+          @keydown.enter="shown[0] && select(shown[0].id)"
+        )
           template(#prepend)
             q-icon(:name="symOutlinedSearch")
         q-btn(:icon="symOutlinedDownload" label="Import" @click="isImporting = true")
@@ -91,7 +97,7 @@ q-page.page
             th(v-if="hasPolicies" scope="col" style="width: 17%") Policy
             th.r.gt-xs.context(scope="col" style="width: 66px") Context
             th.r.gt-xs.price(scope="col" style="width: 106px" title="In / out, per million tokens") $ per 1M
-        tbody
+        tbody(v-walk)
           tr(
             v-for="m in shown"
             :key="m.id"
@@ -166,6 +172,7 @@ import {
 } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
 import { discard, isHeld, mayLeave, store } from '@/unsaved'
+import { vWalk } from '@/walk'
 
 const { editing, key, select, start } = useSelection(() => config.models, 'model')
 useAsked(() => void start(newModel()))

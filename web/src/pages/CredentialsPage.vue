@@ -13,7 +13,13 @@ q-page.page
   .split.picks(:class="{ editing }")
     section.pane(aria-label="Credentials")
       header.head
-        q-input.grow(v-model="find" placeholder="Find a credential" outlined dense)
+        q-input.grow(
+          v-model="find"
+          placeholder="Find a credential"
+          outlined
+          dense
+          @keydown.enter="shown[0] && select(shown[0].id)"
+        )
           template(#prepend)
             q-icon(:name="symOutlinedSearch")
         q-btn(:icon="symOutlinedAdd" label="New credential" @click="isPicking = true")
@@ -25,7 +31,7 @@ q-page.page
             th.gt-xs(scope="col" style="width: 27%") Points at
             th(scope="col" style="width: 32%") State
             th.r.gt-xs(scope="col" style="width: 11%") Used
-        tbody
+        tbody(v-walk)
           tr(
             v-for="c in shown"
             :key="c.id"
@@ -72,6 +78,7 @@ import { count } from '@/format'
 import { useAsked, useSelection } from '@/selection'
 import { config, usersOf, type Credential } from '@/stores/config'
 import { credentialHealth, reason, type Health } from '@/stores/state'
+import { vWalk } from '@/walk'
 
 const { editing, key, select, start } = useSelection(() => config.credentials, 'id')
 

@@ -73,6 +73,9 @@ b
   outline: 2px solid var(--accent)
   outline-offset: 1px
 
+tr:focus-visible, .tree a:focus-visible
+  outline-offset: -2px
+
 // type: Inter for everything read, figures included; JetBrains Mono only for what is
 // typed or copied as it stands: URLs, keys, commands, JSON, an upstream's own name
 
@@ -427,6 +430,7 @@ button.chip
 
   &.pick tbody tr
     cursor: pointer
+    scroll-margin: 52px 0 8px // clear of the head that stays above
 
   tbody tr:hover td
     background: var(--ground)

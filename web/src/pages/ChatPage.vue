@@ -7,10 +7,16 @@ q-page.page
   .split(:class="{ editing: !isListing }")
     nav.pane(aria-label="Chats")
       header.head(v-if="chats.list.length > 5 || seek")
-        q-input.grow(v-model="seek" placeholder="Find a chat" outlined dense)
+        q-input.grow(
+          v-model="seek"
+          placeholder="Find a chat"
+          outlined
+          dense
+          @keydown.enter="sought[0] && pick(sought[0].id)"
+        )
           template(#prepend)
             q-icon(:name="symOutlinedSearch")
-      .tree
+      .tree(v-walk)
         a(
           v-for="c in sought"
           :key="c.id"
@@ -177,6 +183,7 @@ import { retry, say, stopChat, type Chat } from '@/stores/chat'
 import { config, LEVELS, modelOf } from '@/stores/config'
 import { requestAt } from '@/stores/log'
 import { now } from '@/stores/state'
+import { vWalk } from '@/walk'
 
 const route = useRoute(),
   router = useRouter()

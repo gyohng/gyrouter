@@ -113,7 +113,7 @@ q-page.page
                 th.r.spare(scope="col" style="width: 5.8%") TTFB
                 th(scope="col" style="width: 9%") Duration
                 th.r(scope="col" style="width: 6.8%") Cost $
-            tbody
+            tbody(v-walk)
               tr(v-for="r in busy" :key="`running ${r.id}`")
                 td
                   i.st.busy
@@ -207,6 +207,7 @@ import { config, credentialName, keyName } from '@/stores/config'
 import * as logs from '@/stores/log'
 import { CLASSES, reason } from '@/stores/state'
 import type { Request } from '@/stores/log'
+import { vWalk } from '@/walk'
 
 const { log, rows, sums, ending } = logs
 
