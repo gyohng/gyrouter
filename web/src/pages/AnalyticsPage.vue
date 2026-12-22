@@ -1,7 +1,7 @@
 <template lang="pug">
 q-page.page
   PageBar(title="Analytics")
-    .figs.gt-sm(:class="{ stale: isReading }")
+    .figs.gt-sm(:class="{ stale: isReading || failure }")
       span
         b {{ whole(all.requests) }}
         | requests
@@ -52,12 +52,12 @@ q-page.page
 
       BarChart(
         v-if="metric !== 'speed'"
-        :class="{ stale: isReading }"
+        :class="{ stale: isReading || failure }"
         :bars="bars"
         :series="series"
         :say="say"
       )
-      div(v-else-if="points.length" :class="{ stale: isReading }")
+      div(v-else-if="points.length" :class="{ stale: isReading || failure }")
         SpeedPanel(
           :points="points"
           :stretches="stretches(span)"
@@ -69,7 +69,7 @@ q-page.page
       p.dim.late(v-else-if="sums.length && isReading") Reading…
       p.dim(v-else-if="sums.length") No answer in this range wrote anything.
 
-    .overflow-auto(v-if="metric !== 'speed'" :class="{ stale: isReading }")
+    .overflow-auto(v-if="metric !== 'speed'" :class="{ stale: isReading || failure }")
       table.grid.dense(v-if="by === 'pivot'")
         thead
           tr
@@ -122,6 +122,9 @@ q-page.page
             td(v-if="by in DRILL")
 
     .empty.late(v-if="isReading && !sums.length") Reading…
+    .empty(v-else-if="failure")
+      | {{ failure }}
+      q-btn(label="Try again" @click="load")
     .empty(v-else-if="!sums.length") Nothing came through in this range.
 </template>
 
@@ -255,7 +258,8 @@ show(route.query)
 
 const sums = shallowRef<Sum[]>([]),
   points = shallowRef<Point[]>([]),
-  isReading = ref(false)
+  isReading = ref(false),
+  failure = ref('') // why it could not be read
 
 // The range as times, and the length of a bar.
 const span = computed(() => spanOf(range.value, custom))
@@ -405,6 +409,7 @@ async function load() {
     asked = ++turn
 
   isReading.value = true
+  failure.value = ''
 
   try {
     const [got, speeds] = await Promise.all([
@@ -415,6 +420,11 @@ async function load() {
 
     sums.value = got
     points.value = speeds
+  } catch (e) {
+    if (asked !== turn) return
+
+    sums.value = points.value = []
+    failure.value = (e as Error).message
   } finally {
     if (asked === turn) isReading.value = false
   }

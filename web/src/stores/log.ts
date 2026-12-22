@@ -66,6 +66,7 @@ export const log = reactive({
   isOpen: false,
   isPaused: false,
   isReading: false,
+  failure: '', // why it could not be read
   hasOlder: false,
   from: 0, // where the sums start
 })
@@ -108,7 +109,7 @@ async function loadSums() {
 
 export async function loadLog() {
   const turn = ++rowsTurn
-  log.isReading = true
+  Object.assign(log, { isReading: true, failure: '' })
 
   try {
     const [got] = await Promise.all([api<Request[]>(`/requests?${picked()}`), loadSums()])
@@ -116,6 +117,12 @@ export async function loadLog() {
 
     rows.value = got
     log.hasOlder = got.length === PAGE
+  } catch (e) {
+    if (turn !== rowsTurn) return
+
+    // What was read before is of other filters.
+    rows.value = sums.value = []
+    Object.assign(log, { hasOlder: false, failure: (e as Error).message })
   } finally {
     if (turn === rowsTurn) log.isReading = false
   }

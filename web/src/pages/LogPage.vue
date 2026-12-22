@@ -1,7 +1,7 @@
 <template lang="pug">
 q-page.page
   PageBar(title="Log")
-    .figs(:class="{ stale: log.isReading }")
+    .figs(:class="{ stale: isStale }")
       span
         b {{ whole(all.requests) }}
         | requests
@@ -27,7 +27,7 @@ q-page.page
 
   .split(:class="isNarrow ? 'stacked' : 'wide'")
     section.pane.col(aria-label="Requests")
-      .trends(:class="{ stale: log.isReading }")
+      .trends(:class="{ stale: isStale }")
         SparkLine(
           v-for="t in trends"
           :key="t.title"
@@ -61,7 +61,7 @@ q-page.page
 
       .grow(:class="{ scroll: !isPhone }")
         q-infinite-scroll(
-          :class="{ stale: log.isReading }"
+          :class="{ stale: isStale }"
           :disable="!log.hasOlder"
           :offset="300"
           :scroll-target="isPhone ? 'body' : undefined"
@@ -172,6 +172,9 @@ q-page.page
                 td.r.cost {{ dollars(r.cost) }}
 
         .empty.late(v-if="log.isReading && !rows.length") Reading…
+        .empty(v-else-if="log.failure")
+          | {{ log.failure }}
+          q-btn(label="Try again" @click="logs.loadLog()")
         .empty(v-else-if="!rows.length && !busy.length")
           span {{ isFiltered ? `No request in the last ${log.window} is like that.` : `No requests in the last ${log.window}.` }}
           .lane
@@ -180,7 +183,7 @@ q-page.page
 
     aside.pane.rail(
       v-if="!isNarrow"
-      :class="{ stale: log.isReading && !selected }"
+      :class="{ stale: isStale && !selected }"
       aria-label="Selected request"
     )
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
@@ -389,6 +392,9 @@ async function select(id?: number) {
   const isStep = id && isNarrow.value && !route.query.id
   await (isStep ? router.push(to) : router.replace(to))
 }
+
+// Being read, or not to be had, it is not what was asked for.
+const isStale = computed(() => log.isReading || !!log.failure)
 
 const isFiltered = computed(() => FILTERS.some(f => log[f]))
 
