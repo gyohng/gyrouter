@@ -282,7 +282,7 @@ func TestPrivate(t *testing.T) {
 	d.ok("GET", "/api/config", "", nil)
 }
 
-func TestDeleteCredential(t *testing.T) {
+func TestDeletes(t *testing.T) {
 	d := newDesk(t)
 	a, b := d.account("first"), d.account("second")
 
@@ -295,6 +295,18 @@ func TestDeleteCredential(t *testing.T) {
 		{"id":"combo-2","targets":[{"use":"combo"},{"use":"both"}]}]`, nil)
 	d.ok("POST", "/api/trackers", fmt.Sprintf(`{"name":"plan","credential":%q,"kind":"zai"}`, a), nil)
 
+	p := d.s.Config.Snapshot().Policies[0]
+	p.Name = "mine"
+
+	body, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	d.ok("POST", "/api/policies", string(body), &p)
+	d.ok("POST", "/api/assign", fmt.Sprintf(`{"model":"both","policy":%q}`, p.ID), nil)
+
+	d.ok("DELETE", "/api/policies/"+p.ID, "", nil)
 	d.ok("DELETE", "/api/credentials/"+a, "", nil)
 
 	var cfg config.Config
@@ -302,6 +314,10 @@ func TestDeleteCredential(t *testing.T) {
 
 	left := map[string]int{}
 	for _, m := range cfg.Models {
+		if m.Policy == p.ID {
+			t.Errorf("%s is on a policy that is gone", m.ID)
+		}
+
 		left[m.ID] = len(m.Targets)
 	}
 
@@ -343,7 +359,6 @@ func TestEntities(t *testing.T) {
 		{"POST", "/api/models", `[{"id":"bad id",` + target + `}]`, 400, "a model id is a path"},
 		{"POST", "/api/models", `[{"id":"glm//flash",` + target + `}]`, 400, "one slash between names"},
 		{"POST", "/api/models", `[{"id":"none","targets":[]}]`, 400, "needs at least one target"},
-		{"DELETE", "/api/models/glm/flash", ``, 400, `uses model "glm/flash"`},
 		{"DELETE", "/api/policies/default", ``, 400, "can be edited, not deleted"},
 		{"PUT", "/api/credentials/nobody", `{"name":"x"}`, 404, "no such"},
 		{"PUT", "/api/credentials/" + a, `{"name":"x","method":"http"}`, 400, "needs at least one API"},
@@ -374,8 +389,7 @@ func TestEntities(t *testing.T) {
 		t.Errorf("regenerated, the key is %q", again)
 	}
 
-	d.ok("DELETE", "/api/models/fast", "", nil)
-	d.ok("DELETE", "/api/models/glm/flash-2", "", nil)
+	d.ok("DELETE", "/api/models/glm/flash-2", "", nil) // and fast, which uses nothing else
 	d.ok("DELETE", "/api/keys/"+key.ID, "", nil)
 	d.ok("DELETE", "/api/credentials/"+a, "", nil)
 	d.ok("GET", "/api/config", "", &cfg)
@@ -416,7 +430,6 @@ func TestFolders(t *testing.T) {
 		{"PUT", "/api/folders/old", `{"to":""}`, 400, "a model id is a path"},
 		{"PUT", "/api/folders/old", `{"to":"a//b"}`, 400, "a model id is a path"},
 		{"PUT", "/api/folders/ol", `{"to":"new"}`, 404, "no such"},
-		{"DELETE", "/api/folders/old", ``, 400, `uses model "old/deep/two"`},
 		{"DELETE", "/api/folders/ol", ``, 404, "no such"},
 	} {
 		status, said := d.call(tt.method, tt.path, tt.body, nil)
@@ -446,8 +459,7 @@ func TestFolders(t *testing.T) {
 		t.Errorf("what names them says %s", got)
 	}
 
-	d.ok("DELETE", "/api/models/fast", "", nil)
-	d.ok("DELETE", "/api/folders/new", "", nil)
+	d.ok("DELETE", "/api/folders/new", "", nil) // and fast, which uses nothing else
 
 	if got := fmt.Sprint(ids()); got != "[older/three taken/four]" {
 		t.Errorf("left are %s", got)

@@ -170,6 +170,7 @@ import {
   renameFolder,
   saveModel,
   told,
+  tollOf,
   type Model,
 } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
@@ -250,8 +251,10 @@ async function rename(path: string) {
 }
 
 async function drop(path: string) {
-  const inside = config.models.filter(m => isIn(path, m.id)).length
-  if (!(await confirmed(`Delete ${path} and its ${count(inside, 'model')}?`, 'Delete'))) return
+  const inside = config.models.map(m => m.id).filter(id => isIn(path, id)),
+    asked = `Delete ${path} and its ${count(inside.length, 'model')}?`
+
+  if (!(await confirmed(asked + tollOf('', inside), 'Delete'))) return
 
   if (await attempt(() => removeFolder(path), `${path} deleted`)) folder.value = null
 }

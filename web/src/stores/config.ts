@@ -454,10 +454,10 @@ export function usersOf(credential: string) {
   return config.models.filter(m => m.targets.some(t => t.credential === credential))
 }
 
-// usesOf tells what a credential's end would do: the models with no other target, and in turn
-// those that use nothing else, are lost; others lose a target.
-export function usesOf(credential: string) {
-  const gone = new Set<string>()
+// tollOf says what else goes with a credential or with models: the models with no other target,
+// and in turn those that use nothing else; others lose a target.
+export function tollOf(credential: string, models: string[] = []) {
+  const gone = new Set(models)
   const isGone = (t: Target) => t.credential === credential || gone.has(t.use ?? '')
 
   for (let n = -1; n !== gone.size;) {
@@ -466,7 +466,18 @@ export function usesOf(credential: string) {
   }
 
   const others = config.models.filter(m => !gone.has(m.id) && m.targets.some(isGone))
-  return { lost: [...gone], others: others.map(m => m.id) }
+  const lost = [...gone].filter(id => !models.includes(id)),
+    said = []
+
+  if (lost.length) said.push(` With no other target, these go too: ${some(lost)}.`)
+  if (others.length) said.push(` These lose a target: ${some(others.map(m => m.id))}.`)
+  return said.join('')
+}
+
+// The first few of many names.
+function some(names: string[]) {
+  const more = names.length - 5
+  return names.slice(0, 5).join(', ') + (more > 0 ? ` and ${more} more` : '')
 }
 
 // A hello tells nothing of a model for images or speech: its next request is the test.

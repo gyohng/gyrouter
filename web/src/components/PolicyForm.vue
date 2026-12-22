@@ -206,9 +206,13 @@ async function keep() {
 }
 
 async function drop() {
-  if (!(await confirmed(`Delete ${props.item.name}?`, 'Delete'))) return
+  const { id, name } = props.item,
+    n = config.models.filter(m => m.policy === id).length,
+    toll = n ? ` ${count(n, 'model')} on it will go back to the default policy.` : ''
 
-  await attempt(() => remove('policies', props.item.id), `${props.item.name} deleted`)
+  if (!(await confirmed(`Delete ${name}?${toll}`, 'Delete'))) return
+
+  await attempt(() => remove('policies', id), `${name} deleted`)
 }
 </script>
 

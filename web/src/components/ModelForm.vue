@@ -220,6 +220,7 @@ import {
   modelOf,
   newTarget,
   removeModel,
+  tollOf,
   type Model,
   type Target,
 } from '@/stores/config'
@@ -392,9 +393,10 @@ function flip(list: string[], value: string) {
 }
 
 async function drop() {
-  if (!(await confirmed(`Delete ${props.item.id}?`, 'Delete'))) return
+  const { id } = props.item
+  if (!(await confirmed(`Delete ${id}?${tollOf('', [id])}`, 'Delete'))) return
 
-  await attempt(() => removeModel(props.item.id), `${props.item.id} deleted`)
+  await attempt(() => removeModel(id), `${id} deleted`)
 }
 </script>
 

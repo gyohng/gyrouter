@@ -261,12 +261,12 @@ func (s *Server) putModel(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) deleteModel(w http.ResponseWriter, r *http.Request) {
 	s.change(w, struct{}{}, func(c *config.Config) error {
-		i := slices.IndexFunc(c.Models, func(o config.Model) bool { return o.ID == r.PathValue("id") })
-		if i < 0 {
+		n := len(c.Models)
+		dropModels(c, func(m config.Model) bool { return m.ID == r.PathValue("id") })
+
+		if len(c.Models) == n {
 			return errMissing
 		}
-
-		c.Models = slices.Delete(c.Models, i, i+1)
 
 		return nil
 	})
@@ -369,20 +369,42 @@ func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// dropUses takes out what a deleted credential was used for: its trackers, its targets, and the
-// models left without a target, with the targets that use those in turn.
-func dropUses(c *config.Config, id string) {
+// dropCredential takes out what a deleted credential was used for: its trackers and its targets.
+func dropCredential(c *config.Config, id string) {
 	c.Trackers = slices.DeleteFunc(c.Trackers, func(t config.Tracker) bool { return t.Credential == id })
 
+	for i := range c.Models {
+		m := &c.Models[i]
+		m.Targets = slices.DeleteFunc(m.Targets, func(t config.Target) bool { return t.Credential == id })
+	}
+
+	dropModels(c, func(m config.Model) bool { return len(m.Targets) == 0 })
+}
+
+// dropPolicy puts the models of a deleted policy back on the default one.
+func dropPolicy(c *config.Config, id string) {
+	for i := range c.Models {
+		if c.Models[i].Policy == id {
+			c.Models[i].Policy = ""
+		}
+	}
+}
+
+// dropModels deletes models and the targets that use them, and in turn the models left with none.
+func dropModels(c *config.Config, isDropped func(config.Model) bool) {
 	gone := map[string]bool{}
+	for _, m := range c.Models {
+		if isDropped(m) {
+			gone[m.ID] = true
+		}
+	}
+
 	for n := -1; n != len(gone); {
 		n = len(gone)
 
 		for i := range c.Models {
 			m := &c.Models[i]
-			m.Targets = slices.DeleteFunc(m.Targets, func(t config.Target) bool {
-				return t.Credential == id || gone[t.Use]
-			})
+			m.Targets = slices.DeleteFunc(m.Targets, func(t config.Target) bool { return gone[t.Use] })
 
 			if len(m.Targets) == 0 {
 				gone[m.ID] = true
@@ -393,13 +415,11 @@ func dropUses(c *config.Config, id string) {
 	c.Models = slices.DeleteFunc(c.Models, func(m config.Model) bool { return gone[m.ID] })
 }
 
-// deleteFolder deletes every model in a folder, or none where one is still used outside it.
+// deleteFolder deletes every model in a folder.
 func (s *Server) deleteFolder(w http.ResponseWriter, r *http.Request) {
 	s.change(w, struct{}{}, func(c *config.Config) error {
 		n := len(c.Models)
-		c.Models = slices.DeleteFunc(c.Models, func(m config.Model) bool {
-			return strings.HasPrefix(m.ID, r.PathValue("path")+"/")
-		})
+		dropModels(c, func(m config.Model) bool { return strings.HasPrefix(m.ID, r.PathValue("path")+"/") })
 
 		if len(c.Models) == n {
 			return errMissing

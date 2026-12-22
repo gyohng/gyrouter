@@ -102,7 +102,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		of:   func(c *config.Config) *[]config.Credential { return &c.Credentials },
 		id:   func(v *config.Credential) *string { return &v.ID },
 		name: func(v *config.Credential) string { return v.Name },
-		drop: dropUses,
+		drop: dropCredential,
 
 		// A credential's tokens are the server's own: the form never saw them.
 		keep: func(old, v *config.Credential) {
@@ -114,8 +114,9 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	})
 
 	lists(s, mux, "policies", kind[config.Policy]{
-		of: func(c *config.Config) *[]config.Policy { return &c.Policies },
-		id: func(v *config.Policy) *string { return &v.ID },
+		of:   func(c *config.Config) *[]config.Policy { return &c.Policies },
+		id:   func(v *config.Policy) *string { return &v.ID },
+		drop: dropPolicy,
 	})
 
 	// A key saved without a value is given one: how it is made, and how it is regenerated.
