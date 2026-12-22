@@ -75,7 +75,8 @@ const KINDS: Record<string, string> = { embedding: 'embedding', stt: 'transcript
 const presets = groups.flatMap(g => g.presets),
   preset = (name: string) => presets.find(p => p.name === name)
 
-const newID = () => crypto.randomUUID().slice(0, 6)
+// not randomUUID, which a page over plain http has not got
+const newID = () => Math.random().toString(36).slice(2, 8)
 
 // an empty key is left out of the export, and an account's key is no part of it
 const reach = (c: Credential) => `${c.auth} ${c.baseURL} ${c.auth === 'key' ? c.key : ''}`
