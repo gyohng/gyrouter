@@ -276,12 +276,12 @@ const REQUESTS = {
 }
 
 // fromURL is the credential an address starts: its preset's, or a custom one. The address may be a
-// bare host, or have the path of a request on its end, which tells the dialect.
+// bare host, or have the path of a request on its end, which tells the dialect, or of the list.
 export function fromURL(address: string): Credential | undefined {
   if (!/^https?:/.test(address) || !URL.canParse(address)) return
 
   const { origin, host, hostname, pathname } = new URL(address),
-    path = pathname.replace(/\/+$/, ''),
+    path = pathname.replace(/(\/models)?\/*$/, ''),
     [api, end = ''] = Object.entries(REQUESTS).find(([, end]) => path.endsWith(end)) ?? [],
     baseURL = origin + (path ? path.slice(0, path.length - end.length) : '/v1')
 

@@ -47,6 +47,7 @@ test('a pasted address starts its preset, or a custom one', () => {
 
   expect(start('https://api.groq.com')).toEqual(['Groq', 'https://api.groq.com/openai/v1', 'chat'])
   expect(start('https://api.deepseek.com/v1/chat/completions')?.[0]).toBe('DeepSeek')
+  expect(start('https://api.openai.com/v1/models')?.[0]).toBe('OpenAI')
   expect(start('http://localhost:11434/')?.[0]).toBe('Ollama')
 
   expect(start('http://spark:8000')).toEqual(['spark', 'http://spark:8000/v1', 'chat'])

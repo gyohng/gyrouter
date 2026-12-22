@@ -68,6 +68,7 @@ q-page.page.narrow
         q-btn.small(
           :icon="symOutlinedContentCopy"
           :disable="!model"
+          :loading="isMaking"
           :color="key ? undefined : 'dark'"
           :label="key ? 'Copy' : 'Make a key and copy'"
           @click="copySnippet"
@@ -182,7 +183,8 @@ const keyID = ref<string>(),
 
 const shown = reactive(new Set<string>())
 const spent = ref<Record<string, number>>({}) // tokens today, of the keys with a daily limit
-const editing = ref<Key | null>(null)
+const editing = ref<Key | null>(null),
+  isMaking = ref(false)
 
 useAsked(edit)
 
@@ -310,8 +312,14 @@ function reveal(id: string) {
 
 // With no key yet, one is made for the client that the snippet is for.
 async function copySnippet() {
-  const made = { ...newKey(), name: unused(client.value, config.keys) }
-  if (!key.value && !(await attempt(() => save('keys', made)))) return
+  if (!key.value) {
+    const made = { ...newKey(), name: unused(client.value, config.keys) }
+
+    isMaking.value = true
+    const isMade = await attempt(() => save('keys', made))
+    isMaking.value = false
+    if (!isMade) return
+  }
 
   await copy(snippet(secret.value), 'Snippet')
 }
