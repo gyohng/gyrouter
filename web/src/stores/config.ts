@@ -465,9 +465,9 @@ export function peersOf(id: string) {
   const own = credentialOf(id)
   const isPeer = (c: Credential) =>
     c.id !== id &&
-    c.baseURL === own?.baseURL &&
-    c.command === own.command &&
-    c.method === own.method
+    c.method === own?.method &&
+    c.baseURL === own.baseURL &&
+    c.command === own.command
 
   return config.credentials.filter(c => isPeer(c) && usersOf(c.id).length)
 }

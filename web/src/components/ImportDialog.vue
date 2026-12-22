@@ -207,52 +207,68 @@ function tickFirst(e: KeyboardEvent) {
   find.value = ''
 }
 
-// Another account at the same place may have the model here already, and a target set up for it.
+// Another account at the same place may have the model here already, once or more, and a target
+// set up for it in each.
 function shared(upstream: string) {
+  if (!isStandIn.value) return []
+
   const isTheirs = (t: Target) =>
     t.model === upstream && peers.value.some(c => c.id === t.credential)
 
-  for (const { id, targets } of config.models) {
-    const target = targets.find(isTheirs)
-    if (target) return { id, target }
-  }
+  return config.models.flatMap(m => {
+    const target = m.targets.find(isTheirs)
+    return target && !reaches(m, upstream) ? [{ id: m.id, target }] : []
+  })
 }
 
 function tickShared() {
-  ticked.value = isStandIn.value ? fresh.value.filter(shared) : []
+  const names = listed.value!.map(l => l.id).filter(id => !has(id))
+  ticked.value = names.filter(id => shared(id).length)
 }
 
 function has(upstream: string) {
-  const reaches = (m: Model) =>
-    m.targets.some(t => t.credential === credential.value && t.model === upstream)
+  return !shared(upstream).length && config.models.some(m => reaches(m, upstream))
+}
 
-  return config.models.some(reaches)
+function reaches({ targets }: Model, upstream: string) {
+  return targets.some(t => t.credential === credential.value && t.model === upstream)
 }
 
 function about(l: Listed) {
-  const into = isStandIn.value && shared(l.id)
-  if (into) return `next in ${into.id}`
+  const into = shared(l.id).map(m => m.id)
+  if (into.length) return `next in ${into.join(', ')}`
 
   const said = [l.kind, l.context && `${short(l.context)} context`, l.efforts?.join(' ')]
   return said.filter(Boolean).join(' · ')
 }
 
-function imported(l: Listed): Model {
-  const m = newModel(),
-    there = isStandIn.value ? shared(l.id) : undefined
+function imported(l: Listed): Model[] {
+  const own = { credential: credential.value, model: l.id, parked: false }
 
-  m.id = there?.id ?? filed(folder.value, l.id)
-  m.targets = [
-    {
-      ...clone(there?.target ?? newTarget()),
-      credential: credential.value,
-      model: l.id,
-      parked: false,
-    },
-  ]
+  const there = shared(l.id)
+  if (there.length) {
+    return there.map(({ id, target }) => ({
+      ...newModel(),
+      id,
+      targets: [{ ...clone(target), ...own }],
+    }))
+  }
+
+  const m = newModel()
+  m.id = filed(folder.value, l.id)
+  m.targets = [{ ...newTarget(), ...own }]
   describe(m, l)
 
-  return m
+  return [m]
+}
+
+// Only what the other account has is joined: a name taken by any other model is refused.
+async function add(models: Model[]) {
+  const joined = new Set(ticked.value.flatMap(shared).map(m => m.id)),
+    taken = models.find(m => !joined.has(m.id) && config.models.some(o => o.id === m.id))
+
+  if (taken) throw new Error(`There is a ${taken.id} already: pick another folder`)
+  await (joined.size ? joinModels : addModels)(models)
 }
 
 // Whoever closed the dialog and went on is not called back.
@@ -260,7 +276,7 @@ const isGone = ref(false)
 onUnmounted(() => (isGone.value = true))
 
 async function store() {
-  const models = listed.value!.filter(l => ticked.value.includes(l.id)).map(imported)
+  const models = listed.value!.filter(l => ticked.value.includes(l.id)).flatMap(imported)
   const said = isStandIn.value
     ? `${count(models.length, 'model')} can use ${credentialName(credential.value)}`
     : `${models.length} imported into ${folder.value || 'the top level'}`
@@ -268,7 +284,7 @@ async function store() {
   const isFirst = !config.models.length
 
   isBusy.value = true
-  const isStored = await attempt(() => (isStandIn.value ? joinModels : addModels)(models), said)
+  const isStored = await attempt(() => add(models), said)
   isBusy.value = false
   if (!isStored) return
 
