@@ -18,6 +18,7 @@ type Target struct {
 	Translated bool   // the body was rendered anew, not passed on as the client wrote it
 	MaxOutput  int    // the model's output cap, 0 when unknown
 	Mute       bool   // thinking has to stay off for this request
+	Google     bool   // it is Gemini, which has a spelling of its own beside the format
 }
 
 // formats are the spellings a dialect has, its default first.
@@ -47,8 +48,15 @@ func Apply(o *shallow.Object, in Intent, efforts map[string]string, t Target) {
 	isRenamed := t.Format == "template" && in.Field == "chat_template_args.enable_thinking"
 	isStuck := in.Level == "none" && ch.On && in.changing() == nil // which names a level
 
-	if !t.Translated && !t.Mute && isOwn && !isStuck && !isBudgeted && !isRenamed &&
-		(t.Format == "" || t.Format == own) {
+	isTaken := isOwn && !isBudgeted && !isRenamed && (t.Format == "" || t.Format == own)
+
+	// Gemini shows its thoughts only beside its own spelling, but not every model of it takes
+	// a budget of 0.
+	if t.Google && in.Level != "none" {
+		isTaken = isTaken || in.Field == googleLevel || in.Field == googleBudget
+	}
+
+	if !t.Translated && !t.Mute && !isStuck && isTaken {
 		in.replace(o, ch, efforts)
 		in.settle(o, ch, efforts, t.Dialect)
 		unspell(o, t.Dialect)
@@ -139,13 +147,13 @@ func (in Intent) format(dialect string) string {
 func (in Intent) replace(o *shallow.Object, ch Choice, efforts map[string]string) {
 	switch in.Field {
 	case "output_config.effort", "reasoning_effort", "reasoning.effort", "thinking",
-		"chat_template_kwargs.reasoning_effort":
+		"chat_template_kwargs.reasoning_effort", googleLevel:
 		if ch.Literal != in.Wrote && ch.Literal != "" {
 			set(o, in.Field, ch.Literal)
 		}
 
 	case "reasoning.max_tokens", "thinking.budget_tokens", "thinking_budget",
-		"thinking_token_budget", "thinking_budget_tokens", "reasoning_budget_tokens":
+		"thinking_token_budget", "thinking_budget_tokens", "reasoning_budget_tokens", googleBudget:
 		// The budget is spent out of max_tokens, and has to stay under it.
 		budget := ch.Budget
 
@@ -287,6 +295,7 @@ func strip(o *shallow.Object, format, dialect string) {
 	without(o, "output_config", "effort")
 	without(o, "chat_template_kwargs", "enable_thinking", "thinking", "reasoning_effort")
 	without(o, "chat_template_args", "enable_thinking")
+	withoutGoogle(o)
 
 	for _, c := range changes {
 		c.drop(o)
@@ -310,6 +319,21 @@ func without(o *shallow.Object, key string, fields ...string) {
 	}
 
 	o.Set(key, inner.Bytes())
+}
+
+// withoutGoogle removes Gemini's thinking_config, which sits two deep.
+func withoutGoogle(o *shallow.Object) {
+	extra, err := shallow.Parse(o.Get("extra_body"))
+	if err != nil || !extra.Has("google") {
+		return
+	}
+
+	without(extra, "google", "thinking_config")
+	o.Set("extra_body", extra.Bytes())
+
+	if len(extra.Keys()) == 0 {
+		o.Delete("extra_body")
+	}
 }
 
 // write spells a choice out. listed says the model names the level among its own; counted,

@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
@@ -81,6 +82,7 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 	most := t.know.MaxOutput
 
 	how.Format, how.Dialect, how.MaxOutput = t.compat.Thinking, t.to, l.Model.Meta.MaxOutput
+	how.Google = strings.Contains(l.Credential.BaseURL, "generativelanguage.googleapis.com")
 	if most > 0 && (how.MaxOutput == 0 || most < how.MaxOutput) {
 		how.MaxOutput = most
 	}

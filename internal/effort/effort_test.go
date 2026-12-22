@@ -36,6 +36,13 @@ func TestRead(t *testing.T) {
 		{`{"output_config":{"effort":"low"},"messages":[{"role":"user","content":"hi"},` +
 			`{"role":"system","content":[],"output_config":{"effort":"high"}}]}`,
 			Intent{Level: "high", Field: "messages", Wrote: "high"}},
+		{`{"extra_body":{"google":{"thinking_config":{"thinking_level":"low"}}}}`,
+			Intent{Level: "low", Field: googleLevel, Wrote: "low"}},
+		{`{"extra_body":{"google":{"thinking_config":{"thinking_budget":20000}}}}`,
+			Intent{Level: "high", Budget: 20000, Field: googleBudget}},
+		{`{"extra_body":{"google":{"thinking_config":{"thinking_budget":0}}}}`,
+			Intent{Level: "none", Field: googleBudget}},
+		{`{"extra_body":{"google":{"thinking_config":{"thinking_budget":-1}}}}`, Intent{}},
 		{`{"reasoning":{"max_tokens":20000}}`,
 			Intent{Level: "high", Budget: 20000, Field: "reasoning.max_tokens"}},
 		{`{"reasoning":{"enabled":false,"effort":"high"}}`, Intent{Level: "none", Field: "reasoning.enabled"}},
@@ -152,6 +159,33 @@ func TestApply(t *testing.T) {
 			body: `{"model":"m","chat_template_args":{"enable_thinking":true}}`, efforts: nil,
 			target: Target{Dialect: "chat", Format: "template"},
 			want:   `{"model":"m","chat_template_kwargs":{"enable_thinking":true}}`,
+		},
+		{
+			name: "Google's own spelling, going to Google",
+			body: `{"extra_body":{"google":{"thinking_config":{"thinking_level":"medium",` +
+				`"include_thoughts":true}}}}`, efforts: some,
+			target: Target{Dialect: "chat", Format: "effort", Google: true},
+			want: `{"extra_body":{"google":{"thinking_config":{"thinking_level":"high",` +
+				`"include_thoughts":true}}}}`,
+		},
+		{
+			name:   "switched off there",
+			body:   `{"extra_body":{"google":{"thinking_config":{"thinking_budget":0}}}}`,
+			target: Target{Dialect: "chat", Format: "effort", Google: true},
+			want:   `{"reasoning_effort":"none"}`,
+		},
+		{
+			name: "and going elsewhere",
+			body: `{"extra_body":{"google":{"thinking_config":{"thinking_level":"high",` +
+				`"include_thoughts":true},"cached_content":"c"}}}`, efforts: some,
+			target: Target{Dialect: "chat", Format: "effort"},
+			want:   `{"extra_body":{"google":{"cached_content":"c"}},"reasoning_effort":"high"}`,
+		},
+		{
+			name:    "with nothing beside it",
+			body:    `{"extra_body":{"google":{"thinking_config":{"thinking_level":"high"}}}}`,
+			efforts: some, target: Target{Dialect: "chat"},
+			want: `{"reasoning_effort":"high"}`,
 		},
 		{
 			name: "nothing asked, and the model has a default",

@@ -75,6 +75,12 @@ type Intent struct {
 	Wrote string // the level in the client's own word
 }
 
+// Gemini takes these over Chat, or reasoning_effort in their place, but not both.
+const (
+	googleLevel  = "extra_body.google.thinking_config.thinking_level"
+	googleBudget = "extra_body.google.thinking_config.thinking_budget"
+)
+
 // Read finds what a body asks for, whichever spelling it uses. Off is taken at its word
 // even beside a level: Claude Code sends an effort with thinking disabled.
 func Read(o *shallow.Object) Intent {
@@ -99,6 +105,14 @@ func Read(o *shallow.Object) Intent {
 		args struct {
 			Enabled *bool `json:"enable_thinking"`
 		}
+		extra struct {
+			Google struct {
+				Thinking struct {
+					Level  string `json:"thinking_level"`
+					Budget *int   `json:"thinking_budget"` // 0 is off, -1 the default
+				} `json:"thinking_config"`
+			} `json:"google"`
+		}
 		enabled *bool
 		effort  string
 
@@ -112,12 +126,14 @@ func Read(o *shallow.Object) Intent {
 		"chat_template_kwargs": &template, "chat_template_args": &args, "enable_thinking": &enabled,
 		"thinking_budget": &budget, "thinking_token_budget": &tokenBudget,
 		"thinking_budget_tokens": &budgetTokens, "reasoning_budget_tokens": &reasoningBudget,
-		"reasoning_effort": &effort,
+		"reasoning_effort": &effort, "extra_body": &extra,
 	} {
 		if o.Has(key) {
 			_ = json.Unmarshal(o.Get(key), v)
 		}
 	}
+
+	google := extra.Google.Thinking
 
 	off := func(b *bool) bool { return b != nil && !*b }
 	named := func(field, wrote string) Intent {
@@ -143,6 +159,8 @@ func Read(o *shallow.Object) Intent {
 		return Intent{Level: "none", Field: "chat_template_kwargs.thinking"}
 	case off(args.Enabled):
 		return Intent{Level: "none", Field: "chat_template_args.enable_thinking"}
+	case google.Budget != nil && *google.Budget == 0:
+		return Intent{Level: "none", Field: googleBudget}
 	}
 
 	for _, c := range changes {
@@ -162,6 +180,8 @@ func Read(o *shallow.Object) Intent {
 		return named("thinking", o.Text("thinking"))
 	case level(template.Effort) != "":
 		return named("chat_template_kwargs.reasoning_effort", template.Effort)
+	case level(google.Level) != "":
+		return named(googleLevel, google.Level)
 	case reasoning.MaxTokens > 0:
 		return counted("reasoning.max_tokens", reasoning.MaxTokens)
 	case thinking.Budget > 0:
@@ -174,6 +194,8 @@ func Read(o *shallow.Object) Intent {
 		return counted("reasoning_budget_tokens", reasoningBudget)
 	case budgetTokens > 0:
 		return counted("thinking_budget_tokens", budgetTokens)
+	case google.Budget != nil && *google.Budget > 0:
+		return counted(googleBudget, *google.Budget)
 	case thinking.Type == "adaptive" || thinking.Type == "enabled":
 		return Intent{On: true, Field: "thinking.type"}
 	case reasoning.Enabled != nil:
