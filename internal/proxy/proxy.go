@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -100,6 +101,11 @@ func (s *Server) Routes(mux *http.ServeMux, pages http.Handler) {
 		mux.Handle("GET "+prefix+"/models", models)
 		mux.Handle("GET "+prefix+"/models/{id...}", models)
 	}
+
+	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
+		refuse(w, endpoints[0], http.StatusNotFound, "not_found_error", "",
+			"there is no "+r.Method+" "+r.URL.Path+" here")
+	})
 }
 
 var anonymous = &config.Key{ID: "anonymous", Name: "anonymous", Enabled: true}
@@ -179,8 +185,28 @@ func unauthorized(w http.ResponseWriter, ep endpoint) {
 }
 
 // noModel answers for a model that does not exist and for one the key may not use alike,
-// so a key cannot probe the catalogue.
-func noModel(w http.ResponseWriter, ep endpoint, id string) {
+// so a key cannot probe the catalogue. It names what the key may use and was perhaps meant.
+func noModel(w http.ResponseWriter, ep endpoint, cfg *config.Config, k *config.Key, id string) {
+	hint := "GET /v1/models lists those there are"
+	if near := similar(cfg, k, id); len(near) > 0 {
+		hint = "did you mean " + strings.Join(near, " or ") + "?"
+	}
+
 	refuse(w, ep, http.StatusNotFound, "not_found_error", "model_not_found",
-		"the model "+id+" does not exist")
+		"the model "+id+" does not exist; "+hint)
+}
+
+// similar finds up to three models whose id has in it what was asked for, whatever the case
+// and the folder.
+func similar(cfg *config.Config, k *config.Key, id string) []string {
+	var near []string
+	name := strings.ToLower(path.Base(id))
+
+	for _, m := range cfg.Models {
+		if len(near) < 3 && k.Allows(m.ID) && strings.Contains(strings.ToLower(m.ID), name) {
+			near = append(near, m.ID)
+		}
+	}
+
+	return near
 }

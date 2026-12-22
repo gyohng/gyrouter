@@ -30,6 +30,11 @@ func Pages() http.Handler {
 	zipped := zip(dist)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.NotFound(w, r)
+			return
+		}
+
 		name := strings.TrimPrefix(r.URL.Path, "/")
 
 		if path.Ext(name) == "" {

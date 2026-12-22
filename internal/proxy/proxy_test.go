@@ -499,7 +499,9 @@ func TestWalk(t *testing.T) {
 		{
 			name: "what a key may not use does not exist",
 			steps: []step{
-				{body: `{"model":"nope"}`, status: 404, says: "the model nope does not exist"},
+				{body: `{"model":"nope"}`, status: 404, says: "the model nope does not exist; GET"},
+				{body: `{"model":"Solo"}`, status: 404, says: "did you mean folder/solo?"},
+				{path: "/v1/nope", status: 404, says: "there is no POST /v1/nope here"},
 				{body: `{"model":"one","stream":true`, status: 400, says: "has to be a JSON object"},
 				{body: `{"messages":[]}`, status: 400, says: "names no model"},
 			},
@@ -755,6 +757,11 @@ func TestModels(t *testing.T) {
 
 	if got := get("/v1/models/one", "gy-narrow"); got.status != 404 {
 		t.Errorf("a model the key may not use: %d", got.status)
+	}
+
+	// "one" is not to be hinted at either.
+	if got := get("/v1/models/on", "gy-narrow"); strings.Contains(got.body, "one") {
+		t.Errorf("a key was told of a model it may not use: %s", got.body)
 	}
 
 	solo := get("/v1/models/folder/solo", "gy-narrow")

@@ -136,7 +136,7 @@ func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *
 	}
 
 	if m == nil || !c.key.Allows(name) {
-		noModel(w, ep, name)
+		noModel(w, ep, c.cfg, k, name)
 		return
 	}
 
