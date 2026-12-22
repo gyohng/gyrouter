@@ -92,7 +92,7 @@ q-page.page
                 ModelName.grow(:id="r.model")
                 span.dim {{ clock(r.ts) }}
               .lane.hint
-                span.grow.ellipsis {{ keyName(r.key) }} · {{ where(r).credential }}{{ failure(r) && ` · ${failure(r)}` }}
+                span.grow.ellipsis {{ told(r) }}
                 span.n {{ secs(r.duration) }}
                 span.n(v-if="r.speed") {{ rate(r.speed) }}/s
                 span.n {{ dollars(r.cost) }}
@@ -328,6 +328,10 @@ function where(r: Request) {
     credential: credentialName(r.credential || (last?.credential ?? '')),
     upstream: r.upstream || last?.upstream,
   }
+}
+
+function told(r: Request) {
+  return [keyName(r.key), where(r).credential, failure(r)].filter(Boolean).join(' · ')
 }
 
 function failure(r: Request) {

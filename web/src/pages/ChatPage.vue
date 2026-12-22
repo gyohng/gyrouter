@@ -160,7 +160,7 @@ q-page.page
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { QInput } from 'quasar'
+import { QInput, Screen } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedArrowUpward,
@@ -236,7 +236,7 @@ const efforts = computed(() => {
   const levels = own.length ? own : LEVELS
 
   return [
-    { label: 'default effort', value: '' },
+    { label: Screen.width > 760 ? 'default effort' : 'effort', value: '' },
     ...levels.map(l => ({ label: l === 'none' ? 'no thinking' : l, value: l })),
   ]
 })
@@ -399,6 +399,9 @@ function keepUp() {
     padding-inline: 12px
 
   // all on one line: Send is its arrow
+  .composer .lane
+    gap: 4px
+
   .composer .lane :deep(.q-btn .block)
     display: none !important // as Quasar's own .block is
 
@@ -406,5 +409,12 @@ function keepUp() {
     margin: 0
 
   .effort
-    width: 124px
+    width: 92px
+
+  // the model is typed as well as picked: its name needs the room more than an arrow does
+  .composer .grow :deep(.q-select__dropdown-icon)
+    display: none
+
+  .composer .grow :deep(input)
+    text-overflow: ellipsis
 </style>

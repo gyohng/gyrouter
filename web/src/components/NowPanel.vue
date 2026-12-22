@@ -202,6 +202,20 @@ onUnmounted(() => clearInterval(timer))
   font-size: 18px
   color: var(--healthy)
 
+// what is wrong, under what it is wrong with
+@media (max-width: 760px)
+  .row
+    display: grid
+    grid-template-columns: auto minmax(0, 1fr) auto
+    gap: 0 10px
+    padding-block: 7px
+
+    > .dim
+      grid-area: 2 / 2
+
+    > .q-btn
+      grid-area: 1 / 3 / span 2
+
 @media (max-width: 1100px)
   .trends
     grid-template-columns: repeat(2, minmax(0, 1fr))
