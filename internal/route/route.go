@@ -602,10 +602,12 @@ func (r *Router) State() (cooling []Cooling, busy map[string]int, answered map[s
 	return cooling, maps.Clone(r.busy), maps.Clone(r.answered)
 }
 
-// Restore takes up the cooldowns a previous run was keeping.
-func (r *Router) Restore(cooling []Cooling) {
+// Restore takes up the cooldowns a previous run was keeping, and when its targets last answered.
+func (r *Router) Restore(cooling []Cooling, answered map[string]time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+
+	maps.Copy(r.answered, answered)
 
 	now := r.now()
 

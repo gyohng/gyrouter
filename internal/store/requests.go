@@ -173,6 +173,33 @@ func (s *Store) Count() (n int, err error) {
 	return n, s.r.QueryRow(`SELECT COUNT(*) FROM requests`).Scan(&n)
 }
 
+// Answered is when each target last answered, by "<credential>/<upstream model>".
+func (s *Store) Answered() (map[string]time.Time, error) {
+	rows, err := s.r.Query(`SELECT credential || '/' || upstream, MAX(ts) FROM requests
+		WHERE credential != '' AND error = '' GROUP BY credential, upstream`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	last := map[string]time.Time{}
+
+	for rows.Next() {
+		var (
+			target string
+			ts     int64
+		)
+
+		if err := rows.Scan(&target, &ts); err != nil {
+			return nil, err
+		}
+
+		last[target] = time.UnixMilli(ts)
+	}
+
+	return last, rows.Err()
+}
+
 // Spent is how many tokens a key has used since a time.
 func (s *Store) Spent(key string, since time.Time) (n int, err error) {
 	return n, s.r.QueryRow(`SELECT COALESCE(SUM(input + output + cache_read + cache_write), 0)

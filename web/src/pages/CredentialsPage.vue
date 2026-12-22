@@ -100,21 +100,26 @@ const ailing = computed(() => config.credentials.filter(isUnwell).length)
 
 const summary = computed(() => {
   const all = config.credentials
-  return `${count(all.length, 'credential')} · ${all.length - ailing.value} healthy`
+  return `${count(all.length, 'credential')} · ${all.filter(isWell).length} healthy`
 })
 
 // One busy at its limit is only at work.
+function isWell(c: Credential) {
+  return ['healthy', 'busy'].includes(credentialHealth(c.id).state)
+}
+
+// Of one nobody has asked yet there is nothing to look at.
 function isUnwell(c: Credential) {
-  return !['healthy', 'busy'].includes(credentialHealth(c.id).state)
+  return !isWell(c) && credentialHealth(c.id).state !== 'untried'
 }
 
 function hostOf(url: string) {
   return url.replace(/^https?:\/\//, '').split('/')[0]
 }
 
-// The list says what is wrong; its tooltip and the editor, when it is tried again.
+// The list says how it is; its tooltip and the editor, since when or until when.
 function brief({ cooling, text }: Health) {
-  return cooling ? reason(cooling.class) : text
+  return cooling ? reason(cooling.class) : text.split(',')[0]
 }
 
 function saved(id: string) {

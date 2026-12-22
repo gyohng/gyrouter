@@ -83,6 +83,11 @@ func TestLog(t *testing.T) {
 
 	s = written(t, s, dir)
 
+	answered, err := s.Answered()
+	if err != nil || len(answered) != 1 || answered["c1/glm-flash"].UnixMilli() != at(1) {
+		t.Errorf("answered %v, %v", answered, err)
+	}
+
 	t.Run("in files that are the owner's alone", func(t *testing.T) {
 		for _, name := range []string{"gyrouter.db", "gyrouter.db-wal"} {
 			if info, err := os.Stat(filepath.Join(dir, name)); err != nil || info.Mode().Perm() != 0o600 {

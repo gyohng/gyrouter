@@ -238,7 +238,7 @@ func TestInsist(t *testing.T) {
 func TestWaitForATest(t *testing.T) {
 	f := newFixture(t)
 	f.r.now = time.Now
-	f.r.Restore([]Cooling{{Key: "a/m", Class: Quota, Until: time.Now().Add(time.Hour)}})
+	f.r.Restore([]Cooling{{Key: "a/m", Class: Quota, Until: time.Now().Add(time.Hour)}}, nil)
 
 	asked, done := make(chan bool), make(chan bool)
 
@@ -314,10 +314,15 @@ func TestRestore(t *testing.T) {
 	before.fails["a/m"] = &Failure{Class: Quota, Message: "balance has run out"}
 	before.expect("one", "a/m b/m", "")
 
-	cooling, _, _ := before.r.State()
+	cooling, _, answered := before.r.State()
 
 	f := newFixture(t)
-	f.r.Restore(cooling)
+	f.r.Restore(cooling, answered)
+
+	if _, _, got := f.r.State(); !got["b/m"].Equal(before.clock) {
+		t.Errorf("answered before the restart: %v", got)
+	}
+
 	f.expect("one", "b/m", "") // a run that starts again still leaves a alone
 
 	f.clock = f.clock.Add(5 * time.Minute)
@@ -607,7 +612,7 @@ func TestAttempts(t *testing.T) {
 	f = newFixture(t)
 	f.fails["b/m"] = &Failure{Class: Server}
 	f.fails["c/m"] = &Failure{Class: Server}
-	f.r.Restore([]Cooling{{Key: "a/m", Class: Quota, Until: f.clock.Add(time.Minute)}})
+	f.r.Restore([]Cooling{{Key: "a/m", Class: Quota, Until: f.clock.Add(time.Minute)}}, nil)
 	f.cfg.Policy("brief").Wait = config.Duration(time.Hour)
 	f.expect("brief", "b/m c/m", Server)
 }

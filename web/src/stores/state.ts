@@ -69,7 +69,7 @@ export type Tailnet = {
 }
 
 export type Health = {
-  state: 'healthy' | 'cooling' | 'failed' | 'busy' | 'out'
+  state: 'healthy' | 'cooling' | 'failed' | 'busy' | 'out' | 'untried'
   text: string
   cooling?: Cooling
 }
@@ -242,7 +242,16 @@ export function credentialHealth(id: string): Health {
   const own = state.cooling.find(c => c.key === id)
   const cooling = own ?? state.cooling.find(c => c.key.startsWith(`${id}/`))
 
-  return cooling ? cooled(cooling) : working(id)
+  if (cooling) return cooled(cooling)
+
+  const health = working(id)
+  if (health.state !== 'healthy') return health
+
+  const answers = Object.entries(state.answered).filter(([key]) => key.startsWith(`${id}/`))
+  if (!answers.length) return { state: 'untried', text: 'No answer yet' }
+
+  const last = Math.max(...answers.map(([, at]) => Date.parse(at)))
+  return { ...health, text: `${health.text}, answered ${when(last)}` }
 }
 
 // The first that is the case decides the glyph of a group.
@@ -263,7 +272,7 @@ export function targetHealth(t: Target): Health {
 }
 
 // A time today is its clock; an older one carries its day.
-function when(time: string) {
+function when(time: string | number) {
   const d = new Date(time)
   if (d.toDateString() === new Date().toDateString()) return `at ${clock(time)}`
 

@@ -94,7 +94,13 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	router.Restore(cooling)
+
+	answered, err := kept.Answered()
+	if err != nil {
+		return err
+	}
+
+	router.Restore(cooling, answered)
 
 	var keeping sync.Mutex
 	router.Changed = func() {
