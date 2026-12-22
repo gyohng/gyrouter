@@ -25,7 +25,7 @@ article.answer(v-else)
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   symOutlinedChevronRight,
   symOutlinedKeyboardArrowDown,
@@ -35,15 +35,20 @@ import ModelName from '@/components/ModelName.vue'
 import { rate, secs, whole } from '@/format'
 import { speed, type Turn } from '@/stores/chat'
 
-const props = defineProps<{ turn: Turn; running: boolean }>()
+const props = defineProps<{ turn: Turn; running: boolean; reading: boolean }>()
 
 const picked = ref<boolean>()
 
-// Thinking shows while it is all there is, and folds away once the answer begins.
+// Thinking shows while it is all there is, and folds away once the answer begins, unless one
+// has scrolled up to read it.
 const isThinking = computed(() => props.running && !props.turn.text)
 const isOpen = computed({
   get: () => picked.value ?? isThinking.value,
   set: open => (picked.value = open),
+})
+
+watch(isThinking, isStill => {
+  if (!isStill && props.reading) picked.value ??= true
 })
 
 const isGuess = computed(() => props.turn.stats?.input === undefined)

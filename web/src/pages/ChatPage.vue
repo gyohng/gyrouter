@@ -38,7 +38,15 @@ q-page.page
       .empty(v-if="!chats.list.length") Your chats are kept here.
 
     section.pane.talk(aria-label="Chat" :class="{ fresh: !chat.turns.length }")
-      .turns(ref="turns" @scroll="follow")
+      .turns(
+        ref="turns"
+        @scroll="follow"
+        @wheel.passive="wheel"
+        @touchmove.passive="touch"
+        @pointerdown="touch"
+        @keydown="touch"
+        @focusin="touch"
+      )
         .column
           ChatTurn(
             v-for="(t, i) in chat.turns"
@@ -46,6 +54,7 @@ q-page.page
             :class="{ replaced: isEditing(chat) && i >= lastQuestion(chat) }"
             :turn="t"
             :running="isRunning && i === chat.turns.length - 1"
+            :reading="!isAtEnd"
           )
             .push(v-if="!isRunning || i < chat.turns.length - 1")
               q-btn.small(
@@ -83,6 +92,14 @@ q-page.page
           .empty(v-if="!models.length")
             | There is no model to talk to yet.
             q-btn(color="dark" label="Add a model" to="/models")
+
+        .down(v-if="!isAtEnd")
+          q-btn.icon(
+            :icon="symOutlinedArrowDownward"
+            title="To the end"
+            aria-label="To the end"
+            @click="toEnd"
+          )
 
       .composer.column(v-if="models.length")
         GyroMark.gyro-lead(v-if="!chat.turns.length" :size="36")
@@ -184,6 +201,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { QInput, Screen } from 'quasar'
 import {
   symOutlinedAdd,
+  symOutlinedArrowDownward,
   symOutlinedArrowUpward,
   symOutlinedContentCopy,
   symOutlinedDelete,
@@ -219,12 +237,11 @@ const chat = ref<Chat>(newChat(models.value[0])),
   find = ref(''),
   seek = ref(''),
   isDirecting = ref(false), // writing the system prompt
-  isListing = ref(false) // on a phone, where the list and the chat take turns
+  isListing = ref(false), // on a phone, where the list and the chat take turns
+  isAtEnd = ref(true)
 
 const turns = ref<HTMLElement>(),
   field = ref<QInput>()
-
-let isAtEnd = true
 
 const sought = computed(() => {
   const q = seek.value.toLowerCase()
@@ -288,7 +305,7 @@ async function show(id?: string) {
   if (route.query.id !== id) return
 
   chat.value = next
-  isAtEnd = true
+  isAtEnd.value = true
   field.value?.focus()
 }
 
@@ -353,31 +370,49 @@ function send() {
   if (!said.trim() || !to.model || isRunning.value || isOpening.value) return
 
   text.value = chats.edits.get(to.id)?.unsent ?? ''
-  isAtEnd = true
+  isAtEnd.value = true
   void router.replace({ query: { id: to.id } })
   void attempt(() => say(to, said))
 }
 
 // An answer is followed as it grows, until one scrolls up to read, and again from its end on.
 // Being short of the end says nothing: a fast answer has grown on by the time a scroll is told
-// of. Nor does a move up with less to scroll, as when the thinking folds away.
-let was = { top: 0, height: 0 }
+// of. Nor does a move up that no hand has made: the talk also shifts as the thinking folds away
+// and as the field below is measured.
+let was = { top: 0, height: 0 },
+  touched = 0
+
+function touch() {
+  touched = Date.now()
+}
+
+// The wheel says so before the scroll does, which the next piece of the answer may outrun.
+function wheel(e: WheelEvent) {
+  touch()
+  if (e.deltaY < 0 && turns.value!.scrollTop > 0) isAtEnd.value = false
+}
 
 function follow() {
   const { scrollTop: top, scrollHeight: height, clientHeight } = turns.value!
-  const isUp = top < was.top && height >= was.height,
+  const isUp = top < was.top && height >= was.height && Date.now() - touched < 1000,
     left = height - top - clientHeight
 
-  if (left <= 1 || (left < 40 && !isUp)) isAtEnd = true
-  else if (isUp) isAtEnd = false
+  if (isUp) isAtEnd.value = left <= 1
+  else if (top !== was.top && left < 40) isAtEnd.value = true
 
   was = { top, height }
+  if (isAtEnd.value) toEnd()
 }
 
 function keepUp() {
-  if (!isAtEnd) return
-
   const el = turns.value!
+  if (el.scrollHeight <= el.clientHeight) isAtEnd.value = true
+  if (isAtEnd.value) toEnd()
+}
+
+function toEnd() {
+  const el = turns.value!
+  isAtEnd.value = true
   el.scrollTop = el.scrollHeight
   was = { top: el.scrollTop, height: el.scrollHeight }
 }
@@ -414,6 +449,19 @@ function keepUp() {
   flex: 1
   min-height: 0
   overflow: auto
+
+// over the talk, and no part of its height
+.down
+  position: sticky
+  bottom: 8px
+  display: grid
+  justify-content: center
+  align-content: end
+  height: 0
+
+  .q-btn
+    border-radius: 50%
+    box-shadow: var(--float)
 
 // a chat with nothing said yet begins in the middle, a little above it
 .fresh
