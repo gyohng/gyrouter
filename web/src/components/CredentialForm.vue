@@ -166,7 +166,10 @@ q-form(:inert="isHeld" @submit="keep")
       template(#said)
         span.chip(v-for="k in extras" :key="k") {{ k }}
 
-    FoldSection(title="Quirks" :hint="`${set.length} of 10 set`")
+    FoldSection(title="Quirks" :hint="`${set.length} of 10 set`" :open="!!preset")
+      .lane(v-if="preset")
+        q-btn.small(:label="`Use the settings for ${preset.name}`" @click="settleAs(preset)")
+        span.hint What this endpoint is known to take.
       CompatFields(v-model="form.compat")
       template(#said)
         span.chip(v-for="q in set" :key="q") {{ q }}
@@ -209,6 +212,7 @@ import SaveBar from '@/components/SaveBar.vue'
 import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, confirmed, copy } from '@/attempt'
+import { known, type Preset } from '@/presets'
 import { clone, kindsOf, quirks, remove, save, usersOf, type Credential } from '@/stores/config'
 import { credentialHealth } from '@/stores/state'
 import { edit, isHeld, store } from '@/unsaved'
@@ -247,12 +251,19 @@ const path = computed(() => PATHS[form.apis[0] ?? 'chat'] ?? `/${form.apis[0]}`)
 const headers = computed(() => form.headers.split('\n').filter(h => h.trim()))
 const extras = computed(() => Object.keys(form.extra))
 const set = computed(() => quirks(form.compat))
+const preset = computed(() => known(form))
 
 async function keep() {
   let id = ''
 
   const send = async (sent: Credential) => (id = await save('credentials', sent))
   if (await store(form, props.item.id, send, `${form.name} saved`)) emit('saved', id)
+}
+
+// The quirks become the preset's; extra JSON already written here stays.
+function settleAs({ compat, extra }: Preset) {
+  Object.assign(form.compat, compat)
+  form.extra = { ...clone(extra ?? {}), ...form.extra }
 }
 
 // A credential that signs in needs somewhere to sign in at.

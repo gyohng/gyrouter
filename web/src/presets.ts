@@ -211,6 +211,22 @@ export const groups: { title: string; presets: Preset[] }[] = [
   },
 ]
 
+// known is the preset for the endpoint a credential points at, where its quirks are not yet the
+// preset's. One host may speak other dialects elsewhere, with quirks of their own.
+export function known({ baseURL, apis, compat }: Credential) {
+  if (!URL.canParse(baseURL)) return
+
+  const { host } = new URL(baseURL)
+  const preset = groups
+    .flatMap(g => g.presets)
+    .find(
+      p => p.baseURL && new URL(p.baseURL).host === host && apis.every(a => p.apis!.includes(a))
+    )
+
+  const quirks = Object.entries(preset?.compat ?? {})
+  if (quirks.some(([k, v]) => compat[k as keyof Compat] !== v)) return preset
+}
+
 // fresh is the credential a preset starts.
 export function fresh(p: Preset): Credential {
   return {
