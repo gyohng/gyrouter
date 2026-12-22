@@ -119,6 +119,7 @@ q-page.page
 
 <script setup lang="ts">
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import { exportFile } from 'quasar'
 import {
   symOutlinedDownload,
@@ -207,6 +208,9 @@ const FIGURES: Figure[] = [
   { name: 'Tok/s', of: s => s.speed, say: s => rate(s.speed) },
 ]
 
+const route = useRoute(),
+  router = useRouter()
+
 const range = ref<Range>('7d'),
   by = ref<keyof typeof GROUPS>('model'),
   metric = ref<keyof typeof METRICS>('cost')
@@ -214,6 +218,32 @@ const range = ref<Range>('7d'),
 const today = new Date().toLocaleDateString('sv') // 2026-12-20
 const custom = reactive({ from: today, to: today }),
   only = reactive({ key: '', model: '', credential: '' })
+
+// What is on show is in the address, for Back and a reload to find it again.
+const view = computed(() => {
+  const dates = range.value === 'custom' ? custom : {}
+  const all = { range: range.value, by: by.value, metric: metric.value, ...only, ...dates }
+
+  return Object.fromEntries(Object.entries(all).filter(([, v]) => v))
+})
+
+// among is what was asked for, if it is one of these.
+function among<T extends object>(choices: T, asked: unknown, otherwise: keyof T) {
+  return String(asked) in choices ? (asked as keyof T) : otherwise
+}
+
+function show(asked: LocationQuery) {
+  const { key = '', model = '', credential = '', from = today, to = today } = asked
+
+  range.value = among(RANGES, asked.range, '7d')
+  by.value = among(GROUPS, asked.by, 'model')
+  metric.value = among(METRICS, asked.metric, 'cost')
+
+  Object.assign(custom, { from, to })
+  Object.assign(only, { key, model, credential })
+}
+
+show(route.query)
 
 const sums = shallowRef<Sum[]>([]),
   points = shallowRef<Point[]>([])
@@ -311,7 +341,12 @@ const bars = computed(() => {
 })
 
 // The table goes by the metric on the chart until a column is picked.
-const order = ref<Order>({ isUp: false })
+const order = ref<Order>(byMetric())
+
+function byMetric(): Order {
+  if (metric.value === 'requests') return { by: 'Requests', isUp: false }
+  return metric.value === 'cost' ? { by: 'Cost $', isUp: false } : { isUp: false }
+}
 
 const lines = computed(() => {
   if (by.value === 'pivot') return groups.value // has no columns to pick
@@ -329,8 +364,7 @@ function drill(id: string) {
   if (!id || !(by.value in DRILL)) return
 
   const was = by.value as keyof typeof DRILL
-  only[was] = id
-  by.value = DRILL[was]
+  void router.push({ query: { ...view.value, [was]: id, by: DRILL[was] } })
 }
 
 // The log is opened on the row, within what the page is narrowed to.
@@ -368,7 +402,15 @@ async function loadSpeeds() {
 
 watch([span, only], () => void load(), { immediate: true })
 watch([span, only, metric], () => void loadSpeeds())
-watch(metric, () => (order.value = { isUp: false }))
+watch(metric, () => (order.value = byMetric()))
+
+watch(view, query => void router.replace({ query }))
+watch(
+  () => route.query,
+  asked => {
+    if (route.path === '/analytics') show(asked)
+  }
+)
 </script>
 
 <style lang="sass" scoped>
