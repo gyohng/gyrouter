@@ -48,9 +48,10 @@ q-form(:inert="isHeld" @submit="keep")
         q-input(v-model="form.name" :autofocus="!item.id && !form.preset" outlined dense)
       .field
         span.label Dialects
-        .lane.wide
+        .lane.dialects(v-for="(apis, vendor) in DIALECTS" :key="vendor")
+          span.dim {{ vendor }}
           q-checkbox(
-            v-for="api in APIS"
+            v-for="api in apis"
             :key="api"
             v-model="form.apis"
             :val="api"
@@ -64,7 +65,8 @@ q-form(:inert="isHeld" @submit="keep")
         q-input(v-model="form.baseURL" placeholder="https://" outlined dense)
         span.hint Used as typed: gyrouter adds #[span.mono {{ path }}] and nothing else.
 
-      .field
+      //- Only what a preset has a sign-in for can do without a key.
+      .field(v-if="form.oauth")
         span.label Signs in with
         q-btn-toggle.seg(
           v-model="form.auth"
@@ -72,7 +74,6 @@ q-form(:inert="isHeld" @submit="keep")
           unelevated
           toggle-color="white"
           toggle-text-color="dark"
-          @update:model-value="settle"
         )
       .field(v-if="form.auth === 'oauth'")
         span.label Account
@@ -83,11 +84,11 @@ q-form(:inert="isHeld" @submit="keep")
           q-btn.push(
             :icon="symOutlinedLogin"
             label="Sign in"
-            :disable="!item.id"
+            :disable="!item.id || item.auth !== 'oauth'"
             @click="isSigningIn = true"
           )
-        span.hint(v-if="!item.id") Save it first, then sign in.
-      label.field(v-else)
+        span.hint(v-if="!item.id || item.auth !== 'oauth'") Save it first, then sign in.
+      label.field(v-else :class="{ span2: !form.oauth }")
         span.label Key
         q-input.mono(
           v-model="form.key"
@@ -220,7 +221,11 @@ import { edit, isHeld, store } from '@/unsaved'
 // The terminal brings its emulator along, so it is fetched when first opened.
 const TerminalPane = defineAsyncComponent(() => import('@/components/TerminalPane.vue'))
 
-const APIS = ['chat', 'responses', 'messages', 'completions']
+// Whose API each dialect is.
+const DIALECTS = {
+  OpenAI: ['chat', 'responses', 'completions'],
+  Anthropic: ['messages'],
+}
 const AUTHS = [
   { label: 'A key', value: 'key' },
   { label: 'An account', value: 'oauth' },
@@ -266,11 +271,6 @@ function settleAs({ compat, extra }: Preset) {
   form.extra = { ...clone(extra ?? {}), ...form.extra }
 }
 
-// A credential that signs in needs somewhere to sign in at.
-function settle(auth: string) {
-  if (auth === 'oauth') form.oauth ??= { deviceURL: '', tokenURL: '', clientID: '' }
-}
-
 // A credential is tried under one of its upstream's names for a model: the one a model here
 // already uses, to begin with.
 function test() {
@@ -303,6 +303,12 @@ async function drop() {
 </script>
 
 <style lang="sass" scoped>
+.dialects
+  gap: 4px 16px
+
+  > .dim
+    width: 64px
+
 @media (min-width: 761px)
   .connection
     grid-template-columns: minmax(0, 280px) minmax(0, 1fr)
