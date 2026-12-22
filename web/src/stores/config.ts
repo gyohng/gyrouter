@@ -493,7 +493,7 @@ export function tollOf(credential: string, models: string[] = []) {
 }
 
 // The first few of many names.
-function some(names: string[]) {
+export function some(names: string[]) {
   const more = names.length - 5
   return names.slice(0, 5).join(', ') + (more > 0 ? ` and ${more} more` : '')
 }

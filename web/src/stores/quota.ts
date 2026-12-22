@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 import { api } from '@/api/http'
-import type { Credential } from '@/stores/config'
+import { config, type Credential } from '@/stores/config'
 
 // One figure of an account: an amount used of a limit, or, with no limit, an amount by
 // itself — a balance, or what was spent.
@@ -52,12 +52,21 @@ export function kindsFor(c?: Credential) {
 // The kind made for a credential: its CLI's or its vendor's own, or else the headers, which
 // any endpoint may send.
 export function kindFor(c?: Credential) {
+  return ownKind(c) ?? kindsFor(c)[0]!.value
+}
+
+function ownKind(c?: Credential) {
   const url = c?.baseURL ?? ''
   const host = URL.canParse(url) ? new URL(url).hostname : ''
   const isOwn = (k: Kind) => k.driver || (k.host && `.${host}`.endsWith(`.${k.host}`))
 
-  const kinds = kindsFor(c)
-  return (kinds.find(isOwn) ?? kinds[0]!).value
+  return kindsFor(c).find(isOwn)?.value
+}
+
+// The credentials with a kind of their own that no tracker reads yet.
+export function untracked() {
+  const isTracked = (c: Credential) => config.trackers.some(t => t.credential === c.id)
+  return config.credentials.filter(c => ownKind(c) && !isTracked(c))
 }
 
 // These read what the answers passing through a credential state anyway, and ask nothing.

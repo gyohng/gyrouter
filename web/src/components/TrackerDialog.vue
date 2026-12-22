@@ -51,6 +51,14 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
           q-icon(:name="symOutlinedWarning")
           span This asks an endpoint outside the vendor's documentation. It can change without notice.
 
+        .lane(v-if="!form.id && others.length > 1")
+          p.hint.grow
+            | Or all at once: {{ some(others.map(c => c.name)) }}.
+            template(v-if="unofficial.length")
+              |
+              | For {{ some(unofficial) }} this asks undocumented endpoints.
+          q-btn.small(:label="`Track all ${others.length}`" :loading="isBusy" @click="trackAll")
+
       footer
         q-btn(v-if="form.id" flat text-color="negative" label="Delete" @click="drop")
         q-space
@@ -67,8 +75,9 @@ import {
   symOutlinedWarning,
 } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
-import { clone, credentialOf, credentialsByName, remove, save, type Tracker } from '@/stores/config'
-import { kindFor, kindsFor, PASSING, readAgain, UNOFFICIAL } from '@/stores/quota'
+import { clone, credentialOf, credentialsByName, remove, save, some } from '@/stores/config'
+import type { Tracker } from '@/stores/config'
+import { kindFor, kindsFor, PASSING, readAgain, UNOFFICIAL, untracked } from '@/stores/quota'
 
 // The tracker to edit; one without an id is made.
 const props = defineProps<{ item: Tracker }>()
@@ -100,6 +109,28 @@ settle()
 async function store() {
   const saved = async () => readAgain(await save('trackers', form))
   if (await attempt(saved)) emit('done')
+}
+
+const others = computed(untracked),
+  isBusy = ref(false)
+
+const unofficial = computed(() =>
+  others.value.filter(c => UNOFFICIAL.includes(kindFor(c))).map(c => c.name)
+)
+
+async function trackAll() {
+  isBusy.value = true
+
+  const isDone = await attempt(async () => {
+    for (const c of [...others.value]) {
+      const made = { id: '', name: `${c.name} limits`, credential: c.id, kind: kindFor(c) }
+      const id = await save('trackers', made)
+      void attempt(() => readAgain(id))
+    }
+  })
+
+  isBusy.value = false
+  if (isDone) emit('done')
 }
 
 async function drop() {
