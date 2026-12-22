@@ -64,11 +64,16 @@ export function newChat(first = ''): Chat {
 export async function dropChat(id: string) {
   stopChat(id)
   chats.running.delete(id)
+  chats.list = chats.list.filter(c => c.id !== id)
 
   // A save still on its way would bring the chat back.
   await Promise.allSettled([saving.get(id)])
-  await api(`/chats/${id}`, undefined, 'DELETE')
-  await loadChats()
+
+  try {
+    await api(`/chats/${id}`, undefined, 'DELETE')
+  } finally {
+    await loadChats()
+  }
 }
 
 export function stopChat(id: string) {

@@ -204,8 +204,8 @@ function pick(id?: string) {
 async function drop(id: string, title: string) {
   if (!(await confirmed(`Delete “${title}”?`, 'Delete'))) return
 
-  await attempt(() => dropChat(id))
   if (id === chat.value.id) pick()
+  await attempt(() => dropChat(id))
 }
 
 function search(typed: string, done: (change: () => void) => void) {
