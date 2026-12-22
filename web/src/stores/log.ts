@@ -64,6 +64,7 @@ export const log = reactive({
   text: '',
 
   isOpen: false,
+  isFitting: false, // an empty window gives way to one with requests in it
   isPaused: false,
   isReading: false, // the rows
   isSumming: false,
@@ -114,11 +115,26 @@ async function loadRows() {
     const got = await api<Request[]>(`/requests?${picked()}`)
     if (turn !== rowsTurn) return
 
+    const isShort = log.isFitting && !got.length && log.window !== '30d'
+    log.isFitting = false
+    if (isShort) return await widen(turn)
+
     rows.value = got
     Object.assign(log, { isReading: false, hasOlder: got.length === PAGE })
   } catch (e) {
     if (turn === rowsTurn) fail(e)
   }
+}
+
+// The page reads the log again as its window changes.
+async function widen(turn: number) {
+  const [last] = await api<Request[]>('/requests')
+  if (turn !== rowsTurn) return
+
+  const age = last ? (Date.now() - last.ts) / 60_000 : Infinity
+  const names = Object.keys(WINDOWS) as (typeof log.window)[]
+  const longer = names.slice(names.indexOf(log.window) + 1)
+  log.window = longer.find(w => WINDOWS[w] > age) ?? '30d'
 }
 
 async function loadSums() {

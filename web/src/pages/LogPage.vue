@@ -383,6 +383,7 @@ for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
 const { window: asked } = route.query
 if (String(asked) in logs.WINDOWS) log.window = asked as typeof log.window
 else if (FILTERS.some(f => log[f])) log.window = '7d'
+else log.isFitting = true
 
 async function select(id?: number) {
   const set = FILTERS.filter(f => log[f]).map(f => [f, log[f]]),
