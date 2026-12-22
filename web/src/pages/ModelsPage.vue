@@ -46,6 +46,43 @@ q-page.page
         q-btn(:icon="symOutlinedDownload" label="Import" @click="isImporting = true")
         q-btn(:icon="symOutlinedAdd" label="New model" @click="start(newModel())")
 
+      //- Where there is no room for the tree, its folders are a menu.
+      .lane.filed(v-if="folders.length > 1")
+        button.chip.big(type="button" :class="folder === null ? 'off' : 'on'")
+          | {{ folder === null ? 'All folders' : folder || 'Top level' }}
+          q-icon(:name="symOutlinedKeyboardArrowDown" size="14px")
+          q-menu(auto-close)
+            q-list(dense)
+              q-item(clickable :active="folder === null" @click="folder = null")
+                q-item-section All folders
+              q-item(
+                v-for="f in folders"
+                :key="f.path"
+                clickable
+                :active="folder === f.path"
+                @click="folder = f.path"
+              )
+                q-item-section(side)
+                  i.st(:class="f.health")
+                q-item-section {{ f.path || 'Top level' }}
+                q-item-section.dim(side) {{ f.count }}
+        template(v-if="folder")
+          q-btn.icon.small(
+            flat
+            :icon="symOutlinedEdit"
+            :title="`Rename ${folder}`"
+            aria-label="Rename the folder"
+            @click="rename(folder)"
+          )
+          q-btn.icon.small(
+            flat
+            text-color="negative"
+            :icon="symOutlinedDelete"
+            :title="`Delete ${folder}`"
+            aria-label="Delete the folder"
+            @click="drop(folder)"
+          )
+
       table.grid.dense.pick
         thead
           tr
@@ -53,7 +90,7 @@ q-page.page
             th(scope="col" style="width: 12%") Targets
             th(v-if="hasPolicies" scope="col" style="width: 17%") Policy
             th.r.gt-xs(scope="col" style="width: 13%") Context
-            th.r.gt-xs(scope="col" style="width: 20%" title="In / out, per million tokens") $ per 1M
+            th.r.gt-xs.price(scope="col" style="width: 20%" title="In / out, per million tokens") $ per 1M
         tbody
           tr(
             v-for="m in shown"
@@ -75,7 +112,7 @@ q-page.page
                 )
             td(v-if="hasPolicies") {{ policyOf(m).name }}
             td.r.gt-xs {{ short(m.meta.context) }}
-            td.r.gt-xs {{ price(m) }}
+            td.r.gt-xs.price {{ price(m) }}
 
       .empty(v-if="!config.models.length")
         span A model is a name clients ask for, and the credentials that answer for it.
@@ -107,6 +144,7 @@ import {
   symOutlinedDelete,
   symOutlinedDownload,
   symOutlinedEdit,
+  symOutlinedKeyboardArrowDown,
   symOutlinedSearch,
 } from '@quasar/extras/material-symbols-outlined'
 import ImportDialog from '@/components/ImportDialog.vue'
@@ -208,13 +246,22 @@ function price(m: Model) {
 .split
   grid-template-columns: 184px minmax(0, 1fr) minmax(0, 640px)
 
-.chip
+td .chip
   margin-left: 6px
+
+.filed
+  min-height: 40px
+  padding: 4px 12px 4px 20px
+  border-bottom: 1px solid var(--line)
 
 @media (max-width: 1200px)
   .split
     grid-template-columns: minmax(0, 1fr) minmax(0, 640px)
 
-  .folders
+  .folders, .price
+    display: none
+
+@media (min-width: 1201px)
+  .filed
     display: none
 </style>
