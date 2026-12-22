@@ -106,7 +106,11 @@ const lines = computed(() =>
 <style lang="sass" scoped>
 .grid
   min-width: 540px
+  table-layout: auto // no heading is cut, sorted by or not
   margin-top: 12px
+
+  td.ellipsis
+    max-width: 0
 
 .spread
   display: flex

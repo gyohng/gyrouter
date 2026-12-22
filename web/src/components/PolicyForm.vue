@@ -244,4 +244,18 @@ async function drop() {
     > .lane
       order: 0
       flex-basis: auto
+
+  .pick
+    grid-template-columns: minmax(0, 1fr) auto
+
+    > .hint
+      grid-column: 1 / -1
+
+  // what is said of a number has the width beside it
+  .timing > .field
+    grid-template-columns: minmax(0, 1fr) auto
+    column-gap: 16px
+
+    > :nth-child(2)
+      grid-area: 1 / 2 / span 2
 </style>
