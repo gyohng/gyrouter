@@ -53,6 +53,8 @@ section.bodies
       b {{ c.name }}
       |
       | {{ c.input }}
+    p.dim(v-if="words.isShort")
+      | {{ words.text ? 'It stops here' : 'It ended before it said anything' }}: the limit on output tokens was reached.
   .lane(v-if="shown")
     q-btn.small(
       v-if="json"
@@ -127,7 +129,9 @@ const words = computed(() => {
   const question = asked(bodies.value?.request),
     answer = answered(bodies.value?.response)
 
-  return answer.text || answer.calls.length ? { asked: question, ...answer } : undefined
+  return answer.text || answer.calls.length || answer.isShort
+    ? { asked: question, ...answer }
+    : undefined
 })
 
 const body = computed(() => (tab.value === 'words' ? undefined : bodies.value?.[tab.value]))

@@ -32,7 +32,7 @@ test('what was asked is the last thing the user said', () => {
 const call = { name: 'now', input: '{"a":1}' }
 
 test('an answer reads the same from any API, whole or streamed', () => {
-  const said = { text: 'Hi there', calls: [call] }
+  const said = { text: 'Hi there', calls: [call], isShort: false }
   const tool = { index: 0, function: { name: 'now', arguments: '{"a":1}' } }
   const ended = { type: 'function_call', name: 'now', arguments: '{"a":1}' }
   const message = { type: 'message', content: [{ type: 'output_text', text: 'Hi there' }] }
@@ -83,7 +83,7 @@ test('refusals, custom tools and the first of several answers are read', () => {
     [{ choices: [{ message: { tool_calls: [custom] } }] }, { text: '', calls }],
     [{ output: [{ type: 'custom_tool_call', ...calls[0] }] }, { text: '', calls }],
   ]) {
-    expect(answered(JSON.stringify(body))).toEqual(said as ReturnType<typeof answered>)
+    expect(answered(JSON.stringify(body))).toMatchObject(said!)
   }
 
   const two = sse(
@@ -110,4 +110,19 @@ test('a stream that lost its middle says so', () => {
   const whole = { type: 'message', content: [{ text: 'All of it' }] }
   const ended = sse({ type: 'response.completed', response: { output: [whole] } })
   expect(answered(`data: {\n… 99 bytes …\n}\n\n${ended}`).text).toBe('All of it')
+})
+
+test('an answer that met the limit on its tokens is known for one', () => {
+  const incomplete = { incomplete_details: { reason: 'max_output_tokens' }, output: [] }
+
+  for (const body of [
+    JSON.stringify({ choices: [{ message: { content: null }, finish_reason: 'length' }] }),
+    JSON.stringify({ content: [], stop_reason: 'max_tokens' }),
+    JSON.stringify(incomplete),
+    sse({ choices: [{ delta: {}, finish_reason: 'length' }] }, { choices: [] }),
+    sse({ type: 'message_delta', delta: { stop_reason: 'max_tokens' } }),
+    sse({ type: 'response.incomplete', response: incomplete }),
+  ]) {
+    expect(answered(body)).toEqual({ text: '', calls: [], isShort: true })
+  }
 })

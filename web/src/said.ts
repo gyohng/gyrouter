@@ -19,24 +19,33 @@ type ToolCall = {
 }
 
 type Message = { content?: unknown; refusal?: string; tool_calls?: ToolCall[] }
-type Choice = { index?: number; message?: Message; delta?: Message; text?: string }
+type Choice = {
+  index?: number
+  message?: Message
+  delta?: Message
+  text?: string
+  finish_reason?: string | null
+}
+
+type Response = { output?: Block[]; incomplete_details?: { reason?: string } | null }
 
 type Sent = { messages?: Block[]; input?: string | (string | Block)[]; prompt?: string }
 
 // Event is a whole answer or one event of a stream.
-type Event = {
+type Event = Response & {
   type?: string
+  stop_reason?: string | null
   choices?: Choice[]
   content?: Block[]
   content_block?: Block
-  output?: Block[]
-  response?: { output?: Block[] }
-  delta?: string | { text?: string; partial_json?: string }
+  response?: Response
+  delta?: string | { text?: string; partial_json?: string; stop_reason?: string | null }
 }
 
 export type Call = { name: string; input: string }
 
 const WORDS = ['response.output_text.delta', 'response.refusal.delta']
+const LIMITS = ['length', 'max_tokens', 'max_output_tokens']
 const CUT = /^… \d+ bytes …$/m
 
 function parsed<T>(json: string): T | undefined {
@@ -118,6 +127,7 @@ function events(body: string): Event[] {
 export function answered(body = '') {
   let text = '',
     calls: Call[] = [],
+    isShort = false, // it met the limit on its tokens
     open: Call | undefined // the call of messages whose input is on its way
 
   function called(name = '', input = '') {
@@ -152,6 +162,10 @@ export function answered(body = '') {
       call.input += c.function?.arguments ?? c.custom?.input ?? ''
     }
 
+    const stop = typeof e.delta === 'object' ? e.delta.stop_reason : e.stop_reason
+    const why = (e.response ?? e).incomplete_details?.reason
+    isShort ||= [choice?.finish_reason, stop, why].some(r => LIMITS.includes(r ?? ''))
+
     if (Array.isArray(e.content)) e.content.forEach(block)
     if (Array.isArray(e.output)) e.output.forEach(block)
 
@@ -173,5 +187,5 @@ export function answered(body = '') {
     }
   }
 
-  return { text, calls: calls.filter(c => c?.name) }
+  return { text, calls: calls.filter(c => c?.name), isShort }
 }
