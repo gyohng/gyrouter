@@ -11,7 +11,7 @@ q-dialog(
         h1 Import models
         q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
 
-      .body
+      .body(:style="{ '--all': `${(listed?.length ?? 0) * 28 + 14}px` }")
         .cols
           label.field
             span.label From
@@ -313,7 +313,7 @@ void list()
 
 <style lang="sass" scoped>
 .found
-  height: 308px
+  height: clamp(308px, var(--all), 55vh)
   padding: 6px 10px
 
   .q-checkbox
@@ -322,4 +322,16 @@ void list()
 
   .hint
     margin-left: 10px
+
+// there the dialog is the whole screen, and the list takes what is left of it
+@media (max-width: 760px)
+  .dialog, .dialog > form, .dialog > form > .body
+    display: flex
+    flex-direction: column
+
+  .dialog > form, .dialog > form > .body
+    flex: 1
+
+  .found
+    flex: 1 0 308px
 </style>
