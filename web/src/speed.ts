@@ -19,12 +19,12 @@ export function isDecade(band: number) {
   return band % PER_DECADE === 0
 }
 
-// The bands a list of speeds needs: from the slowest to the fastest, a few at the least.
+// The bands a list of speeds needs: from the slowest to the fastest, a hundredfold at the least.
 // Anything under a token a second shares the lowest band.
 export function bandsOf(speeds: number[]) {
   const all = speeds.map(band)
   const lo = Math.max(Math.min(...all), 0),
-    hi = Math.max(...all, lo + 4)
+    hi = Math.max(...all, lo + 2 * PER_DECADE - 1)
 
   return { lo, hi }
 }

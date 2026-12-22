@@ -30,13 +30,16 @@ import type { Point } from '@/stores/analytics'
 import type { Stretch } from '@/timeline'
 
 // How speeds were spread over time: a column to a stretch, a row to a band of speed, each
-// cell as deep as its share of the column. The mark is the column's median.
+// cell as deep as its share of the column, or paler where a few answers are all there is. The
+// mark is the column's median.
 const props = defineProps<{
   points: Point[]
   stretches: Stretch[]
   size: number
   range: { lo: number; hi: number } // the bands to draw
 }>()
+
+const FEW = 4
 
 const bands = computed(() => {
   const { lo, hi } = props.range
@@ -55,7 +58,7 @@ const cols = computed(() => {
       ...s,
       counts,
       n: speeds.length,
-      most: Math.max(...counts),
+      most: Math.max(...counts, FEW),
       p10: percentile(speeds, 0.1),
       p50: percentile(speeds, 0.5),
       p90: percentile(speeds, 0.9),
