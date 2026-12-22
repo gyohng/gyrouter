@@ -221,6 +221,32 @@ func TestHeaders(t *testing.T) {
 	}
 }
 
+// What was stated before a restart stands until the credential answers again.
+func TestStated(t *testing.T) {
+	trackers := []config.Tracker{{Kind: "headers", Credential: "a"}, {Kind: "headers", Credential: "b"},
+		{Kind: "moonshot", Credential: "a"}}
+
+	left := func(n string) http.Header {
+		return http.Header{"X-Ratelimit-Limit-Requests": {"10"}, "X-Ratelimit-Remaining-Requests": {n}}
+	}
+
+	var was, is Reader
+	was.Seen("a", left("9"))
+	is.Restore(was.Stated(trackers))
+
+	if got := show(is.stated("headers", "a")); got != "Requests 1/10 requests @0" {
+		t.Errorf("after a restart: %s", got)
+	}
+	if got := is.stated("headers", "b"); got.Error == "" {
+		t.Errorf("one that never answered: %+v", got)
+	}
+
+	is.Seen("a", left("4"))
+	if got := show(is.stated("headers", "a")); got != "Requests 6/10 requests @0" {
+		t.Errorf("after another answer: %s", got)
+	}
+}
+
 // A page left while its trackers are read leaves the reading, not its own going away.
 func TestLeft(t *testing.T) {
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

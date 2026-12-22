@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/quirk"
+	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 )
 
@@ -313,6 +314,26 @@ func TestCooling(t *testing.T) {
 	got, err := s.Cooling()
 	if err != nil || len(got) != 1 || fmt.Sprint(got[0]) != fmt.Sprint(out) {
 		t.Errorf("cooling %+v, %v", got, err)
+	}
+}
+
+func TestStated(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+
+	said := quota.Reading{At: 5, Quotas: []quota.Quota{{Name: "Requests", Amount: 1, Limit: 10}}}
+
+	for _, all := range []map[string]quota.Reading{{"headers/old": said}, {"headers/a": said}} {
+		if err := s.State(all); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	s = written(t, s, dir)
+
+	got, err := s.Stated()
+	if err != nil || len(got) != 1 || fmt.Sprint(got["headers/a"]) != fmt.Sprint(said) {
+		t.Errorf("stated %+v, %v", got, err)
 	}
 }
 

@@ -1,6 +1,6 @@
 // Package store keeps what grows: the log of requests, the chats of the admin, what the router
-// has learned about its upstreams, and what it is leaving alone. Everything else lives in the
-// config file.
+// has learned about its upstreams, what it is leaving alone, and the limits it was told of.
+// Everything else lives in the config file.
 package store
 
 import (
@@ -20,6 +20,7 @@ import (
 	_ "modernc.org/sqlite"
 
 	"github.com/gyohng/gyrouter/internal/quirk"
+	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 )
 
@@ -68,6 +69,8 @@ CREATE TABLE IF NOT EXISTS chats (
 CREATE TABLE IF NOT EXISTS learned (target TEXT PRIMARY KEY, fixes TEXT NOT NULL);
 
 CREATE TABLE IF NOT EXISTS cooling (key TEXT PRIMARY KEY, state TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS stated (source TEXT PRIMARY KEY, reading TEXT NOT NULL);
 `
 
 type Store struct {
@@ -373,6 +376,62 @@ func (s *Store) Cool(all []route.Cooling) error {
 		}
 
 		if _, err := tx.Exec(`INSERT INTO cooling VALUES (?1, CAST(?2 AS TEXT))`, c.Key, state); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
+}
+
+// Stated is what the upstreams' answers had said of their limits when gyrouter stopped.
+func (s *Store) Stated() (map[string]quota.Reading, error) {
+	rows, err := s.r.Query(`SELECT source, reading FROM stated`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	all := map[string]quota.Reading{}
+
+	for rows.Next() {
+		var (
+			source string
+			said   []byte
+			r      quota.Reading
+		)
+
+		if err := rows.Scan(&source, &said); err != nil {
+			return nil, err
+		}
+
+		if err := json.Unmarshal(said, &r); err != nil {
+			return nil, fmt.Errorf("limits stated by %s: %w", source, err)
+		}
+
+		all[source] = r
+	}
+
+	return all, rows.Err()
+}
+
+func (s *Store) State(all map[string]quota.Reading) error {
+	tx, err := s.w.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM stated`); err != nil {
+		return err
+	}
+
+	for source, r := range all {
+		said, err := json.Marshal(r)
+		if err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(`INSERT INTO stated VALUES (?1, CAST(?2 AS TEXT))`, source, said); err != nil {
 			return err
 		}
 	}

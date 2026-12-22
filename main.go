@@ -117,6 +117,12 @@ func run(log *slog.Logger) error {
 
 	limits := &quota.Reader{Local: local}
 
+	stated, err := kept.Stated()
+	if err != nil {
+		return err
+	}
+	limits.Restore(stated)
+
 	tokens := &upstream.Tokens{Config: cfg, Log: log, Ended: events.SignIn}
 	go tokens.Keep(context.Background())
 
@@ -202,7 +208,7 @@ func run(log *slog.Logger) error {
 		}
 	}
 
-	return nil
+	return kept.State(limits.Stated(cfg.Snapshot().Trackers))
 }
 
 // processes is what runs the credentials that are a CLI, an agent or a script, with the

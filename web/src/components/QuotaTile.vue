@@ -77,10 +77,11 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
-import { clock, short, span, whole } from '@/format'
+import { ago, clock, short, span, whole } from '@/format'
 import { credentialName, usedAt, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, UNOFFICIAL, type Quota } from '@/stores/quota'
 import { cooled, now, state } from '@/stores/state'
+import { DAY } from '@/timeline'
 
 // What one tracker last read of its account.
 const props = defineProps<{ tracker: Tracker }>()
@@ -107,7 +108,10 @@ const read = computed(() => {
   if (!reading.value) return quota.reading[props.tracker.id] ? 'reading…' : 'not read yet'
   if (!PASSING.includes(props.tracker.kind)) return `read at ${clock(reading.value.at)}`
 
-  return reading.value.error ? 'nothing read' : `from the answer at ${clock(reading.value.at)}`
+  if (reading.value.error) return 'nothing read'
+
+  const age = now.value - reading.value.at
+  return age < DAY ? `from the answer at ${clock(reading.value.at)}` : `from ${ago(age)} ago`
 })
 
 // The answer to a trial states the limits like any other.

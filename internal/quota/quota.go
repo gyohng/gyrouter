@@ -70,6 +70,7 @@ type Reader struct {
 	read    map[string]Reading // by tracker
 	asked   map[string]int     // by tracker: how often it was read
 	headers map[string]seen    // by credential: what its latest response said of limits
+	before  map[string]Reading // by kind/credential: what was stated before a restart
 }
 
 type seen struct {
@@ -102,6 +103,57 @@ func (r *Reader) Seen(credential string, h http.Header) {
 	r.headers[credential] = seen{kept, time.Now()}
 }
 
+// isStated tells the kinds that ask nothing, and read what the answers passing through say.
+func isStated(kind string) bool {
+	return kind == "headers" || kind == "claude"
+}
+
+// stated is what a credential's latest answer said of its limits, or what one had said
+// before a restart, until it answers again.
+func (r *Reader) stated(kind, credential string) Reading {
+	r.mu.Lock()
+	last, before := r.headers[credential], r.before[kind+"/"+credential]
+	r.mu.Unlock()
+
+	var got Reading
+	if kind == "claude" {
+		got = windows(r.Local.Windows(credential))
+	} else {
+		got = limits(last)
+	}
+
+	if got.Error != "" && before.At != 0 {
+		return before
+	}
+
+	return got
+}
+
+// Stated is what answers have said of the limits these trackers show, for Restore to put
+// back after a restart.
+func (r *Reader) Stated(trackers []config.Tracker) map[string]Reading {
+	all := map[string]Reading{}
+
+	for _, t := range trackers {
+		if !isStated(t.Kind) {
+			continue
+		}
+
+		if got := r.stated(t.Kind, t.Credential); got.Error == "" {
+			all[t.Kind+"/"+t.Credential] = got
+		}
+	}
+
+	return all
+}
+
+func (r *Reader) Restore(stated map[string]Reading) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.before = stated
+}
+
 // Read answers with a tracker's reading: the one kept while it is fresh, a new one otherwise.
 func (r *Reader) Read(ctx context.Context, t config.Tracker, cr *config.Credential) Reading {
 	r.mu.Lock()
@@ -117,16 +169,8 @@ func (r *Reader) Read(ctx context.Context, t config.Tracker, cr *config.Credenti
 
 // Again reads a tracker anew. A failure is a reading too, and says why in words.
 func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credential) Reading {
-	switch t.Kind {
-	case "headers":
-		r.mu.Lock()
-		last := r.headers[cr.ID]
-		r.mu.Unlock()
-
-		return limits(last)
-
-	case "claude":
-		return windows(r.Local.Windows(cr.ID))
+	if isStated(t.Kind) {
+		return r.stated(t.Kind, cr.ID)
 	}
 
 	r.mu.Lock()
