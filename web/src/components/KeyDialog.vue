@@ -54,7 +54,14 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
           label.field
             span.label Tokens a day
             NumberInput(v-model="form.daily" placeholder="no limit")
-            span.hint Cached ones count too. It starts over at the server's midnight.
+            span.hint(v-if="form.daily && spent >= form.daily")
+              b {{ short(spent) }} are used today:
+              |
+              | with this limit it is turned away until the server's midnight.
+            span.hint(v-else)
+              template(v-if="spent") {{ short(spent) }} are used today.
+              |
+              | Cached ones count too. It starts over at the server's midnight.
         q-toggle(v-if="form.id" v-model="form.enabled" label="Enabled" dense)
 
       footer
@@ -85,8 +92,8 @@ import ModelAccess from '@/components/ModelAccess.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import { attempt, copy } from '@/attempt'
 import { erase } from '@/erase'
-import { masked } from '@/format'
-import { lastAsked } from '@/stores/analytics'
+import { masked, short } from '@/format'
+import { fetchSpent, lastAsked } from '@/stores/analytics'
 import { clone, config, remove, save, type Key } from '@/stores/config'
 import { adopt } from '@/unsaved'
 
@@ -101,6 +108,14 @@ watch(
 )
 
 const isShown = ref(false)
+
+// A help with the limit, which is done without where it cannot be had.
+const spent = ref(0)
+if (form.id)
+  void fetchSpent().then(
+    all => (spent.value = all[form.id] ?? 0),
+    () => {}
+  )
 
 async function store() {
   let id = ''

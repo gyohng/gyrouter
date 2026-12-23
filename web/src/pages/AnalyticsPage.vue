@@ -29,6 +29,14 @@ q-page.page
         q-input(v-model="custom.to" type="date" aria-label="To" outlined dense)
       .lane.push
         FilterChip(v-model="only.key" label="Any key" :options="choices.key" :name-of="keyName")
+        q-btn.icon.small(
+          v-if="key"
+          flat
+          :icon="symOutlinedEdit"
+          :title="`Edit ${key.name}: its models and limits`"
+          aria-label="Edit the key"
+          @click="editing = key"
+        )
         FilterChip(v-model="only.model" label="Any model" :options="choices.model")
         FilterChip(
           v-model="only.credential"
@@ -148,6 +156,8 @@ q-page.page
         q-btn(v-if="!state.logged" color="dark" v-bind="nextStep")
         q-btn(v-else-if="range !== '30d'" label="Look back 30d" @click="range = '30d'")
         q-btn(v-if="isFiltered" label="Clear the filters" @click="clear")
+
+  KeyDialog(v-if="editing" :item="editing" @done="editing = undefined")
 </template>
 
 <script setup lang="ts">
@@ -156,10 +166,12 @@ import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import { exportFile, Screen } from 'quasar'
 import {
   symOutlinedDownload,
+  symOutlinedEdit,
   symOutlinedReceiptLong,
 } from '@quasar/extras/material-symbols-outlined'
 import BarChart from '@/components/BarChart.vue'
 import FilterChip from '@/components/FilterChip.vue'
+import KeyDialog from '@/components/KeyDialog.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import SortHead from '@/components/SortHead.vue'
@@ -178,6 +190,7 @@ import {
   folderOf,
   keyName,
   modelsByName,
+  type Key,
 } from '@/stores/config'
 import type { Request } from '@/stores/log'
 import { nextStep, state } from '@/stores/state'
@@ -319,6 +332,9 @@ const choices = computed(() => ({
   model: modelsByName.value.map(m => ({ value: m.id, label: m.id })),
   credential: credentialsByName.value.map(c => ({ value: c.id, label: c.name })),
 }))
+
+const key = computed(() => config.keys.find(k => k.id === only.key)),
+  editing = ref<Key>()
 
 const all = computed(() => total(sums.value))
 

@@ -2,7 +2,7 @@
 .field.loose
   span.label Model access
   q-btn-toggle.seg(
-    v-model="isLimited"
+    v-model="access"
     :options="choices"
     unelevated
     toggle-color="white"
@@ -10,12 +10,12 @@
     @update:model-value="patterns = []"
   )
 
-  template(v-if="isLimited")
+  template(v-if="access !== 'all'")
     q-input(
       v-if="all.length > 10"
       v-model="find"
       placeholder="Find a model or a folder"
-      :autofocus="Screen.width > 760 && !patterns.length"
+      :autofocus="Screen.width > 760 && !named.length"
       outlined
       dense
       @keydown.enter.prevent="tickFirst"
@@ -44,7 +44,7 @@
     label.field
       span.label As patterns
       q-select(
-        v-model="patterns"
+        v-model="named"
         multiple
         use-chips
         use-input
@@ -55,7 +55,8 @@
         dense
         :rules="[v => v.length > 0 || 'Tick a model, or choose All models: none would allow every one']"
       )
-      span.hint A ticked folder, #[span.mono folder/*], includes models added to it later. You can type patterns: #[span.mono *] stands for anything, a leading #[span.mono !] denies.
+      span.hint(v-if="access === 'but'") A model added later is allowed, unless it is in a ticked folder, #[span.mono folder/*]. You can type patterns: #[span.mono *] stands for anything.
+      span.hint(v-else) A ticked folder, #[span.mono folder/*], includes models added to it later. You can type patterns: #[span.mono *] stands for anything, a leading #[span.mono !] denies.
 </template>
 
 <script setup lang="ts">
@@ -70,7 +71,7 @@ type Node = {
   label: string
   count?: number
   isCombo?: boolean
-  disabled: boolean // inside a ticked folder: allowed already
+  disabled: boolean // inside a ticked folder: ticked with it
   children?: Node[]
   handler?: () => void // what a click on its name does
 }
@@ -79,16 +80,26 @@ type Node = {
 const patterns = defineModel<string[]>({ required: true })
 
 const choices = [
-  { label: 'All models', value: false },
-  { label: 'Only these', value: true },
+  { label: 'All models', value: 'all' },
+  { label: 'Only these', value: 'only' },
+  { label: 'All but these', value: 'but' },
 ]
 
-const isLimited = ref(patterns.value.length > 0)
+const isDenial = (p: string) => p.startsWith('!')
+const access = ref(!patterns.value.length ? 'all' : patterns.value.every(isDenial) ? 'but' : 'only')
+
+// The same without the ! that each has where they are what is denied.
+const named = computed({
+  get: () => patterns.value.map(p => (access.value === 'but' ? p.replace(/^!/, '') : p)),
+  set: list => {
+    patterns.value = list.map(p => (access.value === 'but' ? `!${p.replace(/^!/, '')}` : p))
+  },
+})
 
 const find = ref('')
 
 // The folders with a tick inside are open to begin with, or it would not be seen.
-const expanded = ref([...new Set(patterns.value.flatMap(foldersOf))])
+const expanded = ref([...new Set(named.value.flatMap(foldersOf))])
 
 const nodes = computed(() => nodesIn('', false))
 const all = computed(() => flat(nodes.value))
@@ -108,7 +119,7 @@ function nodesIn(prefix: string, isCovered: boolean): Node[] {
 
   const branches = [...folders].map(name => {
     const key = `${prefix}${name}/*`
-    const within = isCovered || patterns.value.includes(key)
+    const within = isCovered || named.value.includes(key)
 
     return {
       key,
@@ -138,7 +149,7 @@ function flat(list: Node[]): Node[] {
 }
 
 function isTicked(n: Node) {
-  return n.disabled || patterns.value.includes(n.key)
+  return n.disabled || named.value.includes(n.key)
 }
 
 function isFound(n: Node, typed: string) {
@@ -162,13 +173,13 @@ function toggle(id: string) {
 // Ticks say which of the tree's own patterns are stored; whatever else was typed stays.
 function tick(keys: string[]) {
   const own = new Set(all.value.map(n => n.key))
-  const typed = patterns.value.filter(p => !own.has(p))
+  const typed = named.value.filter(p => !own.has(p))
 
   const free = all.value.filter(n => !n.disabled && keys.includes(n.key)).map(n => n.key)
   const folders = free.filter(k => k.endsWith('/*')).map(k => k.slice(0, -1))
   const isInside = (k: string) => folders.some(f => k.startsWith(f) && k !== `${f}*`)
 
-  patterns.value = [...typed, ...free.filter(k => !isInside(k))]
+  named.value = [...typed, ...free.filter(k => !isInside(k))]
 }
 </script>
 

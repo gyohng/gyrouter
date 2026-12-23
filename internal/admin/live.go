@@ -426,15 +426,11 @@ func (s *Server) requests(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, rows)
 }
 
-// spent is what each key with tokens for a day has used of them.
+// spent is how many tokens each key has used today.
 func (s *Server) spent(w http.ResponseWriter, r *http.Request) {
 	used := map[string]int{}
 
 	for _, k := range s.Config.Snapshot().Keys {
-		if k.Daily == 0 {
-			continue
-		}
-
 		n, err := s.Proxy.Spent(k.ID, time.Now())
 		if err != nil {
 			refuse(w, http.StatusInternalServerError, err)

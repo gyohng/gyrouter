@@ -1,6 +1,12 @@
 <template lang="pug">
 header.bar
-  q-btn.icon.menu(flat :icon="symOutlinedMenu" aria-label="Menu" @click="shell.drawer = true")
+  q-btn.icon.menu(
+    flat
+    :icon="symOutlinedMenu"
+    :aria-label="failures ? `Menu, ${troubled}` : 'Menu'"
+    @click="shell.drawer = true"
+  )
+    i.trouble(v-if="failures")
   .crumb
     span.wordmark gyrouter
     span.dim /
@@ -18,7 +24,7 @@ header.bar
 import { watchEffect } from 'vue'
 import { symOutlinedMenu } from '@quasar/extras/material-symbols-outlined'
 import { shell } from '@/stores/session'
-import { failures, state } from '@/stores/state'
+import { failures, state, troubled } from '@/stores/state'
 
 // open is what of the page's is being looked at.
 const props = defineProps<{ title: string; open?: string }>()
@@ -34,6 +40,16 @@ watchEffect(() => {
 <style lang="sass" scoped>
 .menu
   display: none
+
+// what the menu would tell of
+.trouble
+  position: absolute
+  top: 6px
+  right: 6px
+  width: 8px
+  height: 8px
+  border-radius: 50%
+  background: var(--failed)
 
 // not for a connection that is back at once
 .offline

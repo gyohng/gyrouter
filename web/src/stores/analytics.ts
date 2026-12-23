@@ -122,7 +122,7 @@ export function addedSpeeds({ each, points }: Speeds, rows: Request[], span: Spa
   return { each, points: news.length ? [...points, ...news] : points }
 }
 
-// What each key with tokens for a day has used of them, by its id.
+// How many tokens each key has used today, by its id.
 export function fetchSpent() {
   return api<Record<string, number>>('/spent')
 }
