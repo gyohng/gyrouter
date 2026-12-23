@@ -80,9 +80,9 @@ q-page.page
           v-bind="speeds"
           :stretches="stretches(span)"
           :size="span.size"
-          :title="GROUPS[by]"
-          :group="SPEED_UNDER[by]"
-          :label="UNDER[by][1]"
+          :title="GROUPS[speedBy]"
+          :group="SPEED_UNDER[speedBy]"
+          :label="UNDER[speedBy][1]"
         )
       p.dim.late(v-else-if="sums.length && isReading") Reading…
       p.dim(v-else-if="sums.length") No answer in this range wrote anything.
@@ -95,8 +95,20 @@ q-page.page
         | {{ uncounted.length > 4 ? ` and ${count(uncounted.length - 4, 'other')}` : '' }}
 
     .overflow-auto(v-if="metric !== 'speed'" :class="{ stale: isReading || failure }")
+      KeyUsage(
+        v-if="by === 'keys' && sums.length"
+        v-model:order="order"
+        :sums="sums"
+        :times="bars.map(b => b.t)"
+        :figures="figures"
+        :pick="pick"
+        :say="say"
+        :colour="colour"
+        :log-of="logOf"
+      )
+
       table.grid.dense.pivot(
-        v-if="by === 'pivot'"
+        v-else-if="by === 'pivot'"
         :style="{ minWidth: `max(950px, ${220 + 76 * (groups.length + 1)}px)` }"
       )
         thead
@@ -116,7 +128,7 @@ q-page.page
             td.r(v-for="k in groups" :key="k.id") {{ say(pick(k.sum)) }}
             td.r {{ say(pick(all)) }}
 
-      table.grid.dense(v-else)
+      table.grid.dense(v-else-if="by !== 'keys'")
         thead
           tr
             SortHead(v-model="order" name="" :title="GROUPS[by]")
@@ -130,7 +142,7 @@ q-page.page
             @click="drill(g.id)"
           )
             td
-              i.key(:class="`s${Math.min(groups.indexOf(g), 5) + 1}`")
+              i.key(:class="colour(g.id)")
               ModelName(v-if="by === 'model'" :id="g.id")
               template(v-else) {{ g.name }}
             td.r(v-for="f in figures" :key="f.name")
@@ -182,11 +194,13 @@ import {
 import BarChart from '@/components/BarChart.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import KeyDialog from '@/components/KeyDialog.vue'
+import KeyUsage, { type Figure } from '@/components/KeyUsage.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import SortHead from '@/components/SortHead.vue'
 import SpeedPanel from '@/components/SpeedPanel.vue'
-import { against, count, dollars, moment, money, rate, secs, share, short, whole } from '@/format'
+import { against, ago, count, dollars, moment, money, rate } from '@/format'
+import { secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { arranged, type Order } from '@/order'
 import { added, addedSpeeds, fetchSpeeds, fetchSums } from '@/stores/analytics'
@@ -199,12 +213,13 @@ import {
   credentialsByName,
   folderOf,
   isPaid,
+  keyChoices,
   keyName,
   modelsByName,
   type Key,
 } from '@/stores/config'
 import { WINDOWS, type Request } from '@/stores/log'
-import { nextStep, state } from '@/stores/state'
+import { nextStep, now, state } from '@/stores/state'
 import { before, DAY, middle, RANGES, spanOf, stretches, type Range } from '@/timeline'
 
 const SEG = { unelevated: true, toggleColor: 'white', toggleTextColor: 'dark' }
@@ -214,6 +229,7 @@ const NONE: Speeds = { each: 1, points: [] }
 const METRICS = { requests: 'Requests', tokens: 'Tokens', cost: 'Cost', speed: 'Speed' }
 
 const GROUPS = {
+  keys: 'Key + models',
   key: 'Key',
   model: 'Model',
   pivot: 'Key × model',
@@ -223,10 +239,12 @@ const GROUPS = {
 }
 
 // Where a sum belongs under each grouping, and how that reads. The server groups by key,
-// model, credential and client, in that order; the pivot's columns are keys.
+// model, credential and client, in that order; the pivot's columns are keys, and the parts of
+// each key are models.
 const UNDER: Record<keyof typeof GROUPS, [(s: Sum) => string, (id: string) => string]> = {
   key: [s => s.group[0]!, keyName],
   pivot: [s => s.group[0]!, keyName],
+  keys: [s => s.group[1]!, id => id],
   model: [s => s.group[1]!, id => id],
   credential: [s => s.group[2]!, id => (id ? credentialName(id) : 'none reached')],
   folder: [s => folderOf(s.group[1]!), id => id || 'no folder'],
@@ -234,13 +252,12 @@ const UNDER: Record<keyof typeof GROUPS, [(s: Sum) => string, (id: string) => st
 }
 
 // The same groupings, for the speed of each answer.
-const SPEED_UNDER: Record<keyof typeof GROUPS, (p: Point) => string> = {
-  key: p => p.key,
-  pivot: p => p.model,
-  model: p => p.model,
-  credential: p => p.credential,
-  folder: p => folderOf(p.model),
-  client: p => p.client,
+const SPEED_UNDER = {
+  key: (p: Point) => p.key,
+  model: (p: Point) => p.model,
+  credential: (p: Point) => p.credential,
+  folder: (p: Point) => folderOf(p.model),
+  client: (p: Point) => p.client,
 }
 
 // A row picked narrows the page to it, and the table turns to what it is made of: a key's
@@ -254,8 +271,6 @@ const COLUMNS = [...COUNTED, 'reasoning', 'cost', 'ttft', 'duration', 'speed'] a
 // The table's columns: what each is ordered by, and says.
 const cached = (s: Sum) => (prompt(s) ? share(s.cacheRead, prompt(s)) : '–')
 
-type Figure = { name: string; of: (s: Sum) => number; say: (s: Sum) => string }
-
 const FIGURES: Figure[] = [
   { name: 'Requests', of: s => s.requests, say: s => whole(s.requests) },
   { name: 'Errors', of: s => s.errors / s.requests, say: s => share(s.errors, s.requests) },
@@ -268,15 +283,21 @@ const FIGURES: Figure[] = [
   { name: 'First byte', of: s => s.ttft, say: s => secs(s.ttft, 2) },
   { name: 'Duration', of: s => s.duration, say: s => secs(s.duration) },
   { name: 'Tok/s', of: s => s.speed, say: s => rate(s.speed) },
+  { name: 'Last used', of: s => s.last, say: s => ago(now.value - s.last) },
 ]
+
+const USED = ['Requests', 'Errors', 'Input', 'Cached %', 'Output', 'Tokens', 'Cost $', 'Last used']
 
 const CHARTED = { requests: 'Requests', tokens: 'Tokens', cost: 'Cost $', speed: 'Tok/s' }
 
 // There is room for ten: a chart of tokens has their total here in place of the first byte. A
 // phone shows three without scrolling, what the chart is of before the others.
 const figures = computed(() => {
-  const spared = metric.value === 'tokens' ? 'First byte' : 'Tokens'
-  const shown = FIGURES.filter(f => f.name !== spared)
+  const spared = ['Last used', metric.value === 'tokens' ? 'First byte' : 'Tokens']
+  const isShown = (name: string) =>
+    by.value === 'keys' ? USED.includes(name) : !spared.includes(name)
+
+  const shown = FIGURES.filter(f => isShown(f.name))
   if (Screen.width > 760) return shown
 
   const first = new Set([CHARTED[metric.value], 'Cost $', 'Requests', 'Errors'])
@@ -344,7 +365,7 @@ const cut = computed<Cut>(() => ({
 
 // What each filter offers.
 const choices = computed(() => ({
-  key: config.keys.map(k => ({ value: k.id, label: k.name })),
+  key: keyChoices.value,
   model: modelsByName.value.map(m => ({ value: m.id, label: m.id })),
   credential: credentialsByName.value.map(c => ({ value: c.id, label: c.name })),
 }))
@@ -397,6 +418,12 @@ function ranked(under: (s: Sum) => string, name: (id: string) => string) {
 }
 
 const groups = computed(() => ranked(...UNDER[by.value]))
+
+// A speed is not of a key and a model at once.
+const speedBy = computed(() => {
+  if (by.value === 'keys') return 'model'
+  return by.value === 'pivot' ? 'key' : by.value
+})
 
 // The pivot has a row for every model and a column for every key.
 const models = computed(() => ranked(...UNDER.model))
@@ -452,6 +479,12 @@ const bars = computed(() => {
   })
 })
 
+// The colour the chart has for one of its groups.
+function colour(id: string) {
+  const k = groups.value.findIndex(g => g.id === id)
+  return `s${Math.min(k, 5) + 1}`
+}
+
 // The table goes by the metric on the chart until a column is picked.
 const order = ref<Order>(byMetric())
 
@@ -459,8 +492,17 @@ function byMetric(): Order {
   return { by: CHARTED[metric.value], isUp: false }
 }
 
+// Each key with each of its models, for the CSV.
+const pairs = computed(() =>
+  ranked(
+    s => `${s.group[0]}\n${s.group[1]}`,
+    id => id.replace(/(.*)\n/, (_, key: string) => `${keyName(key)} / `)
+  )
+)
+
 const lines = computed(() => {
   if (by.value === 'pivot') return groups.value // has no columns to pick
+  if (by.value === 'keys') return pairs.value
 
   const figure = FIGURES.find(f => f.name === order.value.by)
   return arranged(
@@ -494,8 +536,16 @@ function filled(query: Record<string, string>) {
 
 // The log is opened on the row, within what the page is narrowed to and the days it shows.
 function narrowed(id: string) {
+  return logged(id ? { [by.value]: id } : {})
+}
+
+function logOf(key: string, model = '') {
+  return { path: '/log', query: logged({ key, model: model || only.model }) }
+}
+
+function logged(more: Record<string, string>) {
   const { from, to } = span.value,
-    picked = id ? { ...only, [by.value]: id } : only
+    picked = { ...only, ...more }
 
   if (range.value in WINDOWS) return filled({ ...picked, window: range.value })
   return filled({ ...picked, span: `${from}-${to}` })

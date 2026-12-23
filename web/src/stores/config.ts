@@ -493,7 +493,7 @@ export function credentialOf(id = '') {
 
 // The log names keys and credentials by id, and either may be gone from the config by now.
 function goneName(id: string) {
-  if (!id || id === 'admin') return id // nobody's key, or this page's own
+  if (!id) return id // nobody's key
   return `${config.gone[id] || id} (deleted)`
 }
 
@@ -501,7 +501,16 @@ export function credentialName(id: string) {
   return credentialOf(id)?.name ?? goneName(id)
 }
 
+// What Chat and the tests of these pages ask has no key of anyone's: the log calls it admin.
+const OWN = { value: 'admin', label: 'Chat & tests' }
+
+export const keyChoices = computed(() => [
+  ...config.keys.map(k => ({ value: k.id, label: k.name })),
+  OWN,
+])
+
 export function keyName(id: string) {
+  if (id === OWN.value) return OWN.label
   return config.keys.find(k => k.id === id)?.name ?? goneName(id)
 }
 

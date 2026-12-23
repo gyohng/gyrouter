@@ -23,6 +23,7 @@ export type Sum = {
   ttft: number // mean ms, over the requests that were answered
   duration: number // mean ms
   speed: number // output tokens a second, over the time spent on them
+  last: number // when the last of them came, unix ms
 }
 
 const TOKENS = ['input', 'output', 'cacheRead', 'cacheWrite', 'reasoning'] as const
@@ -87,6 +88,7 @@ export function added(sums: Sum[], rows: Request[], { span, by }: Cut, only: Onl
       group,
       t,
       requests: 1,
+      last: r.ts,
       errors: r.error && r.error !== 'cancelled' ? 1 : 0,
       fellBack: !r.error && r.attempts > 1 ? 1 : 0,
       uncosted: !r.cost && prompt(r) + r.output ? 1 : 0,
@@ -157,7 +159,7 @@ export function tokens(s: Sum) {
 
 function nothing(group: string[]): Sum {
   const counts = { requests: 0, errors: 0, fellBack: 0, cost: 0, uncosted: 0 }
-  const means = { ttft: 0, duration: 0, speed: 0 }
+  const means = { ttft: 0, duration: 0, speed: 0, last: 0 }
   const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 }
 
   return { group, t: 0, ...counts, ...means, ...tokens }
@@ -175,6 +177,7 @@ export function total(list: Sum[], group: string[] = []) {
     const firsts = s.ttft ? s.requests - s.errors : 0
 
     for (const k of ADDED) all[k] += s[k]
+    all.last = Math.max(all.last, s.last)
     all.duration += s.duration * s.requests
     all.ttft += s.ttft * firsts
     answered += firsts

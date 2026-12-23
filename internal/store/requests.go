@@ -278,6 +278,7 @@ type Sum struct {
 	TTFT       float64 `json:"ttft"`     // mean ms, over the requests that were answered
 	Duration   float64 `json:"duration"` // mean ms
 	Speed      float64 `json:"speed"`    // output tokens a second, over the time spent on them
+	Last       int64   `json:"last"`     // when the last of them came, unix ms
 }
 
 // Groups are the columns analytics can be grouped by.
@@ -307,7 +308,7 @@ func (s *Store) Analytics(q Query, by []string, bucket time.Duration) ([]Sum, er
 			SUM(cache_write), SUM(reasoning), SUM(cost),
 			SUM(cost = 0 AND input + output + cache_read + cache_write > 0),
 			COALESCE(AVG(NULLIF(ttft, 0)), 0), AVG(duration),
-			COALESCE(SUM(output) * 1000.0 / SUM(CASE WHEN output > 0 THEN `+took+` END), 0)
+			COALESCE(SUM(output) * 1000.0 / SUM(CASE WHEN output > 0 THEN `+took+` END), 0), MAX(ts)
 		FROM requests WHERE `+where+`
 		GROUP BY `+cols+` ORDER BY `+cols, args...)
 	if err != nil {
@@ -327,7 +328,7 @@ func (s *Store) Analytics(q Query, by []string, bucket time.Duration) ([]Sum, er
 
 		into = append(into, &sum.Requests, &sum.Errors, &sum.FellBack, &sum.Input, &sum.Output,
 			&sum.CacheRead, &sum.CacheWrite, &sum.Reasoning, &sum.Cost, &sum.Uncosted, &sum.TTFT,
-			&sum.Duration, &sum.Speed)
+			&sum.Duration, &sum.Speed, &sum.Last)
 
 		if err := rows.Scan(into...); err != nil {
 			return nil, err

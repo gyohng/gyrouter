@@ -165,9 +165,10 @@ func TestLog(t *testing.T) {
 
 		want := []Sum{
 			{Group: []string{"k1", "fast"}, Requests: 2, FellBack: 1, Input: 40, Output: 60, CacheRead: 5,
-				Reasoning: 4, Cost: 0.75, TTFT: 200, Duration: 550, Speed: 60},
-			{Group: []string{"k2", "claude/haiku"}, Requests: 1, Input: 7, Uncosted: 1, Duration: 70},
-			{Group: []string{"k2", "fast"}, Requests: 1, Errors: 1, Duration: 50},
+				Reasoning: 4, Cost: 0.75, TTFT: 200, Duration: 550, Speed: 60, Last: at(1)},
+			{Group: []string{"k2", "claude/haiku"}, Requests: 1, Input: 7, Uncosted: 1, Duration: 70,
+				Last: at(3)},
+			{Group: []string{"k2", "fast"}, Requests: 1, Errors: 1, Duration: 50, Last: at(2)},
 		}
 		if fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("got  %+v\nwant %+v", got, want)

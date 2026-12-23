@@ -257,7 +257,8 @@ import { grouped } from '@/grouped'
 import { gone, leave } from '@/selection'
 import { prompt, tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
-import { config, credentialName, credentialsByName, keyName, modelsByName } from '@/stores/config'
+import { credentialName, credentialsByName } from '@/stores/config'
+import { keyChoices, keyName, modelsByName } from '@/stores/config'
 import { follow, lapse } from '@/stores/arrivals'
 import { culprit } from '@/stores/log'
 import * as logs from '@/stores/log'
@@ -410,7 +411,7 @@ const when = computed(() => {
   return isLong.value ? day(t) : clock(t).slice(0, 5)
 })
 
-const keys = computed(() => config.keys.map(k => ({ value: k.id, label: k.name }))),
+const keys = keyChoices,
   models = computed(() => modelsByName.value.map(m => ({ value: m.id, label: m.id }))),
   credentials = computed(() => credentialsByName.value.map(c => ({ value: c.id, label: c.name }))),
   errors = CLASSES.map(c => ({ value: c, label: reason(c) }))

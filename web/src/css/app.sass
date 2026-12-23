@@ -595,9 +595,11 @@ a.chip:hover, button.chip:hover
 
   tbody tr:hover
     --under: var(--ground)
+    background: var(--under) // seen where the name's cell fades
 
   tbody tr:is(.sel, .sel:hover)
     --under: var(--accent-wash)
+    background: var(--under)
 
   :is(thead, tbody, tfoot) tr :is(th, td):first-child
     background: linear-gradient(to left, transparent, var(--under) 16px)
