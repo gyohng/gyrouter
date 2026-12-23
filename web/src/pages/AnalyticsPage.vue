@@ -200,7 +200,7 @@ import {
   modelsByName,
   type Key,
 } from '@/stores/config'
-import type { Request } from '@/stores/log'
+import { WINDOWS, type Request } from '@/stores/log'
 import { nextStep, state } from '@/stores/state'
 import { before, DAY, middle, RANGES, spanOf, stretches, type Range } from '@/timeline'
 
@@ -490,7 +490,7 @@ function narrowed(id: string) {
   const { from, to } = span.value,
     picked = id ? { ...only, [by.value]: id } : only
 
-  if (range.value === '24h') return filled({ ...picked, window: '24h' })
+  if (range.value in WINDOWS) return filled({ ...picked, window: range.value })
   return filled({ ...picked, span: `${from}-${to}` })
 }
 

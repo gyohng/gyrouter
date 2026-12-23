@@ -3,7 +3,8 @@ import { api } from '@/api/http'
 import { fits } from '@/find'
 import { added, fetchSums, isAmong, type Cut, type Sum } from '@/stores/analytics'
 import { caughtUp } from '@/stores/arrivals'
-import { LIMITS, state, type Running, type Step } from '@/stores/state'
+import { LIMITS, now, state, type Running, type Step } from '@/stores/state'
+import { DAY, HOUR, RANGES, spanOf, type Range } from '@/timeline'
 
 // One request as the log keeps it.
 export type Request = {
@@ -46,22 +47,21 @@ export type Bodies = { request: string; sent: string; received: string; response
 
 type Outcome = 'ok' | 'failed' | 'fellback'
 
-// How far back the log looks, in minutes.
+// How far back the log looks, and in how many stretches its trends are drawn.
 export const WINDOWS = {
-  '15m': 15,
-  '1h': 60,
-  '6h': 360,
-  '24h': 1440,
-  '7d': 7 * 1440,
-  '30d': 30 * 1440,
+  '15m': { reach: HOUR / 4, stretches: 30 },
+  '1h': { reach: HOUR, stretches: 30 },
+  '6h': { reach: 6 * HOUR, stretches: 30 },
+  '24h': { reach: DAY, stretches: 24 },
+  '7d': { reach: 7 * DAY, stretches: 28 },
+  '30d': { reach: 30 * DAY, stretches: 30 },
 }
 
-// A window's trends are drawn in this many stretches.
-export const STRETCHES = 30
+type Window = keyof typeof WINDOWS
 
 const PAGE = 300 // rows, as many as the server hands out at a time
 
-const first: { window: keyof typeof WINDOWS; outcome: Outcome | '' } = { window: '1h', outcome: '' }
+const first: { window: Window; outcome: Outcome | '' } = { window: '1h', outcome: '' }
 
 export const log = reactive({
   ...first,
@@ -96,21 +96,30 @@ export function fixed() {
 // How long a time the log shows, in ms.
 export function reach() {
   const span = fixed()
-  return span ? span.to - span.from : WINDOWS[log.window] * 60_000
+  return span ? span.to - span.from : WINDOWS[log.window].reach
 }
 
 // The length of a stretch, in ms.
 export function stretch() {
-  return reach() / STRETCHES
+  return reach() / (fixed() ? 30 : WINDOWS[log.window].stretches)
 }
 
-// The last stretch is the one it is now.
-function since() {
-  return fixed()?.from ?? Date.now() - (STRETCHES - 1) * stretch()
+// How many stretches have begun: today's last hours have not.
+export function begun() {
+  const passed = Math.min(now.value - log.from, reach() - 1)
+  return Math.floor(passed / stretch()) + 1
+}
+
+// The last stretch is the one it is now. Days are those of Analytics, for the same count.
+function startOf(window: Window) {
+  if (window in RANGES) return spanOf(window as Range).from
+
+  const { reach, stretches } = WINDOWS[window]
+  return now.value - reach + reach / stretches
 }
 
 function cut(): Cut {
-  const span = { from: log.from, to: log.from + STRETCHES * stretch(), size: stretch() }
+  const span = { from: log.from, to: log.from + reach(), size: stretch() }
   return { span, by: ['key', 'model', 'error'] }
 }
 
@@ -164,11 +173,10 @@ async function widen(turn: number) {
   const [last] = await api<Request[]>('/requests')
   if (turn !== rowsTurn) return
 
-  const age = last ? (Date.now() - last.ts) / 60_000 : Infinity
-  const names = Object.keys(WINDOWS) as (typeof log.window)[]
+  const names = Object.keys(WINDOWS) as Window[]
   const longer = names.slice(names.indexOf(log.window) + 1)
   log.isFitting = true
-  log.window = longer.find(w => (WINDOWS[w] * (STRETCHES - 1)) / STRETCHES > age) ?? '30d'
+  log.window = longer.find(w => last && last.ts >= startOf(w)) ?? '30d'
 }
 
 async function loadSums() {
@@ -192,7 +200,7 @@ async function loadSums() {
 // as they are when only these change.
 export function loadLog(isSummed = false) {
   log.failure = ''
-  if (!isSummed) log.from = since()
+  if (!isSummed) log.from = fixed()?.from ?? startOf(log.window)
 
   void loadRows()
   if (isSummed) return
@@ -305,12 +313,13 @@ export function arrived(more: Request[]) {
   sums.value = added(sums.value, more, cut(), log)
 }
 
-// moveOn has the window start later by as many stretches as have passed.
+// moveOn has the window start later by as many stretches as have passed, or by days.
 export function moveOn() {
-  const passed = Math.ceil((Date.now() - cut().span.to) / stretch())
+  const step = log.window === '7d' ? DAY : stretch()
+  const passed = Math.ceil((Date.now() - cut().span.to) / step)
   if (passed <= 0 || log.isPaused || fixed()) return
 
-  log.from += passed * stretch()
+  log.from += passed * step
   sums.value = sums.value.filter(s => s.t >= log.from)
 
   const left = rows.value.filter(r => r.ts >= log.from)

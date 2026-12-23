@@ -348,18 +348,19 @@ const tabs = computed(() => {
 })
 
 // The window stretch by stretch, each the sum of whatever fell into it.
-const size = computed(logs.stretch)
+const size = computed(logs.stretch),
+  begun = computed(logs.begun)
 
 const stretches = computed(() => {
   const byStart = grouped(sums.value, s => s.t)
   const at = (i: number) => total(byStart.get(log.from + i * size.value) ?? [])
 
-  return Array.from({ length: logs.STRETCHES }, (_, i) => at(i))
+  return Array.from({ length: begun.value }, (_, i) => at(i))
 })
 
 // A stretch's count, at the pace its trend is told in.
 function perStretch(n: number, unit: Unit) {
-  return pace(n * logs.STRETCHES, unit)
+  return pace(n * begun.value, unit)
 }
 
 const trends = computed(() => {
@@ -429,7 +430,7 @@ function unitOf(n: number): Unit {
 }
 
 function pace(n: number, unit: Unit) {
-  const units = logs.reach() / UNITS[unit]
+  const units = (begun.value * size.value) / UNITS[unit]
   return short(Math.round(n / units)).replace('–', '0')
 }
 
