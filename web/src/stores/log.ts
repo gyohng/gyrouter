@@ -192,10 +192,14 @@ export function loadLog(isSummed = false) {
   void loadSums()
 }
 
+// The turn whose older rows are being fetched: they go after the last row, which has to stay.
+let olderTurn = 0
+
 export async function loadOlder() {
   const turn = rowsTurn,
     before = rows.value.at(-1)!.id
 
+  olderTurn = turn
   try {
     const got = await api<Request[]>(`/requests?${picked({ before })}`)
     if (turn !== rowsTurn) return
@@ -204,6 +208,8 @@ export async function loadOlder() {
     log.hasOlder = got.length === PAGE
   } catch (e) {
     if (turn === rowsTurn) log.stuck = (e as Error).message
+  } finally {
+    if (olderTurn === turn) olderTurn = 0
   }
 }
 
@@ -282,7 +288,7 @@ export function arrived(more: Request[]) {
 
   moveOn()
   place(more)
-  if (rows.value.length > most) {
+  if (rows.value.length > most && olderTurn !== rowsTurn) {
     rows.value = rows.value.slice(0, most)
     log.hasOlder = true
   }

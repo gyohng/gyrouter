@@ -28,8 +28,10 @@ export function arrive(rows: Request[]) {
   recent = [...recent, ...fresh].slice(-KEPT)
   state.logged = Math.max(...fresh.map(r => r.id))
 
-  for (const r of fresh)
-    if (!r.error) state.answered[`${r.credential}/${r.upstream}`] = new Date().toISOString()
+  for (const r of fresh) {
+    const ended = new Date(r.ts + r.duration)
+    if (!r.error) state.answered[`${r.credential}/${r.upstream}`] = ended.toISOString()
+  }
 
   for (const tell of followers) tell(fresh)
 }

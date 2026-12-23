@@ -20,7 +20,6 @@ import (
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
 	"github.com/gyohng/gyrouter/internal/quirk"
-	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
 	"github.com/gyohng/gyrouter/internal/tailnet"
@@ -538,6 +537,7 @@ func (s *Server) readQuota(w http.ResponseWriter, r *http.Request) {
 	t := cfg.Trackers[i]
 	got := read(r.Context(), t, cfg.Credential(t.Credential))
 
-	s.Events.Quota(map[string]quota.Reading{id: got})
+	// One asked for later may have come first, and is what the others are to see.
+	s.Events.Quota(s.Quota.Known([]config.Tracker{t}))
 	reply(w, http.StatusOK, got)
 }
