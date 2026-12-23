@@ -363,6 +363,7 @@ func (c *call) pass(l route.Leaf, why route.Class, left time.Duration) {
 		return
 	}
 
+	l = c.leveled(l)
 	step := Step{
 		Model: l.Model.ID, Credential: l.Credential.Name, Upstream: l.Target.Model,
 		Skipped: true, Class: why,

@@ -221,7 +221,7 @@ const isWide = computed(() => Screen.width > 1100)
 
 // No other machine gets anywhere with an address like this.
 function isLocal(url: string) {
-  return /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname)
+  return /^https?:\/\/(localhost|127\.|\[::1\])/.test(url)
 }
 
 const urls = computed(() => {

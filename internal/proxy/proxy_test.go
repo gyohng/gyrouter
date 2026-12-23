@@ -658,6 +658,15 @@ func TestEffortVariant(t *testing.T) {
 	if got := w.last().body; !strings.Contains(got, `"model":"m-high"`) {
 		t.Errorf("a level changed on the way: upstream got %s", got)
 	}
+
+	// Gone past while it cools down, it is named as it would have been asked.
+	w.plays["a/m-low"] = []http.HandlerFunc{reply(429, `{"error":{"message":"Rate limit reached"}}`)}
+	w.post("/v1/chat/completions", ask)
+	w.post("/v1/chat/completions", ask)
+
+	if trace := string(w.logged(7)[0].Trace); !strings.Contains(trace, `"upstream":"m-low","skipped":true`) {
+		t.Errorf("the trace does not name the variant that was skipped: %s", trace)
+	}
 }
 
 // The web sends a target with no levels of its own as an empty map: the model's apply.

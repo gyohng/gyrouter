@@ -381,8 +381,9 @@ const hasPolicy = computed(
 
 const reports = computed(() => {
   const isLent = form.targets[0]?.use !== undefined
-  const whose = isLent ? ": its first member's, while this is empty" : ''
-  return `What /v1/models reports, and costs are counted by${whose}.`
+  if (!isLent) return 'What /v1/models reports, and costs are counted by.'
+
+  return "What /v1/models reports: its first member's, while this is empty. Costs go by the member that answers."
 })
 
 // What the closed metadata says.

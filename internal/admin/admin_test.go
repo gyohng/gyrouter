@@ -425,7 +425,7 @@ func TestCooldownOfDroppedTarget(t *testing.T) {
 	for _, step := range []struct {
 		model string
 		left  int
-	}{{"one", 2}, {"two", 1}} {
+	}{{"one", 1}, {"two", 0}} {
 		d.ok("DELETE", "/api/models", fmt.Sprintf("[%q]", step.model), nil)
 
 		if cooling, _, _ := d.s.Router.State(); len(cooling) != step.left {

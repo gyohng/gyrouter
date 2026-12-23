@@ -161,7 +161,7 @@ q-page.page
                   size="30px"
                 )
               | Model
-            th(scope="col" style="width: 66px") Targets
+            th(scope="col" style="width: 68px") Targets
             th(v-if="hasPolicies" scope="col" style="width: 17%") Policy
             th.r.gt-xs.context(scope="col" style="width: 78px") Context
             th.r.gt-xs.price(scope="col" style="width: 106px" title="In / out, per million tokens") $ per 1M
@@ -355,9 +355,10 @@ function tick(id: string, isStretch = false) {
   else ticked.value = [...ticked.value, id]
 }
 
-// A click with a key held adds to the model that is open, as to one picked in any list.
+// A click with a key held adds to the model that is open, as to one picked in any list. The
+// first of the list opens by itself, and is not picked by that.
 function gather(id: string, isStretch: boolean) {
-  const open = editing.value?.id
+  const open = shown.value.find(m => m.id === route.query.model)?.id
   if (open && open !== id && !picked.value.length) ticked.value = [(last = open)]
 
   tick(id, isStretch)

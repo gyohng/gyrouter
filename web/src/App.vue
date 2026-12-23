@@ -14,13 +14,17 @@ window.addEventListener(
 )
 
 // What is typed here is ids, addresses, keys and searches, which a phone would capitalize and
-// correct. A field for prose says so by an autocapitalize of its own.
-window.addEventListener('focusin', ({ target }) => {
-  if (!(target instanceof HTMLElement) || !target.matches('input, textarea')) return
-  if (target.hasAttribute('autocapitalize')) return
+// correct. A field for prose says so by an autocapitalize of its own. Safari picks its keyboard
+// before it tells of the focus, so a field is told as it appears.
+const NEW_FIELDS = ':is(input, textarea):not([autocapitalize])'
 
-  target.setAttribute('autocapitalize', 'none')
-  target.setAttribute('autocorrect', 'off')
-  target.spellcheck = false
-})
+function plain() {
+  for (const field of document.querySelectorAll<HTMLElement>(NEW_FIELDS)) {
+    field.setAttribute('autocapitalize', 'none')
+    field.setAttribute('autocorrect', 'off')
+    field.spellcheck = false
+  }
+}
+
+new MutationObserver(plain).observe(document.body, { childList: true, subtree: true })
 </script>
