@@ -6,6 +6,7 @@ import {
   type Credential,
   type Extra,
 } from '@/stores/config'
+import { state } from '@/stores/state'
 
 // A preset fills the credential form and nothing else: the server knows nothing of it, and
 // everything it fills stays editable.
@@ -302,6 +303,13 @@ const REQUESTS = {
 // This machine by its other names, the last being its name from inside a container.
 const HERE = /^(127\.0\.0\.1|\[::1\]|host\.docker\.internal)$/
 
+// reached is the address of a server on this machine as gyrouter has to call it: in a container,
+// localhost is the container.
+function reached(url: string) {
+  if (!state.inDocker) return url
+  return url.replace(/\/\/(localhost|127\.0\.0\.1|\[::1\])(?=[:/])/, '//host.docker.internal')
+}
+
 // fromURL is the credential an address starts: its preset's, or a custom one. The address may be a
 // bare host, or have the path of a request on its end, which tells the dialect, or of the list.
 // Without a scheme a port or a path tells it from a name: spark:8000, api.example.com/v1.
@@ -327,14 +335,14 @@ export function fromURL(text: string): Credential | undefined {
       })
 
   if (preset) {
-    return { ...fresh(preset), baseURL: preset.baseURL!.replace('localhost', hostname) }
+    return { ...fresh(preset), baseURL: reached(preset.baseURL!.replace('localhost', hostname)) }
   }
 
   return {
     ...fresh(all.find(p => p.baseURL === '')!),
     name: unused(asLocal(hostname).replace(/^localhost$/, 'Local'), config.credentials),
     apis: [api ?? (path.includes('/anthropic') ? 'messages' : 'chat')],
-    baseURL,
+    baseURL: reached(baseURL),
   }
 }
 
@@ -377,7 +385,7 @@ export function fresh(p: Preset): Credential {
     preset: p.name,
     method: p.method ?? 'http',
     apis: [...(p.apis ?? [])],
-    baseURL: p.baseURL ?? '',
+    baseURL: reached(p.baseURL ?? ''),
     ...(p.oauth && { auth: 'oauth', oauth: { ...p.oauth } }),
     headers: p.headers ?? '',
     driver: p.driver ?? '',

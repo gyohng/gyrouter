@@ -56,6 +56,10 @@ credentials; vendor CLIs are installed from a credential's terminal and land in
 `/data/npm`, so they survive a rebuild. `docker build --target slim` is a 40 MB image for a
 router that only talks to HTTP APIs.
 
+A model server on the same machine, such as Ollama, is at `host.docker.internal` from inside the
+container. On Linux it has to listen on more than 127.0.0.1, and a plain `docker run` needs
+`--add-host host.docker.internal:host-gateway`.
+
 CLI credentials run sandboxed; the log says which sandbox was found at start:
 
 - **Landlock** needs nothing. On Docker Desktop for Mac it cannot see into a bind-mounted

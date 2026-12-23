@@ -110,6 +110,7 @@ export const state = reactive({
   sandbox: '', // what a credential's sandbox "auto" means on this machine
   tailscale,
   domains: [] as string[], // served over built-in TLS
+  inDocker: false, // where localhost is the container
   logged: 0, // the id of the last request this page knows of
 })
 

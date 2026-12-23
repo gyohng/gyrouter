@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { baseOf, keyOf, fromURL, isKey, known, ownerOf } from '@/presets'
+import { state } from '@/stores/state'
 import { newCredential, unused } from '@/stores/config'
 
 const at = (baseURL: string, apis: string[], compat = {}) =>
@@ -67,6 +68,14 @@ test('a pasted address starts its preset, or a custom one', () => {
   expect(start('api.example.com/v1')?.[1]).toBe('https://api.example.com/v1')
   expect(start('spark')).toBeUndefined()
   expect(start('0a1b2c.secret')).toBeUndefined()
+})
+
+test('in a container, a server on this machine is reached by the name it has there', () => {
+  state.inDocker = true
+  expect(fromURL('localhost:11434')?.baseURL).toBe('http://host.docker.internal:11434/v1')
+  expect(fromURL('http://127.0.0.1:9000/v1')?.baseURL).toBe('http://host.docker.internal:9000/v1')
+  expect(fromURL('http://spark:8000')?.baseURL).toBe('http://spark:8000/v1')
+  state.inDocker = false
 })
 
 test('a base URL is made whole, and rid of what gyrouter adds', () => {

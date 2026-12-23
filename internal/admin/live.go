@@ -26,7 +26,11 @@ import (
 	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
-var started = time.Now()
+var (
+	started      = time.Now()
+	_, errDocker = os.Stat("/.dockerenv")
+	inDocker     = errDocker == nil
+)
 
 // State is what the router knows that the config does not say.
 type State struct {
@@ -40,7 +44,8 @@ type State struct {
 	Logged   int64                    `json:"logged"`   // the id of the request logged last
 
 	Tailscale tailnet.Status `json:"tailscale"`
-	Domains   []string       `json:"domains"` // served over built-in TLS
+	Domains   []string       `json:"domains"`  // served over built-in TLS
+	InDocker  bool           `json:"inDocker"` // where localhost is the container
 }
 
 func (s *Server) now() (State, error) {
@@ -52,7 +57,7 @@ func (s *Server) now() (State, error) {
 		Cooling: route.Asked(s.Config.Snapshot(), cooling),
 		Running: s.Proxy.Running(), Answered: answered, Learned: s.Proxy.Learned(),
 		Sandbox: s.Proxy.Local.Sandbox, Logged: logged,
-		Tailscale: s.Tailnet.Status(), Domains: s.Domains,
+		Tailscale: s.Tailnet.Status(), Domains: s.Domains, InDocker: inDocker,
 	}, err
 }
 
