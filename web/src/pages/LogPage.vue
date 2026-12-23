@@ -127,13 +127,13 @@ q-page.page
                 th(scope="col" style="width: 14.5%") Model
                 th(scope="col" style="width: 16.8%") Credential → upstream
                 th.spare(scope="col" style="width: 8.3%") API
-                th.r(scope="col" style="width: 5.1%") In
+                th.r(scope="col" style="width: 6%") In
                 th.r.spare(scope="col" style="width: 5.9%") Cached
                 th.r(scope="col" style="width: 5.1%") Out
                 th.r(scope="col" style="width: 5%") Tok/s
                 th.r.spare(scope="col" style="width: 5.2%") TTFB
-                th(scope="col" style="width: 7%") Duration
-                th.r(scope="col" style="width: 7.3%") Cost $
+                th(scope="col" style="width: 6.6%") Duration
+                th.r(scope="col" style="width: 6.8%") Cost $
             tbody(v-walk)
               tr(v-for="r in busy" :key="`running ${r.id}`")
                 td
