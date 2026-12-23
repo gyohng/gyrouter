@@ -146,6 +146,7 @@ async function widen(turn: number) {
   const age = last ? (Date.now() - last.ts) / 60_000 : Infinity
   const names = Object.keys(WINDOWS) as (typeof log.window)[]
   const longer = names.slice(names.indexOf(log.window) + 1)
+  log.isFitting = true
   log.window = longer.find(w => (WINDOWS[w] * (STRETCHES - 1)) / STRETCHES > age) ?? '30d'
 }
 

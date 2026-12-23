@@ -334,7 +334,7 @@ watch(
   () => route.query.id as string | undefined,
   async id => {
     const isShown = await attempt(() => show(id))
-    if (!isShown && id && id === route.query.id) pick()
+    if (!isShown && id && id === route.query.id) void router.replace({ query: {} })
   },
   { immediate: true }
 )

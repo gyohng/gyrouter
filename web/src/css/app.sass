@@ -546,8 +546,18 @@ a.chip:hover, button.chip:hover
   z-index: 1
   padding-right: 16px
 
-:where(.overflow-auto) > .grid :is(th, td):first-child
-  background: linear-gradient(to left, transparent, var(--paper) 16px)
+.overflow-auto > .grid
+  tr
+    --under: var(--paper)
+
+  tbody tr:hover
+    --under: var(--ground)
+
+  tbody tr:is(.sel, .sel:hover)
+    --under: var(--accent-wash)
+
+  :is(thead, tbody, tfoot) tr :is(th, td):first-child
+    background: linear-gradient(to left, transparent, var(--under) 16px)
 
 .dots
   display: inline-flex

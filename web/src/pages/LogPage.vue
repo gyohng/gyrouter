@@ -508,10 +508,12 @@ const summed = () => [log.window, log.key, log.model, log.credential, log.text],
   picked = () => [...summed(), log.outcome, log.error]
 
 watch(picked, (_, was) => {
+  const isOwn = log.isFitting // the window was widened, and what is open stays
   log.isFitting = false
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 
   logs.loadLog(isSummed)
+  if (isOwn) return void select(Number(route.query.id) || undefined)
   void select(isNarrow.value ? undefined : selected.value?.id) // there it hides the list
 })
 

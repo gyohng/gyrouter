@@ -8,7 +8,11 @@ header.head
     .dim.ellipsis
       | {{ keyName(row.key) }} ·
       |
-      router-link.to(:to="{ path: '/models', query: { model: row.model } }") {{ row.model }}
+      router-link.to(
+        v-if="modelOf(row.model)"
+        :to="{ path: '/models', query: { model: row.model } }"
+      ) {{ row.model }}
+      template(v-else) {{ row.model }}
       |
       | · {{ row.api }}{{ row.stream ? ' · stream' : '' }}
     .dim.ellipsis(v-if="row.client") from {{ row.client }}
