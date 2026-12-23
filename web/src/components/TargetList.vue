@@ -37,7 +37,6 @@
         q-select.grow(
           :ref="el => sources.set(t, el as QSelect)"
           v-model="t.credential"
-          :autofocus="!self && i === 0"
           :options="credentialsByName"
           option-value="id"
           option-label="name"
