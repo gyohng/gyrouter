@@ -59,11 +59,11 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
             span.hint(v-if="form.daily && spent >= form.daily")
               b {{ short(spent) }} are used today:
               |
-              | with this limit it is turned away until the server's midnight.
+              | with this limit it is refused until midnight, server time.
             span.hint(v-else)
               template(v-if="spent") {{ short(spent) }} are used today.
               |
-              | Cached ones count too. It starts over at the server's midnight.
+              | Cached tokens count too. Resets at midnight, server time.
         q-toggle(v-if="form.id" v-model="form.enabled" label="Enabled" dense)
 
       footer

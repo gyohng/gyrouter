@@ -32,7 +32,7 @@ q-form(:inert="isHeld" @submit="keep")
         v-if="!item.parked"
         flat
         :icon="symOutlinedPause"
-        title="Park: keep it, and have no model ask it"
+        title="Park: keep it, but stop using it"
         aria-label="Park"
         @click="park(item)"
       )
@@ -178,7 +178,7 @@ q-form(:inert="isHeld" @submit="keep")
           span.hint 0 is unlimited.
         .field
           q-toggle(v-model="form.shared" label="Limits are the account's" dense)
-          span.hint A subscription's quota is shared: one refusal cools every model, not just the one.
+          span.hint For a subscription, whose models share one quota: a refusal of one cools them all.
       template(#said)
         span.chip(v-for="b in bounds" :key="b") {{ b }}
 
@@ -203,14 +203,14 @@ q-form(:inert="isHeld" @submit="keep")
     FoldSection(title="Quirks" :hint="`${set.length} of 10 set`")
       .lane(v-if="preset")
         q-btn.small(:label="`Use the settings for ${preset.name}`" @click="settleAs(preset)")
-        span.hint What this endpoint is known to take.
+        span.hint What is known to work with this endpoint.
       CompatFields(v-model="form.compat")
       template(#said)
         span.chip(v-for="q in set" :key="q") {{ q }}
         q-btn.small(
           v-if="preset"
           :label="`Use the settings for ${preset.name}`"
-          title="What this endpoint is known to take"
+          title="What is known to work with this endpoint"
           @click.stop="settleAs(preset)"
         )
 

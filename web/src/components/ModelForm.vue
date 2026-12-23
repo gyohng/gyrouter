@@ -131,7 +131,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
   section.sec(v-if="isChat")
     header
       h2 Effort
-      span.hint The levels this model takes, and the literal each one sends upstream.
+      span.hint The levels this model accepts, and what is sent upstream for each.
       q-btn.small.push(
         :icon="symOutlinedTravelExplore"
         label="Discover"

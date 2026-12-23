@@ -10,7 +10,7 @@ section.sec
     label.field(v-if="form.method === 'cli'")
       span.label Driver
       q-select(v-model="form.driver" :options="DRIVERS" options-dense outlined dense)
-      span.hint Whose CLI it is: how it is started, and how what it prints is read.
+      span.hint Which CLI it is. This decides how it is started and how its output is read.
     label.field(v-if="form.method === 'acp'")
       span.label Speaks
       q-select(
@@ -26,7 +26,7 @@ section.sec
     label.field(v-if="form.method === 'tmux'")
       span.label Idle prompt
       q-input.mono(v-model="form.ready" outlined dense)
-      span.hint What the screen's last line matches while the program waits, less its trailing spaces.
+      span.hint A pattern the last line on the screen matches when the program waits for input. Trailing spaces are ignored.
 
     label.field.span2
       span.label Command
@@ -38,7 +38,7 @@ FoldSection(title="Home, sandbox and limits" :hint="set.length ? '' : 'None set.
     label.field
       span.label Home directory
       q-input(v-model="form.dir" placeholder="its own, in the data directory" outlined dense)
-      span.hint The process's HOME, and so its own login and settings.
+      span.hint The process's HOME. Its login and settings are kept there.
 
     label.field.span2
       span.label Environment

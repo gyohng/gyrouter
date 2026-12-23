@@ -6,7 +6,7 @@ q-page.page
       v-if="askable.length > 1"
       flat
       :label="shown.length < config.credentials.length ? 'Test these' : 'Test all'"
-      title="Says hello by each, to a model that is used here"
+      title="Sends a short hello through each one, to a model in use"
       :loading="isTryingAll"
       @click="tryAgain(askable)"
     )

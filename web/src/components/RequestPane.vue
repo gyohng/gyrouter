@@ -58,9 +58,9 @@ section.sec(v-if="isCounted")
         router-link(:to="{ path: '/models', query: { model: row.served, price: '' } }") Set a price
 
 section.sec(v-if="isBare")
-  p.hint(v-if="row.error === 'key_limit'") Turned away at the door, with nothing kept of what it carried.
+  p.hint(v-if="row.error === 'key_limit'") Refused for the key's limit. Its content was not kept.
   p.hint(v-else)
-    | What it carried is not kept.
+    | The content of this request was not kept.
     |
     router-link(to="/settings#keep-bodies") The settings
     |
@@ -95,7 +95,7 @@ section.bodies(v-else)
     p.dim(v-if="words.isShort")
       | {{ words.text ? 'It stops here' : 'It ended before it said anything' }}: the limit on output tokens was reached.
   pre.code(v-else-if="shown") {{ shown }}
-  p.dim(v-else-if="bodies") Nothing went this way.
+  p.dim(v-else-if="bodies") Nothing was sent here.
 </template>
 
 <script setup lang="ts">

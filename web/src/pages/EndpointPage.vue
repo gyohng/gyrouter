@@ -28,7 +28,7 @@ q-page.page
                     :aria-label="`Copy the ${u.name} URL`"
                     @click="copy(u.url, 'URL')"
                   )
-        p.hint Any client takes any of them, with or without #[span.mono /v1] on the end.
+        p.hint Every client can use any of them, with or without #[span.mono /v1] at the end.
       TailscaleTile(v-if="isWide")
 
     section.sec(v-if="config.models.length")
@@ -143,7 +143,7 @@ q-page.page
                   span.chip.off(
                     v-if="k.daily"
                     :class="{ spent: isSpent(k) }"
-                    title="Tokens, since the server's midnight"
+                    title="Tokens since midnight, server time"
                   ) {{ used(k) }}
               td.dim.gt-sm(v-if="hasNotes" :title="k.note") {{ k.note }}
               td.own.gt-xs(@click.stop)

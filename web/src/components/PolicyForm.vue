@@ -25,7 +25,7 @@ q-form(:inert="isHeld" @submit="keep")
   section.sec
     header
       h2 Strategy
-      span.hint Where a request starts. From there it goes down the list and around, past targets that are cooling.
+      span.hint Which target a request tries first. If it fails, the next ones in the list follow, skipping any that are cooling down.
     label.field.name
       span.label Name
       q-input(v-model="form.name" :autofocus="!item.id" outlined dense)
@@ -39,7 +39,7 @@ q-form(:inert="isHeld" @submit="keep")
           b {{ s.name }}
         StrategyPicture(:of="s")
         span.hint {{ s.says }}
-    span.hint In the pictures each line is a target and each dot a request, left to right. A letter is a conversation, and a long dot a request that takes longer.
+    span.hint In the pictures, each line is a target and each dot a request, left to right. Letters are conversations; a long dot is a slow request.
 
   section.sec
     header
@@ -49,7 +49,7 @@ q-form(:inert="isHeld" @submit="keep")
       label.field
         span.label Retries
         NumberInput.short(v-model="form.retries")
-        span.hint On the same target after a server or network error, before it is cooled.
+        span.hint How often the same target is tried again after a server or network error, before it cools down.
       label.field
         span.label Targets at most
         NumberInput.short(v-model="form.attempts" placeholder="all")
@@ -63,7 +63,7 @@ q-form(:inert="isHeld" @submit="keep")
       q-toggle(v-model="form.probeAside" aria-label="Probe aside" dense)
       span
         b Probe aside
-        span.hint A few tokens try a cooled target while the request goes on to the next one. Off, the request itself tries it, and waits.
+        span.hint On, a tiny request checks a cooled target while the real one goes on to the next. Off, the real one tries it, and waits.
 
   section.sec
     header

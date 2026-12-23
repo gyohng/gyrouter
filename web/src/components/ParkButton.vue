@@ -2,7 +2,7 @@
 q-btn.icon.small(
   flat
   :icon="symOutlinedPause"
-  :title="`Park ${name}: keep it, and have no model ask it`"
+  :title="`Park ${name}: keep it, but stop using it`"
   :aria-label="`Park ${name}`"
   @click="park(credentialOf(id)!)"
 )

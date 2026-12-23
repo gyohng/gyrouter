@@ -3,9 +3,9 @@ section.sec(ref="pane")
   header
     h2 Terminal
     span.hint(v-if="isTyping")
-      | Press Enter to {{ isInstalled ? '' : 'install it and' }} sign in; it closes once that went well. The shell is yours, and not sandboxed.
+      | Press Enter to {{ isInstalled ? '' : 'install it and' }} sign in. This closes once you are signed in. The shell is not sandboxed.
     span.hint(v-else)
-      | A shell with this credential's home and environment, yours and not sandboxed.
+      | A shell with this credential's home and environment. It is not sandboxed.
       template(v-if="cli") &nbsp;#[span.mono {{ cli.login }}] signs in.
     q-btn.icon.small.push(
       flat

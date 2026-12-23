@@ -42,7 +42,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
         label.field(v-if="form.kind === 'script'")
           span.label Command
           q-input.mono(v-model="form.command" outlined dense)
-          span.hint Given to sh in the credential's home, with its environment. It prints a reading: #[span.mono {{ READING }}]
+          span.hint Run by sh in the credential's home, with its environment. It has to print a reading: #[span.mono {{ READING }}]
 
         .note(v-if="PASSING.includes(form.kind)")
           q-icon(:name="symOutlinedInfo")

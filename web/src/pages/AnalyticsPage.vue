@@ -88,7 +88,7 @@ q-page.page
       p.dim(v-else-if="sums.length") No answer in this range wrote anything.
 
       p.hint(v-if="metric === 'cost' && uncounted.length")
-        | Not all is counted, for want of a price at the time:
+        | The cost is incomplete. These had no price at the time:
         template(v-for="(id, i) in uncounted.slice(0, 4)" :key="id")
           | {{ i ? ', ' : ' ' }}
           router-link(:to="{ path: '/models', query: { model: id, price: '' } }") {{ id }}

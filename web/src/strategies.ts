@@ -14,7 +14,7 @@ export const strategies: Strategy[] = [
   {
     id: 'failover',
     name: 'Failover',
-    says: 'Starts at the first target, every time. Drain the subscription, then the paid key.',
+    says: 'Always starts at the first target. Uses up a subscription before a paid key.',
     lands: '11111111',
   },
   {
@@ -26,19 +26,19 @@ export const strategies: Strategy[] = [
   {
     id: 'weighted',
     name: 'Weighted',
-    says: 'Takes turns by the weight beside each target: 3 gets three requests for every one of 1. For accounts of different sizes.',
+    says: 'Takes turns by weight: a target of weight 3 gets three requests for every one that weight 1 gets. For accounts of different sizes.',
     lands: '12131121',
   },
   {
     id: 'random',
     name: 'Random',
-    says: 'Starts at any target, by chance. For clients whose requests come in a pattern that taking turns would fall in step with.',
+    says: 'Starts at a target picked by chance. For clients whose requests come in a regular pattern, which round robin could fall in step with.',
     lands: '31132123',
   },
   {
     id: 'sticky',
     name: 'Sticky',
-    says: 'Starts where the session hashes to. A conversation stays on one account, so its prompt cache stays warm.',
+    says: 'Keeps a conversation on one account, so its prompt cache stays warm.',
     lands: '22123132',
     sessions: 'aabacbca',
   },

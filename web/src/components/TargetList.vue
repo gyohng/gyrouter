@@ -87,7 +87,7 @@
         NumberInput.weight(
           v-model="t.weight"
           :aria-label="`Weight of target ${i + 1}`"
-          title="Its part of the requests, beside the other targets'"
+          title="How many of the requests it gets, compared with the other targets"
           placeholder="1"
         )
         span.dim.part {{ part(t) }}
@@ -95,7 +95,7 @@
       q-btn.icon.small(
         flat
         :icon="t.parked ? symOutlinedPlayArrow : symOutlinedPause"
-        :aria-label="t.parked ? 'Unpark' : 'Park: keep it, and do not try it'"
+        :aria-label="t.parked ? 'Unpark' : 'Park: keep it, but stop using it'"
         @click="t.parked = !t.parked"
       )
       q-btn.icon.small(
@@ -133,14 +133,14 @@
           span.label Quirk overrides
           CompatFields(v-if="isSet(t.compat)" v-model="t.compat")
           .lane(v-else)
-            span.hint.grow None: the credential's apply.
+            span.hint.grow None here: those of the credential are used.
             q-btn.small(label="Override" @click="shown.add(t.compat)")
 
       .field
         span.label Effort levels of its own
         EffortMap(v-if="isSet(t.efforts)" v-model="t.efforts")
         .lane(v-else)
-          span.hint.grow None: the model's apply.
+          span.hint.grow None here: those of the model are used.
           q-btn.small(label="Set" @click="shown.add(t.efforts)")
 
       .field(v-if="learnedBy(t).length")

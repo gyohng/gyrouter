@@ -242,7 +242,7 @@ q-page.page(@dragover="over" @drop="dropped")
               @click="send"
             )
         .row.no-wrap.items-center(v-if="isEditing(chat)")
-          p.hint.grow Sent, this takes the place of your last question and its answer.
+          p.hint.grow Sending this replaces your last question and its answer.
           q-btn.small(label="Cancel" @click="unedit")
         p.hint(v-if="trouble") {{ trouble }}
 </template>

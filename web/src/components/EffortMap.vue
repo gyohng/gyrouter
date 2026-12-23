@@ -50,7 +50,8 @@ const defaults = computed(() => [
 ])
 
 const explained = computed(() => {
-  if (!listed.value.length) return 'No level is picked: whatever a client asks for passes as it is.'
+  if (!listed.value.length)
+    return 'No level is picked: what a client asks for is passed on as it is.'
 
   const said = 'The default is for a client that names no level; unset leaves it to the upstream.'
   const isAll = LEVELS.every(l => l in efforts.value)
