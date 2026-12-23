@@ -80,10 +80,10 @@ func TestNoModelLogged(t *testing.T) {
 
 	long := strings.Repeat("é", 300)
 
-	for _, model := range []string{"nope", "folder/solo", long} {
+	for _, model := range []string{"nope", "folder/solo(high)", long} {
 		got := w.post("/v1/chat/completions", `{"model":"`+model+`","messages":[]}`,
 			"Authorization", "Bearer gy-one")
-		if got.status != 404 || !strings.Contains(got.body, "does not exist") {
+		if got.status != 404 || !strings.Contains(got.body, model+" does not exist") && model != long {
 			t.Errorf("%.20s: %d %.200s", model, got.status, got.body)
 		}
 	}
@@ -92,9 +92,21 @@ func TestNoModelLogged(t *testing.T) {
 		"nope":                         {"model_not_found", "the model nope does not exist"},
 		"folder/solo":                  {"model_denied", "this key may not use folder/solo"},
 		strings.Repeat("é", 100) + "…": {"model_not_found", "does not exist"},
+		"caf\xe9":                      {"model_not_found", "the model caf\uFFFD does not exist"},
 	}
 
-	for _, row := range w.logged(3) {
+	form := "--b\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\ncaf\xe9\r\n--b--\r\n"
+	got := w.post("/v1/audio/transcriptions", form,
+		"Authorization", "Bearer gy-one", "Content-Type", "multipart/form-data; boundary=b")
+	if got.status != 404 || !strings.Contains(got.body, "the model caf\uFFFD does not exist") {
+		t.Errorf("a name that is not UTF-8: %d %s", got.status, got.body)
+	}
+
+	for _, row := range w.logged(4) {
+		if !row.Trace.IsValid() {
+			t.Errorf("logged a broken trace: %q", row.Trace)
+		}
+
 		said := want[row.Model]
 		if row.Error != said[0] || !strings.Contains(string(row.Trace), said[1]) ||
 			row.Key != "k4" || row.Status != 404 {

@@ -1,9 +1,6 @@
 package dialect
 
-import (
-	"encoding/json/v2"
-	"net/http"
-)
+import "net/http"
 
 // envelope is an error as a client of the dialect expects it.
 func envelope(dialect string, e Error) []byte {
@@ -34,9 +31,7 @@ func envelope(dialect string, e Error) []byte {
 		}{"error", of}
 	}
 
-	out, _ := json.Marshal(body)
-
-	return out
+	return raw(body)
 }
 
 // WriteError answers a request with an error in the dialect of the endpoint called.

@@ -136,13 +136,13 @@ func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *
 		return
 	}
 
-	m := c.cfg.Model(name)
+	asked, m := name, c.cfg.Model(name)
 	if base, level := effort.Named(name); m == nil && c.cfg.Model(base) != nil {
 		name, c.level, m = base, level, c.cfg.Model(base)
 	}
 
 	if m == nil || !c.key.Allows(name) {
-		c.missing(name, m != nil)
+		c.missing(asked, m)
 		return
 	}
 
@@ -157,9 +157,9 @@ func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *
 	c.run(m)
 }
 
-// missing refuses a request for a model that is not there, or not for this key. Which of the two
-// is for the log alone.
-func (c *call) missing(name string, isThere bool) {
+// missing refuses a request for a model that is not there, or for m, which its key may not use.
+// Which of the two is for the log alone: the client hears of the name just as it asked for it.
+func (c *call) missing(name string, m *config.Model) {
 	if len(name) > 200 {
 		name = strings.ToValidUTF8(name[:200], "") + "…"
 	}
@@ -167,7 +167,8 @@ func (c *call) missing(name string, isThere bool) {
 	f := noModel(c.cfg, c.key, name)
 	status := c.fail(f)
 
-	if isThere {
+	if m != nil {
+		name = m.ID
 		f.Code, f.Message = "model_denied", "this key may not use "+name
 	}
 
@@ -786,7 +787,8 @@ func (c *call) record(model string, status int, f *route.Failure) {
 		}
 	}
 
-	row.Trace, _ = json.Marshal(c.trace)
+	// A name or an error in it is as a client or an upstream wrote it.
+	row.Trace, _ = json.Marshal(c.trace, jsontext.AllowInvalidUTF8(true))
 
 	if c.committed {
 		row.Served, row.Credential = c.served.Model.ID, c.served.Credential.ID

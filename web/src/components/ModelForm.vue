@@ -1,7 +1,7 @@
 <template lang="pug">
 q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.enter="test")
   header.head
-    button.id(v-if="item.id" type="button" title="Copy the id" @click="copy(item.id, 'Model id')")
+    button.id(v-if="!isNew" type="button" title="Copy the id" @click="copy(item.id, 'Model id')")
       ModelName(:id="item.id")
     h3(v-else) New model
     span.chip(v-if="isCombo") combo
@@ -192,7 +192,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
 
   ModelSpeed(v-if="saved && isChat" :id="item.id")
 
-  SaveBar(:is-new="!item.id" :is-busy="isAsking")
+  SaveBar(:is-new="isNew" :is-busy="isAsking")
 
   TrialDialog(v-if="isTesting" :what="{ model: item.id }" @done="isTesting = false")
 </template>
@@ -258,7 +258,7 @@ const MEDIA = [
   { field: 'output', label: 'Gives', kinds: ['text', 'image', 'audio'] },
 ] as const
 
-// The model to edit; one without an id is made. The form is its own copy from then on, and
+// The model to edit; one that is not there yet is made, and may come with a name. The form is its own copy from then on, and
 // leaves the saving to the page: a renamed model is another thing in the list, and its form
 // is gone before it could say what it became.
 // folder: the one on show, where a new model is filed to begin with
@@ -270,6 +270,8 @@ const router = useRouter()
 const adder = useTemplateRef<QBtn>('adder'),
   rows = useTemplateRef<InstanceType<typeof TargetList>>('rows')
 useAsked(() => adder.value?.$el.click(), 'fallback')
+
+const isNew = !modelOf(props.item.id)
 
 const form = edit(() => begun(clone(props.item)))
 
@@ -301,9 +303,9 @@ watch(
 
 // A new model begins with the one target it cannot answer without.
 function begun(m: Model) {
-  if (m.id) return m
+  if (!isNew) return m
 
-  if (props.folder) m.id = `${props.folder}/`
+  if (!m.id && props.folder) m.id = `${props.folder}/`
   if (!m.targets.length) m.targets.push(newTarget())
 
   const only = config.credentials.length === 1 ? config.credentials[0]!.id : ''
@@ -354,20 +356,21 @@ const canAsk = computed(() => {
 
 async function discover() {
   const was = JSON.stringify(form)
-  const isNew = () => JSON.stringify(form) !== was
+  const isChanged = () => JSON.stringify(form) !== was
 
-  if ((await attempt(learn)) && !isNew()) {
+  if ((await attempt(learn)) && !isChanged()) {
     Notify.create({ message: 'Nothing new: it is all here' })
   }
 }
 
 // A new model is filled in from the target it begins with, and again from another picked in
 // its place. What the operator wrote meanwhile, or before, stays.
-let given = { id: form.id, meta: clone(form.meta), efforts: clone(form.efforts) },
+const { id, meta, efforts } = clone(form)
+let given = { id: props.item.id ? '' : id, meta, efforts },
   turn = 0
 
 async function begin(t: Target) {
-  if (props.item.id || form.targets[0] !== t) return
+  if (!isNew || form.targets[0] !== t) return
 
   const { credential, model } = t
   const fresh = clone(props.item)
@@ -425,7 +428,7 @@ function test() {
 
 const saved = computed(() => modelOf(props.item.id))
 // A copy has it all but a name.
-const isCopy = !props.item.id && props.item.targets.some(t => t.model || t.use)
+const isCopy = isNew && props.item.targets.some(t => t.model || t.use)
 
 const isCombo = computed(() => form.targets.some(t => t.use !== undefined))
 const legs = computed(() => reached(form.targets, ''))

@@ -323,7 +323,7 @@ useAsked(credential => {
 })
 
 // ?named, as a request for a model that is not here has it, starts one by that name.
-useAsked(id => void start({ ...newModel(), id }), 'named')
+useAsked(id => void (modelOf(id) ? select(id) : start({ ...newModel(), id })), 'named')
 
 const find = ref(''),
   isImporting = ref(false),
@@ -414,7 +414,7 @@ function openFolder(path: string) {
 
 async function keep(form: Model) {
   const { id } = form,
-    was = editing.value?.id ?? '',
+    was = modelOf(editing.value?.id)?.id ?? '',
     before = clone(editing.value!.targets)
 
   if (!(await store(form, was, m => saveModel(m, was), `${id} saved`))) return

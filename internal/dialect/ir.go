@@ -742,9 +742,9 @@ func hashed(s string) string {
 	return fmt.Sprintf("%016x", h.Sum64())
 }
 
-// raw is v as JSON.
+// raw is v as JSON. What an upstream or a client wrote is not always UTF-8.
 func raw(v any) jsontext.Value {
-	out, _ := json.Marshal(v)
+	out, _ := json.Marshal(v, jsontext.AllowInvalidUTF8(true))
 
 	return out
 }
