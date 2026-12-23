@@ -388,7 +388,12 @@ async function pick(id?: string, at?: Found) {
 
   // The chat open here may have gone on elsewhere, to where the words are.
   const isBehind = at && id === chat.value.id && !chat.value.turns[at.turn]
-  if (isBehind) await attempt(async () => (chat.value = await openChat(at.id)))
+  if (isBehind) {
+    await attempt(async () => {
+      const grown = await openChat(at.id)
+      if (route.query.id === at.id) chat.value = grown
+    })
+  }
 
   place.value = at
 }

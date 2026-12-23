@@ -441,11 +441,12 @@ function readAddress() {
 readAddress()
 
 // The page's own addresses say what it filters for: one that differs was gone to from the menu,
-// or jumped to, and says no window.
+// jumped to, or come back to.
 watch(
   () => route.query,
   q => {
-    const isOther = !q.window && FILTERS.some(f => log[f] !== (q[f] ?? ''))
+    const isOther =
+      (q.window && q.window !== log.window) || FILTERS.some(f => log[f] !== (q[f] ?? ''))
     if (route.path === '/log' && isOther) readAddress()
   }
 )

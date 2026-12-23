@@ -356,20 +356,21 @@ async function copySnippet() {
     if (!isMade) return
   }
 
-  await copy(snippet(secret.value), 'Snippet')
+  if (!(await copy(snippet(secret.value), 'Snippet'))) return
 
   copied.value = keyID.value
   heard.value = undefined
 }
 
 // Whether the client got through shows where the snippet was copied. One that failed is
-// followed by the next.
+// followed by the next, and counting tokens may have asked nobody.
 const copied = ref(''), // the key it was copied with
   heard = ref<Request>()
 
+const isAnswer = (r: Request) => r.key === copied.value && r.api !== 'count_tokens'
+
 const listening = follow(rows => {
-  if (!heard.value || heard.value.error)
-    heard.value = rows.findLast(r => r.key === copied.value) ?? heard.value
+  if (!heard.value || heard.value.error) heard.value = rows.findLast(isAnswer) ?? heard.value
 })
 
 onUnmounted(listening)

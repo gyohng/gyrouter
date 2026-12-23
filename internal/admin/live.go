@@ -398,11 +398,14 @@ func picked(r *http.Request) store.Query {
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
 	until, _ := strconv.ParseInt(q.Get("until"), 10, 64)
 
+	// A client pastes what it was told; the log keeps what the upstream said.
+	text := strings.TrimPrefix(q.Get("text"), "the upstream said: ")
+
 	return store.Query{
 		From: when(r, "from"), To: cmp.Or(when(r, "to"), time.Now()), ID: id, Before: before,
 		Until: until,
 		Key:   q.Get("key"), Model: q.Get("model"), Credential: q.Get("credential"),
-		Error: q.Get("error"), Outcome: q.Get("outcome"), Text: q.Get("text"),
+		Error: q.Get("error"), Outcome: q.Get("outcome"), Text: text,
 	}
 }
 

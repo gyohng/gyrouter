@@ -14,13 +14,13 @@ export async function attempt(action: () => Promise<unknown>, done?: string) {
   return true
 }
 
-export async function copy(text: string, what: string) {
+export function copy(text: string, what: string) {
   const put = () =>
     copyToClipboard(text).catch(() => {
       throw new Error('The browser did not let it be copied')
     })
 
-  await attempt(put, `${what} copied`)
+  return attempt(put, `${what} copied`)
 }
 
 // Quasar's own is a bare word.
