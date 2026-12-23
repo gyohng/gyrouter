@@ -68,13 +68,14 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 	}
 }
 
-// release ends the cooldowns of targets that no model has any more.
+// release ends the cooldowns of accounts that are gone, and of targets no model has any more.
 func (s *Server) release(before *config.Config) {
 	now := s.Config.Snapshot()
 	cooling, _, _ := s.Router.State()
 
 	for _, c := range cooling {
-		if before.Asks(c.Key) && !now.Asks(c.Key) {
+		id, _, _ := strings.Cut(c.Key, "/")
+		if now.Credential(id) == nil || before.Asks(c.Key) && !now.Asks(c.Key) {
 			s.Router.Reset(c.Key)
 		}
 	}
