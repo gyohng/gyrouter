@@ -1,23 +1,43 @@
 <template lang="pug">
-.markdown(v-html="html" @click="copyCode")
+.markdown(ref="root" @click="copyCode")
 </template>
 
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { copy } from '@/attempt'
-import { rendered } from '@/markdown'
+import { blocks } from '@/markdown'
 
 const props = defineProps<{ text: string }>()
 
-const html = ref(rendered(props.text))
-let frame = 0
+const root = ref<HTMLElement>()
 
-// A fast model writes many times a frame; what it wrote is rendered once.
+let drawn: string[] = [],
+  frame = 0
+
+// Only what changed is drawn: a long answer is written at its end, and what stands above, with
+// what is selected in it, stays.
 function render() {
   frame = 0
-  html.value = rendered(props.text)
+  const html = blocks(props.text),
+    { children } = root.value!
+
+  html.forEach((block, i) => {
+    if (block === drawn[i]) return
+
+    const template = document.createElement('template')
+    template.innerHTML = block
+
+    if (children[i]) children[i].replaceWith(template.content.firstElementChild!)
+    else root.value!.append(template.content.firstElementChild!)
+  })
+
+  while (children.length > html.length) children[html.length]!.remove()
+  drawn = html
 }
 
+onMounted(render)
+
+// A fast model writes many times a frame; what it wrote is rendered once.
 watch(
   () => props.text,
   () => (frame ||= requestAnimationFrame(render))

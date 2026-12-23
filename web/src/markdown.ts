@@ -36,6 +36,22 @@ md.renderer.rules.fence = (tokens, i) => {
 md.renderer.rules.table_open = () => '<div class="scroll"><table>'
 md.renderer.rules.table_close = () => '</table></div>'
 
-export function rendered(text: string) {
-  return md.render(text)
+// blocks renders every paragraph, list, table and so on by itself. Each is one element.
+export function blocks(text: string) {
+  const env = {},
+    tokens = md.parse(text, env),
+    html: string[] = []
+
+  let from = 0,
+    depth = 0
+
+  tokens.forEach((t, i) => {
+    depth += t.nesting
+    if (depth > 0) return
+
+    html.push(md.renderer.render(tokens.slice(from, i + 1), md.options, env))
+    from = i + 1
+  })
+
+  return html
 }
