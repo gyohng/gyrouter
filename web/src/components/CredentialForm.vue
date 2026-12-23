@@ -413,8 +413,10 @@ async function signedIn() {
   isAtTerminal.value = false
   rereadOf(props.item.id)
 
+  if (!(await attempt(() => reset(props.item.id)))) return
+
   if (isMending || !users.value.length) isImporting.value = true
-  else if (await attempt(() => reset(props.item.id))) test()
+  else test()
 }
 
 function listed(refusal: string) {

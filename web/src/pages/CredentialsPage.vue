@@ -168,7 +168,7 @@ function brief(c: Credential) {
   if (isAsked(c)) return 'Asking'
 
   const { cooling, text } = accountHealth(c.id)
-  return cooling ? reason(cooling.class) : text.split(',')[0]
+  return cooling ? reason(cooling.class, cooling.message) : text.split(',')[0]
 }
 
 function saved(id: string) {

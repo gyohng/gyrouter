@@ -53,7 +53,10 @@ var phrases = []struct {
 	}},
 	{RateLimit, []string{"rate limit", "too many requests", "resource exhausted", "限流"}},
 	{Overloaded, []string{"overloaded", "over capacity", "high demand", "server is busy"}},
-	{Auth, []string{"not logged in", "not signed in", "please run /login", "authentication failed"}},
+	{Auth, []string{
+		"not logged in", "not signed in", "please run /login", "authentication failed",
+		"is not installed: it is on no path", // a CLI that is to be, before it is signed in
+	}},
 	{NotFound, []string{
 		"model not found", "no such model", "unknown model", "model permission blocked",
 		"access to model", "access to the model", "access to this model",

@@ -19,7 +19,7 @@ ol.trace
         span.dim {{ s.upstream }}
         q-btn.small.push(v-close-popup v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
       .chips
-        span.chip {{ s.class ? reason(s.class) : 'ok' }}
+        span.chip {{ s.class ? reason(s.class, s.note) : 'ok' }}
         //- an error inside an answer, whose status says it went well
         span.chip(v-if="s.status && !(s.class && s.status === 200)") {{ s.status }}
         span.chip {{ s.ms < 1000 ? `${s.ms} ms` : secs(s.ms, 2) }}
@@ -49,8 +49,8 @@ function fix(s: Step) {
   const id = idOf(s.credential),
     { model } = s
 
-  if (s.class === 'auth' && id) return mending(id)
   if (id && isMissing(id, s.note ?? '')) return installing(id)
+  if (id && s.class === 'auth') return mending(id)
 
   if (s.class === 'not_found' && modelOf(model)) {
     const query = { model, target: `${id}/${s.upstream}` }

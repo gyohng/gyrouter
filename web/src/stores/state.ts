@@ -250,8 +250,11 @@ const REASONS: Record<string, string> = {
 
 export const CLASSES = Object.keys(REASONS)
 
-export function reason(kind: string) {
-  return REASONS[kind] ?? kind
+const ABSENT = / is not installed: /
+
+// said: what it said of itself, where that is known
+export function reason(kind: string, said = '') {
+  return ABSENT.test(said) ? 'Not installed' : (REASONS[kind] ?? kind)
 }
 
 // "<credential>/<upstream model>", or a whole credential
@@ -272,7 +275,7 @@ export function cooled(c: Cooling): Health {
 
   return {
     state: LIMITS.includes(c.class) ? 'cooling' : 'failed',
-    text: `${reason(c.class)}${until}, ${next}`,
+    text: `${reason(c.class, c.message)}${until}, ${next}`,
     cooling: c,
   }
 }
@@ -361,8 +364,8 @@ export function installing(id: string) {
 // What puts right a target that waiting will not: its account, or the name it asks for.
 export function remedy({ key, class: kind, message }: Cooling) {
   const id = key.split('/')[0]!
-  if (kind === 'auth') return mending(id)
   if (isMissing(id, message)) return installing(id)
+  if (kind === 'auth' && !ABSENT.test(message)) return mending(id)
   if (kind !== 'not_found') return
 
   const model = config.models.find(m => m.targets.some(t => `${t.credential}/${t.model}` === key))

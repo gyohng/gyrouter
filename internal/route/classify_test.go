@@ -90,6 +90,8 @@ func TestClassify(t *testing.T) {
 			body:   `{"error":{"type":"invalid_request_error","message":"prompt is too long"}}`,
 			class:  Request,
 		},
+		{name: "a CLI that is not there", status: 200, class: Auth,
+			body: "claude is not installed: it is on no PATH this credential has"},
 		{name: "anything else inside a stream", status: 200, body: `{"error":"boom"}`, class: Server},
 		{
 			name:   "the user's words are not the upstream's",
