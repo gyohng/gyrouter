@@ -11,8 +11,11 @@ let recent: Request[] = []
 
 const followers = new Set<(rows: Request[]) => void>()
 
-// Goes up when too many were missed to be told of: whoever follows reads again.
+// Goes up when too many were missed to be told of, or something could not be read: whoever
+// follows reads again.
 export const lapse = ref(0)
+
+let isUnread = false // something was asked for while the server was away
 
 // follow calls back with each request logged from now on, until what it returns is called.
 export function follow(tell: (rows: Request[]) => void) {
@@ -42,11 +45,22 @@ export function startOver(logged: number) {
   lapse.value++
 }
 
+// readAgain asks for what could not be read, now that the server is back.
+export function readAgain() {
+  if (isUnread) lapse.value++
+  isUnread = false
+}
+
 // caughtUp reads something of the log as far as this page knows it, and returns that with
 // what arrived in the meantime: each request is in one of the two, and once.
 export async function caughtUp<T>(read: (until: number) => Promise<T>): Promise<[T, Request[]]> {
-  const until = state.logged,
-    got = await read(until || -1) // of an empty log, nothing
+  const until = state.logged
 
-  return [got, recent.filter(r => r.id > until)]
+  try {
+    const got = await read(until || -1) // of an empty log, nothing
+    return [got, recent.filter(r => r.id > until)]
+  } catch (e) {
+    isUnread = true
+    throw e
+  }
 }

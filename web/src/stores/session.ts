@@ -3,7 +3,7 @@ import { Screen } from 'quasar'
 import { api, onEnded } from '@/api/http'
 import { check, hangUp, listen, type Hello } from '@/api/live'
 import { askedPassword } from '@/attempt'
-import { arrive, startOver } from '@/stores/arrivals'
+import { arrive, readAgain, startOver } from '@/stores/arrivals'
 import { config, loadConfig } from '@/stores/config'
 import { told } from '@/stores/quota'
 import { signInEnded } from '@/stores/signin'
@@ -54,6 +54,7 @@ function greeted({ state: now, quota, missed, isStale }: Hello) {
   told(quota)
   if (isStale) startOver(logged)
   else arrive(missed)
+  readAgain()
 }
 
 // compare finds out whether the server was upgraded: its index then names another script.
