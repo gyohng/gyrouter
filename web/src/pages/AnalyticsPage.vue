@@ -95,11 +95,11 @@ q-page.page
         | {{ uncounted.length > 4 ? ` and ${count(uncounted.length - 4, 'other')}` : '' }}
 
     .overflow-auto(v-if="metric !== 'speed'" :class="{ stale: isReading || failure }")
-      table.grid.dense(v-if="by === 'pivot'")
+      table.grid.dense.pivot(v-if="by === 'pivot'")
         thead
           tr
             th(scope="col" style="width: 24%") Model
-            th.r(v-for="k in groups" :key="k.id" :title="k.name" scope="col") {{ k.name }}
+            th.r(v-for="k in groups" :key="k.id" scope="col") {{ k.name }}
             th.r(scope="col") All keys
         tbody
           tr(v-for="m in models" :key="m.id")
@@ -605,6 +605,14 @@ watch(
 
 .grid
   min-width: 950px // what a tablet has on its side
+
+// a key's name is read whole over its narrow column
+.pivot th
+  padding-block: 6px
+  line-height: 16px
+  white-space: normal
+  overflow-wrap: anywhere
+  vertical-align: bottom
 
 // a name takes a second line where its column is narrow
 @media (max-width: 1199px)

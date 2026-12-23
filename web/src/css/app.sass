@@ -55,15 +55,15 @@
 body
   background: var(--ground)
   color: var(--ink)
-  font-feature-settings: 'tnum'
   -webkit-font-smoothing: antialiased
 
 h1, h2, h3, p, dl, dd
   margin: 0
 
-// Safari measures a line too short with those figures, and loses the space before a link in it.
-p, .quoted
-  font-feature-settings: normal
+// Figures are of one width only where they stand under one another or run: Safari measures a line
+// too short with them, and wraps its last word or loses a space in it.
+table, dl, .figs, .trend
+  font-variant-numeric: tabular-nums
 
 // an address or a name with nowhere to break would stretch the page
 p, .hint, .model

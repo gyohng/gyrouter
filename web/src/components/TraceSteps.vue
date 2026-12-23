@@ -106,6 +106,12 @@ function glyph(s: Step) {
     gap: 2px 8px
     overflow-wrap: anywhere
 
+    // on a phone the upstream's name goes under the account's, not between it and its button
+    @media (max-width: 760px)
+      .dim
+        order: 1
+        flex-basis: 100%
+
   .st
     margin-top: 5px
 
