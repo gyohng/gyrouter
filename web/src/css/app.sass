@@ -1217,6 +1217,13 @@ div.dialog // as particular as Quasar's own corners
     width: auto
     height: auto
 
+// An iPhone zooms in on a field with smaller type than this, and does not zoom out again.
+@media (pointer: coarse)
+  .q-field, .mono
+    .q-field__native, .q-field__input
+      font-size: 16px
+      line-height: 22px
+
 @media (min-width: 761px)
   .page
     height: 100vh

@@ -655,6 +655,10 @@ nav .head
   flex: none
   padding-left: 8px
 
+  // picked and not typed, it keeps to the size of the model beside it
+  :deep(.q-field__native)
+    font-size: 13px
+
 @media (max-width: 760px)
   .lists
     display: inline-flex

@@ -515,6 +515,9 @@ tr:hover .tick, .tick:focus-within, .picking .tick
   container-type: inline-size
 
 @container (max-width: 480px)
+  .head .q-field ~ .q-btn :deep(.q-icon)
+    display: none
+
   .price, .ruled .context
     display: none
 
