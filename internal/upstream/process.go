@@ -154,6 +154,14 @@ func (p *Local) Shell(cr *config.Credential) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
+// IsInstalled tells whether a credential's program is on the PATH its process will have.
+func (p *Local) IsInstalled(cr *config.Credential) bool {
+	name, _, _ := strings.Cut(strings.TrimSpace(cr.Command), " ")
+	_, err := find(name, p.Env(cr))
+
+	return err == nil
+}
+
 // scratch makes an empty directory for one request to run in, and returns how to remove it.
 func (p *Local) scratch(cr *config.Credential) (dir string, remove func(), err error) {
 	for _, sub := range []string{"tmp", "scratch"} {

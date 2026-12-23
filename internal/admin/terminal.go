@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 
 	"github.com/coder/websocket"
@@ -10,8 +11,8 @@ import (
 )
 
 // terminal is a shell in a credential's home on a WebSocket, for signing its CLI in.
-// Binary messages are what is typed and what is shown; a text message is the size of the
-// window.
+// Binary messages are what is typed and what is shown. A text message is the size of the
+// window, and the first one back tells whether the CLI is installed.
 func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 	cr := s.Config.Snapshot().Credential(r.PathValue("id"))
 	if cr == nil || cr.Method == "http" {
@@ -30,6 +31,11 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.CloseNow()
+
+	said := fmt.Appendf(nil, `{"isInstalled":%t}`, s.Proxy.Local.IsInstalled(cr))
+	if conn.Write(r.Context(), websocket.MessageText, said) != nil {
+		return
+	}
 
 	tty, err := pty.Start(shell)
 	if err != nil {

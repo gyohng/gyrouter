@@ -52,8 +52,8 @@ GYROUTER_PASSWORD=change-me docker compose up -d
 ```
 
 The default image carries Node, git, tmux, bubblewrap and the Docker CLI for the CLI
-credentials; vendor CLIs are installed from a credential's terminal and land in
-`/data/npm`, so they survive a rebuild. `docker build --target slim` is a 40 MB image for a
+credentials. A credential's terminal types the vendor CLI's install where it is missing; it
+lands in `/data/npm`, so it survives a rebuild. `docker build --target slim` is a 40 MB image for a
 router that only talks to HTTP APIs.
 
 A model server on the same machine, such as Ollama, is at `host.docker.internal` from inside the

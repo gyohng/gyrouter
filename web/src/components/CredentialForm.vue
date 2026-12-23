@@ -219,7 +219,7 @@ q-form(:inert="isHeld" @submit="keep")
     v-if="isAtTerminal"
     :key="logins"
     :credential="item.id"
-    :login="login"
+    :cli="cli"
     :typing="isSigningUp"
     @done="isAtTerminal = false"
     @signed="signedIn"
@@ -270,7 +270,7 @@ import { attempt, copy } from '@/attempt'
 import { erase } from '@/erase'
 import { count } from '@/format'
 import { bringBack, park } from '@/park'
-import { baseOf, keyOf, known, loginOf, type Preset } from '@/presets'
+import { baseOf, keyOf, known, cliOf, type Preset } from '@/presets'
 import { leave, useAsked } from '@/selection'
 import {
   clone,
@@ -316,11 +316,11 @@ const router = useRouter()
 const form = edit(() => props.item)
 
 const isProcess = computed(() => form.method !== 'http')
-const login = computed(() => (isProcess.value ? loginOf(props.item) : undefined))
+const cli = computed(() => (isProcess.value ? cliOf(props.item) : undefined))
 
 const isShown = ref(false),
   isImporting = ref(props.isNew && !isProcess.value),
-  isAtTerminal = ref(props.isNew && !!login.value),
+  isAtTerminal = ref(props.isNew && !!cli.value),
   isSigningUp = ref(isAtTerminal.value), // the login is typed when it is what was asked for
   logins = ref(0),
   isSigningIn = ref(false),
@@ -377,7 +377,7 @@ function signIn() {
     return
   }
 
-  isSigningUp.value = !!login.value
+  isSigningUp.value = !!cli.value
   isAtTerminal.value = true
   logins.value++ // a terminal already open starts afresh, to have the login typed
 }

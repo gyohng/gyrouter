@@ -2,10 +2,12 @@
 section.sec
   header
     h2 Terminal
-    span.hint(v-if="typing") Press Enter to sign in; it closes once that went well. The shell is yours, and not sandboxed.
+    span.hint(v-if="typing")
+      | Press Enter to {{ isInstalled ? '' : 'install it and' }} sign in; it closes once that went well. The shell is yours, and not sandboxed.
     span.hint(v-else)
       | A shell with this credential's home and environment, yours and not sandboxed.
-      template(v-if="login") &nbsp;#[span.mono {{ login }}] signs in.
+      template(v-if="cli && !isInstalled") &nbsp;#[span.mono {{ cli.install }}] installs the CLI.
+      template(v-if="cli") &nbsp;#[span.mono {{ cli.login }}] signs in.
     q-btn.icon.small.push(
       flat
       :icon="symOutlinedClose"
@@ -16,19 +18,21 @@ section.sec
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { symOutlinedClose } from '@quasar/extras/material-symbols-outlined'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { shell } from '@/api/terminal'
+import type { Cli } from '@/presets'
 
 // Where the operator signs a credential's CLI in, or installs one.
-// login: the command that does it; typing: it is wanted now, and is typed for them.
-const props = defineProps<{ credential: string; login?: string; typing?: boolean }>()
+// typing: signing in is wanted now, and its command is typed for them.
+const props = defineProps<{ credential: string; cli?: Cli; typing?: boolean }>()
 const emit = defineEmits<{ done: []; signed: [] }>()
 
-const screen = useTemplateRef<HTMLElement>('screen')
+const screen = useTemplateRef<HTMLElement>('screen'),
+  isInstalled = ref(true)
 
 const tokens = getComputedStyle(document.documentElement)
 const token = (name: string) => tokens.getPropertyValue(name).trim()
@@ -69,12 +73,23 @@ onMounted(() => {
     term.focus()
   }
 
-  socket.onmessage = (e: MessageEvent<ArrayBuffer>) => term.write(new Uint8Array(e.data))
+  let isTyped = !props.typing
 
-  // Once the shell has said something, it is there to be typed to.
-  // It ends by itself after a login that went well.
-  const type = () => send(typed.encode(`${props.login} && exit`))
-  if (props.typing) socket.addEventListener('message', type, { once: true })
+  socket.onmessage = (e: MessageEvent<ArrayBuffer | string>) => {
+    if (typeof e.data === 'string') {
+      isInstalled.value = (JSON.parse(e.data) as { isInstalled: boolean }).isInstalled
+      return
+    }
+
+    term.write(new Uint8Array(e.data))
+    if (isTyped) return
+
+    // Once the shell has said something, it is there to be typed to.
+    // It ends by itself after a login that went well.
+    const { install, login } = props.cli!
+    send(typed.encode(`${isInstalled.value ? '' : `${install} && `}${login} && exit`))
+    isTyped = true
+  }
 
   socket.onclose = e => {
     if (props.typing && e.code === 1000) emit('signed')
