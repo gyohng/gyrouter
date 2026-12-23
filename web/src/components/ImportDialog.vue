@@ -156,10 +156,13 @@ const listed = ref<Listed[]>(),
 
 const peers = computed(() => peersOf(credential.value))
 
-// What is not here yet comes first.
+// What is shared with the account to stand in for comes first, and what is here already last.
 const shown = computed(() => {
-  const found = listed.value!.filter(l => fits(l.id, find.value))
-  return [...found.filter(l => !has(l.id)), ...found.filter(l => has(l.id))]
+  const found = listed.value!.filter(l => fits(l.id, find.value)),
+    place = (l: Listed) => (shared(l.id).length ? 0 : has(l.id) ? 2 : 1),
+    at = new Map(found.map(l => [l, place(l)]))
+
+  return found.sort((a, b) => at.get(a)! - at.get(b)!)
 })
 
 const fresh = computed(() => shown.value.filter(l => !has(l.id)).map(l => l.id))
@@ -184,6 +187,7 @@ async function list() {
     if (mine !== asked) return
 
     listed.value = models
+    if (standsIn()) return
     if (fresh.value.length === 1 || models.length <= HANDFUL) tick()
   } catch (e) {
     if (mine === asked) refusal.value = (e as Error).message
@@ -239,6 +243,14 @@ function shared(upstream: string) {
 function tickShared() {
   const names = listed.value!.map(l => l.id).filter(id => !has(id))
   ticked.value = names.filter(id => shared(id).length)
+}
+
+// Another account at the same place, not used yet, is most often there to stand in.
+function standsIn() {
+  isStandIn.value = !usersOf(credential.value).length
+  tickShared()
+
+  return (isStandIn.value = ticked.value.length > 0)
 }
 
 function has(upstream: string) {
