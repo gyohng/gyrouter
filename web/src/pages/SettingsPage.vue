@@ -87,13 +87,8 @@ q-page.page
         #import.set
           span.name Import
           q-btn(:icon="symOutlinedUpload" label="Choose a file" @click="file!.click()")
-          span.hint Replaces the whole config and keeps this instance's password.
-        #from-9router.set
-          span.name From 9router
-          q-btn(:icon="symOutlinedUpload" label="Choose a backup" @click="backup!.click()")
-          span.hint Adds its API connections, models, combos and keys. A Grok account comes signed out; Codex and Claude accounts are reached through their CLI instead.
-        input(ref="file" type="file" accept=".json,.yaml,.yml" hidden @change="replace")
-        input(ref="backup" type="file" accept=".json,.yaml,.yml" hidden @change="add")
+          span.hint A gyrouter config replaces this one, all but the password. A 9router backup is added to it: API connections, models, combos and keys. A Grok account comes signed out; Codex and Claude accounts are reached through their CLI instead.
+        input(ref="file" type="file" accept=".json,.yaml,.yml" hidden @change="bring")
 
     aside.pane(aria-label="This instance")
       section.sec
@@ -168,10 +163,10 @@ import {
   symOutlinedDownload,
   symOutlinedUpload,
 } from '@quasar/extras/material-symbols-outlined'
-import { Notify } from 'quasar'
 import NumberInput from '@/components/NumberInput.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, confirmed } from '@/attempt'
+import { tell } from '@/erase'
 import { bytes, count, span } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
@@ -182,8 +177,7 @@ import { read } from '@/yaml'
 
 const SERVES = { http: 'HTTP', https: 'HTTPS', acme: 'ACME, redirect' }
 
-const file = useTemplateRef('file'),
-  backup = useTemplateRef('backup')
+const file = useTemplateRef('file')
 
 const form = reactive(clone(config.settings))
 
@@ -275,47 +269,50 @@ function holding({ credentials, models, keys }: Partial<Holding>) {
   return `${count(n(credentials), 'credential')}, ${count(n(models), 'model')}, ${count(n(keys), 'key')}`
 }
 
-async function replace(e: Event) {
+// The file says itself whether it is a config, to replace this one, or a backup to add to it.
+async function bring(e: Event) {
   const input = e.target as HTMLInputElement
   const chosen = input.files![0]!
 
   input.value = '' // the same file can be chosen again
 
-  let theirs: Partial<Holding> = {}
+  let theirs: Partial<Holding & Backup> = {}
   const opened = async () => {
-    theirs = (read(await chosen.text()) ?? {}) as Partial<Holding>
-    if (!theirs.credentials && !theirs.models && !theirs.keys && !theirs.policies)
-      throw new Error(`${chosen.name} is not a config of gyrouter's`)
+    theirs = (read(await chosen.text()) ?? {}) as typeof theirs
+    const { credentials, models, keys, policies, providerConnections } = theirs
+
+    if (!credentials && !models && !keys && !policies && !providerConnections)
+      throw new Error(`${chosen.name} is neither a config of gyrouter's nor a 9router backup`)
   }
   if (!(await attempt(opened))) return
 
-  const question = `Replace the config here (${holding(config)}) with ${chosen.name} (${holding(theirs)})?`
-  if (!(await confirmed(question, 'Replace'))) return
-
-  const imported = () => importConfig(theirs)
-  if (await attempt(imported, 'Config replaced')) Object.assign(form, clone(config.settings))
+  if (theirs.providerConnections) await add(theirs as Backup)
+  else await replace(theirs, chosen.name)
 }
 
-async function add(e: Event) {
-  const input = e.target as HTMLInputElement
-  const chosen = input.files![0]!
+async function replace(theirs: Partial<Holding>, name: string) {
+  const question = `Replace the config here (${holding(config)}) with ${name} (${holding(theirs)})?`
+  const isEmpty = !config.credentials.length && !config.models.length && !config.keys.length
+  if (!isEmpty && !(await confirmed(question, 'Replace'))) return
+  if (!(await attempt(() => importConfig(theirs)))) return
 
-  input.value = ''
+  Object.assign(form, clone(config.settings))
+  tell('Config replaced', 'The config is as it was')
+}
 
-  if (!(await confirmed(`Add what ${chosen.name} holds to this config?`, 'Add'))) return
-
+async function add(backup: Backup) {
   let left: string[] = []
 
   const added = async () => {
     const current = await exportConfig()
-    left = fromNineRouter(read(await chosen.text()) as Backup, current)
+    left = fromNineRouter(backup, current)
     await importConfig(current)
   }
 
   if (!(await attempt(added))) return
 
   const out = [...new Set(left)].join(', ')
-  Notify.create({ message: out ? `Added. Left out: ${out}.` : 'Added', multiLine: !!out })
+  tell(out ? `Added. Left out: ${out}.` : 'Added', 'The config is as it was')
 }
 
 async function load() {

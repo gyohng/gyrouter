@@ -54,8 +54,7 @@ const PARTS = [
   ['/settings', 'Keep bodies', 'keep-bodies', 'log'],
   ['/settings', 'Bodies kept', 'bodies-kept', 'log'],
   ['/settings', 'Export the config', 'export', 'backup download'],
-  ['/settings', 'Import a config', 'import', 'backup restore upload'],
-  ['/settings', 'Import from 9router', 'from-9router', 'backup'],
+  ['/settings', 'Import a config or a 9router backup', 'import', 'restore upload'],
 ] as const
 
 // Everywhere one keystroke away: the pages, what each holds, and what can be made.

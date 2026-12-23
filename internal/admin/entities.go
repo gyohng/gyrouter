@@ -66,7 +66,7 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 	}
 }
 
-// deletion is the config around the last thing deleted.
+// deletion is the config around the last thing deleted, or the last import.
 type deletion struct{ before, after *config.Config }
 
 // erase is a change that can be undone until the next one.
@@ -564,7 +564,7 @@ func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.change(w, struct{}{}, func(c *config.Config) error {
+	s.erase(w, func(c *config.Config) error {
 		next.Settings.Password, next.Settings.Secret = c.Settings.Password, c.Settings.Secret
 		*c = next
 

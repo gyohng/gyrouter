@@ -12,8 +12,7 @@ section.sec(v-if="!config.models.length")
         .hint {{ s.how }}
       q-btn(v-if="i === next" color="dark" :label="s.what" :to="s.to")
   p.hint.moving(v-if="!next")
-    | Moving in? Bring #[router-link(to="/settings#from-9router") a 9router backup] or
-    | #[router-link(to="/settings#import") another gyrouter's config].
+    | Moving in? #[router-link(to="/settings#import") Bring a 9router backup or another gyrouter's config].
 
 section.now(v-else)
   .trends(v-if="isAnswered" :class="{ stale: !isRead }")

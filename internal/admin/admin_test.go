@@ -572,6 +572,12 @@ func TestExportImport(t *testing.T) {
 		t.Errorf("after the import: %+v", cfg.Credentials)
 	}
 
+	d.ok("POST", "/api/undo", "", nil)
+
+	if n := len(d.s.Config.Snapshot().Credentials); n != 2 {
+		t.Errorf("%d credentials after undoing the import, want both", n)
+	}
+
 	if status, said := d.call("POST", "/api/import", `{"models":[{"id":"x"}]}`, nil); status != 400 {
 		t.Errorf("a config that does not hold together: %d %s", status, said)
 	}
