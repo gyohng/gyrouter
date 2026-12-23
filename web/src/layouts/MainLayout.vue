@@ -100,6 +100,22 @@ const pulse = computed(() => {
   return { glyph: 'healthy', label: 'Live' }
 })
 
+const SEARCH = '.q-page input[placeholder^="Find"], .q-page input[placeholder="Search"]'
+
+// From the page's search the arrow down goes on into what it found, and Esc clears it.
+function leaveSearch(e: KeyboardEvent, search: HTMLInputElement) {
+  if (e.key === 'ArrowDown') {
+    const items = 'tbody > [tabindex="0"], .tree > [tabindex="0"]'
+    e.preventDefault()
+    search.closest('.pane')?.querySelector<HTMLElement>(items)?.focus()
+  }
+
+  if (e.key === 'Escape' && search.value) {
+    search.value = ''
+    search.dispatchEvent(new Event('input'))
+  }
+}
+
 // ⌘K jumps anywhere; ⌘S saves what is open, a dialog before the page; ⌘Z presses Undo, while
 // it is offered; / goes to the page's search, or jumps where it has none. Ctrl stands in for ⌘
 // off a Mac.
@@ -132,11 +148,11 @@ function shortcut(e: KeyboardEvent) {
     return
   }
 
+  if (field && field.matches(SEARCH)) return leaveSearch(e, field as HTMLInputElement)
+
   if (e.key !== '/' || field || document.querySelector('.q-dialog--modal')) return
 
-  const search = document.querySelector<HTMLInputElement>(
-    '.q-page input[placeholder^="Find"], .q-page input[placeholder="Search"]'
-  )
+  const search = document.querySelector<HTMLInputElement>(SEARCH)
 
   e.preventDefault()
   if (search) search.focus()
