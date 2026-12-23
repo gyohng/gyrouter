@@ -635,7 +635,7 @@ function wheel(e: WheelEvent) {
 
 function follow() {
   const { scrollTop: top, scrollHeight: height, clientHeight } = turns.value!
-  const isJump = height === was.height && was.top - top > field.value!.$el.offsetHeight,
+  const isJump = height === was.height && was.top - top > (field.value?.$el.offsetHeight ?? 0),
     isByHand = height >= was.height && Date.now() - touched < 1000,
     isUp = top < was.top && (isJump || isByHand),
     left = height - top - clientHeight
