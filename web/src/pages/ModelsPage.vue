@@ -322,6 +322,9 @@ useAsked(credential => {
   void start({ ...newModel(), targets })
 })
 
+// ?named, as a request for a model that is not here has it, starts one by that name.
+useAsked(id => void start({ ...newModel(), id }), 'named')
+
 const find = ref(''),
   isImporting = ref(false),
   isLearning = ref(false)

@@ -167,7 +167,9 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("id"); id != "" {
 		m := cfg.Model(id)
 		if m == nil || !k.Allows(id) {
-			noModel(w, ep, cfg, k, id)
+			f := noModel(cfg, k, id)
+			refuse(w, ep, f.Status, f.Type, f.Code, f.Message)
+
 			return
 		}
 

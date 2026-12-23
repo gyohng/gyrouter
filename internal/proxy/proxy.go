@@ -203,16 +203,18 @@ func unauthorized(w http.ResponseWriter, r *http.Request, ep endpoint, cfg *conf
 	refuse(w, ep, http.StatusUnauthorized, "authentication_error", "invalid_api_key", message)
 }
 
-// noModel answers for a model that does not exist and for one the key may not use alike,
-// so a key cannot probe the catalogue. It names what the key may use and was perhaps meant.
-func noModel(w http.ResponseWriter, ep endpoint, cfg *config.Config, k *config.Key, id string) {
+// noModel is what a client is told of a model that does not exist and of one its key may not
+// use alike, so a key cannot probe the catalogue. It names what was perhaps meant.
+func noModel(cfg *config.Config, k *config.Key, id string) *route.Failure {
 	hint := "GET /v1/models lists those there are"
 	if near := similar(cfg, k, id); len(near) > 0 {
 		hint = "did you mean " + strings.Join(near, " or ") + "?"
 	}
 
-	refuse(w, ep, http.StatusNotFound, "not_found_error", "model_not_found",
-		"the model "+id+" does not exist; "+hint)
+	return &route.Failure{Class: route.Request, Status: http.StatusNotFound, Error: dialect.Error{
+		Type: "not_found_error", Code: "model_not_found",
+		Message: "the model " + id + " does not exist; " + hint,
+	}}
 }
 
 // marks are what a model's name is easily written without, or with another of.

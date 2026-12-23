@@ -17,7 +17,7 @@ export type Request = {
   api: string
   stream: boolean
   status: number
-  error: string // the class of the failure, 'key_limit' or 'unasked'; '' for none
+  error: string // the class of the failure, or what kept it from an upstream; '' for none
   attempts: number
   trace: Step[]
   ttft: number // ms

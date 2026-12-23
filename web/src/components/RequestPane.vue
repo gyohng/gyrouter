@@ -37,6 +37,16 @@ section.sec(v-if="row.trace?.length")
         @click="editing = key"
       )
       q-btn.small(
+        v-if="key && row.error === 'model_denied'"
+        label="Change the key"
+        @click="editing = key"
+      )
+      q-btn.small(
+        v-if="row.error === 'model_not_found' && !modelOf(row.model)"
+        label="Make this model"
+        :to="{ path: '/models', query: { named: row.model } }"
+      )
+      q-btn.small(
         v-if="isAlone"
         label="Add a fallback"
         :to="{ path: '/models', query: { model: row.model, fallback: '' } }"
@@ -59,6 +69,7 @@ section.sec(v-if="isCounted")
 
 section.sec(v-if="isBare")
   p.hint(v-if="row.error === 'key_limit'") Refused for the key's limit. Its content was not kept.
+  p.hint(v-else-if="row.error.startsWith('model_')") It went no further, and its content was not kept.
   p.hint(v-else)
     | The content of this request is not kept.
     |

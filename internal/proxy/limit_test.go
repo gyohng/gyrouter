@@ -70,6 +70,39 @@ func TestKeyLimits(t *testing.T) {
 	}
 }
 
+// A model that is not there and one its key may not use are answered alike, and logged apart.
+func TestNoModelLogged(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Keys = append(c.Keys, config.Key{
+			ID: "k4", Name: "one", Key: "gy-one", Enabled: true, Models: []string{"one"},
+		})
+	})
+
+	long := strings.Repeat("é", 300)
+
+	for _, model := range []string{"nope", "folder/solo", long} {
+		got := w.post("/v1/chat/completions", `{"model":"`+model+`","messages":[]}`,
+			"Authorization", "Bearer gy-one")
+		if got.status != 404 || !strings.Contains(got.body, "does not exist") {
+			t.Errorf("%.20s: %d %.200s", model, got.status, got.body)
+		}
+	}
+
+	want := map[string][2]string{
+		"nope":                         {"model_not_found", "the model nope does not exist"},
+		"folder/solo":                  {"model_denied", "this key may not use folder/solo"},
+		strings.Repeat("é", 100) + "…": {"model_not_found", "does not exist"},
+	}
+
+	for _, row := range w.logged(3) {
+		said := want[row.Model]
+		if row.Error != said[0] || !strings.Contains(string(row.Trace), said[1]) ||
+			row.Key != "k4" || row.Status != 404 {
+			t.Errorf("logged %s %d %s %.300s", row.Model, row.Status, row.Error, row.Trace)
+		}
+	}
+}
+
 func TestCompact(t *testing.T) {
 	const body = `{"model":"one","input":"hi"}`
 

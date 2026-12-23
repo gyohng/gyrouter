@@ -142,7 +142,7 @@ func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *
 	}
 
 	if m == nil || !c.key.Allows(name) {
-		noModel(w, ep, c.cfg, k, name)
+		c.missing(name, m != nil)
 		return
 	}
 
@@ -155,6 +155,23 @@ func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *
 	}
 
 	c.run(m)
+}
+
+// missing refuses a request for a model that is not there, or not for this key. Which of the two
+// is for the log alone.
+func (c *call) missing(name string, isThere bool) {
+	if len(name) > 200 {
+		name = strings.ToValidUTF8(name[:200], "") + "…"
+	}
+
+	f := noModel(c.cfg, c.key, name)
+	status := c.fail(f)
+
+	if isThere {
+		f.Code, f.Message = "model_denied", "this key may not use "+name
+	}
+
+	c.record(name, status, f)
 }
 
 // run walks the model's targets with the request, and logs how it went.
@@ -758,10 +775,10 @@ func (c *call) record(model string, status int, f *route.Failure) {
 	if f != nil {
 		row.Error = string(f.Class)
 
-		// Its key's own limit, or no target free: no upstream said any of it.
+		// Its key's own limit, no such model, or no target free: no upstream said any of it.
 		if row.Attempts == 0 && f.Class != route.Cancelled {
 			row.Error = "unasked"
-			if f.Code == "key_limit" {
+			if slices.Contains([]string{"key_limit", "model_not_found", "model_denied"}, f.Code) {
 				row.Error = f.Code
 			}
 
