@@ -440,7 +440,8 @@ function learnedBy(t: Target) {
       flex-basis: calc(100% - 60px)
 
       + .grow
-        flex-basis: 140px
+        flex-basis: 90px
+        margin-left: 12px // in line with what is said below it
 
   .why, .more
     padding-left: 16px
