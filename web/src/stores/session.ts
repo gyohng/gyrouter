@@ -1,4 +1,5 @@
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
+import { Screen } from 'quasar'
 import { api, onEnded } from '@/api/http'
 import { check, hangUp, listen, type Hello } from '@/api/live'
 import { askedPassword } from '@/attempt'
@@ -7,6 +8,9 @@ import { config, loadConfig } from '@/stores/config'
 import { told } from '@/stores/quota'
 import { signInEnded } from '@/stores/signin'
 import { loadState, moved, state } from '@/stores/state'
+
+// The rail needs more room than a phone has, on its side too.
+export const hasDrawer = computed(() => Screen.width <= 760 || Screen.height <= 480)
 
 export const shell = reactive({
   drawer: false, // the navigation is open, where it is a drawer

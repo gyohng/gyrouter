@@ -88,6 +88,10 @@ b
 .q-toggle, .q-checkbox, .q-radio
   border-radius: 4px
 
+// a dialog takes the focus as a whole, for something in it to have next
+.q-dialog__inner:focus-visible
+  outline: none
+
 tr:focus-visible, .tree a:focus-visible, .q-item:focus-visible, .seg .q-btn:focus-visible
   outline-offset: -2px
 

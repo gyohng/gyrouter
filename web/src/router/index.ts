@@ -7,13 +7,13 @@ import {
   NavigationFailureType,
   type RouteRecordRaw,
 } from 'vue-router'
-import { Notify, Screen } from 'quasar'
+import { Notify } from 'quasar'
 import { AWAY } from '@/api/http'
 import { attempt } from '@/attempt'
 import { remember } from '@/recent'
 import { chats, loadChats } from '@/stores/chat'
 import { config } from '@/stores/config'
-import { asked, enter, shell } from '@/stores/session'
+import { asked, enter, hasDrawer, shell } from '@/stores/session'
 import { mayLeave } from '@/unsaved'
 
 // Without its list the page opens all the same, and says why.
@@ -76,7 +76,7 @@ const OPEN = '.q-dialog:not(.routed) .q-dialog__inner:not([class*="-leave-"])'
 
 function closeTop() {
   if (!document.querySelector(OPEN)) {
-    const isOver = shell.drawer && Screen.width <= 760
+    const isOver = shell.drawer && hasDrawer.value
     if (isOver) shell.drawer = false
 
     return isOver

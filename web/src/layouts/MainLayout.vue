@@ -1,6 +1,11 @@
 <template lang="pug">
 q-layout(view="lHh LpR lFf")
-  q-drawer(v-model="shell.drawer" show-if-above :breakpoint="760" :width="isPhone ? 288 : 72")
+  q-drawer(
+    v-model="shell.drawer"
+    show-if-above
+    :behavior="hasDrawer ? 'mobile' : 'desktop'"
+    :width="hasDrawer ? 288 : 72"
+  )
     nav.nav(aria-label="Pages" @click="shut")
       router-link.mark(to="/" aria-label="gyrouter")
         GyroMark(:size="24")
@@ -30,13 +35,12 @@ q-layout(view="lHh LpR lFf")
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Screen } from 'quasar'
 import * as sym from '@quasar/extras/material-symbols-outlined'
 import CoolingMenu from '@/components/CoolingMenu.vue'
 import GyroMark from '@/components/GyroMark.vue'
 import JumpDialog from '@/components/JumpDialog.vue'
 import { undos } from '@/erase'
-import { shell, signOut } from '@/stores/session'
+import { hasDrawer, shell, signOut } from '@/stores/session'
 import { now, state } from '@/stores/state'
 import { mayLeave } from '@/unsaved'
 
@@ -54,8 +58,7 @@ const pages = [
   { to: '/settings', label: 'Settings', icon: sym.symOutlinedSettings },
 ]
 
-const isPhone = computed(() => Screen.width <= 760),
-  isJumping = ref(false),
+const isJumping = ref(false),
   running = ref(0)
 
 // Counted by the second: most answers are over before the eye has caught them.
@@ -63,7 +66,7 @@ watch(now, () => (running.value = state.running.length))
 
 // A page picked closes the drawer, the one already open included; the cooling menu hangs from it.
 function shut(e: Event) {
-  if (isPhone.value && (e.target as Element).closest('a[href]')) shell.drawer = false
+  if (hasDrawer.value && (e.target as Element).closest('a[href]')) shell.drawer = false
 }
 
 const pulse = computed(() => {
@@ -233,4 +236,14 @@ async function leave() {
   // a glyph takes the width of an icon, for the words to line up
   :deep(.st)
     margin: 0 5px
+
+// on a phone's side, two abreast stay large enough to tap
+@media (max-height: 480px)
+  .q-drawer--mobile .nav
+    display: grid
+    grid-template-columns: 1fr 1fr
+    align-content: start
+
+    .mark
+      grid-column: 1 / -1
 </style>

@@ -29,7 +29,7 @@ watchEffect(() => {
 .menu
   display: none
 
-@media (max-width: 760px)
+@media (max-width: 760px), (max-height: 480px)
   .menu
     display: inline-flex
     margin-right: -8px
