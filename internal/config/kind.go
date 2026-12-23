@@ -52,7 +52,7 @@ var named = []struct {
 	kind string
 	ids  *regexp.Regexp
 }{
-	{"embedding", regexp.MustCompile(`(?i)embed`)},
+	{"embedding", regexp.MustCompile(`(?i)embed|\b(bge|e5)-(m3|small|base|large)\b`)},
 	{"image", regexp.MustCompile(`(?i)\b((chat)?gpt-image|dall-e)\b`)},
 	{"speech", regexp.MustCompile(`(?i)\btts\b`)},
 	{"transcription", regexp.MustCompile(`(?i)\b(whisper|transcribe)\b`)},
