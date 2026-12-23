@@ -410,9 +410,10 @@ export async function alias(id: string, of: string) {
   return undoable(await api('/alias', { id, of }))
 }
 
-// A model goes by what it is shown as, and by what its targets are asked for, too.
-export function aliases({ meta, targets }: Model) {
-  return [meta.name, ...targets.map(t => t.model)].join(' ')
+// A model goes by what it is shown as, what its targets are asked for and how it is marked, too.
+export function aliases({ id, meta, targets }: Model) {
+  const mark = targets.some(t => t.use) ? 'combo' : config.kinds[id]
+  return [meta.name, mark, ...targets.map(t => t.model)].join(' ')
 }
 
 // asks finds a model's target for an upstream's model by a credential.
