@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
+import { cliOf } from '@/clis'
 import { ago, due, span } from '@/format'
 import {
   byName,
@@ -326,9 +327,17 @@ export function mending(id: string) {
   return { label: 'Sign in', to: `${to}&signin` }
 }
 
+// A credential's CLI is not on this machine, and its terminal knows how to install it.
+function isMissing(id: string, message: string) {
+  const c = credentialOf(id)
+  return !!c && !!cliOf(c) && message.startsWith(`${c.command.split(' ')[0]} is not installed`)
+}
+
 // What puts right a target that waiting will not: its account, or the name it asks for.
-export function remedy({ key, class: kind }: Cooling) {
-  if (kind === 'auth') return mending(key.split('/')[0]!)
+export function remedy({ key, class: kind, message }: Cooling) {
+  const id = key.split('/')[0]!
+  if (kind === 'auth') return mending(id)
+  if (isMissing(id, message)) return { label: 'Install it', to: `/credentials?id=${id}&signin` }
   if (kind !== 'not_found') return
 
   const model = config.models.find(m => m.targets.some(t => `${t.credential}/${t.model}` === key))

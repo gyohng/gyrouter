@@ -270,7 +270,8 @@ import { attempt, copy } from '@/attempt'
 import { erase } from '@/erase'
 import { count } from '@/format'
 import { bringBack, park } from '@/park'
-import { baseOf, keyOf, known, cliOf, type Preset } from '@/presets'
+import { cliOf } from '@/clis'
+import { baseOf, keyOf, known, type Preset } from '@/presets'
 import { leave, useAsked } from '@/selection'
 import {
   clone,

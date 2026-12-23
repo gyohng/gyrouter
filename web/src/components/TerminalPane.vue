@@ -2,11 +2,10 @@
 section.sec
   header
     h2 Terminal
-    span.hint(v-if="typing")
+    span.hint(v-if="isTyping")
       | Press Enter to {{ isInstalled ? '' : 'install it and' }} sign in; it closes once that went well. The shell is yours, and not sandboxed.
     span.hint(v-else)
       | A shell with this credential's home and environment, yours and not sandboxed.
-      template(v-if="cli && !isInstalled") &nbsp;#[span.mono {{ cli.install }}] installs the CLI.
       template(v-if="cli") &nbsp;#[span.mono {{ cli.login }}] signs in.
     q-btn.icon.small.push(
       flat
@@ -18,21 +17,24 @@ section.sec
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { symOutlinedClose } from '@quasar/extras/material-symbols-outlined'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { shell } from '@/api/terminal'
-import type { Cli } from '@/presets'
+import type { Cli } from '@/clis'
 
 // Where the operator signs a credential's CLI in, or installs one.
-// typing: signing in is wanted now, and its command is typed for them.
+// typing: signing in is wanted now.
 const props = defineProps<{ credential: string; cli?: Cli; typing?: boolean }>()
 const emit = defineEmits<{ done: []; signed: [] }>()
 
 const screen = useTemplateRef<HTMLElement>('screen'),
   isInstalled = ref(true)
+
+// The command that signs in is typed for them, and the one that installs what is missing.
+const isTyping = computed(() => !!props.cli && (props.typing || !isInstalled.value))
 
 const tokens = getComputedStyle(document.documentElement)
 const token = (name: string) => tokens.getPropertyValue(name).trim()
@@ -73,7 +75,7 @@ onMounted(() => {
     term.focus()
   }
 
-  let isTyped = !props.typing
+  let isTyped = false
 
   socket.onmessage = (e: MessageEvent<ArrayBuffer | string>) => {
     if (typeof e.data === 'string') {
@@ -82,7 +84,7 @@ onMounted(() => {
     }
 
     term.write(new Uint8Array(e.data))
-    if (isTyped) return
+    if (isTyped || !isTyping.value) return
 
     // Once the shell has said something, it is there to be typed to.
     // It ends by itself after a login that went well.
@@ -92,7 +94,7 @@ onMounted(() => {
   }
 
   socket.onclose = e => {
-    if (props.typing && e.code === 1000) emit('signed')
+    if (isTyping.value && e.code === 1000) emit('signed')
     else term.write('\r\nThe shell has ended.\r\n')
   }
 })
