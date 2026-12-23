@@ -75,7 +75,7 @@ table.grid.dense.pick(:class="{ roomy: isRoomy }")
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { Screen } from 'quasar'
 import {
@@ -173,6 +173,13 @@ const scale = computed(() => ({
 
 const open = ref(new Set<string>())
 const isAllOpen = computed(() => keys.value.every(k => open.value.has(k.id)))
+
+// One key alone has nothing to be compared with: its models are what there is to see.
+watch(
+  () => (keys.value.length === 1 ? keys.value[0]!.id : ''),
+  id => id && open.value.add(id),
+  { immediate: true }
+)
 
 function toggle(id: string) {
   if (!open.value.delete(id)) open.value.add(id)

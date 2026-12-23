@@ -17,12 +17,23 @@ q-page.page
         b {{ money(all.cost) }}
         | cost
         em(v-if="was?.cost" :title="since") {{ against(all.cost, was.cost) }}
-    q-btn-toggle.seg(v-model="range" :options="options(RANGES)" v-bind="SEG")
+    q-btn-toggle.seg(
+      v-model="range"
+      :options="options(RANGES)"
+      v-bind="SEG"
+      @update:model-value="keep('range', $event)"
+    )
 
   .pane
     .tools
       span.hint.gt-xs By
-      q-btn-toggle.seg(v-model="by" :options="options(GROUPS)" aria-label="Group by" v-bind="SEG")
+      q-btn-toggle.seg(
+        v-model="by"
+        :options="options(GROUPS)"
+        aria-label="Group by"
+        v-bind="SEG"
+        @update:model-value="keep('by', $event)"
+      )
       .lane(v-if="range === 'custom'")
         q-input(v-model="custom.from" type="date" aria-label="From" outlined dense)
         span.dim to
@@ -59,6 +70,7 @@ q-page.page
           :options="options(METRICS)"
           aria-label="Metric"
           v-bind="SEG"
+          @update:model-value="keep('metric', $event)"
         )
         span.hint(:class="{ 'text-no-wrap': metric !== 'speed' }") {{ per }}
         .legend(v-if="metric !== 'speed'")
@@ -350,12 +362,23 @@ function among<T extends object>(choices: T, asked: unknown, otherwise: keyof T)
   return String(asked) in choices ? (asked as keyof T) : otherwise
 }
 
+// What was picked here last is what the page opens on, where a link does not say otherwise.
+type Kept = 'range' | 'by' | 'metric'
+
+function keep(what: Kept, picked: string) {
+  if (picked !== 'custom') localStorage.setItem(`analytics.${what}`, picked) // its dates pass
+}
+
+function kept(what: Kept) {
+  return localStorage.getItem(`analytics.${what}`)
+}
+
 function show(asked: LocationQuery) {
   const { key = '', model = '', credential = '', from = today, to = today } = asked
 
-  range.value = among(RANGES, asked.range, '7d')
-  by.value = among(GROUPS, asked.by, 'model')
-  metric.value = among(METRICS, asked.metric, 'cost')
+  range.value = among(RANGES, asked.range ?? kept('range'), '7d')
+  by.value = among(GROUPS, asked.by ?? kept('by'), 'model')
+  metric.value = among(METRICS, asked.metric ?? kept('metric'), 'cost')
 
   Object.assign(custom, { from, to })
   Object.assign(only, { key, model, credential })
