@@ -135,6 +135,7 @@ const places = computed(() => [
   ...config.keys.flatMap(k => [
     place('/', 'Key', k.name, 'key', k.id, 'limits models access'),
     place('/log', 'Key, its requests', k.name, 'key', k.id),
+    place('/analytics', 'Key, its usage', k.name, 'key', k.id, 'tokens cost'),
   ]),
   ...PARTS.map(part),
   ...chats.list.map(c => place('/chat', 'Chat', c.title, 'id', c.id)),

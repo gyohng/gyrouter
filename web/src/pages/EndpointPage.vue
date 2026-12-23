@@ -101,7 +101,19 @@ q-page.page
     section.sec
       header
         h2 API keys
-        q-btn.push(:icon="symOutlinedAdd" label="New key" @click="edit()")
+        q-btn.push(
+          v-if="state.logged && config.keys.length"
+          flat
+          label="Usage"
+          title="What each key used, model by model"
+          to="/analytics?by=keys&metric=tokens"
+        )
+        q-btn(
+          :class="{ push: !state.logged || !config.keys.length }"
+          :icon="symOutlinedAdd"
+          label="New key"
+          @click="edit()"
+        )
       p.hint(v-if="!config.keys.length") {{ keyless }}
       .scroll(v-else)
         table.grid.flush.pick.keys
