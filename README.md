@@ -45,6 +45,9 @@ Grok account has to sign in again.
 Everything else is set in the UI. Tailscale, Funnel included, is switched on from the
 Endpoint page.
 
+A forgotten password: stop gyrouter, take `password` out of `settings` in `config.json` in the data
+directory, and start it again. It takes `GYROUTER_PASSWORD`, or logs a new one, as on a first start.
+
 ## Docker
 
 ```sh
@@ -70,7 +73,7 @@ CLI credentials run sandboxed; the log says which sandbox was found at start:
 
 - Build pack **Dockerfile**, port `8080`, a domain on the application. Coolify's proxy
   terminates TLS; leave `ACME_DOMAINS` unset.
-- Or build pack **Docker Compose** with the file above minus its `ports` line, and the
+- Or build pack **Docker Compose** with `docker-compose.yml` minus its `ports` line, and the
   domain as `https://llm.example.net:8080`: a published port would bypass Coolify's proxy.
 - Persistent storage at `/data`.
 - Switch **Consistent Container Names** on: a rolling update would run two instances on one
