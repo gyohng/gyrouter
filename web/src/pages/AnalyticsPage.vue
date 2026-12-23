@@ -109,7 +109,7 @@ q-page.page
       table.grid.dense(v-else)
         thead
           tr
-            SortHead(v-model="order" name="" :title="GROUPS[by]" style="width: 20%")
+            SortHead(v-model="order" name="" :title="GROUPS[by]" style="width: 19%")
             SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name")
             th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
         tbody
@@ -587,7 +587,7 @@ watch(
   vertical-align: -1px
 
 .grid
-  min-width: 980px
+  min-width: 950px // what a tablet has on its side
 
 // beside the ranges there is no room for all of them
 @media (max-width: 1199px)

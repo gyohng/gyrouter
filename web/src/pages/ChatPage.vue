@@ -151,9 +151,9 @@ q-page.page(@dragover="over" @drop="dropped")
             @keydown.esc="isRunning ? stopChat(chat.id) : unedit()"
           )
           .lane
-            //- on a phone the name of the model needs the room
+            //- where it is tight, the name of the model needs the room
             q-btn.icon(
-              v-if="Screen.width <= 760"
+              v-if="isTight"
               flat
               :icon="symOutlinedAdd"
               :text-color="chat.system ? 'primary' : undefined"
@@ -167,7 +167,7 @@ q-page.page(@dragover="over" @drop="dropped")
                   q-item(clickable :active="!!chat.system" @click="direct")
                     q-item-section System prompt
             q-btn.icon(
-              v-if="Screen.width > 760"
+              v-if="!isTight"
               flat
               :icon="symOutlinedTune"
               :text-color="chat.system ? 'primary' : undefined"
@@ -177,7 +177,7 @@ q-page.page(@dragover="over" @drop="dropped")
               @click="isDirecting = !isDirecting"
             )
             q-btn.icon(
-              v-if="Screen.width > 760"
+              v-if="!isTight"
               flat
               :icon="symOutlinedAttachFile"
               :disable="isOpening"
@@ -329,6 +329,9 @@ const sought = computed(() => {
   ]
 })
 
+// a phone, or a tablet held upright, with the chats beside
+const isTight = computed(() => Screen.width <= 900)
+
 const isRunning = computed(() => chats.running.has(chat.value.id))
 
 // Each chat has its own draft, which can be written before the chat has come.
@@ -374,7 +377,7 @@ const efforts = computed(() => {
   const levels = own.length ? own : LEVELS
 
   return [
-    { label: Screen.width > 760 ? 'default effort' : 'effort', value: '' },
+    { label: isTight.value ? 'effort' : 'default effort', value: '' },
     ...levels.map(l => ({ label: l === 'none' ? 'no thinking' : l, value: l })),
   ]
 })
