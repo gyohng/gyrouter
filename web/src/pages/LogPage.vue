@@ -90,7 +90,7 @@ q-page.page
             a.card(
               v-for="r in rows"
               :key="r.id"
-              :class="{ bad: isMarked(r), landed: r.id > log.read }"
+              :class="{ bad: isMarked(r), landed: r.id > log.read, seen: isSeen(r) }"
               @click="select(r.id)"
             )
               .lane
@@ -151,7 +151,7 @@ q-page.page
               tr(
                 v-for="r in rows"
                 :key="r.id"
-                :class="{ sel: r.id === selected?.id, bad: isMarked(r), landed: r.id > log.read }"
+                :class="{ sel: r.id === selected?.id, bad: isMarked(r), landed: r.id > log.read, seen: isSeen(r) }"
                 @click="select(r.id)"
               )
                 td
@@ -209,7 +209,7 @@ q-page.page
     :model-value="isNarrow && !!selected"
     :maximized="isPhone"
     no-route-dismiss
-    @hide="select()"
+    @hide="comeBack"
   )
     .dialog.rail
       RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
@@ -273,6 +273,10 @@ const isPhone = computed(() => Screen.width <= 760),
   isCompact = computed(() => Screen.width <= 900),
   isNarrow = computed(() => Screen.width <= 1200)
 
+// The request last open. It is lit once it closes, to go on from there.
+const seen = ref('')
+const isSeen = (r: Request) => !route.query.id && String(r.id) === seen.value
+
 // The request the address names, kept when its row moves out of the window or was never in it.
 const linked = ref<Request>()
 
@@ -290,7 +294,10 @@ function near(by: number) {
 watch(
   () => route.query.id as string | undefined,
   async id => {
-    if (id) linked.value = selected.value ?? (await logs.requestOf(id))
+    if (!id) return
+
+    seen.value = id
+    linked.value = selected.value ?? (await logs.requestOf(id))
   },
   { immediate: true }
 )
@@ -439,6 +446,12 @@ async function select(id?: number) {
   await (isStep ? router.push(to) : router.replace(to))
 }
 
+// comeBack returns to the list at the request that covered it, some steps from where it opened.
+async function comeBack() {
+  await select()
+  document.querySelector('.seen')?.scrollIntoView({ block: 'nearest' })
+}
+
 // Being read, or not to be had, the figures are not of what was asked for.
 const isOld = computed(() => log.isSumming || !!log.failure)
 
@@ -571,11 +584,15 @@ onUnmounted(() => window.removeEventListener('keydown', step))
   tr.bad:not(.sel) td
     background: var(--failed-wash)
 
-// A request that has just been logged stands out for a moment.
-.card.landed, tr.landed td
+// clear of the head that stays above
+.seen
+  scroll-margin: 64px 0 24px
+
+// A request that has just been logged stands out for a moment, as does one just closed.
+.card:is(.landed, .seen), tr:is(.landed, .seen) td
   animation: land 1.6s ease-out
 
-.bad.landed
+.bad:is(.landed, .seen)
   --land: #f3bdb3
 
 @keyframes land
