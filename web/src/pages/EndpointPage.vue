@@ -74,7 +74,18 @@ q-page.page
           @click="copySnippet"
         )
       pre.code {{ snippet(masked(secret)) }}
-      p.hint Copy fills in the whole key.
+      p.hint(v-if="!copied") Copy fills in the whole key.
+      p.hint.lane(v-else role="status")
+        i.st(:class="heard ? ending(heard) : 'busy'")
+        span {{ heard ? outcome(heard) : 'Copied. Waiting for a request with this key…' }}
+        q-btn.small(
+          v-if="heard"
+          flat
+          :icon="symOutlinedReceiptLong"
+          label="Log"
+          title="This request in the log"
+          :to="`/log?id=${heard.id}`"
+        )
 
     section.sec
       header
@@ -155,6 +166,7 @@ import {
   symOutlinedAdd,
   symOutlinedContentCopy,
   symOutlinedEdit,
+  symOutlinedReceiptLong,
   symOutlinedVisibility,
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
@@ -164,7 +176,7 @@ import TailscaleTile from '@/components/TailscaleTile.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, copy } from '@/attempt'
 import { fits } from '@/find'
-import { count, masked, money, short, span, whole } from '@/format'
+import { count, masked, money, secs, short, span, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { useAsked } from '@/selection'
 import { clients } from '@/snippets'
@@ -181,7 +193,8 @@ import {
   unused,
   type Key,
 } from '@/stores/config'
-import { now, state } from '@/stores/state'
+import { ending, type Request } from '@/stores/log'
+import { now, reason, state } from '@/stores/state'
 import { quarter } from '@/timeline'
 
 const keyID = ref(localStorage.getItem('keyID') ?? ''),
@@ -251,6 +264,7 @@ watchEffect(() => {
 
 // Most people have one client: the page opens on what was last picked.
 watch([client, keyID, model], ([client, keyID, model]) => {
+  copied.value = ''
   for (const [name, v] of Object.entries({ client, keyID, model })) localStorage.setItem(name, v)
 })
 
@@ -343,6 +357,26 @@ async function copySnippet() {
   }
 
   await copy(snippet(secret.value), 'Snippet')
+
+  copied.value = keyID.value
+  heard.value = undefined
+}
+
+// Whether the client got through shows where the snippet was copied. One that failed is
+// followed by the next.
+const copied = ref(''), // the key it was copied with
+  heard = ref<Request>()
+
+const listening = follow(rows => {
+  if (!heard.value || heard.value.error)
+    heard.value = rows.findLast(r => r.key === copied.value) ?? heard.value
+})
+
+onUnmounted(listening)
+
+function outcome(r: Request) {
+  if (r.error) return `It got through, but the answer failed: ${reason(r.error)}.`
+  return `It works: ${r.served} answered in ${secs(r.duration)}.`
 }
 
 function edit(item: Key = { ...newKey(), name: unused('Key', config.keys) }) {
