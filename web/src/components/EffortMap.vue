@@ -51,11 +51,9 @@ const explained = computed(() => {
   if (!listed.value.length) return 'No level is picked: whatever a client asks for passes as it is.'
 
   const said = 'The default is for a client that names no level; unset leaves it to the upstream.'
-  const off = LEVELS.filter(l => !(l in efforts.value))
-  if (!off.length) return said
+  const isAll = LEVELS.every(l => l in efforts.value)
 
-  const goes = off.map(l => `${l} goes out as ${sent(l)}`).join(', ')
-  return `${said} A level that is off resolves to the nearest that is on: ${goes}.`
+  return isAll ? said : `${said} A level that is off goes out as its grey box says.`
 })
 
 // taken is the level an unlisted one resolves to, the way the router picks it: the next
