@@ -370,6 +370,6 @@ export function stranded({ key }: Cooling) {
 }
 
 export function folderHealth(models: Model[]) {
-  const states = models.flatMap(m => m.targets.map(t => targetHealth(t).state))
+  const states = models.map(m => modelHealth(m).state)
   return NOTABLE.find(s => states.includes(s))
 }

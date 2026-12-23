@@ -66,7 +66,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
       @named="begin"
     )
 
-  section.sec(v-if="isCombo")
+  section.sec(v-if="isDeep")
     header
       h2 Resolves to
       span.hint What a request for #[b {{ form.id }}] tries, in order.
@@ -363,6 +363,9 @@ const isCopy = !props.item.id && props.item.targets.some(t => t.model || t.use)
 
 const isCombo = computed(() => form.targets.some(t => t.use !== undefined))
 const legs = computed(() => reached(form.targets, ''))
+
+// Where each target comes down to one account, the list of targets says which.
+const isDeep = computed(() => form.targets.some(t => reached([t], '').length > 1))
 
 const strategy = computed(() => {
   const policy = config.policies.find(p => p.id === (form.policy || DEFAULT_POLICY))

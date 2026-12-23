@@ -107,6 +107,8 @@
       i.st(:class="health[i].state")
       div
         | {{ health[i].text }}
+        |
+        span.dim(v-if="t.use && sole(t)") · {{ cooledName(sole(t)) }}
         .hint.quoted(v-if="health[i].cooling")
           SaidText(:text="health[i].cooling!.message")
       q-btn.small.push(v-if="isRefused(t, health[i])" v-bind="mending(t.credential)")
@@ -178,6 +180,7 @@ import {
   type Target,
 } from '@/stores/config'
 import {
+  cooledName,
   credentialHealth,
   forget,
   isRefused,
@@ -325,6 +328,14 @@ function part(t: Target) {
 
   const all = targets.value.filter(o => !o.parked).reduce((sum, o) => sum + (o.weight || 1), 0)
   return `${Math.round(((t.weight || 1) / all) * 100)}%`
+}
+
+// "<credential>/<upstream model>" of a model's one account, if it has no more
+function sole(t: Target): string | undefined {
+  if (!t.use) return `${t.credential}/${t.model}`
+
+  const { targets } = modelOf(t.use)!
+  if (targets.length === 1) return sole(targets[0]!)
 }
 
 function toggle(t: Target) {
