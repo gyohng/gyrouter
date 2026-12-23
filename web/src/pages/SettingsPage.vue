@@ -88,7 +88,7 @@ q-page.page
         #import.set
           span.name Import
           q-btn(:icon="symOutlinedUpload" label="Choose a file" @click="file!.click()")
-          span.hint A gyrouter config replaces this one, all but the password. A 9router backup is added to it, without its Codex and Claude accounts; a Grok account has to sign in again.
+          span.hint A gyrouter config replaces this one, all but the password. A 9router backup is added to it. Its Codex, Claude and Antigravity accounts stay behind: add those anew, each through its own CLI. A Grok account has to sign in again.
         input(ref="file" type="file" accept=".json,.yaml,.yml" hidden @change="bring")
 
     aside.pane(aria-label="This instance")
