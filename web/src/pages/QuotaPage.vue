@@ -15,7 +15,18 @@ q-page.page
       @click="editing = blank()"
     )
 
-  .pane
+  .empty(v-if="!config.trackers.length")
+    span A tracker shows what an account has left of its quota or balance.
+    q-btn(
+      v-if="config.credentials.length"
+      color="dark"
+      :icon="symOutlinedAdd"
+      label="Add tracker"
+      @click="editing = blank()"
+    )
+    q-btn(v-else color="dark" label="Add a credential" to="/credentials?new")
+
+  .pane(v-else)
     .tiles(v-drag="move" :style="{ '--columns': columns }")
       q-resize-observer(:debounce="0" @resize="width = $event.width")
       QuotaTile(
@@ -25,16 +36,6 @@ q-page.page
         :style="{ '--at': i }"
         @edit="editing = t"
       )
-    .empty(v-if="!config.trackers.length")
-      span A tracker shows what an account has left: a name, a credential and where to read it.
-      q-btn(
-        v-if="config.credentials.length"
-        color="dark"
-        :icon="symOutlinedAdd"
-        label="Add tracker"
-        @click="editing = blank()"
-      )
-      q-btn(v-else color="dark" label="Add a credential" to="/credentials?new")
 
   TrackerDialog(v-if="editing" :item="editing" @done="editing = undefined")
 </template>

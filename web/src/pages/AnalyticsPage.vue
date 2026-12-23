@@ -124,7 +124,7 @@ q-page.page
                 aria-label="Its requests in the log"
                 @click.stop
               )
-        tfoot
+        tfoot(v-if="groups.length")
           tr
             td {{ groups.length }} in all
             td.r(v-for="f in figures" :key="f.name") {{ f.say(all) }}
