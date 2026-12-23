@@ -81,7 +81,7 @@ q-page.page
                 flat
                 :icon="symOutlinedEdit"
                 label="Edit"
-                title="Change the question and ask again"
+                title="Change the question and ask again: ↑ in an empty message"
                 @click="edit"
               )
               q-btn.small(
@@ -146,7 +146,8 @@ q-page.page
             borderless
             dense
             @keydown.enter.exact="enter"
-            @keydown.esc="unedit"
+            @keydown.up.exact="recall"
+            @keydown.esc="isRunning ? stopChat(chat.id) : unedit()"
           )
           .lane
             q-btn.icon(
@@ -193,6 +194,7 @@ q-page.page
               v-if="isRunning"
               :icon="symOutlinedStop"
               label="Stop"
+              title="Esc"
               aria-label="Stop"
               @mousedown.prevent
               @click="stopChat(chat.id)"
@@ -466,6 +468,14 @@ function edit() {
   chats.edits.set(chat.value.id, { question, at, unsent: text.value })
   text.value = question
   field.value?.focus()
+}
+
+// As in a shell, the arrow up in an empty field brings back what was said last.
+function recall(e: KeyboardEvent) {
+  if (text.value || isRunning.value || !isLast(chat.value.turns.length - 1)) return
+
+  e.preventDefault()
+  edit()
 }
 
 function unedit() {
