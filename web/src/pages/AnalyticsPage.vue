@@ -135,7 +135,8 @@ q-page.page
     .empty(v-else-if="!sums.length")
       span Nothing {{ isFiltered ? 'like that ' : '' }}came through in this range.
       .lane
-        q-btn(v-if="range !== '30d'" label="Look back 30d" @click="range = '30d'")
+        q-btn(v-if="!state.logged" color="dark" v-bind="nextStep")
+        q-btn(v-else-if="range !== '30d'" label="Look back 30d" @click="range = '30d'")
         q-btn(v-if="isFiltered" label="Clear the filters" @click="clear")
 </template>
 
@@ -169,6 +170,7 @@ import {
   modelsByName,
 } from '@/stores/config'
 import type { Request } from '@/stores/log'
+import { nextStep, state } from '@/stores/state'
 import { before, DAY, RANGES, spanOf, stretches, type Range } from '@/timeline'
 
 const SEG = { unelevated: true, toggleColor: 'white', toggleTextColor: 'dark' }

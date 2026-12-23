@@ -189,7 +189,12 @@ q-page.page
         .empty(v-else-if="!rows.length && !busy.length")
           span {{ isFiltered ? `No request in the last ${log.window} is like that.` : `No requests in the last ${log.window}.` }}
           .lane
-            q-btn(v-if="log.window !== '30d'" label="Look back 30d" @click="log.window = '30d'")
+            q-btn(v-if="!state.logged" color="dark" v-bind="nextStep")
+            q-btn(
+              v-else-if="log.window !== '30d'"
+              label="Look back 30d"
+              @click="log.window = '30d'"
+            )
             q-btn(v-if="isFiltered" label="Clear the filters" @click="clear")
 
     aside.pane.rail(
@@ -251,7 +256,7 @@ import type { Sum } from '@/stores/analytics'
 import { config, credentialName, credentialsByName, keyName, modelsByName } from '@/stores/config'
 import { follow, lapse } from '@/stores/arrivals'
 import * as logs from '@/stores/log'
-import { CLASSES, now, reason } from '@/stores/state'
+import { CLASSES, nextStep, now, reason, state } from '@/stores/state'
 import type { Request } from '@/stores/log'
 import { vWalk } from '@/walk'
 

@@ -102,7 +102,7 @@ q-page.page
           q-resize-observer(:debounce="0" @resize="keepUp")
           .empty(v-if="!models.length")
             | There is no model to talk to yet.
-            q-btn(color="dark" label="Add a model" to="/models")
+            q-btn(color="dark" v-bind="nextStep")
 
         //- a phone's keyboard, or a longer message, leaves the talk less room
         q-resize-observer(:debounce="0" @resize="keepUp")
@@ -240,17 +240,14 @@ import { fits } from '@/find'
 import { ago } from '@/format'
 import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
 import { flip, isEditing, lastQuestion, retry, say, stopChat, type Chat } from '@/stores/chat'
-import { config, LEVELS, modelOf, modelsByName } from '@/stores/config'
+import { LEVELS, modelOf, talks } from '@/stores/config'
 import { requestAt } from '@/stores/log'
-import { isReady, modelHealth, now, targetHealth } from '@/stores/state'
+import { isReady, modelHealth, nextStep, now, targetHealth } from '@/stores/state'
 import { vWalk } from '@/walk'
 
 const route = useRoute(),
   router = useRouter()
 
-const talks = computed(() =>
-  modelsByName.value.filter(m => (config.kinds[m.id] || 'chat') === 'chat')
-)
 const models = computed(() => talks.value.map(m => m.id))
 
 const chat = ref<Chat>(newChat(models.value[0])),

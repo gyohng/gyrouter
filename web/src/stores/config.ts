@@ -430,6 +430,11 @@ export const modelsByName = computed(() =>
   })
 )
 
+// Those a chat can be held with.
+export const talks = computed(() =>
+  modelsByName.value.filter(m => (config.kinds[m.id] || 'chat') === 'chat')
+)
+
 export const credentialsByName = computed(() =>
   config.credentials.toSorted((a, b) => byName(a.name, b.name))
 )

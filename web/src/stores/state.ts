@@ -1,7 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
 import { ago, clock, span } from '@/format'
-import { byName, config, credentialName, credentialOf, modelOf } from '@/stores/config'
+import { byName, config, credentialName, credentialOf, modelOf, talks } from '@/stores/config'
 import type { Meta, Model, Settings, Target } from '@/stores/config'
 
 // A target, or a whole credential, that the router is leaving alone.
@@ -111,6 +111,14 @@ setInterval(() => (now.value = Date.now()), 1000)
 export async function loadState() {
   Object.assign(state, await api('/state'))
 }
+
+// What an instance that has not been asked anything lacks, as the button to press.
+export const nextStep = computed(() => {
+  if (!config.credentials.length) return { label: 'Add a credential', to: '/credentials?new' }
+  if (!talks.value.length) return { label: 'Import models', to: '/models?import' }
+
+  return { label: 'Ask in Chat', to: '/chat' }
+})
 
 // moved is told of a request as it begins, as each target is asked, and as it ends.
 export function moved(r: Running) {
