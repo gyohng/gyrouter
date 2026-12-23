@@ -439,7 +439,7 @@ function where(r: Request) {
   const last = culprit(r) ?? r.trace.findLast(s => !s.skipped)
 
   return {
-    credential: credentialName(r.credential || (last?.credential ?? '')),
+    credential: r.credential ? credentialName(r.credential) : last?.credential, // a trace has names
     upstream: r.upstream || last?.upstream,
   }
 }
