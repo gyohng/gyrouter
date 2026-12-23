@@ -195,6 +195,8 @@ async function load() {
 // What could not be read is read again as a request ends, rather than counted from nothing.
 function arrived(rows: Request[]) {
   if (isMissed) return void load().catch(() => {})
+  if (!isRead.value) return // the first reading brings them
+
   sums.value = added(sums.value, rows, day.value, {})
 }
 

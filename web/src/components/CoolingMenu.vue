@@ -1,9 +1,18 @@
 <template lang="pug">
-a.cooling(v-if="state.cooling.length" role="button" tabindex="0")
+a.cooling(
+  v-if="state.cooling.length"
+  role="button"
+  tabindex="0"
+  @click="isOpen = !isOpen"
+  @keydown.enter.self="isOpen = true"
+)
   i.st(:class="worst")
   | {{ troubled }}
   //- beside the narrow rail, or over the drawer, which leaves no room beside it
+  //- by itself it would open again on letting go of the Enter that followed a link in it
   q-menu(
+    v-model="isOpen"
+    no-parent-event
     :anchor="hasDrawer ? 'top left' : 'top right'"
     self="bottom left"
     :offset="[hasDrawer ? 0 : 8, 0]"
@@ -35,12 +44,14 @@ a.cooling(v-if="state.cooling.length" role="button" tabindex="0")
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import SaidText from '@/components/SaidText.vue'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { spentOf } from '@/stores/quota'
 import { hasDrawer } from '@/stores/session'
 import { cooled, cooledName, failures, remedy, state, troubled } from '@/stores/state'
+
+const isOpen = ref(false)
 
 // What does not answer, from any page, each a click from being tried again.
 const worst = computed(() => (failures.value ? 'failed' : 'cooling'))

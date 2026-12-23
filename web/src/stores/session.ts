@@ -102,9 +102,9 @@ onEnded(async () => {
 })
 
 export async function signOut() {
+  await api('/logout', {})
   hangUp()
   isBack = false
-  await api('/logout', {})
 
   config.loaded = false
   state.started = 0

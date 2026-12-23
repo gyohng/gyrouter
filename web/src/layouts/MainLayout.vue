@@ -42,6 +42,7 @@ q-layout(view="lHh LpR lFf")
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import * as sym from '@quasar/extras/material-symbols-outlined'
+import { attempt } from '@/attempt'
 import CoolingMenu from '@/components/CoolingMenu.vue'
 import GyroMark from '@/components/GyroMark.vue'
 import JumpDialog from '@/components/JumpDialog.vue'
@@ -140,8 +141,7 @@ onUnmounted(() => {
 async function leave() {
   if (!(await mayLeave())) return
 
-  await signOut()
-  await router.push('/login')
+  if (await attempt(signOut)) await router.push('/login')
 }
 </script>
 

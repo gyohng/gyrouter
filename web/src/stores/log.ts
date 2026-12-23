@@ -326,7 +326,9 @@ export function moveOn() {
   if (passed <= 0 || fixed()) return
 
   if (log.window in RANGES) {
-    if (now.value < log.to) return // the clock here is about to tick
+    // The clock here is about to tick, or the server is away.
+    if (now.value < log.to || !state.live) return
+
     Object.assign(log, open(log.window))
     void loadSums()
   } else {
