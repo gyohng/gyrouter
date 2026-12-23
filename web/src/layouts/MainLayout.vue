@@ -35,6 +35,7 @@ import * as sym from '@quasar/extras/material-symbols-outlined'
 import CoolingMenu from '@/components/CoolingMenu.vue'
 import GyroMark from '@/components/GyroMark.vue'
 import JumpDialog from '@/components/JumpDialog.vue'
+import { undoLast } from '@/erase'
 import { shell, signOut } from '@/stores/session'
 import { now, state } from '@/stores/state'
 import { mayLeave } from '@/unsaved'
@@ -71,8 +72,9 @@ const pulse = computed(() => {
   return { glyph: 'healthy', label: 'Live' }
 })
 
-// ⌘K jumps anywhere; ⌘S saves what is open, a dialog before the page; / goes to the page's
-// search, or jumps where it has none. Ctrl stands in for ⌘ off a Mac.
+// ⌘K jumps anywhere; ⌘S saves what is open, a dialog before the page; ⌘Z presses Undo, while
+// it is offered; / goes to the page's search, or jumps where it has none. Ctrl stands in for ⌘
+// off a Mac.
 function shortcut(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
     e.preventDefault()
@@ -92,6 +94,13 @@ function shortcut(e: KeyboardEvent) {
   }
 
   const isTyping = e.target instanceof Element && e.target.closest('input, textarea')
+
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !isTyping && undoLast) {
+    e.preventDefault()
+    undoLast()
+    return
+  }
+
   if (e.key !== '/' || isTyping || document.querySelector('.q-dialog')) return
 
   const search = document.querySelector<HTMLInputElement>(

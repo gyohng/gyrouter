@@ -6,6 +6,9 @@ export type Back = () => Promise<void>
 
 let last = 0 // when something was last deleted
 
+// undoLast presses the newest Undo there is on the screen.
+export let undoLast: (() => void) | undefined
+
 // erase deletes, asking first only where there is more to tell of than what was clicked, and
 // offers to take it back. It answers whether it is gone.
 export async function erase(what: string, action: () => Promise<Back>, toll: string) {
@@ -33,6 +36,17 @@ export async function undoably(action: () => Promise<Back>, done: string, undone
 
 export function tell(message: string, undone: string, back: Back) {
   const handler = () => void attempt(back, undone)
-  const actions = [{ label: 'Undo', color: 'white', handler }]
-  Notify.create({ message, timeout: 10_000, multiLine: message.length > 60, actions })
+  const actions = [{ label: 'Undo', color: 'white', title: '⌘Z', handler }]
+  const multiLine = message.length > 60
+
+  const onDismiss = () => {
+    if (undoLast === press) undoLast = undefined
+  }
+  const dismiss = Notify.create({ message, timeout: 10_000, multiLine, actions, onDismiss })
+
+  function press() {
+    dismiss()
+    handler()
+  }
+  undoLast = press
 }
