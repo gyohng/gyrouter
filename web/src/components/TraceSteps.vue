@@ -17,7 +17,8 @@ ol.trace
         q-btn.small.push(v-close-popup v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
       .chips
         span.chip {{ s.class ? reason(s.class) : 'ok' }}
-        span.chip(v-if="s.status") {{ s.status }}
+        //- an error inside an answer, whose status says it went well
+        span.chip(v-if="s.status && !(s.class && s.status === 200)") {{ s.status }}
         span.chip {{ s.ms < 1000 ? `${s.ms} ms` : secs(s.ms, 2) }}
         span.chip(v-if="s.via") as {{ s.via }}
         span.chip(v-if="s.wait") back in {{ trimmed(s.wait) }}
@@ -30,7 +31,7 @@ ol.trace
 import SaidText from '@/components/SaidText.vue'
 import { secs } from '@/format'
 import { config, modelOf } from '@/stores/config'
-import { LIMITS, mending, reason, type Step } from '@/stores/state'
+import { installing, isMissing, LIMITS, mending, reason, type Step } from '@/stores/state'
 
 // The attempts a request took, in order: where each went and how it ended.
 defineProps<{ steps: Step[] }>()
@@ -46,6 +47,7 @@ function fix(s: Step) {
     { model } = s
 
   if (s.class === 'auth' && id) return mending(id)
+  if (id && isMissing(id, s.note ?? '')) return installing(id)
 
   if (s.class === 'not_found' && modelOf(model)) {
     return { label: 'Change the target', to: { path: '/models', query: { model } } }

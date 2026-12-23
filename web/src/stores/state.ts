@@ -328,16 +328,20 @@ export function mending(id: string) {
 }
 
 // A credential's CLI is not on this machine, and its terminal knows how to install it.
-function isMissing(id: string, message: string) {
+export function isMissing(id: string, message: string) {
   const c = credentialOf(id)
   return !!c && !!cliOf(c) && message.startsWith(`${c.command.split(' ')[0]} is not installed`)
+}
+
+export function installing(id: string) {
+  return { label: 'Install it', to: `/credentials?id=${id}&signin` }
 }
 
 // What puts right a target that waiting will not: its account, or the name it asks for.
 export function remedy({ key, class: kind, message }: Cooling) {
   const id = key.split('/')[0]!
   if (kind === 'auth') return mending(id)
-  if (isMissing(id, message)) return { label: 'Install it', to: `/credentials?id=${id}&signin` }
+  if (isMissing(id, message)) return installing(id)
   if (kind !== 'not_found') return
 
   const model = config.models.find(m => m.targets.some(t => `${t.credential}/${t.model}` === key))
