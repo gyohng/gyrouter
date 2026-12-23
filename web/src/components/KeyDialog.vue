@@ -24,7 +24,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
             outlined
             dense
           )
-            template(#append)
+            template(v-if="form.key" #append)
               q-btn.icon.small(
                 flat
                 :icon="isShown ? symOutlinedVisibilityOff : symOutlinedVisibility"
