@@ -15,7 +15,7 @@ type Request struct {
 	Key        string         `json:"key"`        // the key's id
 	Model      string         `json:"model"`      // the model asked for
 	Served     string         `json:"served"`     // the model that answered; another under a combo
-	Credential string         `json:"credential"` // the id of the credential that answered
+	Credential string         `json:"credential"` // the id of the credential that answered, or failed last
 	Upstream   string         `json:"upstream"`   // the model's name there
 	API        string         `json:"api"`        // chat | responses | messages | embeddings | …
 	Stream     bool           `json:"stream"`

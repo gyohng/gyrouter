@@ -89,7 +89,8 @@ func TestLogged(t *testing.T) {
 		t.Errorf("the stream was logged as %+v", streamed)
 	}
 
-	if failed.Status != 429 || failed.Error != "rate_limit" || failed.Served != "" || failed.Cost != 0 {
+	if failed.Status != 429 || failed.Error != "rate_limit" || failed.Served != "" || failed.Cost != 0 ||
+		failed.Credential != "b" || failed.Upstream != "m" {
 		t.Errorf("the failure was logged as %+v", failed)
 	}
 
