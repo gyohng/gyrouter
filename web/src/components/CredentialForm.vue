@@ -10,7 +10,7 @@ q-form(:inert="isHeld" @submit="keep")
       q-btn(
         v-if="item.parked"
         :icon="symOutlinedPlayArrow"
-        label="Bring it back"
+        label="Unpark"
         @click="bringBack(item)"
       )
       q-btn(v-else :icon="symOutlinedPlayArrow" label="Test" @click="test")
@@ -29,8 +29,8 @@ q-form(:inert="isHeld" @submit="keep")
         aria-label="Its requests in the log"
       )
       q-btn.icon(
+        v-if="!item.parked"
         flat
-        :disable="item.parked"
         :icon="symOutlinedPause"
         title="Park: keep it, and have no model ask it"
         aria-label="Park"

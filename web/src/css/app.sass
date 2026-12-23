@@ -1193,6 +1193,17 @@ div.dialog // as particular as Quasar's own corners
   .cols.c4
     grid-template-columns: repeat(2, minmax(0, 1fr))
 
+// the seven actions of a CLI's credential still fit one line
+@media (max-width: 380px)
+  .head > .lane
+    gap: 1px
+
+    .q-btn
+      padding-inline: 6px
+
+    .q-btn.icon
+      width: 32px
+
 // a finger needs more than a pointer does
 @media (max-width: 760px), (pointer: coarse)
   :root

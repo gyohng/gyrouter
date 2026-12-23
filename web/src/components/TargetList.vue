@@ -95,7 +95,7 @@
       q-btn.icon.small(
         flat
         :icon="t.parked ? symOutlinedPlayArrow : symOutlinedPause"
-        :aria-label="t.parked ? 'Bring it back' : 'Park: keep it, and do not try it'"
+        :aria-label="t.parked ? 'Unpark' : 'Park: keep it, and do not try it'"
         @click="t.parked = !t.parked"
       )
       q-btn.icon.small(
