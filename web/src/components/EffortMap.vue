@@ -1,6 +1,6 @@
 <template lang="pug">
 .stack
-  .effort
+  .effort(:class="{ bare: !isPicked }")
     div(v-for="l in LEVELS" :key="l")
       button.chip.big(
         type="button"
@@ -9,6 +9,7 @@
         @click="toggle(l)"
       ) {{ l }}
       q-input(
+        v-if="isPicked"
         :model-value="efforts[l] ?? sent(l)"
         :disable="!(l in efforts)"
         :aria-label="`${l} sends`"
@@ -16,7 +17,7 @@
         dense
         @update:model-value="efforts[l] = String($event)"
       )
-    div
+    div(v-if="isPicked")
       span.label Default
       q-select(
         :model-value="efforts.default ?? ''"
@@ -40,6 +41,7 @@ import { LEVELS, type Efforts } from '@/stores/config'
 // client that says nothing gets.
 const efforts = defineModel<Efforts>({ required: true })
 
+const isPicked = computed(() => LEVELS.some(l => l in efforts.value))
 const listed = computed(() => LEVELS.slice(1).filter(l => l in efforts.value))
 
 const defaults = computed(() => [
@@ -119,4 +121,11 @@ function setDefault(l: string) {
     > div
       grid-template-columns: 68px minmax(0, 1fr)
       align-items: center
+
+  .bare
+    display: flex
+    flex-wrap: wrap
+
+    > div
+      display: block
 </style>
