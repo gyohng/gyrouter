@@ -173,7 +173,7 @@ import {
 } from '@/stores/config'
 import type { Request } from '@/stores/log'
 import { nextStep, state } from '@/stores/state'
-import { before, DAY, RANGES, spanOf, stretches, type Range } from '@/timeline'
+import { before, DAY, middle, RANGES, spanOf, stretches, type Range } from '@/timeline'
 
 const SEG = { unelevated: true, toggleColor: 'white', toggleTextColor: 'dark' }
 
@@ -433,7 +433,8 @@ function drill(id: string) {
 // A day on the chart opens as the range, hour by hour, and an hour in the log.
 function open(t: number) {
   const { size } = span.value,
-    days = { from: dated(t), to: dated(t) }
+    date = dated(middle(t, span.value)),
+    days = { from: date, to: date }
 
   if (size === DAY) void router.push({ query: { ...view.value, range: 'custom', ...days } })
   else void router.push({ path: '/log', query: filled({ ...only, span: `${t}-${t + size}` }) })

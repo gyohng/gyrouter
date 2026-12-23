@@ -4,7 +4,7 @@
     span 0
     span(v-for="n in 4" :key="n") {{ say((top * n) / 4, top) }}
   .plot
-    div(v-for="(b, i) in bars" :key="b.t" @click="emit('open', b.t)")
+    div(v-for="(b, i) in bars" :key="b.t" @pointerdown="press" @click="open($event, b.t)")
       template(v-for="(v, k) in b.values" :key="k")
         i(v-if="v" :class="`s${k + 1}`" :style="{ height: `${(v / top) * 220}px` }")
       q-tooltip.tip(v-bind="beside(i)" :offset="[6, 0]")
@@ -32,6 +32,18 @@ export type Bar = { t: number; title: string; tick: string; values: number[] }
 type Say = (n: number, top: number) => string
 const props = defineProps<{ bars: Bar[]; series: string[]; say: Say; opens: string }>()
 const emit = defineEmits<{ open: [t: number] }>()
+
+// A finger held on a bar reads its figures, and opens nothing as it lets go.
+const HOLD = 300 // ms
+let touched = Infinity
+
+function press(e: PointerEvent) {
+  touched = e.pointerType === 'touch' ? e.timeStamp : Infinity
+}
+
+function open(e: MouseEvent, t: number) {
+  if (e.timeStamp - touched < HOLD) emit('open', t)
+}
 
 // The scale ends on a round figure that quarters well.
 const top = computed(() => {

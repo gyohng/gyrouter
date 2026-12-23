@@ -246,14 +246,16 @@ function isPicked(r: Request) {
 
 // The running requests the filters let through. None has an outcome yet.
 export function pickedRunning() {
-  if (log.outcome || log.error || fixed()) return []
+  if (log.outcome || log.error) return []
 
-  const { key, model, credential } = log
+  const { key, model, credential } = log,
+    span = fixed()
 
   const isPicked = (r: Running) =>
     (!key || r.key === key) &&
     (!model || r.model === model) &&
-    (!credential || r.credential === credential)
+    (!credential || r.credential === credential) &&
+    (!span || (r.ts >= span.from && r.ts < span.to))
 
   return state.running.filter(r => isPicked(r) && fits(r.model, log.text))
 }

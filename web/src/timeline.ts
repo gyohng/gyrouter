@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { now } from '@/stores/state'
 
+// Where the clocks change, a day is an hour shorter or longer than DAY.
 export const HOUR = 3_600_000,
   DAY = 24 * HOUR
 
@@ -26,9 +27,10 @@ export const quarter = computed(() => now.value - (now.value % QUARTER))
 export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
   if (range === 'custom') {
     const from = new Date(`${custom.from}T00:00`).getTime(),
-      to = new Date(`${custom.to}T00:00`).getTime() + DAY
+      last = new Date(`${custom.to}T00:00`),
+      to = last.setDate(last.getDate() + 1)
 
-    return { from, to, size: to - from > 2 * DAY ? DAY : HOUR }
+    return { from, to, size: to - from > 2 * DAY + HOUR ? DAY : HOUR }
   }
 
   const midnight = new Date(quarter.value).setHours(0, 0, 0, 0),
@@ -45,7 +47,7 @@ export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
 // As much of the time before a span as has passed of the span itself, starting as many whole
 // days earlier, and in quarters.
 export function before({ from, to }: Span): Span {
-  const back = Math.ceil((to - from) / DAY) * DAY,
+  const back = Math.max(Math.ceil((to - from - HOUR) / DAY), 1) * DAY,
     passed = Math.max(Math.min(Date.now(), to) - from, 0)
   return { from: from - back, to: from - back + passed, size: back / 4 }
 }
@@ -55,8 +57,15 @@ export function stretches(span: Span): Stretch[] {
 
   return Array.from({ length: Math.ceil((to - from) / size) }, (_, i) => {
     const t = from + i * size
-    return { t, title: title(t, size), tick: tick(t, i, span) }
+    const mid = middle(t, span)
+    return { t, title: title(mid, size), tick: tick(mid, i, span) }
   })
+}
+
+// middle tells what day or hour a stretch is of: after the clocks change, one of a day begins
+// an hour before midnight, or after it.
+export function middle(t: number, { to, size }: Span) {
+  return Math.min(t + size / 2, to - 1)
 }
 
 function title(t: number, size: number) {
@@ -66,7 +75,7 @@ function title(t: number, size: number) {
 
 // What a stretch of time is called: a day or an hour by its own name, others by their ends.
 export function spanName({ from, to }: { from: number; to: number }) {
-  if (to - from <= DAY) return title(from, to - from > HOUR ? DAY : HOUR)
+  if (to - from <= DAY + HOUR) return title(from, to - from > HOUR ? DAY : HOUR)
   return `${day.format(from)} – ${day.format(to - 1)}`
 }
 

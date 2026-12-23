@@ -160,7 +160,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
+import { computed, nextTick, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import { Notify, Screen } from 'quasar'
 import {
   symOutlinedAdd,
@@ -327,14 +327,21 @@ onUnmounted(follow(rows => rows.some(r => r.key in spent.value) && reread()))
 // A key is made to be given to somebody. The offer goes with the page, and so at signing out.
 let withdraw = () => {}
 
-function offer(id: string) {
+async function offer(id: string) {
   const { name, key } = config.keys.find(k => k.id === id)!
-  keyID.value = id
 
-  const withSetup = () => {
-    keyID.value = id // another may have been picked since
-    void copySnippet()
+  // Another may have been picked since. The model follows the key a tick later.
+  const choose = async () => {
+    keyID.value = id
+    await nextTick()
+    return keyID.value === id && !!model.value
   }
+
+  const withSetup = async () => {
+    if (await choose()) await copySnippet()
+  }
+
+  const hasSetup = await choose()
 
   withdraw()
   withdraw = Notify.create({
@@ -342,7 +349,7 @@ function offer(id: string) {
     timeout: 15_000,
     actions: [
       { label: 'Copy the key', color: 'white', handler: () => void copy(key, 'Key') },
-      ...(model.value ? [{ label: 'With its setup', color: 'white', handler: withSetup }] : []),
+      ...(hasSetup ? [{ label: 'With its setup', color: 'white', handler: withSetup }] : []),
     ],
   }) as () => void
 }

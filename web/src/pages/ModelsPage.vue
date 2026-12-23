@@ -349,8 +349,9 @@ function tick(id: string, isStretch = false) {
     [from, to] = [ids.indexOf(last), ids.indexOf(id)].sort((a, b) => a - b) as [number, number]
   last = id
 
-  if (isStretch && from >= 0) ticked.value = [...ticked.value, ...ids.slice(from, to + 1)]
-  else if (ticked.value.includes(id)) ticked.value = ticked.value.filter(t => t !== id)
+  if (isStretch && from >= 0) {
+    ticked.value = [...new Set([...ticked.value, ...ids.slice(from, to + 1)])]
+  } else if (ticked.value.includes(id)) ticked.value = ticked.value.filter(t => t !== id)
   else ticked.value = [...ticked.value, id]
 }
 
@@ -359,10 +360,10 @@ function tickAll() {
 }
 
 async function combine() {
-  const ids = ticked.value.filter(id => picked.value.includes(id))
-  await start({ ...newModel(), targets: ids.map(use => ({ ...newTarget(), use })) })
+  const ids = ticked.value.filter(id => picked.value.includes(id)),
+    targets = ids.map(use => ({ ...newTarget(), use }))
 
-  if (!editing.value?.id) ticked.value = []
+  if (await start({ ...newModel(), targets })) ticked.value = []
 }
 
 async function held<T>(action: () => Promise<T>) {
