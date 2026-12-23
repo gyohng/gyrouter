@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { now } from '@/stores/state'
 import { middle, spanOf, stretches } from '@/timeline'
 
 const zone = process.env.TZ ?? ''
@@ -10,6 +11,14 @@ const days = (from: string, to: string) => spanOf('custom', { from, to })
 test('a day is whole where the clocks change', () => {
   expect(stretches(days('2026-03-29', '2026-03-29'))).toHaveLength(23)
   expect(stretches(days('2026-10-25', '2026-10-25'))).toHaveLength(25)
+})
+
+test('a week lasts to midnight on the night the clocks go back', () => {
+  const was = now.value
+  now.value = new Date('2026-10-25T23:30').getTime()
+
+  expect(spanOf('7d').to).toBe(new Date('2026-10-26T00:00').getTime())
+  now.value = was
 })
 
 test('a bar belongs to its day after the clocks change', () => {

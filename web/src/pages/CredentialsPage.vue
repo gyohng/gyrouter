@@ -141,12 +141,12 @@ function isAsked({ id }: Credential) {
 
 // One busy at its limit is only at work.
 function isWell(c: Credential) {
-  return ['healthy', 'busy'].includes(credentialHealth(c.id).state)
+  return ['healthy', 'busy'].includes(accountHealth(c.id).state)
 }
 
-// Of one parked, or not asked by anybody yet, there is nothing to look at.
+// Of one parked, not asked by anybody yet or with a limit spent, there is nothing to look at.
 function isUnwell(c: Credential) {
-  return !c.parked && !isWell(c) && credentialHealth(c.id).state !== 'untried'
+  return !c.parked && !['healthy', 'busy', 'untried'].includes(credentialHealth(c.id).state)
 }
 
 // The column is narrow, and most begin with api: whose it is comes after.

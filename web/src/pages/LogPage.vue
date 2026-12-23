@@ -348,12 +348,11 @@ const tabs = computed(() => {
 })
 
 // The window stretch by stretch, each the sum of whatever fell into it.
-const size = computed(logs.stretch),
-  begun = computed(logs.begun)
+const begun = computed(logs.begun)
 
 const stretches = computed(() => {
   const byStart = grouped(sums.value, s => s.t)
-  const at = (i: number) => total(byStart.get(log.from + i * size.value) ?? [])
+  const at = (i: number) => total(byStart.get(log.from + i * log.size) ?? [])
 
   return Array.from({ length: begun.value }, (_, i) => at(i))
 })
@@ -407,7 +406,7 @@ const pointed = ref<number>()
 const when = computed(() => {
   if (pointed.value === undefined) return ''
 
-  const t = log.from + pointed.value * size.value
+  const t = log.from + pointed.value * log.size
   return isLong.value ? day(t) : clock(t).slice(0, 5)
 })
 
@@ -430,7 +429,7 @@ function unitOf(n: number): Unit {
 }
 
 function pace(n: number, unit: Unit) {
-  const units = (begun.value * size.value) / UNITS[unit]
+  const units = (begun.value * log.size) / UNITS[unit]
   return short(Math.round(n / units)).replace('–', '0')
 }
 
@@ -634,6 +633,7 @@ onUnmounted(() => window.removeEventListener('keydown', step))
 
 .log
   font: 12px/1 var(--sans)
+  font-variant-numeric: tabular-nums
   color: var(--ink-2)
 
   th:first-child, td:first-child

@@ -34,11 +34,12 @@ export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
   }
 
   const midnight = new Date(quarter.value).setHours(0, 0, 0, 0),
+    next = new Date(quarter.value).setHours(24, 0, 0, 0),
     hour = quarter.value - (quarter.value % HOUR)
 
   if (range === '24h') return { from: hour - 23 * HOUR, to: hour + HOUR, size: HOUR }
-  if (range === '7d') return { from: midnight - 6 * DAY, to: midnight + DAY, size: DAY }
-  if (range === '30d') return { from: midnight - 29 * DAY, to: midnight + DAY, size: DAY }
+  if (range === '7d') return { from: midnight - 6 * DAY, to: next, size: DAY }
+  if (range === '30d') return { from: midnight - 29 * DAY, to: next, size: DAY }
 
   const hours = Math.floor((quarter.value - midnight) / HOUR) + 1
   return { from: midnight, to: midnight + hours * HOUR, size: HOUR }

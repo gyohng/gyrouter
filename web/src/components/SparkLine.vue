@@ -107,6 +107,7 @@ function point(e: MouseEvent) {
   b
     display: block
     font: 600 15px/20px var(--sans)
+    font-variant-numeric: tabular-nums
     letter-spacing: -0.01em
 
     span, a
