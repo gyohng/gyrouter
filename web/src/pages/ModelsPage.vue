@@ -116,10 +116,10 @@ q-page.page
         )
           template(#prepend)
             q-icon(:name="symOutlinedSearch")
-        q-btn.icon(
+        q-btn.all(
           v-if="shown.length"
-          flat
           :icon="symOutlinedTravelExplore"
+          label="Discover all"
           :loading="isLearning"
           :title="`Discover all: ${LEARN}`"
           aria-label="Discover all"
@@ -598,8 +598,21 @@ tr:hover .tick, .tick:focus-within, .picking .tick
 .list
   container-type: inline-size
 
+// with no room for the words, the glyph
+@container (max-width: 520px)
+  .all
+    width: 32px
+    min-width: 0
+    padding: 0
+
+    :deep(.block)
+      display: none !important // Quasar's own is
+
+    :deep(.q-icon)
+      margin: 0
+
 @container (max-width: 480px)
-  .head .q-field ~ .q-btn:not(.icon) :deep(.q-icon)
+  .head .q-field ~ .q-btn:not(.all) :deep(.q-icon)
     display: none
 
   .said, .price, .ruled .context
