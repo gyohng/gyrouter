@@ -250,7 +250,7 @@ import RequestPane from '@/components/RequestPane.vue'
 import SparkLine from '@/components/SparkLine.vue'
 import { clock, day, dollars, moment, money, rate, secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
-import { leave } from '@/selection'
+import { gone, leave } from '@/selection'
 import { prompt, tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
 import { config, credentialName, credentialsByName, keyName, modelsByName } from '@/stores/config'
@@ -298,6 +298,10 @@ watch(
 
     seen.value = id
     linked.value = selected.value ?? (await logs.requestOf(id))
+    if (linked.value || id !== route.query.id) return
+
+    gone()
+    void select()
   },
   { immediate: true }
 )

@@ -1,6 +1,6 @@
 <template lang="pug">
 q-page.page
-  PageBar(title="Chat")
+  PageBar(title="Chat" :open="chat.title")
     q-btn.lists(flat :icon="symOutlinedForum" label="Chats" @click="isListing = !isListing")
     q-btn(:icon="symOutlinedAdd" label="New chat" @click="pick()")
 

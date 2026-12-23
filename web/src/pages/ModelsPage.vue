@@ -1,6 +1,6 @@
 <template lang="pug">
 q-page.page
-  PageBar(title="Models")
+  PageBar(title="Models" :open="editing?.id")
     span.dim.ellipsis.gt-xs {{ summary }}
 
   .empty(v-if="!config.models.length && !editing")

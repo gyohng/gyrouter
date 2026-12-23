@@ -1,6 +1,6 @@
 <template lang="pug">
 q-page.page
-  PageBar(title="Policies")
+  PageBar(title="Policies" :open="editing?.name")
     span.dim.ellipsis.gt-xs How a model's targets are ordered, and what a failure costs
     q-btn(:icon="symOutlinedAdd" label="New policy" @click="start(newPolicy())")
 

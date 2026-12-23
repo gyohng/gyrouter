@@ -1,6 +1,6 @@
 <template lang="pug">
 q-page.page
-  PageBar(title="Credentials")
+  PageBar(title="Credentials" :open="editing?.name")
     span.dim.ellipsis.gt-xs {{ summary }}
     q-btn.small(
       v-if="askable.length > 1"

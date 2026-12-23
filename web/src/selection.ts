@@ -1,6 +1,6 @@
 import { computed, nextTick, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw, type Router } from 'vue-router'
-import { Screen } from 'quasar'
+import { Notify, Screen } from 'quasar'
 import { changes, discards, mayLeave } from '@/unsaved'
 
 // The folder open on the Models page, kept for coming back to: null is every folder, '' the
@@ -87,7 +87,13 @@ export function useSelection<T extends { id: string }>(
     id => {
       if (id) draft.value = null
       touched.value = undefined
-    }
+
+      if (!id || all().some(x => x.id === id)) return
+
+      gone()
+      void router.replace({ query: { ...route.query, [param]: undefined } })
+    },
+    { immediate: true }
   )
 
   watch(
@@ -105,6 +111,11 @@ export function useSelection<T extends { id: string }>(
   )
 
   return { editing, key, select, start }
+}
+
+// gone tells of an address that names what was deleted, or goes by another name now.
+export function gone() {
+  Notify.create({ message: 'That is not here any more' })
 }
 
 // leave closes what the address names: by the step back where it was opened from there.

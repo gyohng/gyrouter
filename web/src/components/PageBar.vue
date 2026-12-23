@@ -14,12 +14,14 @@ import { symOutlinedMenu } from '@quasar/extras/material-symbols-outlined'
 import { shell } from '@/stores/session'
 import { failures } from '@/stores/state'
 
-const props = defineProps<{ title: string }>()
+// open is what of the page's is being looked at.
+const props = defineProps<{ title: string; open?: string }>()
 
-// What has failed is seen with another tab in front.
+// What has failed is seen with another tab in front, and one tab is told from another.
 watchEffect(() => {
   const n = failures.value
-  document.title = `${n ? `✕ ${n} failed · ` : ''}${props.title} · gyrouter`
+  const parts = [n && `✕ ${n} failed`, props.open, props.title, 'gyrouter']
+  document.title = parts.filter(Boolean).join(' · ')
 })
 </script>
 
