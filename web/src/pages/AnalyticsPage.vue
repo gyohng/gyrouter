@@ -121,7 +121,7 @@ q-page.page
           tr
             SortHead(v-model="order" name="" :title="GROUPS[by]" style="width: 19%")
             SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name")
-            th(v-if="by in DRILL" scope="col" style="width: 60px" aria-label="Log")
+            th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
         tbody
           tr(
             v-for="g in lines"
@@ -259,6 +259,7 @@ type Figure = { name: string; of: (s: Sum) => number; say: (s: Sum) => string }
 const FIGURES: Figure[] = [
   { name: 'Requests', of: s => s.requests, say: s => whole(s.requests) },
   { name: 'Errors', of: s => s.errors / s.requests, say: s => share(s.errors, s.requests) },
+  { name: 'Tokens', of: tokens, say: s => short(tokens(s)) },
   { name: 'Input', of: prompt, say: s => short(prompt(s)) },
   { name: 'Cached %', of: s => s.cacheRead / (prompt(s) || 1), say: cached },
   { name: 'Output', of: s => s.output, say: s => short(s.output) },
@@ -269,15 +270,19 @@ const FIGURES: Figure[] = [
   { name: 'Tok/s', of: s => s.speed, say: s => rate(s.speed) },
 ]
 
-// A phone shows the first few without scrolling.
-const FIRST = ['Cost $', 'Requests', 'Errors']
-const ON_PHONE = [...FIGURES].sort((a, b) => place(a) - place(b))
+const CHARTED = { requests: 'Requests', tokens: 'Tokens', cost: 'Cost $', speed: 'Tok/s' }
 
-function place(f: Figure) {
-  return FIRST.includes(f.name) ? FIRST.indexOf(f.name) : FIRST.length
-}
+// There is room for ten: a chart of tokens has their total here in place of the first byte. A
+// phone shows three without scrolling, what the chart is of before the others.
+const figures = computed(() => {
+  const spared = metric.value === 'tokens' ? 'First byte' : 'Tokens'
+  const shown = FIGURES.filter(f => f.name !== spared)
+  if (Screen.width > 760) return shown
 
-const figures = computed(() => (Screen.width <= 760 ? ON_PHONE : FIGURES))
+  const first = new Set([CHARTED[metric.value], 'Cost $', 'Requests', 'Errors'])
+  const named = [...first].map(name => FIGURES.find(f => f.name === name)!)
+  return [...named, ...shown.filter(f => !first.has(f.name))]
+})
 
 const route = useRoute(),
   router = useRouter()
@@ -451,8 +456,7 @@ const bars = computed(() => {
 const order = ref<Order>(byMetric())
 
 function byMetric(): Order {
-  if (metric.value === 'requests') return { by: 'Requests', isUp: false }
-  return metric.value === 'cost' ? { by: 'Cost $', isUp: false } : { isUp: false }
+  return { by: CHARTED[metric.value], isUp: false }
 }
 
 const lines = computed(() => {
