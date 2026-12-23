@@ -285,6 +285,7 @@ import {
   usersOf,
   type Credential,
 } from '@/stores/config'
+import { rereadOf } from '@/stores/quota'
 import { credentialHealth, isKeyRefused, reset } from '@/stores/state'
 import { changes, discard, edit, isHeld, store } from '@/unsaved'
 
@@ -383,6 +384,7 @@ function signIn() {
 
 async function signedIn() {
   isAtTerminal.value = false
+  rereadOf(props.item.id)
 
   if (isMending || !users.value.length) isImporting.value = true
   else if (await attempt(() => reset(props.item.id))) test()
@@ -418,6 +420,7 @@ async function keep() {
   if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
 
   emit('saved', id)
+  if (isNewKey) rereadOf(id)
   if (isNewKey && !(await attempt(() => reset(id)))) return
 
   if (isMending) isImporting.value = true

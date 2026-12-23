@@ -3,7 +3,7 @@ import { api } from '@/api/http'
 import { span } from '@/format'
 import { isPast } from '@/pace'
 import { config, save, type Credential, type Tracker } from '@/stores/config'
-import { now, when } from '@/stores/state'
+import { lastAnswer, now, when } from '@/stores/state'
 
 // One figure of an account: an amount used of a limit, or, with no limit, an amount by
 // itself — a balance, or what was spent.
@@ -99,6 +99,12 @@ export function readAgain(id: string) {
   return read(id, () => api<Reading>(`/quota/${id}`, {}))
 }
 
+// rereadOf reads anew what is asked of a credential, whose account may be another now.
+export function rereadOf(credential: string) {
+  const isAsked = (t: Tracker) => t.credential === credential && !PASSING.includes(t.kind)
+  for (const t of config.trackers.filter(isAsked)) void readAgain(t.id).catch(() => {})
+}
+
 // readWhen says how old the figures of a tracker are.
 export function readWhen({ id, kind }: Tracker) {
   const last = quota.readings[id]
@@ -113,17 +119,21 @@ export function spentOf(credential = '') {
   const said = ({ name, resetAt }: Quota) =>
     resetAt ? `${name} (resets in ${span(resetAt - now.value)})` : name
 
-  const spent = config.trackers
+  const read = config.trackers
     .filter(t => t.credential === credential)
-    .map(t => quota.readings[t.id])
-    .flatMap(r => r?.quotas?.filter(q => isSpent(q) && !isPast(q, r.at, now.value)) ?? [])
-    .map(said)
+    .flatMap(t => quota.readings[t.id] ?? [])
 
-  return spent.length ? `Spent: ${spent.join(' · ')}` : ''
+  const spent = read.flatMap(r => r.quotas?.filter(q => isSpent(q, r.at, credential)) ?? [])
+  if (spent.length) return `Spent: ${spent.map(said).join(' · ')}`
+
+  const isRefused = read.some(r => r.refused && lastAnswer(credential) < r.at)
+  return isRefused ? 'Out of quota when last read' : ''
 }
 
-function isSpent({ amount, limit }: Quota) {
-  return limit > 0 && amount >= limit
+// One that states no reset is spent until the account answers again.
+function isSpent(q: Quota, at: number, credential: string) {
+  const isUsedUp = q.limit > 0 && q.amount >= q.limit
+  return isUsedUp && !isPast(q, at, now.value) && (!!q.resetAt || lastAnswer(credential) < at)
 }
 
 // told takes what answers passing through have just said.

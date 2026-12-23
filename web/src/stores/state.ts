@@ -299,11 +299,16 @@ export function credentialHealth(id: string): Health {
   const health = working(id)
   if (health.state !== 'healthy') return health
 
-  const answers = Object.entries(state.answered).filter(([key]) => key.startsWith(`${id}/`))
-  if (!answers.length) return { state: 'untried', text: 'No answer yet' }
+  const last = lastAnswer(id)
+  if (!last) return { state: 'untried', text: 'No answer yet' }
 
-  const last = Math.max(...answers.map(([, at]) => Date.parse(at)))
   return { ...health, text: `${health.text}, answered ${when(last)}` }
+}
+
+// When a credential last answered, in unix ms, or 0.
+export function lastAnswer(id: string) {
+  const answers = Object.entries(state.answered).filter(([key]) => key.startsWith(`${id}/`))
+  return Math.max(0, ...answers.map(([, at]) => Date.parse(at)))
 }
 
 // The account itself is shut out, and waiting will not help.

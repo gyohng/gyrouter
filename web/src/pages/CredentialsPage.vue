@@ -158,7 +158,7 @@ function brief(c: Credential) {
   if (isAsked(c)) return 'Asking'
 
   const { state, cooling, text } = credentialHealth(c.id)
-  if (state === 'healthy' && spentOf(c.id)) return 'Limit spent'
+  if (['healthy', 'untried'].includes(state) && spentOf(c.id)) return 'Limit spent'
   return cooling ? reason(cooling.class) : text.split(',')[0]
 }
 

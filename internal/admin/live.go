@@ -20,6 +20,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
 	"github.com/gyohng/gyrouter/internal/quirk"
+	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
 	"github.com/gyohng/gyrouter/internal/tailnet"
@@ -518,7 +519,8 @@ func (s *Server) speeds(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, speeds)
 }
 
-// readQuota answers with what a tracker shows: GET is content with a fresh reading, POST asks anew.
+// readQuota answers with what a tracker shows, and tells the other pages: GET is content with a
+// fresh reading, POST asks anew.
 func (s *Server) readQuota(w http.ResponseWriter, r *http.Request) {
 	cfg, id := s.Config.Snapshot(), r.PathValue("id")
 
@@ -534,5 +536,8 @@ func (s *Server) readQuota(w http.ResponseWriter, r *http.Request) {
 	}
 
 	t := cfg.Trackers[i]
-	reply(w, http.StatusOK, read(r.Context(), t, cfg.Credential(t.Credential)))
+	got := read(r.Context(), t, cfg.Credential(t.Credential))
+
+	s.Events.Quota(map[string]quota.Reading{id: got})
+	reply(w, http.StatusOK, got)
 }

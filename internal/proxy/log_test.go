@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -229,5 +230,22 @@ func TestLoggedWith(t *testing.T) {
 	w.post("/v1/chat/completions", ask)
 	if row := w.logged(2)[0]; row.Error != "request" || row.Credential != "a" {
 		t.Errorf("a refusal was logged as %+v", row)
+	}
+
+	ctx, leave := context.WithCancel(t.Context())
+	w.plays["a/m"] = []http.HandlerFunc{reply(400, `{"error":{"message":"messages is required"}}`)}
+	w.plays["b/m"] = []http.HandlerFunc{func(_ http.ResponseWriter, r *http.Request) {
+		leave()
+		<-r.Context().Done()
+	}}
+	w.s.Router.Reset("b")
+
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, w.api.URL+"/v1/chat/completions",
+		strings.NewReader(ask))
+	req.Header.Set("Authorization", "Bearer gy-all")
+	http.DefaultClient.Do(req)
+
+	if row := w.logged(3)[0]; row.Error != "cancelled" || row.Credential != "b" {
+		t.Errorf("one the client left was logged as %+v", row)
 	}
 }

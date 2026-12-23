@@ -353,8 +353,9 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 			step.Wait = f.Wait.Round(time.Second).String()
 		}
 
-		// As the walk ends: the first refusal of the request goes before what failed after it.
-		if !c.refused || f.Class == route.Cancelled {
+		// As the walk ends: the first refusal of the request goes before what failed after it, but
+		// not before the client leaving.
+		if !c.refused || ctx.Err() != nil {
 			c.failed, c.refused = l, f.Class == route.Request
 		}
 	}

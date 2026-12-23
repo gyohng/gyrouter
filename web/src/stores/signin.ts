@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import { api } from '@/api/http'
 import { loadConfig } from '@/stores/config'
+import { rereadOf } from '@/stores/quota'
 
 // What a person takes to a browser to sign a credential in.
 export type Device = {
@@ -28,5 +29,8 @@ export async function beginSignIn(credential: string) {
 export function signInEnded({ credential, error }: { credential: string; error: string }) {
   if (!error) void loadConfig()
 
-  if (credential === signing.credential) Object.assign(signing, { isOver: true, failure: error })
+  if (credential !== signing.credential) return
+
+  Object.assign(signing, { isOver: true, failure: error })
+  if (!error) rereadOf(credential)
 }
