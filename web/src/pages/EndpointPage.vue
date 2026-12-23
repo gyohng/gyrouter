@@ -214,6 +214,7 @@ import {
   allows,
   byName,
   config,
+  LEVELS,
   modelOf,
   newKey,
   newModel,
@@ -314,12 +315,15 @@ const keyless = computed(() => {
 })
 
 const chosen = computed(() => clients.find(c => c.name === client.value)!),
-  meta = computed(() => told(modelOf(model.value) ?? newModel()))
+  about = computed(() => {
+    const m = modelOf(model.value) ?? newModel()
+    return { ...told(m), levels: LEVELS.filter(l => l in m.efforts) }
+  })
 
-const isGuessed = computed(() => !!model.value && chosen.value.minds && !meta.value.context)
+const isGuessed = computed(() => !!model.value && chosen.value.minds && !about.value.context)
 
 function snippet(key: string) {
-  return chosen.value.snippet(base.value, key, model.value || 'MODEL', meta.value)
+  return chosen.value.snippet(base.value, key, model.value || 'MODEL', about.value)
 }
 
 function access(k: Key) {

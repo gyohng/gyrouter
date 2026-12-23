@@ -1,8 +1,9 @@
 import type { Meta } from '@/stores/config'
 
-// What to paste into each client to point it at this router. What the metadata of the model does
-// not know is left out.
-type Snippet = (base: string, key: string, model: string, meta: Meta) => string
+// What to paste into each client to point it at this router. What is not known of the model is
+// left out.
+type About = Meta & { levels: string[] } // the efforts it accepts
+type Snippet = (base: string, key: string, model: string, about: About) => string
 
 // pairs is the numbers that are known, as fields of JSON.
 function pairs(numbers: Record<string, number>) {
@@ -10,11 +11,14 @@ function pairs(numbers: Record<string, number>) {
   return known.map(([name, n]) => `"${name}": ${n}`)
 }
 
+// Clients offer low to high by themselves, and what is above only when told.
+const above = (levels: string[]) => levels.filter(l => l === 'xhigh' || l === 'max')
+
 const HELLO = '[{"role": "user", "content": "Say hello."}]'
 
 // opencode wants both limits or neither, and takes an output of 32,000 where it is not told.
 // Version 1 offers thinking and pictures only when told, and 2 takes it that pictures are fine.
-function described({ context, maxOutput, reasoning, input }: Meta) {
+function described({ context, maxOutput, reasoning, input, levels }: About) {
   const known: string[] = []
   if (context) known.push(`"limit": { "context": ${context}, "output": ${maxOutput || 32000} }`)
   if (reasoning) known.push('"reasoning": true')
@@ -23,14 +27,20 @@ function described({ context, maxOutput, reasoning, input }: Meta) {
     known.push(`"modalities": { "input": [${takes}] }`)
   }
 
+  const variants = above(levels).map(l => `"${l}": { "reasoningEffort": "${l}" }`)
+  if (variants.length) known.push(`"variants": { ${variants.join(', ')} }`)
+
   return known.length ? `{ ${known.join(', ')} }` : '{}'
 }
 
 // Without being told, pi offers no thinking and sends no pictures.
-function listed(model: string, { context, maxOutput, reasoning, input }: Meta) {
+function listed(model: string, { context, maxOutput, reasoning, input, levels }: About) {
   const known = pairs({ contextWindow: context, maxTokens: maxOutput })
   if (reasoning) known.push('"reasoning": true')
   if (input.includes('image')) known.push('"input": ["text", "image"]')
+
+  const map = above(levels).map(l => `"${l}": "${l}"`)
+  if (map.length) known.push(`"thinkingLevelMap": { ${map.join(', ')} }`)
 
   return [`"id": "${model}"`, `"name": "${model}"`, ...known].join(', ')
 }
@@ -63,7 +73,7 @@ export GYROUTER_API_KEY=${key}`,
   {
     name: 'opencode',
     minds: true,
-    snippet: (base, key, model, meta) => `// opencode.json
+    snippet: (base, key, model, about) => `// opencode.json
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "gyrouter/${model}",
@@ -73,7 +83,7 @@ export GYROUTER_API_KEY=${key}`,
       "name": "gyrouter",
       "options": { "baseURL": "${base}/v1", "apiKey": "${key}" },
       "models": {
-        "${model}": ${described(meta)}
+        "${model}": ${described(about)}
       }
     }
   }
@@ -82,7 +92,7 @@ export GYROUTER_API_KEY=${key}`,
   {
     name: 'pi',
     minds: true,
-    snippet: (base, key, model, meta) => `// ~/.pi/agent/models.json
+    snippet: (base, key, model, about) => `// ~/.pi/agent/models.json
 {
   "providers": {
     "gyrouter": {
@@ -90,7 +100,7 @@ export GYROUTER_API_KEY=${key}`,
       "baseUrl": "${base}/v1",
       "api": "openai-completions",
       "apiKey": "${key}",
-      "models": [{ ${listed(model, meta)} }]
+      "models": [{ ${listed(model, about)} }]
     }
   }
 }`,
