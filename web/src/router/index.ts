@@ -8,7 +8,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router'
 import { Notify } from 'quasar'
-import { AWAY } from '@/api/http'
+import { AWAY, Refused } from '@/api/http'
 import { attempt } from '@/attempt'
 import { remember } from '@/recent'
 import { chats, loadChats } from '@/stores/chat'
@@ -90,6 +90,29 @@ function closeTop() {
   return true
 }
 
+// Answers whether somebody is signed in. That is asked until the server is there to say.
+async function isSignedIn() {
+  let close: (() => void) | undefined
+
+  for (;;) {
+    try {
+      await enter()
+      close?.()
+      return true
+    } catch (e) {
+      if (e instanceof Refused && e.status === 401) {
+        close?.()
+        return false
+      }
+
+      const away = 'gyrouter is not answering. The page opens once it does.'
+      const message = e instanceof Refused ? e.message : away
+      close ??= Notify.create({ type: 'negative', message, timeout: 0 })
+      await new Promise(done => setTimeout(done, 2000))
+    }
+  }
+}
+
 export default defineRouter(() => {
   const history = createWebHistory(),
     router = createRouter({ history, routes })
@@ -114,14 +137,10 @@ export default defineRouter(() => {
       return false
     }
 
-    if (to.path === '/login' || config.loaded) return true
+    if (to.path === '/login' || config.loaded || (await isSignedIn())) return true
 
-    try {
-      await enter()
-    } catch {
-      asked.page = to.fullPath
-      return '/login'
-    }
+    asked.page = to.fullPath
+    return '/login'
   })
 
   router.afterEach(async (to, _, failure) => {
