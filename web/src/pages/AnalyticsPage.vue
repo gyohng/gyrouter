@@ -175,7 +175,10 @@ q-page.page
             td.r(v-for="k in groups" :key="k.id") {{ say(pick(k.sum)) }}
             td.r {{ say(pick(all)) }}
 
-      table.grid.dense(v-else-if="by !== 'keys' && by !== 'flow'")
+      table.grid.dense(
+        v-else-if="by !== 'keys' && by !== 'flow'"
+        :class="{ models: by === 'model' }"
+      )
         thead
           tr
             SortHead(v-model="order" name="" :title="GROUPS[by]")
@@ -344,6 +347,8 @@ const CHARTED = { requests: 'Requests', tokens: 'Tokens', cost: 'Cost $', speed:
 // phone shows three without scrolling, what the chart is of before the others.
 const figures = computed(() => {
   const spared = ['Last used', metric.value === 'tokens' ? 'First byte' : 'Tokens']
+  if (!all.value.reasoning) spared.push('Reasoning')
+
   const isShown = (name: string) =>
     by.value === 'keys' ? USED.includes(name) : !spared.includes(name)
 
@@ -492,7 +497,7 @@ const models = computed(() => ranked(...UNDER.model))
 // A phone shows a name and three keys beside it. The last column has the page's margin too.
 const breadth = computed(() => {
   const isNarrow = Screen.width <= 760,
-    name = isNarrow ? 150 : 220,
+    name = isNarrow ? 150 : Screen.width < 1200 ? 220 : 320,
     each = isNarrow ? 68 : 76,
     all = each + 14,
     least = name + each * groups.value.length + all
@@ -794,6 +799,10 @@ watch(
   white-space: normal
   overflow-wrap: anywhere
   vertical-align: bottom
+
+@media (min-width: 1200px)
+  .grid.models th:first-child
+    width: 30%
 
 // a name takes a second line where its column is narrow
 @media (max-width: 1199px)
