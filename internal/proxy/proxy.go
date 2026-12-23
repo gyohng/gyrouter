@@ -218,21 +218,73 @@ func noModel(w http.ResponseWriter, ep endpoint, cfg *config.Config, k *config.K
 // marks are what a model's name is easily written without, or with another of.
 var marks = strings.NewReplacer("/", "", "-", "", "_", "", ".", "", " ", "")
 
-// similar finds up to three models whose id has in it what was asked for, or whose name that
-// goes on from, as with a date. The case, the folder and the marks do not matter.
+// similar finds up to three models, the nearest first: those whose id has in it what was asked
+// for, whose name that goes on from, as with a date, or that are a slip or two of the keys away.
+// The case, the folder and the marks do not matter.
 func similar(cfg *config.Config, k *config.Key, id string) []string {
+	type match struct {
+		id    string
+		edits int
+	}
+
 	bare := func(id string) string { return marks.Replace(strings.ToLower(id)) }
 
-	var near []string
+	var near []match
 	asked := bare(path.Base(id))
+	slips := min(len(asked)/5, 2)
 
 	for _, m := range cfg.Models {
-		isNear := strings.Contains(bare(m.ID), asked) ||
-			strings.HasPrefix(asked, bare(path.Base(m.ID)))
-		if len(near) < 3 && isNear && k.Allows(m.ID) {
-			near = append(near, m.ID)
+		if !k.Allows(m.ID) {
+			continue
+		}
+
+		name := bare(path.Base(m.ID))
+		apart := max(len(name)-len(asked), len(asked)-len(name))
+
+		if !strings.Contains(bare(m.ID), asked) && !strings.HasPrefix(asked, name) {
+			if apart > slips {
+				continue
+			}
+
+			if apart = edits(asked, name); apart > slips {
+				continue
+			}
+		}
+
+		near = append(near, match{m.ID, apart})
+	}
+
+	slices.SortStableFunc(near, func(a, b match) int { return a.edits - b.edits })
+
+	var ids []string
+	for _, m := range near[:min(len(near), 3)] {
+		ids = append(ids, m.id)
+	}
+
+	return ids
+}
+
+// edits counts the letters to add, drop or change to make one name of the other.
+func edits(a, b string) int {
+	row := make([]int, len(b)+1)
+	for j := range row {
+		row[j] = j
+	}
+
+	for i := range len(a) {
+		corner := row[0]
+		row[0] = i + 1
+
+		for j := range len(b) {
+			change := corner
+			if a[i] != b[j] {
+				change++
+			}
+
+			corner = row[j+1]
+			row[j+1] = min(change, corner+1, row[j]+1)
 		}
 	}
 
-	return near
+	return row[len(b)]
 }

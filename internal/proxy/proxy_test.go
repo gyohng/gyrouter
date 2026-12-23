@@ -685,6 +685,33 @@ func TestEmptyTargetEfforts(t *testing.T) {
 	}
 }
 
+func TestSimilar(t *testing.T) {
+	cfg := &config.Config{}
+	for _, id := range []string{
+		"zai/glm-5.3", "zai/glm-5.3-flash", "claude-opus-5-6", "claude-sonnet-5-5",
+		"claude-sonnet-5-6", "claude-sonnet-5-6-thinking", "o3", "secret/kimi-k3",
+	} {
+		cfg.Models = append(cfg.Models, config.Model{ID: id})
+	}
+
+	key := &config.Key{Models: []string{"!secret/*"}}
+
+	for asked, want := range map[string]string{
+		"glm-5.3-flsh":             "zai/glm-5.3-flash zai/glm-5.3",
+		"claude-sonet-5-6":         "claude-sonnet-5-6 claude-sonnet-5-5",
+		"claude-sonnet-5-6-latest": "claude-sonnet-5-6",
+		"sonnet-5-6":               "claude-sonnet-5-6 claude-sonnet-5-6-thinking",
+		"claude":                   "claude-opus-5-6 claude-sonnet-5-5 claude-sonnet-5-6",
+		"o4":                       "",
+		"kimi-k3":                  "",
+		"gpt-5.4":                  "",
+	} {
+		if got := strings.Join(similar(cfg, key, asked), " "); got != want {
+			t.Errorf("%s: got %q, want %q", asked, got, want)
+		}
+	}
+}
+
 func TestKeys(t *testing.T) {
 	w := newWorld(t, nil)
 
