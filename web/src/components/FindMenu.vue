@@ -10,7 +10,8 @@ q-menu(ref="menu" @show="field ? field.focus() : enter()" @hide="find = ''")
     @keydown.enter.prevent="pickFirst"
     @keydown.down.prevent="enter"
   )
-  q-list(ref="list" v-walk dense @keydown="resume")
+  //- v-walk picks as Enter goes down: held since the menu opened, it is let go over an item
+  q-list(ref="list" v-walk dense @keydown="resume" @keyup.enter.capture.stop="")
     template(v-for="(c, i) in found" :key="c.name + c.kind")
       q-item-label(v-if="c.kind && c.kind !== found[i - 1]?.kind" header) {{ c.kind }}
       q-item(clickable :active="c.isOn" @click="pick(c)")
@@ -64,12 +65,20 @@ function pickFirst() {
 
 // The button has the focus back before Enter is let go, and that would open the menu again.
 function swallow() {
-  window.addEventListener('keyup', e => e.stopPropagation(), { once: true, capture: true })
+  const up = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter') return // a letter typed just before
+
+    e.stopPropagation()
+    window.removeEventListener('keyup', up, true)
+  }
+
+  window.addEventListener('keyup', up, true)
 }
 
 function enter() {
-  const first = list.value?.$el.querySelector('.q-item')
-  first?.focus()
+  const items = list.value!.$el
+  const at = items.querySelector('.q-item--active') ?? items.querySelector('.q-item')
+  at?.focus()
 }
 
 // Typing goes on in the search, from wherever the arrows have led.

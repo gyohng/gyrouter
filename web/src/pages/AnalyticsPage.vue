@@ -735,11 +735,15 @@ watch(metric, now => {
 })
 watch([metric, by], () => (order.value = byMetric()))
 
-watch(view, query => void router.replace({ query }))
+// What was picked last may change, so an address that leaves it open is filled in.
+watch(view, query => void router.replace({ query }), { immediate: true })
 watch(
   () => route.query,
   asked => {
-    if (route.path === '/analytics') show(asked)
+    if (route.path !== '/analytics') return
+
+    show(asked)
+    if (!asked.by) void router.replace({ query: view.value })
   }
 )
 </script>
