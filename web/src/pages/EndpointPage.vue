@@ -214,7 +214,7 @@ const spent = ref<Record<string, number>>({}) // tokens today, of the keys with 
 const editing = ref<Key | null>(null),
   isMaking = ref(false)
 
-useAsked(edit)
+useAsked(() => edit())
 
 // Tailscale sits beside the URLs where there is room, and after what is needed more often
 // where there is not.

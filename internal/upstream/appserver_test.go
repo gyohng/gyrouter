@@ -158,16 +158,18 @@ func TestAppServerModels(t *testing.T) {
 	p := &Local{Dir: t.TempDir()}
 	t.Cleanup(p.Stop)
 
-	cr := &config.Credential{
-		ID: "c1", Method: "acp", Driver: "codex", Command: os.Args[0], Env: "GY_FAKE=codex",
-	}
+	for _, method := range []string{"cli", "acp"} {
+		cr := &config.Credential{
+			ID: method, Method: method, Driver: "codex", Command: os.Args[0], Env: "GY_FAKE=codex",
+		}
 
-	models, err := p.Models(t.Context(), cr)
-	if err != nil {
-		t.Fatal(err)
-	}
+		models, err := p.Models(t.Context(), cr)
+		if err != nil {
+			t.Fatal(err)
+		}
 
-	if len(models) != 1 || models[0].ID != "m-1" || fmt.Sprint(models[0].Efforts) != "[low high]" {
-		t.Errorf("models = %v", models)
+		if len(models) != 1 || models[0].ID != "m-1" || fmt.Sprint(models[0].Efforts) != "[low high]" {
+			t.Errorf("%s: models = %v", method, models)
+		}
 	}
 }

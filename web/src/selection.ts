@@ -127,16 +127,18 @@ export async function leave(router: Router, query: LocationQueryRaw) {
 }
 
 // ?new in the address, as the jump list sends it, begins a new one once; another word begins
-// something else. It is dropped first: a dialog closes when the route changes.
-export function useAsked(begin: () => void, word = 'new') {
+// something else, and is told what it says. It is dropped first: a dialog closes when the route
+// changes.
+export function useAsked(begin: (what: string) => void, word = 'new') {
   const route = useRoute(),
     router = useRouter()
 
   async function asked(isAsked: boolean) {
     if (!isAsked) return
 
+    const what = route.query[word]
     await router.replace({ query: { ...route.query, [word]: undefined } })
-    begin()
+    begin((what as string | null) ?? '')
   }
 
   watch(() => word in route.query, asked, { immediate: true })

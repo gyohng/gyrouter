@@ -199,16 +199,21 @@ func (p *Local) thread(
 	return nil
 }
 
-// CodexLimits is what codex app-server says of its account's limits, as it is. A credential
-// that runs codex exec asks an app-server beside it, of the same home and login.
-func (p *Local) CodexLimits(ctx context.Context, cr *config.Credential) ([]byte, error) {
+// codex is a credential's codex app-server. One that runs codex exec gets an app-server beside
+// it, of the same home and login.
+func (p *Local) codex(cr *config.Credential) (*agent, error) {
 	if cr.Method != "acp" {
 		beside := *cr
 		beside.Method, beside.Command = "acp", cr.Command+" app-server"
 		cr = &beside
 	}
 
-	g, err := p.agent(cr)
+	return p.agent(cr)
+}
+
+// CodexLimits is what codex says of its account's limits, as it is.
+func (p *Local) CodexLimits(ctx context.Context, cr *config.Credential) ([]byte, error) {
+	g, err := p.codex(cr)
 	if err != nil {
 		return nil, err
 	}
@@ -220,10 +225,10 @@ func (p *Local) CodexLimits(ctx context.Context, cr *config.Credential) ([]byte,
 	return said, err
 }
 
-// codexModels is what codex app-server lists, each with the efforts it takes that
+// codexModels is what codex lists, each with the efforts it takes that
 // gyrouter knows by name.
 func (p *Local) codexModels(ctx context.Context, cr *config.Credential) ([]Listed, error) {
-	g, err := p.agent(cr)
+	g, err := p.codex(cr)
 	if err != nil {
 		return nil, err
 	}

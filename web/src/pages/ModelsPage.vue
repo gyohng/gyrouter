@@ -275,7 +275,12 @@ import { vWalk } from '@/walk'
 
 const route = useRoute()
 const { editing, key, select, start } = useSelection(() => modelsByName.value, 'model')
-useAsked(() => void start(newModel()))
+
+// ?new names the credential to ask, where one that lists no models sends here.
+useAsked(credential => {
+  const targets = credential ? [{ ...newTarget(), credential }] : []
+  void start({ ...newModel(), targets })
+})
 
 const find = ref(''),
   isImporting = ref(false)

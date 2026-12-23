@@ -95,7 +95,19 @@ q-dialog(
           template(v-if="!refusal && !isStandIn") Each one ticked becomes a model with this one target.
         q-btn(v-close-popup label="Cancel")
         q-btn(
-          v-if="refusal && !isKeyRefused(refusal)"
+          v-if="isListless"
+          color="dark"
+          label="Name it by hand"
+          :to="`/models?new=${credential}`"
+        )
+        q-btn(
+          v-else-if="refusal && isMissing(credential, refusal)"
+          v-close-popup
+          color="dark"
+          v-bind="installing(credential)"
+        )
+        q-btn(
+          v-else-if="refusal && !isKeyRefused(refusal)"
           :color="isRootless ? undefined : 'dark'"
           label="Try again"
           @click="list"
@@ -144,7 +156,15 @@ import {
   usersOf,
 } from '@/stores/config'
 import { type Model, type Target } from '@/stores/config'
-import { describe, isKeyRefused, mending, upstreamModels, type Listed } from '@/stores/state'
+import {
+  describe,
+  installing,
+  isKeyRefused,
+  isMissing,
+  mending,
+  upstreamModels,
+  type Listed,
+} from '@/stores/state'
 
 // The credential to list first; otherwise the newest that no model uses yet.
 const props = defineProps<{ from?: string }>()
@@ -216,6 +236,9 @@ async function list() {
     if (mine === asked) refusal.value = (e as Error).message
   }
 }
+
+// A program that has no way to say what it offers.
+const isListless = computed(() => refusal.value.includes('lists no models'))
 
 // Nothing is found at a bare host, as https://llm.example.net.
 const isRootless = computed(

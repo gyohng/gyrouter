@@ -3,6 +3,8 @@ p(v-if="reading?.error")
   SaidText(:text="reading.error")
 .lane(v-if="reading?.error && PASSING.includes(tracker.kind)")
   q-btn.small(label="Send it a request" @click="isAsking = true")
+.lane(v-else-if="isMissing(tracker.credential, reading?.error ?? '')")
+  q-btn.small(v-bind="installing(tracker.credential)")
 
 .note.refused(v-if="refused")
   q-icon(:name="symOutlinedBlock")
@@ -47,7 +49,7 @@ import { short, span, whole } from '@/format'
 import { isPast, paceOf } from '@/pace'
 import { usedAt, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, type Quota } from '@/stores/quota'
-import { cooled, now, state } from '@/stores/state'
+import { cooled, installing, isMissing, now, state } from '@/stores/state'
 
 // The figures one tracker last read of its account, or why there are none.
 const props = defineProps<{ tracker: Tracker }>()
