@@ -3,7 +3,7 @@ import { api } from '@/api/http'
 import { span } from '@/format'
 import { isPast } from '@/pace'
 import { config, save, type Credential, type Tracker } from '@/stores/config'
-import { lastAnswer, now, when } from '@/stores/state'
+import { credentialHealth, lastAnswer, now, when, type Health } from '@/stores/state'
 
 // One figure of an account: an amount used of a limit, or, with no limit, an amount by
 // itself — a balance, or what was spent.
@@ -128,6 +128,16 @@ export function spentOf(credential = '') {
 
   const isRefused = read.some(r => r.refused && lastAnswer(credential) < r.at)
   return isRefused ? 'Out of quota when last read' : ''
+}
+
+// accountHealth is how a credential is, where one that answers as far as is known, with a limit
+// spent, is not called healthy.
+export function accountHealth(id: string): Health {
+  const health = credentialHealth(id)
+  if (!['healthy', 'untried'].includes(health.state) || !spentOf(id)) return health
+
+  const last = lastAnswer(id)
+  return { state: 'cooling', text: `Limit spent${last ? `, answered ${when(last)}` : ''}` }
 }
 
 // One that states no reset is spent until the account answers again.

@@ -62,6 +62,7 @@ q-dialog(
               template(#prepend)
                 q-icon(:name="symOutlinedSearch")
             q-btn(
+              v-if="!isAllHere"
               :label="isAll ? 'None' : `All ${fresh.length}`"
               :disable="!fresh.length"
               @click="tick"
@@ -92,7 +93,8 @@ q-dialog(
             @click="lookOver"
           )
         span.hint.grow(v-else)
-          template(v-if="!refusal && !isStandIn") Each one ticked becomes a model with this one target.
+          template(v-if="isAllHere") All of them are here already.
+          template(v-else-if="!refusal && !isStandIn") Each one ticked becomes a model with this one target.
         q-btn(v-close-popup label="Cancel")
         q-btn(
           v-if="isListless"
@@ -209,6 +211,8 @@ const shown = computed(() => {
 
   return found.sort((a, b) => at.get(a)! - at.get(b)!)
 })
+
+const isAllHere = computed(() => !!listed.value?.length && listed.value.every(l => has(l.id)))
 
 const fresh = computed(() => shown.value.filter(l => !has(l.id)).map(l => l.id))
 const isAll = computed(

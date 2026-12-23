@@ -52,7 +52,7 @@
             q-item(v-bind="itemProps")
               q-item-section
                 span.state
-                  i.st(:class="credentialHealth(opt.id).state")
+                  i.st(:class="accountHealth(opt.id).state")
                   | {{ opt.name }}
               q-item-section(v-if="spentOf(opt.id)" side)
                 span.hint limit spent
@@ -184,10 +184,9 @@ import {
   type Efforts,
   type Target,
 } from '@/stores/config'
-import { spentOf } from '@/stores/quota'
+import { accountHealth, spentOf } from '@/stores/quota'
 import {
   cooledName,
-  credentialHealth,
   forget,
   isRefused,
   reset,

@@ -569,10 +569,11 @@ export function tollOf(credential: string, models: string[] = []) {
   return said.join('')
 }
 
-// The first few of many names.
+// The first few of many names; quotes tell where one with a comma in it ends.
 export function some(names: string[]) {
-  const more = names.length - 5
-  return names.slice(0, 5).join(', ') + (more > 0 ? ` and ${more} more` : '')
+  const more = names.length - 5,
+    first = names.slice(0, 5).map(n => (n.includes(',') ? `“${n}”` : n))
+  return first.join(', ') + (more > 0 ? ` and ${more} more` : '')
 }
 
 // A hello tells nothing of a model for images or speech: its next request is the test.

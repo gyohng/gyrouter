@@ -301,8 +301,8 @@ import {
   usersOf,
   type Credential,
 } from '@/stores/config'
-import { rereadOf } from '@/stores/quota'
-import { credentialHealth, isKeyRefused, reset } from '@/stores/state'
+import { accountHealth, rereadOf } from '@/stores/quota'
+import { isKeyRefused, reset } from '@/stores/state'
 import { changes, discard, edit, isHeld, store } from '@/unsaved'
 
 // The terminal brings its emulator along, so it is fetched when first opened.
@@ -343,7 +343,7 @@ const isShown = ref(false),
   trial = ref<{ credential: string; upstream: string } | null>(null)
 
 const isSignedIn = computed(() => !!props.item.oauth?.expires)
-const health = computed(() => credentialHealth(props.item.id))
+const health = computed(() => accountHealth(props.item.id))
 
 // Where a request goes, as the server puts it together: the query of a base stays at the end.
 const whole = computed(() => {

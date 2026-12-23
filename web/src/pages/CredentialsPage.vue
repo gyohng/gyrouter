@@ -52,10 +52,10 @@ q-page.page
           )
             td
               .lane
-                i.st(:class="isAsked(c) ? 'busy turning' : glyph(c)")
+                i.st(:class="isAsked(c) ? 'busy turning' : accountHealth(c.id).state")
                 span.ellipsis {{ c.name }}
             td.at.dim.ellipsis.gt-xs(:title="c.command || c.baseURL") {{ c.command || hostOf(c.baseURL) }}
-            td(:title="`${credentialHealth(c.id).text}\n${spentOf(c.id)}`.trim()")
+            td(:title="`${accountHealth(c.id).text}\n${spentOf(c.id)}`.trim()")
               | {{ brief(c) }}
             td.r.gt-xs {{ usersOf(c.id).length }}
       .empty(v-if="config.credentials.length && !shown.length")
@@ -95,7 +95,7 @@ import { count } from '@/format'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { useAsked, useSelection } from '@/selection'
 import { config, credentialsByName, usersOf, type Credential } from '@/stores/config'
-import { spentOf } from '@/stores/quota'
+import { accountHealth, spentOf } from '@/stores/quota'
 import { credentialHealth, reason, state } from '@/stores/state'
 import { vWalk } from '@/walk'
 
@@ -154,22 +154,11 @@ function hostOf(url: string) {
   return url.replace(/^https?:\/\/(api\.(?=.+\.))?/, '').split('/')[0]
 }
 
-// It answers as far as is known, but a limit of its account is spent.
-function isLimited(c: Credential) {
-  return ['healthy', 'untried'].includes(credentialHealth(c.id).state) && !!spentOf(c.id)
-}
-
-function glyph(c: Credential) {
-  return isLimited(c) ? 'cooling' : credentialHealth(c.id).state
-}
-
 // The list says how it is; its tooltip and the editor, since when or until when.
 function brief(c: Credential) {
   if (isAsked(c)) return 'Asking'
 
-  if (isLimited(c)) return 'Limit spent'
-
-  const { cooling, text } = credentialHealth(c.id)
+  const { cooling, text } = accountHealth(c.id)
   return cooling ? reason(cooling.class) : text.split(',')[0]
 }
 
