@@ -5,7 +5,7 @@ header.head
       i.st(:class="ending(row)")
       b {{ verdict }}
       span.dim.push {{ moment(row.ts) }}
-    .dim.ellipsis
+    .dim
       button.to(v-if="key" type="button" @click="editing = key") {{ key.name }}
       template(v-else) {{ keyName(row.key) }}
       |
@@ -16,9 +16,8 @@ header.head
         :to="{ path: '/models', query: { model: row.model } }"
       ) {{ row.model }}
       template(v-else) {{ row.model }}
-      |
-      | · {{ row.api }}{{ row.stream ? ' · stream' : '' }}
-    .dim.ellipsis(v-if="row.client") from {{ row.client }}
+    .dim
+      | {{ row.api }}{{ row.stream ? ', streamed' : '' }}{{ row.client && `, from ${row.client}` }}
   slot
   q-btn.icon.small(flat :icon="symOutlinedClose" aria-label="Close" @click="emit('close')")
 
@@ -276,6 +275,7 @@ void attempt(load)
   align-items: flex-start
   height: auto
   padding-block: 10px
+  overflow-wrap: anywhere
 
 button.to
   padding: 0
