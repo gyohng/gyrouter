@@ -146,7 +146,7 @@ q-page.page
               router-link.to(
                 v-if="cells.has(`${m.id} ${k.id}`)"
                 :to="logOf(k.id, m.id)"
-                :title="told(m.id, k)"
+                :title="detail(m.id, k)"
               ) {{ say(cell(m.id, k.id)) }}
               template(v-else) –
             td.r {{ say(pick(m.sum)) }}
@@ -233,7 +233,7 @@ import { secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { arranged, type Order } from '@/order'
 import { added, addedSpeeds, fetchSpeeds, fetchSums } from '@/stores/analytics'
-import { prompt, split, tokens, total } from '@/stores/analytics'
+import { amounts, prompt, split, tokens, total } from '@/stores/analytics'
 import type { Cut, Point, Speeds, Sum } from '@/stores/analytics'
 import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import {
@@ -502,14 +502,8 @@ function cell(model: string, key: string) {
 }
 
 // All there is to a cell, whichever of it the table is showing.
-function told(model: string, { id, name }: { id: string; name: string }) {
-  const s = cells.value.get(`${model} ${id}`)!
-  const parts = [count(s.requests, 'request')]
-  if (tokens(s)) parts.push(`${short(tokens(s))} tokens`)
-  if (s.cost) parts.push(money(s.cost))
-  if (s.errors) parts.push(`${share(s.errors, s.requests)} failed`)
-
-  return `${name}, ${model}\n${parts.join(' · ')}`
+function detail(model: string, { id, name }: { id: string; name: string }) {
+  return `${name}, ${model}\n${amounts(cells.value.get(`${model} ${id}`)!)}`
 }
 
 const hottest = computed(() => Math.max(...[...cells.value.values()].map(pick)))

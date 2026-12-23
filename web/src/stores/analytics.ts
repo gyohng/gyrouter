@@ -1,4 +1,5 @@
 import { fits } from '@/find'
+import { count, money, share, short } from '@/format'
 import { grouped } from '@/grouped'
 import { api } from '@/api/http'
 import type { Request } from '@/stores/log'
@@ -155,6 +156,16 @@ export function prompt(s: Pick<Sum, 'input' | 'cacheRead' | 'cacheWrite'>) {
 
 export function tokens(s: Sum) {
   return prompt(s) + s.output
+}
+
+// All of a sum in words: "57 requests · 1.2M tokens · $0.42 · 1.8% failed", without what is none.
+export function amounts(s: Sum) {
+  const parts = [count(s.requests, 'request')]
+  if (tokens(s)) parts.push(`${short(tokens(s))} tokens`)
+  if (s.cost) parts.push(money(s.cost))
+  if (s.errors) parts.push(`${share(s.errors, s.requests)} failed`)
+
+  return parts.join(' · ')
 }
 
 function nothing(group: string[]): Sum {

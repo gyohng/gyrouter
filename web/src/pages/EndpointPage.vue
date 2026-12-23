@@ -123,7 +123,7 @@ q-page.page
               th.secret(scope="col") Key
               th.gt-xs(scope="col") May use
               th.gt-sm(v-if="hasNotes" scope="col" style="width: 16%") Note
-              th.gt-xs(scope="col" style="width: 168px") Last 24h
+              th.gt-xs(scope="col" style="width: 200px") Last 24h
               th(scope="col" style="width: 68px") Enabled
               th(scope="col" style="width: 5%" aria-label="Edit")
           tbody
@@ -159,7 +159,11 @@ q-page.page
                   ) {{ used(k) }}
               td.dim.gt-sm(v-if="hasNotes" :title="k.note") {{ k.note }}
               td.own.gt-xs(@click.stop)
-                router-link(v-if="uses.has(k.id)" :to="`/log?window=24h&key=${k.id}`") {{ uses.get(k.id) }}
+                router-link(
+                  v-if="uses.has(k.id)"
+                  :to="`/log?window=24h&key=${k.id}`"
+                  :title="uses.get(k.id)?.whole"
+                ) {{ uses.get(k.id)?.said }}
                 span.dim(v-else-if="day && lastUsed") {{ lastUse(k) }}
               td.own(@click.stop)
                 q-toggle(
@@ -201,10 +205,10 @@ import PageBar from '@/components/PageBar.vue'
 import { attempt, copy } from '@/attempt'
 import { fits } from '@/find'
 import { count, masked, money, secs, short, span, whole } from '@/format'
-import { grouped } from '@/grouped'
 import { gone, useAsked } from '@/selection'
 import { clients } from '@/snippets'
-import { fetchSpent, fetchUsed, total, type Sum, type Used } from '@/stores/analytics'
+import { amounts, fetchSpent, fetchUsed, split, tokens } from '@/stores/analytics'
+import type { Sum, Used } from '@/stores/analytics'
 import { follow, lapse } from '@/stores/arrivals'
 import {
   allows,
@@ -350,13 +354,15 @@ const day = shallowRef<Sum[]>(),
   lastUsed = shallowRef<Used>()
 
 const uses = computed(() => {
-  const said = [...grouped(day.value ?? [], s => s.group[0])].map(([key, sums]) => {
-    const { requests, cost } = total(sums)
-    return [key, `${count(requests, 'request')}${cost ? ` · ${money(cost)}` : ''}`] as const
-  })
-
-  return new Map(said)
+  const list = split(day.value ?? [], s => s.group[0]!)
+  return new Map(list.map(s => [s.group[0]!, { said: use(s), whole: amounts(s) }]))
 })
+
+// A subscription has no cost to tell: its tokens say how much it was.
+function use(s: Sum) {
+  const amount = s.cost ? money(s.cost) : tokens(s) && `${short(tokens(s))} tokens`
+  return [count(s.requests, 'request'), amount].filter(Boolean).join(' · ')
+}
 
 async function readSpent() {
   if (config.keys.some(k => k.daily)) spent.value = await fetchSpent()
