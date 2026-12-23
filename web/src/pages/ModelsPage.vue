@@ -171,7 +171,7 @@ q-page.page
             :key="m.id"
             :class="{ sel: m.id === editing?.id }"
             @mousedown.shift.prevent
-            @click="$event.shiftKey || $event.metaKey || $event.ctrlKey ? tick(m.id, $event.shiftKey) : select(m.id)"
+            @click="$event.shiftKey || $event.metaKey || $event.ctrlKey ? gather(m.id, $event.shiftKey) : select(m.id)"
             @keydown.space.self.prevent="tick(m.id, $event.shiftKey)"
           )
             td
@@ -355,6 +355,14 @@ function tick(id: string, isStretch = false) {
   else ticked.value = [...ticked.value, id]
 }
 
+// A click with a key held adds to the model that is open, as to one picked in any list.
+function gather(id: string, isStretch: boolean) {
+  const open = editing.value?.id
+  if (open && open !== id && !picked.value.length) ticked.value = [(last = open)]
+
+  tick(id, isStretch)
+}
+
 function tickAll() {
   ticked.value = isAllPicked.value ? [] : shown.value.map(m => m.id)
 }
@@ -416,7 +424,7 @@ async function reopen(open: string, renamed: Renamed) {
 async function rename(path: string) {
   if (isHeld.value || !(await mayLeave())) return
 
-  const to = await asked(`Rename ${path} to`, path, 'Rename')
+  const to = await asked(`Rename ${path}, a part of the names clients ask for`, path, 'Rename')
   if (!to || to === path) return
 
   const renamed = (id: string) => (isIn(path, id) ? to + id.slice(path.length) : id)
@@ -428,15 +436,17 @@ async function move(to: string) {
   if (isHeld.value || !(await mayLeave())) return
 
   const ids = picked.value,
-    done = `${count(ids.length, 'model')} moved to ${to || 'the top level'}`
+    filed = (id: string) => (to && `${to}/`) + id.slice(id.lastIndexOf('/') + 1)
 
-  const filed = (id: string) => (to && `${to}/`) + id.slice(id.lastIndexOf('/') + 1)
+  const names = ids.length === 1 ? filed(ids[0]!) : to ? `${to}/…` : 'them with no folder',
+    done = `${count(ids.length, 'model')} moved: clients ask for ${names} now`
+
   const renamed = (id: string) => (ids.includes(id) ? filed(id) : id)
   if (await refile(() => moveModels(ids, to), done, renamed)) ticked.value = []
 }
 
 async function moveToNew() {
-  const to = await asked('Move to a new folder', '', 'Move')
+  const to = await asked('Move to a new folder, a part of the name clients ask for', '', 'Move')
   if (to) await move(to)
 }
 

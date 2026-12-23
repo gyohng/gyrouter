@@ -201,16 +201,18 @@ function turn(m: Model) {
   void attempt(() => assign([m.id], policy))
 }
 
-// A new one goes by its strategy until it is named.
-let given = props.item.name
-
+// A policy goes by its strategy until it is given a name of its own.
 watch(
   () => form.strategy,
-  strategy => {
-    if (props.item.id || form.name !== given) return
-    form.name = given = unused(strategies.find(s => s.id === strategy)!.name, config.policies)
+  (strategy, was) => {
+    if (form.name === nameFor(was)) form.name = nameFor(strategy)
   }
 )
+
+function nameFor(strategy: string) {
+  const others = config.policies.filter(p => p.id !== props.item.id)
+  return unused(strategies.find(s => s.id === strategy)!.name, others)
+}
 
 async function keep() {
   let id = '',

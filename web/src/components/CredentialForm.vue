@@ -393,7 +393,7 @@ async function keep() {
     Object.assign(form, { key: keyOf(form.key), baseURL: baseOf(form.baseURL) })
   }
 
-  const isNewKey = isRefused.value && form.key !== props.item.key
+  const isNewKey = !!props.item.id && form.key !== props.item.key
 
   const send = async (sent: Credential) => (id = await save('credentials', sent))
   if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
