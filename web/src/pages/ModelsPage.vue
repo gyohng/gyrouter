@@ -354,30 +354,39 @@ async function held<T>(action: () => Promise<T>) {
   }
 }
 
+type Renamed = (id: string) => string
+
 // The model that is open stays open under its new name, and under the old one again.
-async function refile(send: () => Promise<Back>, done: string, renamed: (id: string) => string) {
-  const open = editing.value?.id ?? '',
+async function refile(send: () => Promise<Back>, done: string, renamed: Renamed) {
+  const ids = config.models.map(m => m.id),
+    open = editing.value?.id ?? '',
     from = folder.value
+
+  const before = (id: string) => ids.find(was => renamed(was) === id) ?? id
 
   const sent = async () => {
     const back = await held(send)
 
     return async () => {
-      const isOpen = route.path === '/models' && editing.value?.id === renamed(open)
-      if (isOpen && !(await mayLeave())) throw new Error('It was left as it is')
+      const now = (route.path === '/models' && editing.value?.id) || ''
+      if (now && !(await mayLeave())) throw new Error('It was left as it is')
 
       await held(back)
       folder.value = from
-      if (isOpen) await reopen(open)
+      if (now) await reopen(now, before)
     }
   }
 
   const isDone = await undoably(sent, done, 'It is as it was')
-  if (isDone) await reopen(renamed(open))
+  if (isDone) await reopen(open, renamed)
   return isDone
 }
 
-async function reopen(id: string) {
+// One may have gone to another model since, or to another page, which is then left alone.
+async function reopen(open: string, renamed: Renamed) {
+  if (route.path !== '/models') return
+
+  const id = renamed(String(route.query.model ?? open))
   discard() // its targets may have new names
   if (id) await select(id)
 }

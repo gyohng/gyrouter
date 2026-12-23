@@ -436,7 +436,8 @@ function narrowed(id: string) {
 function download() {
   const rows = lines.value.map(g => {
     const name = `"${g.name.replaceAll('"', '""')}"`
-    const figures = COLUMNS.map(c => (c === 'cost' ? g.sum.cost.toFixed(4) : Math.round(g.sum[c])))
+    const sum = { ...g.sum, input: prompt(g.sum) }
+    const figures = COLUMNS.map(c => (c === 'cost' ? sum.cost.toFixed(4) : Math.round(sum[c])))
 
     return [name, ...figures].join(',')
   })
