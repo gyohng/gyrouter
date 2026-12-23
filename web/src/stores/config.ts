@@ -391,6 +391,11 @@ export async function discover(models: string[]) {
   return { filled, unknown, back: undo ? await undoable({ undo }) : undefined }
 }
 
+// alias gives a model one more name, for the same keys.
+export async function alias(id: string, of: string) {
+  return undoable(await api('/alias', { id, of }))
+}
+
 // A model goes by what it is shown as, and by what its targets are asked for, too.
 export function aliases({ meta, targets }: Model) {
   return [meta.name, ...targets.map(t => t.model)].join(' ')

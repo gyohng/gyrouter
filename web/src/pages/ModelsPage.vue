@@ -265,6 +265,7 @@ import { count, short } from '@/format'
 import { folder, useAsked, useSelection } from '@/selection'
 import { lastAsked } from '@/stores/analytics'
 import {
+  alias,
   aliases,
   assign,
   byName,
@@ -377,7 +378,24 @@ async function keep(form: Model) {
   if (!(await store(form, was, m => saveModel(m, was), `${id} saved`))) return
 
   if (was) offerSwap(before, modelOf(id)!.targets)
+  if (was && was !== id) void offerName(was, id)
   await select(id)
+}
+
+// Clients that ask for a renamed model by the name it had are refused.
+async function offerName(was: string, id: string) {
+  const asked = await lastAsked('models', [was])
+  if (!asked) return
+
+  const handler = () =>
+    void undoably(() => alias(was, id), `${was} is ${id} by another name`, `${was} is gone again`)
+
+  Notify.create({
+    message: `Clients that ask for ${was} are refused now.${asked}`,
+    timeout: 15_000,
+    multiLine: true,
+    actions: [{ label: `Keep ${was} too`, color: 'white', handler }],
+  })
 }
 
 // With Shift, all from the one ticked last to this one.

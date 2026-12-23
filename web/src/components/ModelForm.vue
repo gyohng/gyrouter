@@ -61,6 +61,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         TargetMenu(:self="item.id" no-refocus @pick="add")
     TargetList(
       ref="rows"
+      @mending="mending = $event"
       v-model="form.targets"
       :self="item.id"
       :is-weighted="strategy?.id === 'weighted'"
@@ -197,7 +198,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Notify, type QBtn } from 'quasar'
 import {
@@ -283,6 +284,18 @@ useAsked(() => {
   isLookedUp.value = true
   if (canAsk.value) void discover()
 }, 'window')
+
+// The target that is to ask for another model. Once saved so, it is tried.
+let mending = ''
+watch(
+  () => props.item,
+  ({ targets }) => {
+    if (!mending || targets.some(t => `${t.credential}/${t.model}` === mending)) return
+
+    mending = ''
+    isTesting.value = true
+  }
+)
 
 // A new model begins with the one target it cannot answer without.
 function begun(m: Model) {

@@ -53,7 +53,8 @@ function fix(s: Step) {
   if (id && isMissing(id, s.note ?? '')) return installing(id)
 
   if (s.class === 'not_found' && modelOf(model)) {
-    return { label: 'Change the target', to: { path: '/models', query: { model } } }
+    const query = { model, target: `${id}/${s.upstream}` }
+    return { label: 'Change the target', to: { path: '/models', query } }
   }
 }
 

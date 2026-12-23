@@ -1,5 +1,5 @@
 <template lang="pug">
-q-page.page
+q-page.page(@dragover="over" @drop="dropped")
   PageBar(title="Chat" :open="chat.title")
     q-btn.lists(flat :icon="symOutlinedForum" label="Chats" @click="isListing = !isListing")
     q-btn(:icon="symOutlinedAdd" label="New chat" @click="pick()")
@@ -145,6 +145,7 @@ q-page.page
             autofocus
             borderless
             dense
+            @paste="paste"
             @keydown.enter.exact="enter"
             @keydown.up.exact="recall"
             @keydown.esc="isRunning ? stopChat(chat.id) : unedit()"
@@ -159,6 +160,15 @@ q-page.page
               :aria-expanded="isDirecting"
               @click="isDirecting = !isDirecting"
             )
+            q-btn.icon(
+              flat
+              :icon="symOutlinedAttachFile"
+              :disable="isOpening"
+              title="Add a text file: it can be dropped or pasted, too"
+              aria-label="Add a text file"
+              @click="chooser?.click()"
+            )
+            input(ref="chooser" type="file" multiple hidden @change="chosen")
             q-btn.pick(
               flat
               no-wrap
@@ -223,6 +233,7 @@ import {
   symOutlinedAdd,
   symOutlinedArrowDownward,
   symOutlinedArrowUpward,
+  symOutlinedAttachFile,
   symOutlinedContentCopy,
   symOutlinedDelete,
   symOutlinedEdit,
@@ -235,6 +246,7 @@ import {
   symOutlinedTune,
 } from '@quasar/extras/material-symbols-outlined'
 import { Refused } from '@/api/http'
+import { quoted } from '@/attach'
 import { attempt, copy } from '@/attempt'
 import ChatTurn from '@/components/ChatTurn.vue'
 import GyroMark from '@/components/GyroMark.vue'
@@ -265,7 +277,8 @@ const chat = ref<Chat>(newChat(models.value[0])),
   isAtEnd = ref(true)
 
 const turns = ref<HTMLElement>(),
-  field = ref<QInput>()
+  field = ref<QInput>(),
+  chooser = ref<HTMLInputElement>()
 
 // What the chats say is searched by the server, a moment after the last key.
 const found = ref({ typed: '', places: [] as Found[], error: '' })
@@ -498,6 +511,42 @@ function unedit() {
 function enter(e: KeyboardEvent) {
   e.preventDefault()
   send()
+}
+
+function chosen() {
+  void attach([...chooser.value!.files!])
+  chooser.value!.value = '' // the same one can be chosen again
+}
+
+// Text copied out of a document can bring its picture along: it is the text that is meant.
+function paste(e: ClipboardEvent) {
+  const { files, types } = e.clipboardData!,
+    isText = types.includes('text/plain') && [...files].every(f => f.type.startsWith('image/'))
+  if (!files.length || isText) return
+
+  e.preventDefault()
+  void attach([...files])
+}
+
+function over(e: DragEvent) {
+  if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
+}
+
+function dropped(e: DragEvent) {
+  const files = [...e.dataTransfer!.files]
+  if (!files.length) return
+
+  e.preventDefault()
+  void attach(files)
+}
+
+// The files become a part of the message, to be written around.
+async function attach(files: File[]) {
+  await attempt(async () => {
+    const parts = await Promise.all(files.map(quoted))
+    text.value = [text.value.trimEnd(), ...parts].filter(Boolean).join('\n\n')
+  })
+  field.value?.focus()
 }
 
 function send() {

@@ -357,6 +357,39 @@ func (s *Server) putModel(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// alias makes a model that is another by one more name, for the same keys: for clients that ask
+// for what it was called before.
+func (s *Server) alias(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID string `json:"id"`
+		Of string `json:"of"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+
+	s.undoable(w, func(c *config.Config) error {
+		if !hasModels(c, []string{in.Of}) {
+			return errMissing
+		}
+
+		c.Models = append(c.Models, config.Model{
+			ID: in.ID, Targets: []config.Target{{Use: in.Of}}, Created: time.Now().Unix(),
+		})
+
+		for i := range c.Keys {
+			k := &c.Keys[i]
+			for _, pattern := range k.Models {
+				if pattern == in.Of || pattern == "!"+in.Of {
+					k.Models = append(k.Models, pattern[:len(pattern)-len(in.Of)]+in.ID)
+				}
+			}
+		}
+
+		return nil
+	})
+}
+
 // deleteModels deletes the models it is given the ids of.
 func (s *Server) deleteModels(w http.ResponseWriter, r *http.Request) {
 	var ids []string

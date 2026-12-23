@@ -345,7 +345,12 @@ export function remedy({ key, class: kind, message }: Cooling) {
   if (kind !== 'not_found') return
 
   const model = config.models.find(m => m.targets.some(t => `${t.credential}/${t.model}` === key))
-  return model && { label: 'Change the target', to: `/models?model=${model.id}` }
+  return (
+    model && {
+      label: 'Change the target',
+      to: { path: '/models', query: { model: model.id, target: key } },
+    }
+  )
 }
 
 // The first that is the case decides the glyph of a group.

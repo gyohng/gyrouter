@@ -173,6 +173,7 @@ import SaidText from '@/components/SaidText.vue'
 import { vDrag } from '@/drag'
 import { attempt } from '@/attempt'
 import { fits } from '@/find'
+import { useAsked } from '@/selection'
 import {
   credentialOf,
   credentialsByName,
@@ -202,7 +203,23 @@ import {
 // cannot be a target of its own.
 const props = defineProps<{ self: string; isWeighted: boolean }>()
 const targets = defineModel<Target[]>({ required: true })
-const emit = defineEmits<{ named: [Target] }>() // chosen from what the upstream has
+const emit = defineEmits<{
+  named: [Target] // chosen from what the upstream has
+  mending: [key: string] // to be asked for another model
+}>()
+
+// ?target in the address, "<credential>/<upstream model>", as a target its upstream does not
+// know has it, starts with what else there is.
+useAsked(key => void change(key), 'target')
+
+async function change(key: string) {
+  const t = targets.value.find(t => `${t.credential}/${t.model}` === key)
+  if (!t) return
+
+  emit('mending', key)
+  await list(t)
+  fields.get(t)?.$el.querySelector('input').select()
+}
 
 const open = reactive(new Set<Target>()),
   shown = reactive(new Set<object>())
@@ -304,6 +321,10 @@ async function offer(t: Target) {
   if (t.model) return
 
   offered.add(t)
+  await list(t)
+}
+
+async function list(t: Target) {
   await new Promise(done => setTimeout(done)) // the menu it came from holds the focus till then
 
   const field = fields.get(t)!
