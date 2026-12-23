@@ -390,7 +390,8 @@ async function begin(t: Target) {
   }
 
   const [first] = props.item.targets,
-    isBack = !isNew && first?.credential === credential && first?.model === model
+    isSame = first?.credential === credential && first?.model === model,
+    isBack = !isNew && isSame
 
   const mine = ++turn
   isAsking.value = true
@@ -402,10 +403,10 @@ async function begin(t: Target) {
   isAsking.value = false
   if (t.credential !== credential || t.model !== model) return
 
-  if (found) {
-    // Another model's price is not this one's, known or not.
-    fresh.meta.price = newModel().meta.price
+  // Another model's price is not this one's, known or not.
+  if (!isSame) fresh.meta.price = newModel().meta.price
 
+  if (found) {
     // Only the catalogue says what a model takes, and it leaves out what one cannot do.
     if (found.input) {
       Object.assign(fresh.meta, { reasoning: false, tools: false })

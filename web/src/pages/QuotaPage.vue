@@ -2,7 +2,7 @@
 q-page.page
   PageBar(title="Quota")
     q-btn(
-      v-if="config.trackers.length"
+      v-if="config.trackers.some(t => !PASSING.includes(t.kind))"
       :icon="symOutlinedRefresh"
       label="Read all"
       :loading="isReading"

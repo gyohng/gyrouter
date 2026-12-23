@@ -19,6 +19,7 @@
       outlined
       dense
       @keydown.enter.prevent="tickFirst"
+      @keydown.esc="clearFind"
     )
       template(#prepend)
         q-icon(:name="symOutlinedSearch")
@@ -97,6 +98,14 @@ const named = computed({
 })
 
 const find = ref('')
+
+// Esc clears a search before it closes the dialog.
+function clearFind(e: KeyboardEvent) {
+  if (!find.value) return
+
+  e.stopPropagation()
+  find.value = ''
+}
 
 // The folders with a tick inside are open to begin with, or it would not be seen.
 const expanded = ref([...new Set(named.value.flatMap(foldersOf))])

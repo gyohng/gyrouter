@@ -61,7 +61,7 @@ function leave() {
 const find = ref(''),
   key = ref('') // pasted, and not known by its looks
 
-const typed = computed(() => fromURL(find.value.trim()))
+const typed = computed(() => pointedAt(find.value.trim()))
 
 const byName = (p: Preset) => p.name,
   byAnything = (p: Preset) => [p.name, p.also, p.says, p.command].join(' ')
@@ -88,6 +88,14 @@ const isUnknown = computed(() => !found.value.length)
 // What is no preset's name may still be one of the last group's: a custom one.
 const shown = computed(() => (isUnknown.value ? search('', byName).slice(-1) : found.value))
 
+// A bare host is an address too, where it is no preset's name, as z.ai is.
+function pointedAt(text: string) {
+  const isHost = /^[\w-]+(\.[\w-]+)*\.[a-z]{2,}$/.test(text)
+  const isNamed = !isHost || search(text, byAnything).length > 0
+
+  return fromURL(text) ?? (isNamed ? undefined : fromURL(`https://${text}`))
+}
+
 // Enter takes what is typed as if it were pasted, or else the first that is left: "deep",
 // Enter, and the form is open.
 function enter() {
@@ -108,7 +116,7 @@ function paste(e: ClipboardEvent) {
 
 // take makes use of a URL or a key, and tells whether the text was one.
 function take(text: string) {
-  const pointed = fromURL(text)
+  const pointed = pointedAt(text)
   if (pointed) {
     emit('pick', { ...pointed, key: key.value })
     return true

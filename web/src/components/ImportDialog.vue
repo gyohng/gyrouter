@@ -49,6 +49,7 @@ q-dialog(
           span.dim Asking the upstream what it has.
 
         template(v-else)
+          p.hint(v-if="unlisted.length") Not in its list, though models here ask for it: {{ some(unlisted) }}.
           .lane
             q-input.grow(
               v-model="find"
@@ -208,6 +209,18 @@ const missing = computed(() => {
   return [...names].filter(name => !listed.value!.some(l => l.id === name))
 })
 
+// What models here ask this one for, and it does not list: it may be gone, or go by another name.
+const unlisted = computed(() => {
+  const bare = (name: string) => name.replace(/^models\//, '').replace(/:latest$/, ''),
+    levels = (l: Listed) => (l.efforts ?? []).map(e => l.id.replace('{effort}', e)),
+    known = new Set(listed.value!.flatMap(l => [l.id, ...levels(l)]).map(bare))
+
+  const isOwn = (t: Target) => t.credential === credential.value && !!t.model && !t.parked,
+    names = new Set(config.models.flatMap(m => m.targets.filter(isOwn)).map(t => t.model!))
+
+  return [...names].filter(name => !known.has(bare(name)))
+})
+
 // What is shared with the account to stand in for comes first, and what is here already last.
 const shown = computed(() => {
   const found = listed.value!.filter(l => chosen.value?.includes(l.id) ?? fits(l.id, find.value)),
@@ -240,6 +253,7 @@ async function list() {
   try {
     const models = await upstreamModels(credential.value)
     if (mine !== asked) return
+    if (!models.length) throw new Error('It answered, but has no models yet.')
 
     listed.value = models
     if (standsIn()) return

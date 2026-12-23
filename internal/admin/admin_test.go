@@ -1248,7 +1248,8 @@ func TestDiscover(t *testing.T) {
 		{"id":"own","targets":[{"credential":%q,"model":"good"}],"meta":{"context":7},"efforts":{"low":"l"}},
 		{"id":"unasked","targets":[{"credential":%[1]q,"model":"good"}]},
 		{"id":"nobody","targets":[{"credential":%[1]q,"model":"bad"}]},
-		{"id":"combo","targets":[{"use":"blank"}]}]`, a, b), nil)
+		{"id":"combo","targets":[{"use":"blank"}]},
+		{"id":"told","targets":[{"credential":%[1]q,"model":"good"}],"meta":{"output":["text"]}}]`, a, b), nil)
 
 	var got struct {
 		Undo    string   `json:"undo"`
@@ -1256,10 +1257,10 @@ func TestDiscover(t *testing.T) {
 		Unknown []string `json:"unknown"`
 	}
 
-	const asked = `["blank","own","nobody","combo"]`
+	const asked = `["blank","own","nobody","combo","told"]`
 	d.ok("POST", "/api/discover", asked, &got)
 
-	if said := fmt.Sprint(got.Filled, got.Unknown); said != "[blank own] [nobody]" {
+	if said := fmt.Sprint(got.Filled, got.Unknown); said != "[blank own told] [nobody]" {
 		t.Errorf("filled in and unknown: %s", said)
 	}
 
@@ -1273,6 +1274,10 @@ func TestDiscover(t *testing.T) {
 	if own.Meta.Context != 7 || own.Meta.MaxOutput != 100 || own.Efforts["low"] != "l" ||
 		len(own.Efforts) != 1 {
 		t.Errorf("one that said something: %+v", own)
+	}
+
+	if blank, told := models()[0], models()[5]; !blank.Meta.Reasoning || told.Meta.Reasoning {
+		t.Errorf("reasoning, unsaid and turned off: %t, %t", blank.Meta.Reasoning, told.Meta.Reasoning)
 	}
 
 	if models()[2].Meta.Context != 0 || models()[4].Meta.Context != 0 {

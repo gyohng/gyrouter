@@ -153,16 +153,17 @@ func fill(m *config.Model, l upstream.Listed) bool {
 	meta.Kind = cmp.Or(meta.Kind, l.Kind)
 	meta.Context = cmp.Or(meta.Context, l.Context)
 	meta.MaxOutput = cmp.Or(meta.MaxOutput, l.MaxOutput)
-	meta.Reasoning = meta.Reasoning || l.Reasoning || len(l.Efforts) > 0
-	meta.Tools = meta.Tools || l.Tools
 	meta.Price = cmp.Or(meta.Price, l.Price)
 
 	if len(meta.Input) == 0 {
 		meta.Input = l.Input
 	}
 
+	// One that was described before has them off because somebody turned them off.
 	if len(meta.Output) == 0 {
 		meta.Output = l.Output
+		meta.Reasoning = meta.Reasoning || l.Reasoning || len(l.Efforts) > 0
+		meta.Tools = meta.Tools || l.Tools
 	}
 
 	if len(m.Efforts) == 0 && len(l.Efforts) > 0 {

@@ -210,15 +210,29 @@ export function newTarget(): Target {
   return { extra: {}, compat: {}, efforts: {} }
 }
 
-// Where the models of a credential are filed unless said otherwise, and what one is called there.
+// Where the models of a credential are filed unless said otherwise: with the last of them that
+// goes by its upstream's name, or in a folder by the credential's.
 export function folderFor(credential: string) {
+  const ownOf = ({ targets: [first] }: Model) =>
+    first?.credential === credential && first.model ? filed('', first.model) : ''
+
+  const last = config.models.findLast(m => ownOf(m) && `/${m.id}`.endsWith(`/${ownOf(m)}`))
+  if (last) return last.id.slice(0, -ownOf(last).length - 1)
+
   const name = credentialOf(credential)?.name ?? ''
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
 }
 
-// A family of models, one for each level, is one model named without the level.
+// What a model is called in a folder. A family of models, one for each level, is one named without
+// the level; and Google puts models/ before every name.
 export function filed(folder: string, upstream: string) {
-  const name = upstream.replace('-{effort}', '').replace(/[\s*!]+/g, '-')
+  const name = upstream
+    .replace(/^models\//, '')
+    .replace('-{effort}', '')
+    .replace(/[\s*!]+/g, '-')
   return `${folder}/${name}`.split('/').filter(Boolean).join('/')
 }
 
