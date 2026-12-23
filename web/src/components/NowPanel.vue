@@ -256,27 +256,24 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
   font-size: 18px
   color: var(--healthy)
 
-// what is wrong, under what it is wrong with
+// What is wrong goes under what it is wrong with, as wide as the page: only the name shares its
+// line with the buttons.
 @media (max-width: 1100px)
   .row
-    grid-template-columns: auto minmax(0, 1fr) auto
+    grid-template-columns: 14px minmax(0, 1fr) auto
     padding-block: 7px
 
-    > .st
-      align-self: start
-      margin-top: 5px
-
     > b
-      grid-area: 1 / 1 / span 2 / 3
-
-    > .dim
-      grid-area: 2 / 2
-
-    > .hint
-      grid-area: 3 / 2 / auto / span 2
+      grid-column: 1 / 3
 
     > .q-btn, > .does
-      grid-area: 1 / 3 / span 2
+      grid-row: 1
+
+    > .dim, > .hint, .what > .hint
+      grid-column: 2 / 4
+
+  .what
+    display: contents
 
 @media (max-width: 1100px)
   .trends
