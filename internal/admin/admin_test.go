@@ -356,9 +356,19 @@ func TestDeletes(t *testing.T) {
 		{"id":"combo-2","targets":[{"use":"combo"},{"use":"both"}]}]`, nil)
 	d.ok("POST", "/api/trackers", fmt.Sprintf(`{"name":"plan","credential":%q,"kind":"zai"}`, a), nil)
 
-	d.ok("POST", "/api/models?join", `[
-		{"id":"only","targets":[`+of(b)+`]},
-		{"id":"new","targets":[`+of(a)+`]}]`, nil)
+	join := `[
+		{"id":"only","targets":[` + of(b) + `]},
+		{"id":"new","targets":[` + of(a) + `]}]`
+
+	var added undoable
+	d.ok("POST", "/api/models?join", join, &added)
+	d.ok("POST", "/api/undo/"+added.Undo, "", nil)
+
+	if m := d.s.Config.Snapshot().Models; len(m) != 4 || len(m[0].Targets) != 1 {
+		t.Fatalf("no longer joined, the models are %+v", m)
+	}
+
+	d.ok("POST", "/api/models?join", join, nil)
 
 	if m := d.s.Config.Snapshot().Models; len(m) != 5 || len(m[0].Targets) != 2 || m[0].Targets[1].Credential != b {
 		t.Fatalf("joined, the models are %+v", m)
@@ -409,7 +419,6 @@ func TestEntities(t *testing.T) {
 
 	var (
 		key config.Key
-		m   []config.Model
 		cfg config.Config
 	)
 
@@ -421,7 +430,7 @@ func TestEntities(t *testing.T) {
 
 	target := fmt.Sprintf(`"targets":[{"credential":%q,"model":"good"}]`, a)
 
-	d.ok("POST", "/api/models", `[{"id":"glm/flash",`+target+`}]`, &m)
+	d.ok("POST", "/api/models", `[{"id":"glm/flash",`+target+`}]`, nil)
 	d.ok("POST", "/api/models", `[{"id":"fast","targets":[{"use":"glm/flash"}]}]`, nil)
 
 	for _, tt := range []struct {
@@ -449,11 +458,12 @@ func TestEntities(t *testing.T) {
 	}
 
 	// A model under a new name takes along whatever named it.
+	created := d.s.Config.Snapshot().Models[0].Created
 	d.ok("PUT", "/api/models/glm/flash", `{"id":"glm/flash-2","policy":"default",`+target+`}`, nil)
 	d.ok("GET", "/api/config", "", &cfg)
 
 	renamed, fast := cfg.Models[0], cfg.Models[1]
-	if renamed.ID != "glm/flash-2" || renamed.Created != m[0].Created || m[0].Created == 0 ||
+	if renamed.ID != "glm/flash-2" || renamed.Created != created || created == 0 ||
 		fast.Targets[0].Use != "glm/flash-2" || cfg.Keys[0].Models[0] != "glm/flash-2" {
 		t.Errorf("after the rename: %+v, %+v, key %v", renamed, fast, cfg.Keys[0].Models)
 	}

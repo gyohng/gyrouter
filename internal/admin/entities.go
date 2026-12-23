@@ -241,7 +241,7 @@ func (s *Server) addModels(w http.ResponseWriter, r *http.Request) {
 
 	isJoin := r.URL.Query().Has("join")
 
-	s.change(w, &list, func(c *config.Config) error {
+	s.undoable(w, func(c *config.Config) error {
 		for i := range list {
 			m := &list[i]
 			if m.ID != path.Clean(m.ID) {

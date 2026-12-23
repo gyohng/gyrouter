@@ -113,6 +113,7 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import SaidText from '@/components/SaidText.vue'
 import { attempt } from '@/attempt'
+import { undoably } from '@/erase'
 import { fits } from '@/find'
 import { count, short } from '@/format'
 import {
@@ -295,7 +296,7 @@ async function add(models: Model[]) {
     taken = own.find(id => config.models.some(m => m.id === id))
 
   if (taken) throw new Error(`There is a ${taken} already: pick another folder`)
-  await (own.length < ticked.value.length ? joinModels : addModels)(models)
+  return (own.length < ticked.value.length ? joinModels : addModels)(models)
 }
 
 // Whoever closed the dialog and went on is not called back.
@@ -311,7 +312,7 @@ async function store() {
   const isFirst = !config.models.length
 
   isBusy.value = true
-  const isStored = await attempt(() => add(models), said)
+  const isStored = await undoably(() => add(models), said, 'The models are as they were')
   isBusy.value = false
   if (!isStored) return
 

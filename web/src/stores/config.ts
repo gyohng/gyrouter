@@ -389,14 +389,12 @@ export async function renameFolder(path: string, to: string) {
 
 // addModels makes several models, or none where one of them is refused.
 export async function addModels(models: Model[]) {
-  await api('/models', models)
-  await loadConfig()
+  return undoable(await api('/models', models))
 }
 
 // joinModels does the same, but gives the targets of one that exists to it, after its own.
 export async function joinModels(models: Model[]) {
-  await api('/models?join', models)
-  await loadConfig()
+  return undoable(await api('/models?join', models))
 }
 
 // unused is a name for one more of these: "Codex", or "Codex 2" where that is taken.
