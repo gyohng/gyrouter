@@ -1,12 +1,24 @@
 package store
 
 import (
+	"database/sql/driver"
 	"encoding/json/jsontext"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
+
+	"modernc.org/sqlite"
 )
+
+// SQLite's own lower() knows the letters of ASCII alone.
+func init() {
+	sqlite.MustRegisterDeterministicScalarFunction("folded", 1,
+		func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+			text, _ := args[0].(string)
+			return strings.ToLower(text), nil
+		})
+}
 
 // Request is one request as the log keeps it.
 type Request struct {
@@ -143,8 +155,8 @@ func (q Query) where() (string, []any) {
 		add("(model = ? OR served = ?)", q.Model, q.Model)
 	}
 
-	for word := range strings.FieldsSeq(q.Text) {
-		add(`instr(lower(concat_ws(char(10), model, served, upstream, trace, client)), lower(?))`, word)
+	for word := range strings.FieldsSeq(strings.ToLower(q.Text)) {
+		add(`instr(folded(concat_ws(char(10), model, served, upstream, trace, client)), ?)`, word)
 	}
 
 	return strings.Join(where, " AND "), args

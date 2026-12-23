@@ -166,11 +166,23 @@ async function save(chat: Chat, turns = chat.turns) {
   chat.updated = (await saved).updated
 }
 
+const UNFINISHED = 'Unfinished: this is what was saved.'
+
+// Chrome breaks off the answers under way as a page is left, and still lets it save.
+let isLeaving = false
+window.addEventListener('pagehide', () => (isLeaving = true))
+window.addEventListener('pageshow', () => (isLeaving = false))
+
 // An answer is saved as it grows, for a page that is left or reloaded not to lose it, and says
-// of itself that there was more to come.
-function saveSoFar(chat: Chat) {
-  const turn = chat.turns.at(-1)!
-  return save(chat, chat.turns.with(-1, { ...turn, error: 'Unfinished: this is what was saved.' }))
+// of itself that there was more to come. Those that were there before stay beside it.
+function saveSoFar(chat: Chat, before: Turn[]) {
+  const turn = { ...chat.turns.at(-1)!, error: UNFINISHED }
+  return save(chat, chat.turns.with(-1, among(turn, before)))
+}
+
+// among puts an answer after the others to its question.
+function among(turn: Turn, before: Turn[]) {
+  return before.length ? Object.assign(turn, { others: before, at: before.length }) : turn
 }
 
 async function keep(chat: Chat) {
@@ -266,6 +278,7 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
   const { id, model, effort } = chat
   const turn = reactive<Turn>({ role: 'assistant', text: '', model, effort })
   let was: Turn | undefined,
+    before: Turn[] = [],
     failure = '',
     saved: Promise<void> | undefined,
     timer = 0
@@ -298,7 +311,10 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
     if (question) {
       chat.title ||= titled(question.text)
       chat.turns.push(question)
-    } else if (chat.turns.at(-1)?.role === 'assistant') was = chat.turns.pop()
+    } else if (chat.turns.at(-1)?.role === 'assistant') {
+      was = chat.turns.pop()!
+      before = takes(was).filter(t => t.text)
+    }
 
     const asked: Asked = { model, stream: true, input: said(chat.turns) }
     if (chat.system?.trim()) asked.instructions = chat.system
@@ -309,22 +325,24 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
     }
 
     chat.turns.push(turn)
-    if (!was) {
-      await saveSoFar(chat)
+    if (!before.length) {
+      await saveSoFar(chat, before)
       await loadChats().catch(() => {})
-
-      const done = () => (saved = undefined)
-      timer = window.setInterval(() => {
-        if (chats.running.has(id)) saved ??= saveSoFar(chat).then(done, done)
-      }, 3000)
     }
+
+    const done = () => (saved = undefined)
+    timer = window.setInterval(() => {
+      const isWorth = turn.text || !before.length
+      if (isWorth && chats.running.has(id)) saved ??= saveSoFar(chat, before).then(done, done)
+    }, 3000)
 
     await listen(
       turn,
       ask(asked, id, stop.signal, at => (turn.began = at))
     )
   } catch (e) {
-    if (!stop.signal.aborted) turn.error = failure = (e as Error).message
+    if (isLeaving) turn.error = UNFINISHED
+    else if (!stop.signal.aborted) turn.error = failure = (e as Error).message
   }
 
   clearInterval(timer)
@@ -333,10 +351,8 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
   // The answer there was gives way only to another, not to a piece of one; thinking alone, to
   // anything but a failure. It is kept beside the new one, to be flipped back to.
   const isLost = failure ? was?.text || was?.thinking : was?.text && !turn.text
-  const before = was ? takes(was).filter(t => t.text) : []
-
   if (isLost) chat.turns.splice(-1, 1, was!)
-  else if (before.length) Object.assign(turn, { others: before, at: before.length })
+  else among(turn, before)
 
   // Deleted while it was being answered, it stays deleted.
   if (!chats.running.has(id)) return

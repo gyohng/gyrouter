@@ -629,9 +629,11 @@ function proceed() {
   void attempt(() => goOn(chat.value))
 }
 
-// Esc stops the answer wherever the focus is, unless it is there to close something.
+// Esc stops the answer wherever the focus is, unless it is there to close something or to clear
+// a search.
 function halt(e: KeyboardEvent) {
-  if (e.key === 'Escape' && !document.querySelector('.q-dialog, .q-menu')) stopChat(chat.value.id)
+  if (e.key !== 'Escape' || document.querySelector('.q-dialog, .q-menu')) return
+  if (!(e.target as Element).matches('input')) stopChat(chat.value.id)
 }
 
 window.addEventListener('keydown', halt)
