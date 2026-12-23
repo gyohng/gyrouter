@@ -19,7 +19,7 @@ section.sec
     :group="p => `${p.served} ${p.credential} ${p.upstream}`"
     :label="name"
   )
-  p.dim(v-else) No answer in the last {{ range }} wrote anything.
+  p.dim(v-else) {{ none }}
 </template>
 
 <script setup lang="ts">
@@ -35,7 +35,8 @@ const RANGES = ['24h', '7d', '30d'].map(r => ({ label: r, value: r }))
 const props = defineProps<{ id: string }>()
 
 const range = ref<Range>('7d'),
-  speeds = shallowRef<Speeds>({ each: 1, points: [] })
+  speeds = shallowRef<Speeds>({ each: 1, points: [] }),
+  none = ref('') // why there is nothing to show, once that is known
 
 const span = computed(() => spanOf(range.value))
 
@@ -53,8 +54,19 @@ let turn = 0
 
 async function load() {
   const asked = ++turn
-  const [got, more] = await caughtUp(until => fetchSpeeds(span.value, only, until))
-  if (asked === turn) speeds.value = addedSpeeds(got, more, span.value, only)
+
+  try {
+    const [got, more] = await caughtUp(until => fetchSpeeds(span.value, only, until))
+    if (asked !== turn) return
+
+    speeds.value = addedSpeeds(got, more, span.value, only)
+    none.value = `No answer in the last ${range.value} wrote anything.`
+  } catch (e) {
+    if (asked !== turn) return
+
+    speeds.value = { each: 1, points: [] }
+    none.value = (e as Error).message
+  }
 }
 
 watch([span, lapse], () => void load(), { immediate: true })

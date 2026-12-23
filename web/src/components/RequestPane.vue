@@ -100,7 +100,7 @@ import { useRouter } from 'vue-router'
 import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
 import KeyDialog from '@/components/KeyDialog.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
-import { copy } from '@/attempt'
+import { attempt, copy } from '@/attempt'
 import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
 import { prompt } from '@/stores/analytics'
@@ -256,7 +256,7 @@ async function load() {
   if (!props.row.error && words.value) tab.value = 'words'
 }
 
-void load()
+void attempt(load)
 </script>
 
 <style lang="sass" scoped>

@@ -336,7 +336,7 @@ async function load() {
   here.value = await instance()
 }
 
-void load()
+void attempt(load)
 </script>
 
 <style lang="sass" scoped>

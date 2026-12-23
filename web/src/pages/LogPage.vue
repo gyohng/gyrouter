@@ -251,6 +251,7 @@ import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import RequestPane from '@/components/RequestPane.vue'
 import SparkLine from '@/components/SparkLine.vue'
+import { attempt } from '@/attempt'
 import { clock, day, dollars, moment, money, rate, secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { gone, leave } from '@/selection'
@@ -546,7 +547,7 @@ function step(e: KeyboardEvent) {
 }
 
 function stop(id: number) {
-  void logs.stop(id)
+  void attempt(() => logs.stop(id))
 }
 
 function pause() {
