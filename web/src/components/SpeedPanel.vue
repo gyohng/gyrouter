@@ -112,6 +112,9 @@ const lines = computed(() =>
   td.ellipsis
     max-width: 0
 
+  :is(th, td):last-child
+    padding-left: 16px
+
 .spread
   display: flex
   align-items: flex-end

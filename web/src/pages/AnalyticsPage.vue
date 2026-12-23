@@ -119,7 +119,7 @@ q-page.page
       table.grid.dense(v-else)
         thead
           tr
-            SortHead(v-model="order" name="" :title="GROUPS[by]" style="width: 19%")
+            SortHead(v-model="order" name="" :title="GROUPS[by]")
             SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name")
             th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
         tbody
@@ -615,6 +615,9 @@ watch(
 .grid
   min-width: 950px // what a tablet has on its side
 
+  &:not(.pivot) th:first-child
+    width: 19%
+
 // a key's name is read whole over its narrow column
 .pivot th
   padding-block: 6px
@@ -660,4 +663,8 @@ watch(
 
   .legend
     margin-left: 0
+
+  // three figures beside it are in view, and an arrow at the last of them
+  .grid:not(.pivot) th:first-child
+    width: 17%
 </style>

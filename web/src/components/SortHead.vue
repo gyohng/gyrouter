@@ -8,7 +8,7 @@ th(
   slot
   button(type="button" @click="arrange")
     | {{ name || title }}
-    span(v-if="name === order.by") {{ order.isUp ? ' ↑' : ' ↓' }}
+    span(v-if="name === order.by") {{ order.isUp ? '↑' : '↓' }}
 </template>
 
 <script setup lang="ts">
@@ -41,4 +41,15 @@ button
 
   &:hover, span
     color: var(--ink)
+
+  span
+    margin-left: 2px
+
+// The arrow stands in the space before the next column, and the name stays over its figures.
+.r:not([aria-sort='none'])
+  position: relative
+  overflow: visible
+
+  span
+    position: absolute
 </style>
