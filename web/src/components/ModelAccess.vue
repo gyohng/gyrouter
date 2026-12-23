@@ -11,14 +11,29 @@
   )
 
   template(v-if="isLimited")
+    q-input(
+      v-if="all.length > 10"
+      v-model="find"
+      placeholder="Find a model or a folder"
+      :autofocus="Screen.width > 760 && !patterns.length"
+      outlined
+      dense
+      @keydown.enter.prevent="tickFirst"
+    )
+      template(#prepend)
+        q-icon(:name="symOutlinedSearch")
     q-tree.box.access(
-      v-model:expanded="expanded"
+      :expanded="find ? folders : expanded"
       :nodes="nodes"
+      :filter="find"
+      :filter-method="isFound"
+      no-results-label="Nothing by that name."
       :ticked="ticked"
       node-key="key"
       tick-strategy="strict"
       no-connectors
       dense
+      @update:expanded="find || (expanded = $event)"
       @update:ticked="tick"
     )
       template(#default-header="{ node }")
@@ -44,6 +59,9 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { Screen } from 'quasar'
+import { symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
+import { fits } from '@/find'
 import { modelsByName } from '@/stores/config'
 
 type Node = {
@@ -65,11 +83,14 @@ const choices = [
 
 const isLimited = ref(patterns.value.length > 0)
 
+const find = ref('')
+
 // The folders with a tick inside are open to begin with, or it would not be seen.
 const expanded = ref([...new Set(patterns.value.flatMap(foldersOf))])
 
 const nodes = computed(() => nodesIn('', false))
 const all = computed(() => flat(nodes.value))
+const folders = computed(() => all.value.filter(n => n.children).map(n => n.key))
 const ticked = computed(() => all.value.filter(isTicked).map(n => n.key))
 
 // a/b/c is in a/* and a/b/*
@@ -115,6 +136,19 @@ function flat(list: Node[]): Node[] {
 
 function isTicked(n: Node) {
   return n.disabled || patterns.value.includes(n.key)
+}
+
+function isFound(n: Node, typed: string) {
+  return fits(n.key, typed)
+}
+
+// Enter ticks the first found and makes way for the next search.
+function tickFirst() {
+  const first = find.value && all.value.find(n => isFound(n, find.value))
+  if (!first) return
+
+  if (!isTicked(first)) tick([...ticked.value, first.key])
+  find.value = ''
 }
 
 // Ticks say which of the tree's own patterns are stored; whatever else was typed stays.
