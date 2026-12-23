@@ -331,11 +331,19 @@ function offer(id: string) {
   const { name, key } = config.keys.find(k => k.id === id)!
   keyID.value = id
 
+  const withSetup = () => {
+    keyID.value = id // another may have been picked since
+    void copySnippet()
+  }
+
   withdraw()
   withdraw = Notify.create({
     message: `${name || 'The key'} is ready`,
     timeout: 15_000,
-    actions: [{ label: 'Copy the key', color: 'white', handler: () => void copy(key, 'Key') }],
+    actions: [
+      { label: 'Copy the key', color: 'white', handler: () => void copy(key, 'Key') },
+      ...(model.value ? [{ label: 'With its setup', color: 'white', handler: withSetup }] : []),
+    ],
   }) as () => void
 }
 
