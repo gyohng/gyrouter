@@ -2,7 +2,12 @@
 a.cooling(v-if="state.cooling.length")
   i.st(:class="worst")
   | {{ troubled }}
-  q-menu(anchor="top right" self="bottom left" :offset="[8, 0]")
+  //- beside the narrow rail, or over the drawer, which leaves no room beside it
+  q-menu(
+    :anchor="hasDrawer ? 'top left' : 'top right'"
+    self="bottom left"
+    :offset="[hasDrawer ? 0 : 8, 0]"
+  )
     .menu
       header
         h3.grow {{ troubled }}
@@ -32,6 +37,7 @@ a.cooling(v-if="state.cooling.length")
 import { computed } from 'vue'
 import SaidText from '@/components/SaidText.vue'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
+import { hasDrawer } from '@/stores/session'
 import { cooled, cooledName, failures, remedy, state, troubled } from '@/stores/state'
 
 // What does not answer, from any page, each a click from being tried again.
@@ -41,7 +47,7 @@ const waiting = computed(() => state.cooling.filter(c => !remedy(c)).map(c => c.
 
 <style lang="sass" scoped>
 .menu
-  width: 420px
+  width: min(420px, 100vw - 16px)
   padding: 12px 14px
 
   header
