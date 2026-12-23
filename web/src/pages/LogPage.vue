@@ -67,7 +67,7 @@ q-page.page
       .grow(:class="{ scroll: !isPhone }")
         q-infinite-scroll(
           :class="{ stale: log.isReading }"
-          :disable="!log.hasOlder"
+          :disable="!log.hasOlder || !!stuck"
           :offset="300"
           :scroll-target="isPhone ? 'body' : undefined"
           @load="older"
@@ -179,7 +179,10 @@ q-page.page
                     | {{ secs(r.duration) }}
                 td.r.cost {{ dollars(r.cost) }}
 
-        .empty.late(v-if="log.isReading && !rows.length") Reading…
+        .empty(v-if="stuck")
+          | {{ stuck }}
+          q-btn(label="Try again" @click="stuck = ''")
+        .empty.late(v-else-if="log.isReading && !rows.length") Reading…
         .empty(v-else-if="log.failure")
           | {{ log.failure }}
           q-btn(label="Try again" @click="logs.loadLog()")
@@ -474,18 +477,23 @@ function pause() {
   if (!log.isPaused) logs.loadLog()
 }
 
+const stuck = ref('') // why the older ones could not be read; it is not tried again by itself
+
 async function older(_: number, done: () => void) {
   try {
     await logs.loadOlder()
-  } finally {
-    done()
+  } catch (e) {
+    stuck.value = (e as Error).message
   }
+
+  done()
 }
 
 const summed = () => [log.window, log.key, log.model, log.credential, log.text],
   picked = () => [...summed(), log.outcome, log.error]
 
 watch(picked, (_, was) => {
+  stuck.value = ''
   log.isFitting = false
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 
