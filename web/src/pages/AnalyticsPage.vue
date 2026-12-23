@@ -184,7 +184,7 @@ q-page.page
             SortHead(v-model="order" name="" :title="GROUPS[by]")
             SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name")
             th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
-        tbody
+        tbody(v-walk)
           tr(
             v-for="g in lines"
             :key="g.id"
@@ -272,6 +272,7 @@ import {
 import { WINDOWS, type Request } from '@/stores/log'
 import { nextStep, now, state } from '@/stores/state'
 import { before, DAY, middle, RANGES, spanOf, stretches, type Range } from '@/timeline'
+import { vWalk } from '@/walk'
 
 const SEG = { unelevated: true, toggleColor: 'white', toggleTextColor: 'dark' }
 

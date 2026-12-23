@@ -7,6 +7,7 @@ q-dialog(:model-value="true" @show="begin" @hide="emit('done')")
       q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
 
     .body
+      .unseen(role="status") {{ outcome }}
       form.lane(v-if="'credential' in what" @submit.prevent="run" @focusout.capture="left")
         q-select.grow(
           ref="field"
@@ -92,6 +93,9 @@ const trial = ref<Trial>(),
 let names: Promise<string[]> | undefined // what the upstream says it has, asked once
 
 const isOK = computed(() => trial.value!.status < 400)
+const outcome = computed(
+  () => refusal.value || (trial.value && (isOK.value ? 'Answered' : 'Failed'))
+)
 
 type Answer = {
   choices?: { message?: { content?: string } }[]

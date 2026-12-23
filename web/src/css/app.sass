@@ -84,6 +84,15 @@ b
   outline: 2px solid var(--accent)
   outline-offset: 1px
 
+// heard by a screen reader alone
+.unseen
+  position: absolute
+  width: 1px
+  height: 1px
+  overflow: hidden
+  clip-path: inset(50%)
+  white-space: nowrap
+
 // Quasar takes the outline off its own
 .q-btn, .q-toggle, .q-checkbox, .q-radio
   &:focus-visible
@@ -360,7 +369,7 @@ table .model, .q-btn .model
   display: flex
   align-items: center
   gap: 8px
-  min-height: 44px
+  min-height: 45px
   padding: 6px 12px 6px 20px
   border-bottom: 1px solid var(--line)
   background: var(--paper)
@@ -1086,6 +1095,11 @@ div.dialog // as particular as Quasar's own corners
 
   + .q-tab
     margin-left: 20px
+
+  // about as wide as its word, but for a finger
+  @media (pointer: fine)
+    .q-tab__content
+      min-width: 20px
 
 .q-tab
   font: 500 13px/1 var(--sans)

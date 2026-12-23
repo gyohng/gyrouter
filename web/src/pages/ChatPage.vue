@@ -42,6 +42,7 @@ q-page.page(@dragover="over" @drop="dropped")
       .empty(v-else-if="!sought.length && found.typed === seek") {{ found.error || 'No chat has that.' }}
 
     section.pane.talk(aria-label="Chat" :class="{ fresh: !chat.turns.length }")
+      .unseen(role="status") {{ progress }}
       .turns(
         ref="turns"
         :class="{ stale: isOpening }"
@@ -212,11 +213,11 @@ q-page.page(@dragover="over" @drop="dropped")
               ModelMenu(
                 :models="talks"
                 no-refocus
-                @pick="chat.model = $event"
+                @pick="choose(chat, { model: $event })"
                 @hide="field?.focus()"
               )
             q-select.effort(
-              v-model="chat.effort"
+              :model-value="chat.effort"
               :options="efforts"
               :disable="isOpening"
               aria-label="Thinking effort"
@@ -226,7 +227,7 @@ q-page.page(@dragover="over" @drop="dropped")
               options-dense
               borderless
               dense
-              @update:model-value="field?.focus()"
+              @update:model-value="think"
             )
             q-space
             //- mousedown.prevent: the cursor stays in the message
@@ -288,7 +289,7 @@ import { erase } from '@/erase'
 import { fits } from '@/find'
 import { ago } from '@/format'
 import { gone } from '@/selection'
-import { chats, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
+import { chats, choose, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
 import { flip, goOn, isEditing, lastQuestion, loadChats, retry, say, stopChat } from '@/stores/chat'
 import type { Chat, Found } from '@/stores/chat'
 import { isParked, LEVELS, modelOf, talks } from '@/stores/config'
@@ -434,11 +435,23 @@ onUnmounted(router.afterEach(() => (isListing.value = false)))
 
 // askOf puts the last question to another model too.
 async function askOf(model: string) {
-  chat.value.model = model
+  choose(chat.value, { model })
   await nextTick() // an effort it does not list is dropped
 
   await attempt(() => retry(chat.value))
 }
+
+function think(effort: string) {
+  choose(chat.value, { effort })
+  field.value?.focus()
+}
+
+// How the answer in the open chat goes, for who cannot see it come.
+const progress = ref('')
+watch([() => chat.value.id, isRunning], ([id, isNow], [was]) => {
+  const over = id === was ? (chat.value.turns.at(-1)?.error ?? 'Answered') : ''
+  progress.value = isNow ? 'Answering' : over
+})
 
 // A chat found by its words opens where they are said.
 const place = ref<Found>(),

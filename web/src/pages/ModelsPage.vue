@@ -221,7 +221,9 @@ q-page.page
                   v-for="(t, i) in m.targets"
                   :key="i"
                   :class="targetHealth(t).state"
+                  role="img"
                   :title="targetHealth(t).text"
+                  :aria-label="targetHealth(t).text"
                 )
             td(v-if="hasPolicies") {{ policyOf(m).name }}
             td.r.gt-xs.context {{ short(told(m).context) }}

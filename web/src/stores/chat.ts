@@ -33,7 +33,8 @@ export type Chat = Listed & { system?: string; turns: Turn[] }
 type Edit = { question: string; at: number; unsent: string }
 
 // What is being written outlives a reload of the page, in the new chat too: `blank` is its id.
-type Kept = { drafts: [string, string][]; blank: string }
+type Choice = { model: string; effort: string }
+type Kept = { drafts: [string, string][]; blank: string; picks?: [string, Choice][] }
 
 const kept = JSON.parse(sessionStorage.getItem('unsent') ?? '{"drafts":[],"blank":""}') as Kept
 
@@ -41,6 +42,7 @@ export const chats = reactive({
   list: [] as Listed[],
   failure: '', // why the list could not be read
   drafts: new Map(kept.drafts), // what is being written, by chat
+  picks: new Map(kept.picks), // the model to ask next, by chat, until it has answered
   edits: new Map<string, Edit>(), // whose draft is the last question, changed
   running: new Map<string, { chat: Chat; stop: AbortController }>(),
 })
@@ -64,7 +66,18 @@ export function findChats(typed: string) {
 
 // A chat being answered is the one in memory; any other is as the server has it.
 export async function openChat(id: string) {
-  return chats.running.get(id)?.chat ?? reactive(await api<Chat>(`/chats/${id}`))
+  return chats.running.get(id)?.chat ?? picked(reactive(await api<Chat>(`/chats/${id}`)))
+}
+
+// choose picks what a chat asks next. That is no change to the chat until it is asked.
+export function choose(chat: Chat, to: Partial<Choice>) {
+  Object.assign(chat, to)
+  chats.picks.set(chat.id, { model: chat.model, effort: chat.effort })
+}
+
+function picked(chat: Chat) {
+  const pick = chats.picks.get(chat.id)
+  return pick && modelOf(pick.model) ? Object.assign(chat, pick) : chat
 }
 
 // A new chat goes on with the model last used, and is kept from its first message. One left
@@ -76,12 +89,13 @@ function isBegun(chat: Chat) {
 }
 
 watch(
-  () => [...chats.drafts].map(([id, text]) => [id, chats.edits.get(id)?.unsent ?? text]),
-  all => {
-    const drafts = all.filter(([, text]) => text),
-      isNew = blank && !isBegun(blank)
-
-    sessionStorage.setItem('unsent', JSON.stringify({ drafts, blank: isNew ? blank!.id : '' }))
+  () => {
+    const all = [...chats.drafts].map(([id, text]) => [id, chats.edits.get(id)?.unsent ?? text])
+    return { drafts: all.filter(([, text]) => text), picks: [...chats.picks] }
+  },
+  what => {
+    const isNew = blank && !isBegun(blank)
+    sessionStorage.setItem('unsent', JSON.stringify({ ...what, blank: isNew ? blank!.id : '' }))
   }
 )
 
@@ -95,14 +109,8 @@ export function newChat(first = ''): Chat {
 
   const left = !blank && chats.drafts.get(kept.blank) ? kept.blank : ''
 
-  blank = reactive({
-    id: left || Date.now().toString(36),
-    title: '',
-    model,
-    effort,
-    updated: 0,
-    turns: [],
-  })
+  const id = left || Date.now().toString(36)
+  blank = picked(reactive({ id, title: '', model, effort, updated: 0, turns: [] }))
 
   return blank
 }
@@ -113,7 +121,7 @@ export function draftChat(text: string, model: string) {
     was = chats.drafts.get(chat.id)
 
   // The effort that stands there was chosen for another model.
-  if (model !== chat.model) Object.assign(chat, { model, effort: '' })
+  if (model !== chat.model) choose(chat, { model, effort: '' })
   chats.drafts.set(chat.id, was && was !== text ? `${was}\n\n${text}` : text)
 }
 
@@ -131,6 +139,7 @@ export async function dropChat(id: string) {
   stopChat(id)
   chats.running.delete(id)
   chats.drafts.delete(id)
+  chats.picks.delete(id)
   chats.edits.delete(id)
   chats.list = chats.list.filter(c => c.id !== id)
 
@@ -360,6 +369,7 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
   // It runs until it is saved, for the save of a next answer not to overtake this one.
   try {
     await keep(chat)
+    chats.picks.delete(id)
   } finally {
     chats.running.delete(id)
   }

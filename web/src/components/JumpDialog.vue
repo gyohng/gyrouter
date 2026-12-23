@@ -4,6 +4,10 @@ q-dialog(:model-value="true" aria-label="Jump" position="top" @hide="emit('done'
     q-input(
       v-model="find"
       placeholder="Jump to anything"
+      role="combobox"
+      aria-controls="jump-list"
+      aria-expanded="true"
+      :aria-activedescendant="`jump-${at}`"
       autofocus
       borderless
       dense
@@ -11,12 +15,15 @@ q-dialog(:model-value="true" aria-label="Jump" position="top" @hide="emit('done'
     )
       template(#prepend)
         q-icon(:name="symOutlinedSearch")
-    .list(ref="list")
+    #jump-list.list(ref="list" role="listbox" aria-label="Places")
       router-link.item(
         v-for="(o, i) in shown"
+        :id="`jump-${i}`"
         :key="`${o.hint} ${o.to}`"
         :to="o.to"
         :class="{ on: i === at }"
+        role="option"
+        :aria-selected="i === at"
         tabindex="-1"
         @click="emit('done')"
         @mousemove="at = i"

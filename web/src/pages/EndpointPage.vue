@@ -125,7 +125,7 @@ q-page.page
               th.gt-sm(v-if="hasNotes" scope="col" style="width: 16%") Note
               th.gt-xs(scope="col" style="width: 200px") Last 24h
               th(scope="col" style="width: 68px") Enabled
-              th(scope="col" style="width: 5%" aria-label="Edit")
+              th.gt-xs(scope="col" style="width: 5%" aria-label="Edit")
           tbody
             tr(v-for="k in config.keys" :key="k.id" @click="edit(k)")
               td
@@ -172,7 +172,7 @@ q-page.page
                   dense
                   @update:model-value="enable(k, $event)"
                 )
-              td.r
+              td.r.gt-xs
                 q-btn.icon.small(
                   flat
                   :icon="symOutlinedEdit"
@@ -538,7 +538,10 @@ async function enable(k: Key, enabled: boolean) {
       white-space: nowrap
 
     td:first-child
-      max-width: 30vw
+      max-width: 22vw
       overflow: hidden
       text-overflow: ellipsis
+
+      .spent
+        white-space: normal
 </style>

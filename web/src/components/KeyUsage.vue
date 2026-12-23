@@ -215,6 +215,10 @@ function exact(f: Figure, s: Sum) {
   th:first-child, td:first-child
     padding-left: 12px
 
+  // the total under the names, past where the arrows are
+  tfoot td:first-child
+    padding-left: 40px
+
   // the heading beside the arrow that unfolds them all
   th:first-child :deep(button:last-child)
     width: calc(100% - 40px)
@@ -256,6 +260,14 @@ tbody > tr:not(.under) td
     max-width: 10px
     border-radius: 1px 1px 0 0
     background: var(--ink-4)
+
+// an arrow is wider for a finger
+@media (max-width: 760px), (pointer: coarse)
+  .grid.pick tfoot td:first-child
+    padding-left: 48px
+
+  .beneath
+    padding-left: 36px
 
 @media (max-width: 760px)
   .grid.pick th:first-child
