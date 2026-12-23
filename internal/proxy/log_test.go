@@ -69,6 +69,12 @@ func TestLogged(t *testing.T) {
 		t.Errorf("arrived %v, first byte after %d ms of %d", time.UnixMilli(first.TS), first.TTFT, first.Duration)
 	}
 
+	// The next request goes past the one that cools down, and says so.
+	past := `[{"model":"one","credential":"account a","upstream":"m","skipped":true,"class":"rate_limit","wait":"45s"`
+	if !strings.HasPrefix(string(streamed.Trace), past) {
+		t.Errorf("the trace does not begin with who was skipped: %s", streamed.Trace)
+	}
+
 	trace := string(first.Trace)
 	for _, part := range []string{
 		`"credential":"account a"`, `"class":"rate_limit"`, `"status":429`, `"wait":"45s"`,

@@ -32,6 +32,10 @@ func (l Leaf) key() string { return l.Credential.ID + "/" + l.Target.Model }
 // Try makes one attempt at a leaf. Nil means the client has its answer.
 type Try func(ctx context.Context, l Leaf) *Failure
 
+// Pass is told of a leaf the walk goes past without asking it, the first time it does: what it
+// cools down for, or no class when it is only busy, and how long it is left alone.
+type Pass func(l Leaf, why Class, left time.Duration)
+
 type Router struct {
 	// Changed, when set, is called after a cooldown starts or ends.
 	Changed func()
@@ -76,18 +80,24 @@ func New() *Router {
 // once one has, and otherwise the failure that says most; that failure's Wait is when a
 // target that was skipped comes back.
 func (r *Router) Walk(
-	ctx context.Context, cfg *config.Config, m *config.Model, session func() string, try Try,
+	ctx context.Context, cfg *config.Config, m *config.Model, session func() string, try Try, pass Pass,
 ) *Failure {
-	w := &walk{r: r, cfg: cfg, session: session, try: try, tried: map[string]bool{}}
+	w := &walk{
+		r: r, cfg: cfg, session: session, try: try, pass: pass,
+		tried: map[string]bool{}, passed: map[string]bool{},
+	}
 	return w.run(ctx, m)
 }
 
 // Insist is Walk for a test: once nothing free has answered, it asks what is cooling down
 // too. An answer ends the cooldown, as a probe's does.
 func (r *Router) Insist(
-	ctx context.Context, cfg *config.Config, m *config.Model, session func() string, try Try,
+	ctx context.Context, cfg *config.Config, m *config.Model, session func() string, try Try, pass Pass,
 ) *Failure {
-	w := &walk{r: r, cfg: cfg, session: session, try: try, tried: map[string]bool{}, asked: r.now()}
+	w := &walk{
+		r: r, cfg: cfg, session: session, try: try, pass: pass,
+		tried: map[string]bool{}, passed: map[string]bool{}, asked: r.now(),
+	}
 	return w.run(ctx, m)
 }
 
@@ -165,8 +175,10 @@ type walk struct {
 	cfg     *config.Config
 	session func() string
 	try     Try
+	pass    Pass
 
 	tried   map[string]bool // a target reachable through two branches is attempted once
+	passed  map[string]bool // and told of once, when it is passed over
 	most    int             // the targets it may try; 0 for all
 	spent   int             // the targets tried that did more than refuse the request
 	refusal *Failure        // the first refusal of the request itself
@@ -206,6 +218,15 @@ func (w *walk) model(ctx context.Context, m *config.Model) bool {
 	return false
 }
 
+func (w *walk) goPast(l Leaf, why Class, left time.Duration) {
+	if w.pass == nil || w.passed[l.key()] {
+		return
+	}
+
+	w.passed[l.key()] = true
+	w.pass(l, why, left)
+}
+
 // attempt tries one leaf, again after a dropped connection or a server error — one of
 // those should not bench an account — and reports whether the walk is over.
 func (w *walk) attempt(ctx context.Context, l Leaf) bool {
@@ -216,8 +237,10 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	claim, until, why := w.r.take(l, w.past)
 	if claim == nil {
 		if w.soonest.IsZero() || until.Before(w.soonest) {
-			w.soonest, w.why = until, why
+			w.soonest, w.why = until, why.message
 		}
+
+		w.goPast(l, why.class, until.Sub(w.r.now()))
 
 		return false
 	}
@@ -225,6 +248,8 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	if len(claim.probes) > 0 && l.Policy.ProbeAside && w.r.Probe != nil && !w.inline &&
 		!claim.inline {
 		w.aside = append(w.aside, w.r.probeAside(l, claim))
+		w.goPast(l, why.class, 0)
+
 		return false
 	}
 
@@ -396,14 +421,21 @@ type claim struct {
 	inline bool // one of them is to be probed by a request
 }
 
+// reason is why a leaf is left alone: what its cooldown was booked for, and nothing at all when
+// it is only busy.
+type reason struct {
+	class   Class
+	message string
+}
+
 // glance is how often a request that waits looks whether a busy leaf is free.
 const glance = 100 * time.Millisecond
 
 // take claims a leaf for one attempt. It is not free while its target or credential cools
 // down, while another request is probing either, or while the credential is at its limit;
-// until then says when to look again, and what it cools down for. A cooldown booked before
+// until then says when to look again, and why what it cools down for. A cooldown booked before
 // past does not hold it.
-func (r *Router) take(l Leaf, past time.Time) (cl *claim, until time.Time, why string) {
+func (r *Router) take(l Leaf, past time.Time) (cl *claim, until time.Time, why reason) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -415,14 +447,16 @@ func (r *Router) take(l Leaf, past time.Time) (cl *claim, until time.Time, why s
 		switch {
 		case c == nil:
 		case c.probing:
-			return nil, now.Add(glance), ""
+			return nil, now.Add(glance), reason{class: c.class}
 		case now.Before(c.until) && !c.booked.Before(past):
-			return nil, c.until, c.message
+			return nil, c.until, reason{c.class, c.message}
+		default:
+			why.class = c.class
 		}
 	}
 
 	if limit := l.Credential.Limit; limit > 0 && r.busy[id] >= limit {
-		return nil, now.Add(glance), ""
+		return nil, now.Add(glance), reason{}
 	}
 
 	// A cooldown that has run out is not over until an attempt says so, and one request
@@ -439,7 +473,7 @@ func (r *Router) take(l Leaf, past time.Time) (cl *claim, until time.Time, why s
 
 	r.busy[id]++
 
-	return cl, time.Time{}, ""
+	return cl, time.Time{}, why
 }
 
 // probeLimit is how long a probe aside may take: no client is waiting on it.

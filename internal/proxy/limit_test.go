@@ -50,13 +50,13 @@ func TestKeyLimits(t *testing.T) {
 	// The refusals are logged too, as nothing an upstream said.
 	turned := 0
 	for _, row := range w.logged(6) {
-		if row.Error == "unasked" && strings.Contains(string(row.Trace), "2 requests a minute") {
+		if row.Error == "key_limit" && strings.Contains(string(row.Trace), "2 requests a minute") {
 			turned++
 		}
 	}
 
 	if turned != 2 {
-		t.Errorf("%d of the requests are logged as unasked", turned)
+		t.Errorf("%d of the requests are logged as the key's limit", turned)
 	}
 
 	// An answer takes seven tokens: the second goes past the ten, the third is refused.

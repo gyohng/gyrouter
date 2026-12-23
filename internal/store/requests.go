@@ -20,7 +20,7 @@ type Request struct {
 	API        string         `json:"api"`        // chat | responses | messages | embeddings | …
 	Stream     bool           `json:"stream"`
 	Status     int            `json:"status"` // what the client got
-	Error      string         `json:"error"`  // the class of the failure, or "unasked"; "" for none
+	Error      string         `json:"error"`  // the class of the failure, "key_limit" or "unasked"; "" for none
 	Attempts   int            `json:"attempts"`
 	Trace      jsontext.Value `json:"trace"`      // every attempt, its outcome and timing
 	TTFT       int64          `json:"ttft"`       // ms to the first byte the client was sent

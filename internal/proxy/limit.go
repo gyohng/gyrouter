@@ -66,6 +66,6 @@ func limited(class route.Class, wait time.Duration, format string, args ...any) 
 	return &route.Failure{
 		Class: class,
 		Wait:  wait,
-		Error: dialect.Error{Type: "rate_limit_error", Message: fmt.Sprintf(format, args...)},
+		Error: dialect.Error{Type: "rate_limit_error", Code: "key_limit", Message: fmt.Sprintf(format, args...)},
 	}
 }

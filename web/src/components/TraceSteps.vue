@@ -5,6 +5,10 @@ ol.trace
     //- no model: the request never came to an account
     p(v-if="!s.model")
       SaidText(:text="s.note!")
+    p.skipped(v-else-if="s.skipped")
+      b {{ s.credential }}
+      |
+      | {{ s.upstream }} was skipped: {{ whySkipped(s) }}
     div(v-else)
       .lane
         router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
@@ -16,7 +20,7 @@ ol.trace
         span.chip(v-if="s.status") {{ s.status }}
         span.chip {{ s.ms < 1000 ? `${s.ms} ms` : secs(s.ms, 2) }}
         span.chip(v-if="s.via") as {{ s.via }}
-        span.chip(v-if="s.wait") back in {{ s.wait }}
+        span.chip(v-if="s.wait") back in {{ trimmed(s.wait) }}
         span.chip(v-for="l in s.learned" :key="l") learned: {{ l }}
       p(v-if="s.note")
         SaidText(:text="s.note")
@@ -48,7 +52,18 @@ function fix(s: Step) {
   }
 }
 
+// "10m0s" → "10m"
+function trimmed(wait: string) {
+  return wait.replace(/(?<=[hm])0[ms]/g, '')
+}
+
+function whySkipped(s: Step) {
+  const why = s.class ? reason(s.class).toLowerCase() : 'busy'
+  return s.wait ? `${why}, for another ${trimmed(s.wait)}` : why
+}
+
 function glyph(s: Step) {
+  if (s.skipped) return 'untried'
   if (!s.class) return 'healthy'
   return LIMITS.includes(s.class) ? 'cooling' : 'failed'
 }
@@ -87,6 +102,9 @@ function glyph(s: Step) {
 
   .st
     margin-top: 5px
+
+  p.skipped
+    color: var(--ink-3)
 
   p
     font-size: 12px

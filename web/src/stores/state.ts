@@ -34,6 +34,7 @@ export type Step = {
   upstream: string
   via?: string
   learned?: string[]
+  skipped?: boolean // cooling down or busy, and not asked
   class?: string
   status?: number
   wait?: string
@@ -224,7 +225,8 @@ const REASONS: Record<string, string> = {
   server: 'Upstream error',
   network: 'Unreachable',
   request: 'Request refused',
-  unasked: 'No account asked', // its key's own limit, or every target cooling
+  key_limit: 'Key limit reached',
+  unasked: 'No account free', // every target cooling or busy
 }
 
 export const CLASSES = Object.keys(REASONS)

@@ -407,7 +407,7 @@ function pace(n: number) {
 
 // Where a request ended: the credential that answered, or the last one tried.
 function where(r: Request) {
-  const last = r.trace.at(-1)
+  const last = r.trace.findLast(s => !s.skipped)
 
   return {
     credential: credentialName(r.credential || (last?.credential ?? '')),

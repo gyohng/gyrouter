@@ -150,7 +150,7 @@ func (f *fixture) ask(model string) (string, *Failure) {
 }
 
 type walker func(
-	context.Context, *config.Config, *config.Model, func() string, Try,
+	context.Context, *config.Config, *config.Model, func() string, Try, Pass,
 ) *Failure
 
 func (f *fixture) askBy(walk walker, model string) (string, *Failure) {
@@ -161,7 +161,7 @@ func (f *fixture) askBy(walk walker, model string) (string, *Failure) {
 			trail = append(trail, l.key())
 
 			return f.fails[l.key()]
-		})
+		}, nil)
 
 	return strings.Join(trail, " "), end
 }
@@ -252,7 +252,7 @@ func TestWaitForATest(t *testing.T) {
 				time.Sleep(200 * time.Millisecond)
 
 				return nil
-			})
+			}, nil)
 	}()
 
 	<-asked
@@ -406,7 +406,7 @@ func TestSticky(t *testing.T) {
 			func(ctx context.Context, l Leaf) *Failure {
 				got = l.key()
 				return nil
-			})
+			}, nil)
 
 		return got
 	}
@@ -454,7 +454,7 @@ func TestCancelled(t *testing.T) {
 			cancel()
 
 			return &Failure{Class: Network}
-		})
+		}, nil)
 
 	if tries != 1 || end.Class != Cancelled {
 		t.Errorf("%d tries, ended %s", tries, end.Class)
@@ -477,7 +477,7 @@ func TestOneRequestProbes(t *testing.T) {
 		func(ctx context.Context, l Leaf) *Failure {
 			during, _ = f.ask("one") // a second request, while this one probes a
 			return nil
-		})
+		}, nil)
 
 	if during != "b/m" {
 		t.Errorf("the second request tried [%s]", during)
@@ -509,7 +509,7 @@ func TestLateNews(t *testing.T) {
 					f.expect("other", "a/other", RateLimit) // books a 2s cooldown
 
 					return c.late
-				})
+				}, nil)
 
 			f.expect("other", "", RateLimit) // still cooling, whatever the first one said
 
@@ -529,7 +529,7 @@ func TestLimit(t *testing.T) {
 		func(ctx context.Context, l Leaf) *Failure {
 			during, _ = f.ask("limited")
 			return nil
-		})
+		}, nil)
 
 	if during != "b/m" {
 		t.Errorf("the second request tried [%s]", during)
@@ -552,7 +552,7 @@ func TestLeastBusy(t *testing.T) {
 		func(ctx context.Context, l Leaf) *Failure {
 			during, _ = f.ask("least")
 			return nil
-		})
+		}, nil)
 
 	if during != "b/m" {
 		t.Errorf("beside a request on a, the next tried [%s]", during)
@@ -565,7 +565,7 @@ func TestLeastBusy(t *testing.T) {
 		func(ctx context.Context, l Leaf) *Failure {
 			during, _ = f.ask("least-combo")
 			return nil
-		})
+		}, nil)
 
 	if during != "b/m" {
 		t.Errorf("beside a request on a, the combo tried [%s]", during)

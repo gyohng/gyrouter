@@ -95,7 +95,8 @@ type Step struct {
 	Upstream   string      `json:"upstream"`
 	Via        string      `json:"via,omitzero"` // the dialect it was translated into
 	Learned    []string    `json:"learned,omitempty"`
-	Class      route.Class `json:"class,omitzero"` // empty for the attempt that answered
+	Skipped    bool        `json:"skipped,omitzero"` // it was cooling down or busy, and not asked
+	Class      route.Class `json:"class,omitzero"`   // empty for the attempt that answered
 	Status     int         `json:"status,omitzero"`
 	Wait       string      `json:"wait,omitzero"` // when the upstream said to come back
 	Ms         int64       `json:"ms"`
@@ -186,7 +187,7 @@ func (c *call) run(m *config.Model) {
 		walk = c.s.Router.Insist
 	}
 
-	f := walk(c.r.Context(), c.cfg, m, c.session, c.attempt)
+	f := walk(c.r.Context(), c.cfg, m, c.session, c.attempt, c.pass)
 	if f != nil && f.Class != route.Cancelled && c.estimated() {
 		f = nil
 	}
@@ -354,6 +355,35 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	c.trace = append(c.trace, step)
 
 	return f
+}
+
+// pass notes in the trace a target that was not asked. A test comes back to it.
+func (c *call) pass(l route.Leaf, why route.Class, left time.Duration) {
+	if c.isTest {
+		return
+	}
+
+	step := Step{
+		Model: l.Model.ID, Credential: l.Credential.Name, Upstream: l.Target.Model,
+		Skipped: true, Class: why,
+	}
+	if left >= time.Second {
+		step.Wait = left.Round(time.Second).String()
+	}
+
+	c.trace = append(c.trace, step)
+}
+
+// attempts is how often the request was sent to a target so far.
+func (c *call) attempts() int {
+	n := 0
+	for _, s := range c.trace {
+		if !s.Skipped {
+			n++
+		}
+	}
+
+	return n
 }
 
 // outgoing is what one attempt sends.
@@ -634,7 +664,7 @@ func (c *call) commit(l route.Leaf, status int, contentType string) {
 	h.Set("Content-Type", contentType)
 	h.Set("X-Gyrouter-Model", l.Model.ID)
 	h.Set("X-Gyrouter-Credential", l.Credential.Name)
-	h.Set("X-Gyrouter-Attempts", strconv.Itoa(len(c.trace)+1))
+	h.Set("X-Gyrouter-Attempts", strconv.Itoa(c.attempts()+1))
 
 	if strings.HasPrefix(contentType, "text/event-stream") {
 		h.Set("Cache-Control", "no-cache")
@@ -694,7 +724,7 @@ func (c *call) fail(f *route.Failure) int {
 func (c *call) record(model string, status int, f *route.Failure) {
 	attrs := []any{
 		"path", c.ep.path, "model", model, "key", c.key.Name, "status", status,
-		"attempts", len(c.trace), "ms", time.Since(c.began).Milliseconds(),
+		"attempts", c.attempts(), "ms", time.Since(c.began).Milliseconds(),
 	}
 
 	if f != nil {
@@ -711,7 +741,7 @@ func (c *call) record(model string, status int, f *route.Failure) {
 
 	row := store.Request{
 		TS: c.began.UnixMilli(), Key: c.key.ID, Model: model, API: c.ep.kind, Stream: c.stream,
-		Status: status, Attempts: len(c.trace), Duration: time.Since(c.began).Milliseconds(),
+		Status: status, Attempts: c.attempts(), Duration: time.Since(c.began).Milliseconds(),
 		Input: c.usage.Input, Output: c.usage.Output, CacheRead: c.usage.CacheRead,
 		CacheWrite: c.usage.CacheWrite, Reasoning: c.usage.Reasoning, Client: Client(c.r),
 	}
@@ -719,11 +749,14 @@ func (c *call) record(model string, status int, f *route.Failure) {
 	if f != nil {
 		row.Error = string(f.Class)
 
-		// Its key's own limit, or every target cooling: no upstream said any of it, and the
-		// trace tells which it was.
-		if len(c.trace) == 0 && f.Class != route.Cancelled {
+		// Its key's own limit, or no target free: no upstream said any of it.
+		if row.Attempts == 0 && f.Class != route.Cancelled {
 			row.Error = "unasked"
-			c.trace = []Step{{Class: f.Class, Note: f.Message}}
+			if f.Code == "key_limit" {
+				row.Error = f.Code
+			}
+
+			c.trace = append(c.trace, Step{Class: f.Class, Note: f.Message})
 		}
 	}
 
