@@ -401,9 +401,9 @@ export function asks(m: Model, credential: string, name: string) {
   return m.targets.some(t => t.credential === credential && t.model === name)
 }
 
-// retarget has every model that asks a credential for one upstream model ask for another.
-export async function retarget(credential: string, from: string, to: string) {
-  return undoable(await api('/retarget', { credential, from, to }))
+// retarget has every model that asks the credentials for one upstream model ask for another.
+export async function retarget(credentials: string[], from: string, to: string) {
+  return undoable(await api('/retarget', { credentials, from, to }))
 }
 
 // Models are moved to a folder, or to the top level for '', and what names them follows.

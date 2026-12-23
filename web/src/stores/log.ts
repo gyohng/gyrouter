@@ -3,7 +3,7 @@ import { api } from '@/api/http'
 import { fits } from '@/find'
 import { added, fetchSums, isAmong, type Cut, type Sum } from '@/stores/analytics'
 import { caughtUp } from '@/stores/arrivals'
-import { state, type Running, type Step } from '@/stores/state'
+import { LIMITS, state, type Running, type Step } from '@/stores/state'
 
 // One request as the log keeps it.
 export type Request = {
@@ -30,6 +30,15 @@ export type Request = {
   cost: number
   client: string // the address it came from; '' in rows from before that was kept
   speed: number // output tokens a second; 0 for none
+}
+
+// culprit is the account to look at where a request found none free: rather one that will not
+// come back by itself.
+export function culprit(r: Request) {
+  if (r.error !== 'unasked') return
+
+  const away = r.trace.filter(s => s.skipped && s.class)
+  return away.find(s => !LIMITS.includes(s.class!)) ?? away[0]
 }
 
 // What a request carried, each way: from the client, to the upstream, and back.

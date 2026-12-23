@@ -106,7 +106,7 @@ import { answered, asked } from '@/said'
 import { prompt } from '@/stores/analytics'
 import { draftChat } from '@/stores/chat'
 import { config, isParked, keyName, modelOf, type Key } from '@/stores/config'
-import { bodiesOf, ending, log, type Bodies, type Request } from '@/stores/log'
+import { bodiesOf, culprit, ending, log, type Bodies, type Request } from '@/stores/log'
 import { LIMITS, reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
 
@@ -152,7 +152,8 @@ const editing = ref<Key>()
 
 // It failed for want of another target, which it still has not got.
 const isAlone = computed(() => {
-  const { error, model, trace } = props.row
+  const { model, trace } = props.row,
+    error = culprit(props.row)?.class ?? props.row.error
   const isPassing = [...LIMITS, 'server', 'network', 'unasked'].includes(error)
   const isKeys = trace?.[0]?.note?.startsWith('this key') // the limit is its key's own
   const targets = modelOf(model)?.targets.filter(t => !isParked(t))

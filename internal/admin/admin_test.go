@@ -374,6 +374,15 @@ func TestDeletes(t *testing.T) {
 		t.Fatalf("joined, the models are %+v", m)
 	}
 
+	// Another account for a model comes right after the first, not after what it falls back to.
+	other := fmt.Sprintf(`{"credential":%q,"model":"bad"}`, a)
+	d.ok("PUT", "/api/models/only", `{"id":"only","targets":[`+of(a)+`,`+other+`]}`, nil)
+	d.ok("POST", "/api/models?join", `[{"id":"only","targets":[`+of(b)+`]}]`, nil)
+
+	if m := d.s.Config.Snapshot().Models[0]; len(m.Targets) != 3 || m.Targets[1].Credential != b {
+		t.Fatalf("with a fallback, the joined targets are %+v", m.Targets)
+	}
+
 	d.ok("PUT", "/api/models/only", `{"id":"only","targets":[`+of(a)+`]}`, nil)
 
 	p := d.s.Config.Snapshot().Policies[0]
@@ -537,7 +546,7 @@ func TestRetarget(t *testing.T) {
 	was := models()
 
 	var done undoable
-	d.ok("POST", "/api/retarget", fmt.Sprintf(`{"credential":%q,"from":"old","to":"new"}`, a), &done)
+	d.ok("POST", "/api/retarget", fmt.Sprintf(`{"credentials":[%q],"from":"old","to":"new"}`, a), &done)
 
 	if got := models(); got != "one:a/new two:b/old two:a/new both:a/old both:a/new" {
 		t.Errorf("retargeted: %s", got)

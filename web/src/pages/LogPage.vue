@@ -259,6 +259,7 @@ import { prompt, tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
 import { config, credentialName, credentialsByName, keyName, modelsByName } from '@/stores/config'
 import { follow, lapse } from '@/stores/arrivals'
+import { culprit } from '@/stores/log'
 import * as logs from '@/stores/log'
 import { CLASSES, nextStep, now, reason, state } from '@/stores/state'
 import type { Request } from '@/stores/log'
@@ -432,9 +433,10 @@ function pace(n: number, unit: Unit) {
   return short(Math.round(n / units)).replace('–', '0')
 }
 
-// Where a request ended: the credential that answered, or the last one tried.
+// Where a request ended: the credential that answered, the last one tried, or the one that
+// could not be.
 function where(r: Request) {
-  const last = r.trace.findLast(s => !s.skipped)
+  const last = culprit(r) ?? r.trace.findLast(s => !s.skipped)
 
   return {
     credential: credentialName(r.credential || (last?.credential ?? '')),
@@ -443,7 +445,7 @@ function where(r: Request) {
 }
 
 function failure(r: Request) {
-  return ending(r) === 'failed' ? reason(r.error) : ''
+  return ending(r) === 'failed' ? reason(culprit(r)?.class ?? r.error) : ''
 }
 
 // A failure stands out by its colour, except among nothing but failures.

@@ -279,7 +279,7 @@ func (s *Server) addModels(w http.ResponseWriter, r *http.Request) {
 
 			at := slices.IndexFunc(c.Models, func(o config.Model) bool { return o.ID == m.ID })
 			if isJoin && at >= 0 {
-				c.Models[at].Targets = append(c.Models[at].Targets, m.Targets...)
+				join(&c.Models[at], m.Targets)
 				continue
 			}
 
@@ -289,6 +289,22 @@ func (s *Server) addModels(w http.ResponseWriter, r *http.Request) {
 
 		return nil
 	})
+}
+
+// join gives a model more targets, each next to the last one that is asked for the same: another
+// account comes before another model. One with nothing in common goes to the end.
+func join(m *config.Model, more []config.Target) {
+	for _, t := range more {
+		at := len(m.Targets)
+
+		for i, o := range m.Targets {
+			if o.Use == "" && o.Model == t.Model {
+				at = i + 1
+			}
+		}
+
+		m.Targets = slices.Insert(m.Targets, at, t)
+	}
 }
 
 // errPath refuses an id that is not the path it would be asked for at.
@@ -391,29 +407,31 @@ func (s *Server) assign(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// retarget has the models that ask a credential for one upstream model ask it for another. One
-// that asks for both is left as it is.
+// retarget has the models that ask some credentials for one upstream model ask them for another.
+// One that asks a credential for both is left as it is.
 func (s *Server) retarget(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Credential string `json:"credential"`
-		From       string `json:"from"`
-		To         string `json:"to"`
+		Credentials []string `json:"credentials"`
+		From        string   `json:"from"`
+		To          string   `json:"to"`
 	}
 	if !read(w, r, &in) {
 		return
 	}
 
-	asks := func(m *config.Model, name string) int {
+	asks := func(m *config.Model, credential, name string) int {
 		return slices.IndexFunc(m.Targets, func(t config.Target) bool {
-			return t.Credential == in.Credential && t.Model == name
+			return t.Credential == credential && t.Model == name
 		})
 	}
 
 	s.undoable(w, func(c *config.Config) error {
 		for i := range c.Models {
 			m := &c.Models[i]
-			if at := asks(m, in.From); at >= 0 && asks(m, in.To) < 0 {
-				m.Targets[at].Model = in.To
+			for _, id := range in.Credentials {
+				if at := asks(m, id, in.From); at >= 0 && asks(m, id, in.To) < 0 {
+					m.Targets[at].Model = in.To
+				}
 			}
 		}
 

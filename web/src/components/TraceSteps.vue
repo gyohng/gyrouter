@@ -5,10 +5,13 @@ ol.trace
     //- no model: the request never came to an account
     p(v-if="!s.model")
       SaidText(:text="s.note!")
-    p.skipped(v-else-if="s.skipped")
-      b {{ s.credential }}
-      |
-      | {{ s.upstream }} was skipped: {{ whySkipped(s) }}
+    .lane.skipped(v-else-if="s.skipped")
+      span
+        router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
+          b {{ s.credential }}
+        |
+        | {{ s.upstream }} was skipped: {{ whySkipped(s) }}
+      q-btn.small.push(v-close-popup v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
     div(v-else)
       .lane
         router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
@@ -105,7 +108,11 @@ function glyph(s: Step) {
   .st
     margin-top: 5px
 
-  p.skipped
+  > li > .skipped
+    display: flex
+    flex-wrap: nowrap
+    font-size: 12px
+    line-height: 16px
     color: var(--ink-3)
 
   p
