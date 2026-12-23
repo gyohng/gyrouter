@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
@@ -26,11 +28,21 @@ import (
 	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
-var (
-	started      = time.Now()
-	_, errDocker = os.Stat("/.dockerenv")
-	inDocker     = errDocker == nil
-)
+var started = time.Now()
+
+// inDocker tells whether this is a container that knows the machine it is on by a name of its
+// own. On the host's network it does not, and localhost is the machine.
+var inDocker = sync.OnceValue(func() bool {
+	if _, err := os.Stat("/.dockerenv"); err != nil {
+		return false
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	_, err := net.DefaultResolver.LookupHost(ctx, "host.docker.internal")
+	return err == nil
+})
 
 // State is what the router knows that the config does not say.
 type State struct {
@@ -45,7 +57,7 @@ type State struct {
 
 	Tailscale tailnet.Status `json:"tailscale"`
 	Domains   []string       `json:"domains"`  // served over built-in TLS
-	InDocker  bool           `json:"inDocker"` // where localhost is the container
+	InDocker  bool           `json:"inDocker"` // this machine is host.docker.internal
 }
 
 func (s *Server) now() (State, error) {
@@ -57,7 +69,7 @@ func (s *Server) now() (State, error) {
 		Cooling: route.Asked(s.Config.Snapshot(), cooling),
 		Running: s.Proxy.Running(), Answered: answered, Learned: s.Proxy.Learned(),
 		Sandbox: s.Proxy.Local.Sandbox, Logged: logged,
-		Tailscale: s.Tailnet.Status(), Domains: s.Domains, InDocker: inDocker,
+		Tailscale: s.Tailnet.Status(), Domains: s.Domains, InDocker: inDocker(),
 	}, err
 }
 

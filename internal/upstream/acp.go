@@ -309,6 +309,15 @@ func (p *Local) agent(cr *config.Credential) (*agent, error) {
 	return g, nil
 }
 
+// LetGo has the next request start its credential's agent anew: a running one keeps the login
+// it began with. What it is serving goes on.
+func (p *Local) LetGo(credential string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	delete(p.agents, credential)
+}
+
 func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 	dir, remove, err := p.scratch(cr)
 	if err != nil {

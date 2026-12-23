@@ -173,3 +173,31 @@ func TestAppServerModels(t *testing.T) {
 		}
 	}
 }
+
+// A login made in a credential's terminal is one the app-server beside it has to be started for.
+func TestLetGo(t *testing.T) {
+	p := &Local{Dir: t.TempDir()}
+	t.Cleanup(p.Stop)
+
+	cr := &config.Credential{
+		ID: "c1", Method: "cli", Driver: "codex", Command: os.Args[0], Env: "GY_FAKE=codex",
+	}
+
+	var used []*agent
+	for range 3 {
+		g, err := p.codex(cr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer g.release()
+
+		used = append(used, g)
+		if len(used) == 2 {
+			p.LetGo(cr.ID)
+		}
+	}
+
+	if used[0] != used[1] || used[1] == used[2] {
+		t.Error("want the same agent until it is let go of, and then another")
+	}
+}

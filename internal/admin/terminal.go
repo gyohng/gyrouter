@@ -47,6 +47,7 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 
 	go func() {
 		shell.Wait()
+		s.Proxy.Local.LetGo(cr.ID) // it may have signed in
 		close(ended)
 	}()
 
