@@ -48,10 +48,13 @@ function listed(model: string, { context, maxOutput, reasoning, input, levels }:
 // minds: it keeps a conversation within what the model takes, and guesses that where it is not told.
 export const clients: { name: string; minds?: boolean; snippet: Snippet }[] = [
   {
+    // Its helpers ask for Haiku and the like by name, which are not here, unless they are held to
+    // the model of the conversation.
     name: 'Claude Code',
     minds: true,
     snippet: (base, key, model, { context }) => `export ANTHROPIC_BASE_URL=${base}
 export ANTHROPIC_AUTH_TOKEN=${key}
+export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
 ${context ? `export CLAUDE_CODE_MAX_CONTEXT_TOKENS=${context}\n` : ''}claude --model ${model}`,
   },
   {
