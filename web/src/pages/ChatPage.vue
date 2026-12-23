@@ -104,6 +104,8 @@ q-page.page
             | There is no model to talk to yet.
             q-btn(color="dark" label="Add a model" to="/models")
 
+        //- a phone's keyboard, or a longer message, leaves the talk less room
+        q-resize-observer(:debounce="0" @resize="keepUp")
         .down(v-if="!isAtEnd")
           q-btn.icon(
             :icon="symOutlinedArrowDownward"
@@ -183,11 +185,13 @@ q-page.page
               dense
             )
             q-space
+            //- mousedown.prevent: the cursor stays in the message
             q-btn.act(
               v-if="isRunning"
               :icon="symOutlinedStop"
               label="Stop"
               aria-label="Stop"
+              @mousedown.prevent
               @click="stopChat(chat.id)"
             )
             q-btn.act(
@@ -197,6 +201,7 @@ q-page.page
               label="Send"
               aria-label="Send"
               :disable="!text.trim() || !chat.model || isOpening"
+              @mousedown.prevent
               @click="send"
             )
         .row.no-wrap.items-center(v-if="isEditing(chat)")
