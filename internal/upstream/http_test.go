@@ -46,6 +46,7 @@ func TestUnreached(t *testing.T) {
 		{"https://" + host(plain), "", host(plain) + " does not speak https"},
 		{"http://nowhere.invalid", "", "there is no host named nowhere.invalid"},
 		{"http://a.test", gone.URL, "proxyconnect tcp: "},
+		{"https://a.test", "https://" + host(plain), "proxyconnect tcp: "},
 	}
 
 	for _, tt := range tests {

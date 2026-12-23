@@ -29,7 +29,7 @@
           target="_blank"
         )
         q-btn.icon(:icon="symOutlinedContentCopy" aria-label="Copy the link" @click="copyLink")
-      q-btn.small(flat label="A new link" @click="act(approveAgain)")
+      q-btn.small(flat label="A new link" @click="attempt(approveAgain)")
 
   p.hint(v-else-if="state.tailscale.state === 'offline'") The control server is out of reach.
   p.hint(v-else-if="state.tailscale.state === 'approval'") Waiting for a tailnet admin to approve it.

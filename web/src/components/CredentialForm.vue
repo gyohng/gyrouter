@@ -441,13 +441,15 @@ async function keep() {
     Object.assign(form, { key: keyOf(form.key), baseURL: baseOf(form.baseURL) })
   }
 
-  const isNewKey = !!props.item.id && form.key !== props.item.key
+  const { item } = props,
+    isNewKey = !!item.id && form.key !== item.key,
+    isMoved = !!item.id && (form.baseURL !== item.baseURL || form.command !== item.command)
 
   const send = async (sent: Credential) => (id = await save('credentials', sent))
   if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
 
   emit('saved', id)
-  if (isNewKey) rereadOf(id)
+  if (isNewKey || isMoved) rereadOf(id)
   if (isNewKey && !(await attempt(() => reset(id)))) return
 
   if (isMending) isImporting.value = true

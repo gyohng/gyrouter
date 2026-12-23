@@ -371,7 +371,7 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 		<-g.gone
 
 		switch said := strings.TrimSpace(string(g.said.kept)); {
-		case errors.Is(err, errGone) && said != "":
+		case said != "" && (errors.Is(err, errGone) || errors.Is(err, context.DeadlineExceeded)):
 			return nil, fmt.Errorf("%s: %s", cr.Name, said)
 		case errors.Is(err, errGone):
 			err = errors.New("it stopped before it began, as a command does that is no agent.")

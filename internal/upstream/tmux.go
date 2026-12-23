@@ -68,7 +68,7 @@ func (p *Local) tmux(
 	}
 
 	// settled waits until the screen shows the idle prompt and has stopped changing. One that
-	// stands still for the patience given, if any, is not going to.
+	// stands still for the patience given, if any, is not going to; a blank one is yet to begin.
 	settled := func(patience time.Duration) (string, error) {
 		last, since := "", time.Now()
 
@@ -90,7 +90,7 @@ func (p *Local) tmux(
 				last, since = screen, time.Now()
 			case ready.MatchString(bottom):
 				return screen, nil
-			case patience > 0 && time.Since(since) > patience:
+			case patience > 0 && screen != "" && time.Since(since) > patience:
 				return "", fmt.Errorf("%s's screen ends in %q, which the idle prompt %s does not match",
 					cr.Name, bottom, cr.Ready)
 			}
@@ -111,7 +111,7 @@ func (p *Local) tmux(
 	}
 	defer run("", "kill-session", "-t", session)
 
-	before, err := settled(20 * time.Second)
+	before, err := settled(time.Minute)
 	if err != nil {
 		return err
 	}
