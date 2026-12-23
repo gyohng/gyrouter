@@ -115,7 +115,7 @@
         .hint.quoted(v-if="health[i].cooling")
           SaidText(:text="health[i].cooling!.message")
         .hint(v-if="spentOf(t.credential)") {{ spentOf(t.credential) }}
-      q-btn.small.push(v-if="isRefused(t, health[i])" v-bind="mending(t.credential)")
+      q-btn.small.push(v-if="isRefused(t, health[i])" v-bind="cure(t, health[i])")
       q-btn.small.push(
         v-else-if="health[i].cooling"
         label="Reset"
@@ -193,7 +193,7 @@ import {
   reset,
   state,
   targetHealth,
-  mending,
+  cure,
   upstreamModels,
   type Learned,
   type Listed,

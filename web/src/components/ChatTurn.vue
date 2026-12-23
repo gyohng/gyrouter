@@ -51,8 +51,8 @@ import MarkdownText from '@/components/MarkdownText.vue'
 import ModelName from '@/components/ModelName.vue'
 import { rate, secs, whole } from '@/format'
 import { speed, takes, type Stats, type Turn } from '@/stores/chat'
-import { modelOf, type Target } from '@/stores/config'
-import { isRefused, mending, remedy, targetHealth } from '@/stores/state'
+import { modelOf } from '@/stores/config'
+import { cure, targetHealth } from '@/stores/state'
 
 // sought: a search found something in it
 const props = defineProps<{ turn: Turn; running: boolean; reading: boolean; sought: boolean }>()
@@ -83,14 +83,8 @@ async function unfold() {
 // What there still is to put right about the model's targets.
 const fix = computed(() => {
   const targets = props.turn.error ? modelOf(props.turn.model!)?.targets : undefined
-  return targets?.map(fixOf).find(Boolean)
+  return targets?.map(t => cure(t, targetHealth(t))).find(Boolean)
 })
-
-function fixOf(t: Target) {
-  const health = targetHealth(t)
-  if (isRefused(t, health)) return mending(t.credential!)
-  return health.cooling && remedy(health.cooling)
-}
 
 const picked = ref<boolean>()
 

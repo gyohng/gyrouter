@@ -377,6 +377,12 @@ export function remedy({ key, class: kind, message }: Cooling) {
   )
 }
 
+// What there is to put right about a target.
+export function cure(t: Target, health: Health) {
+  const known = health.cooling && remedy(health.cooling)
+  return known ?? (isRefused(t, health) ? mending(t.credential!) : undefined)
+}
+
 // The first that is the case decides the glyph of a group.
 const NOTABLE = ['failed', 'cooling', 'busy', 'healthy', 'untried'] as const
 

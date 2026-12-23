@@ -159,11 +159,22 @@ export function stopChat(id: string) {
 const saving = new Map<string, Promise<Listed>>()
 
 // The server says when a chat was saved: the clocks of two devices may differ.
-async function keep(chat: Chat) {
-  const saved = api<Listed>(`/chats/${chat.id}`, chat, 'PUT')
+async function save(chat: Chat, turns = chat.turns) {
+  const saved = api<Listed>(`/chats/${chat.id}`, { ...chat, turns }, 'PUT')
   saving.set(chat.id, saved)
 
   chat.updated = (await saved).updated
+}
+
+// An answer is saved as it grows, for a page that is left or reloaded not to lose it, and says
+// of itself that there was more to come.
+function saveSoFar(chat: Chat) {
+  const turn = chat.turns.at(-1)!
+  return save(chat, chat.turns.with(-1, { ...turn, error: 'Unfinished: this is what was saved.' }))
+}
+
+async function keep(chat: Chat) {
+  await save(chat)
 
   // The chat is safe by now: a list that did not come is no reason to stop.
   await loadChats().catch(() => {})
@@ -218,14 +229,23 @@ export function flip(chat: Chat, turn: Turn, at: number) {
   chat.turns.splice(chat.turns.indexOf(turn), 1, { ...all[at]!, others: all.toSpliced(at, 1), at })
 }
 
-// retry asks for another answer to the last question, of the model now chosen. Where all that
-// could give one is cooling down, it is asked all the same.
-export async function retry(chat: Chat) {
+// rouse has a model asked all the same where all that could answer for it is cooling down.
+async function rouse(chat: Chat) {
   const health = modelOf(chat.model)?.targets.map(targetHealth) ?? []
   const cooling = health.flatMap(h => h.cooling?.key ?? [])
   if (!health.some(isReady)) await Promise.all(cooling.map(reset))
+}
 
+// retry asks for another answer to the last question, of the model now chosen.
+export async function retry(chat: Chat) {
+  await rouse(chat)
   await answer(chat)
+}
+
+// goOn asks for the rest of an answer that was cut short.
+export async function goOn(chat: Chat) {
+  await rouse(chat)
+  await say(chat, 'Continue from where you stopped.')
 }
 
 export function lastQuestion(chat: Chat) {
@@ -246,7 +266,9 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
   const { id, model, effort } = chat
   const turn = reactive<Turn>({ role: 'assistant', text: '', model, effort })
   let was: Turn | undefined,
-    failure = ''
+    failure = '',
+    saved: Promise<void> | undefined,
+    timer = 0
 
   const stop = new AbortController()
   chats.running.set(id, { chat, stop })
@@ -287,7 +309,15 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
     }
 
     chat.turns.push(turn)
-    if (!was) await keep(chat)
+    if (!was) {
+      await saveSoFar(chat)
+      await loadChats().catch(() => {})
+
+      const done = () => (saved = undefined)
+      timer = window.setInterval(() => {
+        if (chats.running.has(id)) saved ??= saveSoFar(chat).then(done, done)
+      }, 3000)
+    }
 
     await listen(
       turn,
@@ -296,6 +326,9 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
   } catch (e) {
     if (!stop.signal.aborted) turn.error = failure = (e as Error).message
   }
+
+  clearInterval(timer)
+  await saved
 
   // The answer there was gives way only to another, not to a piece of one; thinking alone, to
   // anything but a failure. It is kept beside the new one, to be flipped back to.

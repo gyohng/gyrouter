@@ -66,6 +66,14 @@ q-page.page(@dragover="over" @drop="dropped")
           )
             .push(v-if="!isRunning || i < chat.turns.length - 1")
               q-btn.small(
+                v-if="isLast(i) && t.text && t.error && modelOf(chat.model)"
+                flat
+                :icon="symOutlinedPlayArrow"
+                label="Continue"
+                title="Have it go on from where it stopped"
+                @click="proceed"
+              )
+              q-btn.small(
                 v-if="isLast(i) && modelOf(chat.model)"
                 flat
                 :icon="symOutlinedRefresh"
@@ -152,7 +160,7 @@ q-page.page(@dragover="over" @drop="dropped")
             @paste="paste"
             @keydown.enter.exact="enter"
             @keydown.up.exact="recall"
-            @keydown.esc="isRunning ? stopChat(chat.id) : unedit()"
+            @keydown.esc="isRunning || unedit()"
           )
           .lane
             //- where it is tight, the name of the model needs the room
@@ -261,6 +269,7 @@ import {
   symOutlinedEdit,
   symOutlinedForum,
   symOutlinedKeyboardArrowDown,
+  symOutlinedPlayArrow,
   symOutlinedReceiptLong,
   symOutlinedRefresh,
   symOutlinedSearch,
@@ -280,7 +289,7 @@ import { fits } from '@/find'
 import { ago } from '@/format'
 import { gone } from '@/selection'
 import { chats, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
-import { flip, isEditing, lastQuestion, loadChats, retry, say, stopChat } from '@/stores/chat'
+import { flip, goOn, isEditing, lastQuestion, loadChats, retry, say, stopChat } from '@/stores/chat'
 import type { Chat, Found } from '@/stores/chat'
 import { isParked, LEVELS, modelOf, talks } from '@/stores/config'
 import { requestAt } from '@/stores/log'
@@ -614,6 +623,19 @@ function send() {
   void router.replace({ query: { id: to.id } })
   void attempt(() => say(to, said))
 }
+
+function proceed() {
+  isAtEnd.value = true
+  void attempt(() => goOn(chat.value))
+}
+
+// Esc stops the answer wherever the focus is, unless it is there to close something.
+function halt(e: KeyboardEvent) {
+  if (e.key === 'Escape' && !document.querySelector('.q-dialog, .q-menu')) stopChat(chat.value.id)
+}
+
+window.addEventListener('keydown', halt)
+onUnmounted(() => window.removeEventListener('keydown', halt))
 
 // An answer is followed as it grows, until one scrolls up to read, and again from its end on.
 // Being short of the end says nothing: a fast answer has grown on by the time a scroll is told
