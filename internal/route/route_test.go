@@ -553,6 +553,11 @@ func TestParked(t *testing.T) {
 	if end := f.expect("nobody", "", RateLimit); !strings.Contains(end.Message, "is parked") {
 		t.Errorf("with every target parked it says %q", end.Message)
 	}
+
+	cooling := []Cooling{{Key: "a"}, {Key: "a/m"}, {Key: "a/gone"}, {Key: "away"}, {Key: "away/m"}, {Key: "gone"}}
+	if left := Asked(f.cfg, cooling); len(left) != 2 || left[0].Key != "a" || left[1].Key != "a/m" {
+		t.Errorf("still asked, of those cooling down: %+v", left)
+	}
 }
 
 func TestLeastBusy(t *testing.T) {

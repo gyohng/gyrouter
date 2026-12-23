@@ -244,7 +244,7 @@ import { erase, undoably, type Back } from '@/erase'
 import { fits } from '@/find'
 import { count, short } from '@/format'
 import { folder, useAsked, useSelection } from '@/selection'
-import { fetchUsed, lastAsked } from '@/stores/analytics'
+import { lastAsked } from '@/stores/analytics'
 import {
   aliases,
   assign,
@@ -348,7 +348,7 @@ async function keep(form: Model) {
 
   if (!(await store(form, was, m => saveModel(m, was), `${id} saved`))) return
 
-  offerSwap(before, modelOf(id)!.targets)
+  if (was) offerSwap(before, modelOf(id)!.targets)
   await select(id)
 }
 
@@ -474,8 +474,9 @@ function dropFolder(path: string) {
 }
 
 async function drop(ids: string[], what: string) {
-  const used = await fetchUsed('models').catch(() => ({}))
-  const toll = ` That is ${some(ids)}.${lastAsked(used, ids)}${tollOf('', ids)}`
+  const toll = async () =>
+    ` That is ${some(ids)}.${await lastAsked('models', ids)}${tollOf('', ids)}`
+
   if (await erase(what, () => removeModels(ids), toll)) ticked.value = []
 }
 

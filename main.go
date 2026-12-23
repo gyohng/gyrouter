@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -107,28 +106,23 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	// One deleted under a request that then failed is still there.
-	cooling = slices.DeleteFunc(cooling, func(c route.Cooling) bool {
-		id, _, isTarget := strings.Cut(c.Key, "/")
-		return cfg.Snapshot().Credential(id) == nil || isTarget && !cfg.Snapshot().Asks(c.Key)
-	})
-
-	router.Restore(cooling, answered)
+	router.Restore(route.Asked(cfg.Snapshot(), cooling), answered)
 
 	var keeping sync.Mutex
 	router.Changed = func() {
 		keeping.Lock()
 		defer keeping.Unlock()
 
-		cooling, _, _ := router.State()
-		if err := kept.Cool(cooling); err != nil {
+		asked := func() []route.Cooling {
+			cooling, _, _ := router.State()
+			return route.Asked(cfg.Snapshot(), cooling)
+		}
+
+		if err := kept.Cool(asked()); err != nil {
 			log.Warn("keep cooling", "err", err)
 		}
 
-		events.State("cooling", func() any {
-			cooling, _, _ := router.State()
-			return cooling
-		})
+		events.State("cooling", func() any { return asked() })
 	}
 
 	local, err := processes(dir, cfg, log)

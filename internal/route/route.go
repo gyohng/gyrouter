@@ -646,6 +646,12 @@ func (r *Router) State() (cooling []Cooling, busy map[string]int, answered map[s
 	return cooling, maps.Clone(r.busy), maps.Clone(r.answered)
 }
 
+// Asked is the cooldowns of what is still asked. A target that was parked or deleted under a
+// request that then failed has one too, of concern to nobody.
+func Asked(cfg *config.Config, cooling []Cooling) []Cooling {
+	return slices.DeleteFunc(cooling, func(c Cooling) bool { return !cfg.Asks(c.Key) })
+}
+
 // Restore takes up the cooldowns a previous run was keeping, and when its targets last answered.
 func (r *Router) Restore(cooling []Cooling, answered map[string]time.Time) {
 	r.mu.Lock()

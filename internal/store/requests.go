@@ -220,16 +220,15 @@ func (s *Store) Answered() (map[string]time.Time, error) {
 
 // KeysUsed is when each key was last used, in unix ms.
 func (s *Store) KeysUsed() (map[string]int64, error) {
-	return s.latest(`SELECT key, MAX(ts) FROM requests GROUP BY key`)
+	return s.latest(`SELECT key, key, MAX(ts) FROM requests GROUP BY key`)
 }
 
 // ModelsUsed is when each model was last asked for, or answered for another, in unix ms.
 func (s *Store) ModelsUsed() (map[string]int64, error) {
-	return s.latest(`SELECT name, MAX(ts) FROM (
-		SELECT model AS name, ts FROM requests UNION ALL SELECT served, ts FROM requests
-	) GROUP BY name`)
+	return s.latest(`SELECT model, served, MAX(ts) FROM requests GROUP BY model, served`)
 }
 
+// latest is the last time by each of two names a query's rows have.
 func (s *Store) latest(query string) (map[string]int64, error) {
 	rows, err := s.r.Query(query)
 	if err != nil {
@@ -241,15 +240,15 @@ func (s *Store) latest(query string) (map[string]int64, error) {
 
 	for rows.Next() {
 		var (
-			name string
+			a, b string
 			ts   int64
 		)
 
-		if err := rows.Scan(&name, &ts); err != nil {
+		if err := rows.Scan(&a, &b, &ts); err != nil {
 			return nil, err
 		}
 
-		last[name] = ts
+		last[a], last[b] = max(last[a], ts), max(last[b], ts)
 	}
 
 	return last, rows.Err()

@@ -224,7 +224,7 @@ import { erase } from '@/erase'
 import { short } from '@/format'
 import { leave } from '@/selection'
 import { strategies, type Strategy } from '@/strategies'
-import { fetchUsed, lastAsked } from '@/stores/analytics'
+import { lastAsked } from '@/stores/analytics'
 import {
   clone,
   config,
@@ -469,10 +469,9 @@ function flip(list: string[], value: string) {
 }
 
 async function drop() {
-  const { id } = props.item,
-    used = await fetchUsed('models').catch(() => ({}))
+  const { id } = props.item
+  const toll = async () => (await lastAsked('models', [id])) + tollOf('', [id])
 
-  const toll = lastAsked(used, [id]) + tollOf('', [id])
   if (await erase(id, () => removeModels([id]), toll)) await leave(router, {})
 }
 </script>

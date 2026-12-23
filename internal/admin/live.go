@@ -48,7 +48,8 @@ func (s *Server) now() (State, error) {
 	logged, err := s.Store.Last()
 
 	return State{
-		Version: s.Version, Started: started.UnixMilli(), Cooling: cooling,
+		Version: s.Version, Started: started.UnixMilli(),
+		Cooling: route.Asked(s.Config.Snapshot(), cooling),
 		Running: s.Proxy.Running(), Answered: answered, Learned: s.Proxy.Learned(),
 		Sandbox: s.Proxy.Local.Sandbox, Logged: logged,
 		Tailscale: s.Tailnet.Status(), Domains: s.Domains,

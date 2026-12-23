@@ -11,12 +11,21 @@ export const undos: (() => void)[] = []
 
 // erase deletes, asking first only where there is more to tell of than what was clicked, and
 // offers to take it back. It answers whether it is gone.
-export async function erase(what: string, action: () => Promise<Back>, toll: string) {
+export async function erase(
+  what: string,
+  action: () => Promise<Back>,
+  told: string | (() => Promise<string>)
+) {
   // The next one opens with its button under the cursor: a double click is not meant for it.
   if (Date.now() - last < 1000) return false
-  if (toll && !(await confirmed(`Delete ${what}?${toll}`, 'Delete'))) return false
-
   last = Infinity // until it is done
+
+  const toll = typeof told === 'string' ? told : await told()
+  if (toll && !(await confirmed(`Delete ${what}?${toll}`, 'Delete'))) {
+    last = 0
+    return false
+  }
+
   const isDone = await undoably(action, `${what} deleted`, `${what} restored`)
   last = Date.now()
 

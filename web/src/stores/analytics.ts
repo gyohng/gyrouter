@@ -135,7 +135,8 @@ export function fetchUsed(by: 'keys' | 'models') {
 }
 
 // What to know before something is deleted: that somebody still asks for it.
-export function lastAsked(used: Used, ids: string[]) {
+export async function lastAsked(by: 'keys' | 'models', ids: string[]) {
+  const used = await fetchUsed(by).catch((): Used => ({}))
   const last = Math.max(0, ...ids.map(id => used[id] ?? 0))
   return last ? ` Last used ${when(last)}.` : ''
 }

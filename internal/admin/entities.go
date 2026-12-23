@@ -73,10 +73,7 @@ func (s *Server) release() {
 	cooling, _, _ := s.Router.State()
 
 	for _, c := range cooling {
-		id, _, isTarget := strings.Cut(c.Key, "/")
-		cr := now.Credential(id)
-
-		if cr == nil || cr.Parked || isTarget && !now.Asks(c.Key) {
+		if !now.Asks(c.Key) {
 			s.Router.Reset(c.Key)
 		}
 	}

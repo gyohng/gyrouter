@@ -273,6 +273,7 @@ import {
   config,
   isParked,
   kindsOf,
+  modelOf,
   quirks,
   remove,
   save,
@@ -282,6 +283,7 @@ import {
   usedAt,
   usersOf,
   type Credential,
+  type Target,
 } from '@/stores/config'
 import { credentialHealth, isKeyRefused, reset } from '@/stores/state'
 import { changes, discard, edit, isHeld, store } from '@/unsaved'
@@ -427,12 +429,27 @@ function another() {
   return { ...clone(form), id: '', name: unused(form.name, credentials), parked: false }
 }
 
+// The models that have every target parked, their own or those of the models they use.
+function silent() {
+  const isOut = (t: Target): boolean =>
+    isParked(t) || (!!t.use && modelOf(t.use)!.targets.every(isOut))
+
+  return config.models.filter(m => m.targets.every(isOut)).map(m => m.id)
+}
+
 // At once, and apart from what is being edited. A model with nobody else to ask is named.
 async function park(parked: boolean) {
-  const { name } = props.item
-  if (!(await attempt(() => save('credentials', { ...clone(props.item), parked })))) return
+  const { id, name } = props.item,
+    before = silent()
 
-  const left = users.value.filter(m => m.targets.every(isParked)).map(m => m.id)
+  // Brought back, it starts afresh.
+  const send = async () => {
+    await save('credentials', { ...clone(props.item), parked })
+    if (!parked) await reset(id)
+  }
+  if (!(await attempt(send))) return
+
+  const left = silent().filter(id => !before.includes(id))
   const toll = left.length ? `, and nobody else answers for ${some(left)}` : ''
   Notify.create({ message: parked ? `${name} is parked${toll}` : `${name} is back` })
 }

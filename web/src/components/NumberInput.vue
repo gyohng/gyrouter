@@ -25,7 +25,9 @@ const TIMES: Record<string, number> = { k: 1e3, m: 1e6 }
 // "200k" and "1.5M" are numbers too, as they are written everywhere else here.
 function said(s: string) {
   const [, digits, unit] = /^(.*?)\s*([km]?)$/i.exec(s.trim())!
-  return digits ? Number(digits) * (TIMES[unit!.toLowerCase()] ?? 1) : unit ? NaN : 0
+  if (!unit) return Number(digits)
+
+  return digits ? Math.round(Number(digits) * TIMES[unit.toLowerCase()]!) : NaN // 4.1M is whole
 }
 
 function isNumber(s: string) {

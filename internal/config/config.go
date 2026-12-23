@@ -298,8 +298,14 @@ func NewSecret() string { return strings.ToLower(rand.Text()) }
 func (c *Config) Credential(id string) *Credential { return c.credentials[id] }
 func (c *Config) Model(id string) *Model           { return c.models[id] }
 
-// Asks reports whether some model has "<credential>/<upstream model>" for a target, not parked.
+// Asks reports whether a credential is there and not parked, or, for "<credential>/<upstream
+// model>", whether some model has that for a target, not parked.
 func (c *Config) Asks(target string) bool {
+	if id, _, isTarget := strings.Cut(target, "/"); !isTarget {
+		cr := c.credentials[id]
+		return cr != nil && !cr.Parked
+	}
+
 	return slices.ContainsFunc(c.Models, func(m Model) bool {
 		return slices.ContainsFunc(m.Targets, func(t Target) bool {
 			return t.Credential+"/"+t.Model == target && !c.IsParked(&t)

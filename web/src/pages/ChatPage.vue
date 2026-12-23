@@ -472,7 +472,8 @@ function edit() {
 
 // As in a shell, the arrow up in an empty field brings back what was said last.
 function recall(e: KeyboardEvent) {
-  if (text.value || isRunning.value || !isLast(chat.value.turns.length - 1)) return
+  const { length } = chat.value.turns
+  if (!length || text.value || isRunning.value || !isLast(length - 1)) return
 
   e.preventDefault()
   edit()
