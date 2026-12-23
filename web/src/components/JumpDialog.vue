@@ -12,11 +12,13 @@ q-dialog(:model-value="true" position="top" @hide="emit('done')")
       template(#prepend)
         q-icon(:name="symOutlinedSearch")
     .list(ref="list")
-      a.item(
+      router-link.item(
         v-for="(o, i) in shown"
         :key="`${o.hint} ${o.to}`"
+        :to="o.to"
         :class="{ on: i === at }"
-        @click="go(o)"
+        tabindex="-1"
+        @click="emit('done')"
         @mousemove="at = i"
       )
         q-icon(:name="o.icon")
@@ -117,7 +119,10 @@ const places = computed(() => [
     place('/policies', 'Policy', p.name, 'id', p.id, strategyName(p.strategy))
   ),
   ...config.trackers.map(t => part(['/quota', t.name, t.id, ''])),
-  ...config.keys.map(k => place('/log', 'Key, its requests', k.name, 'key', k.id)),
+  ...config.keys.flatMap(k => [
+    place('/', 'Key', k.name, 'key', k.id, 'limits models access'),
+    place('/log', 'Key, its requests', k.name, 'key', k.id),
+  ]),
   ...PARTS.map(part),
   ...chats.list.map(c => place('/chat', 'Chat', c.title, 'id', c.id)),
 ])

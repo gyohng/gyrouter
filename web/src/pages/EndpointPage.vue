@@ -190,7 +190,7 @@ import { attempt, copy } from '@/attempt'
 import { fits } from '@/find'
 import { count, masked, money, secs, short, span, whole } from '@/format'
 import { grouped } from '@/grouped'
-import { useAsked } from '@/selection'
+import { gone, useAsked } from '@/selection'
 import { clients } from '@/snippets'
 import { fetchSpent, fetchUsed, total, type Sum, type Used } from '@/stores/analytics'
 import { follow, lapse } from '@/stores/arrivals'
@@ -220,6 +220,11 @@ const editing = ref<Key | null>(null),
   isMaking = ref(false)
 
 useAsked(() => edit())
+useAsked(id => {
+  const key = config.keys.find(k => k.id === id)
+  if (key) edit(key)
+  else gone()
+}, 'key')
 
 // Tailscale sits beside the URLs where there is room, and after what is needed more often
 // where there is not.
