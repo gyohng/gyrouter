@@ -28,7 +28,7 @@ q-page.page
           span.grow
             .ellipsis {{ c.title }}
             .hint.ellipsis {{ c.found?.text ?? c.model }}
-          span.hint {{ ago(now - c.updated) }}
+          span.hint.when {{ ago(now - c.updated) }}
           q-btn.icon.small(
             flat
             :icon="symOutlinedDelete"
@@ -556,8 +556,21 @@ nav .head
   height: 44px
   line-height: 18px
 
-  &:not(:hover, [aria-current]) .q-btn:not(:focus-visible)
-    opacity: 0
+// how old a chat is gives its place to the button that deletes it
+@media (min-width: 761px)
+  .tree a
+    position: relative
+
+    .q-btn
+      position: absolute
+      right: 4px
+
+    &:not(:hover, [aria-current], :focus-within) .q-btn
+      opacity: 0
+      pointer-events: none
+
+    &:is(:hover, [aria-current], :focus-within) .when
+      visibility: hidden
 
 .talk
   display: flex
@@ -654,9 +667,6 @@ nav .head
 
   .talk
     overflow: hidden
-
-  .tree a .q-btn
-    opacity: 1 !important
 
   .column
     padding-inline: 12px

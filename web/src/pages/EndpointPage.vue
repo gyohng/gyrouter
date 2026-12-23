@@ -28,7 +28,7 @@ q-page.page
                     :aria-label="`Copy the ${u.name} URL`"
                     @click="copy(u.url, 'URL')"
                   )
-        p.hint OpenAI-style clients take the URL with #[span.mono /v1] on the end; Anthropic-style clients take it bare.
+        p.hint Any client takes any of them, with or without #[span.mono /v1] on the end.
       TailscaleTile(v-if="isWide")
 
     section.sec(v-if="config.models.length")

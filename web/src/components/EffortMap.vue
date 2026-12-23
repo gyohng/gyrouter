@@ -99,7 +99,9 @@ function setDefault(l: string) {
   > div
     display: grid
     gap: 6px
-    justify-items: start
+
+  .chip
+    justify-content: center
 
   .label
     font: 500 12px/24px var(--sans)
