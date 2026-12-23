@@ -61,6 +61,10 @@ body
 h1, h2, h3, p, dl, dd
   margin: 0
 
+// Safari measures a line too short with those figures, and loses the space before a link in it.
+p
+  font-feature-settings: normal
+
 // an address or a name with nowhere to break would stretch the page
 p, .hint, .model
   overflow-wrap: anywhere
