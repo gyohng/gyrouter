@@ -24,12 +24,17 @@ q-dialog(:model-value="true" position="top" @hide="emit('done')")
         q-icon(:name="o.icon")
         span.name {{ o.label }}
         span.dim.push {{ o.hint }}
+    .keys.hint
+      span(v-for="[keys, does] in SHORTCUTS" :key="keys")
+        kbd {{ keys }}
+        | {{ does }}
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { symOutlinedAdd, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
+import { chord } from '@/chord'
 import { opened, recent } from '@/recent'
 import { clients } from '@/snippets'
 import { chats, loadChats } from '@/stores/chat'
@@ -61,6 +66,14 @@ const PARTS = [
   ['/settings', 'Export the config', 'export', 'backup download'],
   ['/settings', 'Import a config or a 9router backup', 'import', 'restore upload'],
 ] as const
+
+const SHORTCUTS = [
+  [chord('K'), 'jump'],
+  ['/', 'find'],
+  [chord('S'), 'save'],
+  [chord('↩'), 'test a model'],
+  [chord('Z'), 'undo'],
+]
 
 // Everywhere one keystroke away: the pages, what each holds, and what can be made.
 const props = defineProps<{ pages: Page[] }>()
@@ -204,6 +217,21 @@ void loadChats().catch(() => {}) // without them there is still the rest
   max-height: 50vh
   padding: 6px
   overflow: auto
+
+.keys
+  display: flex
+  flex-wrap: wrap
+  gap: 4px 16px
+  padding: 8px 16px
+  border-top: 1px solid var(--line)
+
+  kbd
+    margin-right: 5px
+    font: inherit
+    color: var(--ink)
+
+  @media (hover: none)
+    display: none
 
 .item
   display: flex

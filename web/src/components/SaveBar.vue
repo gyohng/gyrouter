@@ -7,7 +7,7 @@
 
   .lane.push
     q-btn(v-if="changes.length" label="Discard" @click="discard")
-    q-btn(type="submit" color="dark" label="Save" title="⌘S" :loading="isBusy")
+    q-btn(type="submit" color="dark" label="Save" :title="chord('S')" :loading="isBusy")
 
   dl(v-if="isOpen && changes.length")
     template(v-for="c in changes" :key="c.path")
@@ -23,6 +23,7 @@ import {
   symOutlinedKeyboardArrowDown,
   symOutlinedKeyboardArrowUp,
 } from '@quasar/extras/material-symbols-outlined'
+import { chord } from '@/chord'
 import type { Change } from '@/diff'
 import { count, masked } from '@/format'
 import { changes, discard } from '@/unsaved'

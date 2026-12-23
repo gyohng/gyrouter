@@ -9,7 +9,12 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
     span.dim(v-if="saved") {{ modelHealth(saved).text }}
 
     .lane.push(v-if="saved")
-      q-btn(:icon="symOutlinedPlayArrow" label="Test" title="⌘↩" @click="isTesting = true")
+      q-btn(
+        :icon="symOutlinedPlayArrow"
+        label="Test"
+        :title="chord('↩')"
+        @click="isTesting = true"
+      )
       q-btn.icon(
         flat
         :icon="symOutlinedReceiptLong"
@@ -226,6 +231,7 @@ import TargetList from '@/components/TargetList.vue'
 import TargetMenu from '@/components/TargetMenu.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, copy } from '@/attempt'
+import { chord } from '@/chord'
 import { erase } from '@/erase'
 import { short } from '@/format'
 import { leave } from '@/selection'

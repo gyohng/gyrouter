@@ -1,6 +1,7 @@
 import { watch } from 'vue'
 import { Notify } from 'quasar'
 import { attempt, confirmed } from '@/attempt'
+import { chord } from '@/chord'
 import { finals } from '@/stores/config'
 
 // Back is the way back from what was done.
@@ -51,7 +52,7 @@ export async function undoably(
 
 export function tell(message: string, undone: string, back: Back, timeout = 10_000) {
   const handler = () => void attempt(back, undone)
-  const undo = { label: 'Undo', color: 'white', title: '⌘Z', handler },
+  const undo = { label: 'Undo', color: 'white', title: chord('Z'), handler },
     keep = { label: 'Keep', color: 'white' } // puts away one that would stay for long
   const actions = timeout > 10_000 ? [undo, keep] : [undo]
   const look = { timeout, multiLine: message.length > 60, group: false } // two alike are two

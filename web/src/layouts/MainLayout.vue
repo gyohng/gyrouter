@@ -15,7 +15,7 @@ q-layout(view="lHh LpR lFf")
         q-icon(:name="p.icon")
         | {{ p.label }}
 
-      a.jump(title="⌘K" @click="isJumping = true")
+      a.jump(:title="chord('K')" @click="isJumping = true")
         q-icon(:name="sym.symOutlinedSearch")
         | Jump
       CoolingMenu
@@ -39,6 +39,7 @@ import * as sym from '@quasar/extras/material-symbols-outlined'
 import CoolingMenu from '@/components/CoolingMenu.vue'
 import GyroMark from '@/components/GyroMark.vue'
 import JumpDialog from '@/components/JumpDialog.vue'
+import { chord } from '@/chord'
 import { undos } from '@/erase'
 import { hasDrawer, shell, signOut } from '@/stores/session'
 import { now, state } from '@/stores/state'
