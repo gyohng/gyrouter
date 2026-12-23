@@ -86,7 +86,14 @@ q-page.page
         )
         span.hint(:class="{ 'text-no-wrap': metric !== 'speed' }") {{ per }}
         .legend(v-if="metric !== 'speed'")
-          span.ellipsis(v-for="(name, k) in series" :key="name" :title="name")
+          component.ellipsis(
+            v-for="(name, k) in series"
+            :key="name"
+            :is="isPickable(k) ? 'button' : 'span'"
+            :type="isPickable(k) ? 'button' : undefined"
+            :title="name"
+            @click="isPickable(k) && single(groups[k]!.id)"
+          )
             i.key(:class="`s${k + 1}`")
             | {{ name }}
 
@@ -596,6 +603,20 @@ function narrow(side: number, id: string) {
   void router.push({ query: filled({ ...view.value, [name]: picked }) })
 }
 
+// A name in the legend leads where its row does, or, where the rows are of something else, narrows
+// the page to it. The rest have no one id, and neither folders nor clients can be narrowed to.
+const LEGEND: Partial<Record<keyof typeof GROUPS, number>> = { keys: 1, flow: 0, pivot: 0 }
+
+function isPickable(k: number) {
+  return k < 5 && !!groups.value[k]?.id && (by.value in LEGEND || by.value in DRILL)
+}
+
+function single(id: string) {
+  const side = LEGEND[by.value]
+  if (side === undefined) drill(id)
+  else narrow(side, id)
+}
+
 function drill(id: string) {
   if (!id || !(by.value in DRILL)) return
 
@@ -741,6 +762,17 @@ watch(
   margin-left: auto
   font-size: 12px
   line-height: 16px
+
+  button
+    padding: 0
+    border: 0
+    background: none
+    font: inherit
+    color: inherit
+    cursor: pointer
+
+    &:hover
+      text-decoration: underline
 
 .grid .key
   vertical-align: -1px
