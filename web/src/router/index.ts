@@ -58,7 +58,8 @@ async function renew() {
   if (isTried || !isUp || isTalking()) {
     const upgraded =
       'gyrouter was upgraded. Finish what is open in Chat, then open this page again.'
-    Notify.create({ type: 'negative', message: isUp && isTalking() ? upgraded : AWAY })
+    const message = isUp && isTalking() ? upgraded : AWAY
+    Notify.create({ type: 'negative', position: 'top', message })
     return
   }
 
@@ -107,7 +108,7 @@ async function isSignedIn() {
 
       const away = 'gyrouter is not answering. The page opens once it does.'
       const message = e instanceof Refused ? e.message : away
-      close ??= Notify.create({ type: 'negative', message, timeout: 0 })
+      close ??= Notify.create({ type: 'negative', position: 'top', message, timeout: 0 })
       await new Promise(done => setTimeout(done, 2000))
     }
   }

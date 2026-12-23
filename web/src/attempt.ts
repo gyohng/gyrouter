@@ -6,7 +6,7 @@ export async function attempt(action: () => Promise<unknown>, done?: string) {
   try {
     await action()
   } catch (e) {
-    Notify.create({ type: 'negative', message: (e as Error).message })
+    Notify.create({ type: 'negative', position: 'top', message: (e as Error).message })
     return false
   }
 

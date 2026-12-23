@@ -41,6 +41,7 @@ q-layout(view="lHh LpR lFf")
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { Notify, Screen } from 'quasar'
 import * as sym from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
 import CoolingMenu from '@/components/CoolingMenu.vue'
@@ -71,6 +72,14 @@ const isJumping = ref(false),
 
 // Counted by the second: most answers are over before the eye has caught them.
 watch(now, () => (running.value = state.running.length))
+
+// On a phone the buttons are at the top, and a message with its Undo would keep them covered: it
+// comes at the bottom. An error is always at the top, where no keyboard is over it.
+watch(
+  () => Screen.width <= 760,
+  isPhone => Notify.setDefaults({ position: isPhone ? 'bottom' : 'top' }),
+  { immediate: true }
+)
 
 // A page picked closes the drawer, the one already open included; the cooling menu hangs from it.
 function shut(e: Event) {

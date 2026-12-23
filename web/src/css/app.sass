@@ -1091,6 +1091,13 @@ div.dialog // as particular as Quasar's own corners
   .q-notification__badge
     background: var(--ink-3)
 
+// above Save, and above what is being written in Chat
+.q-notifications__list--bottom
+  margin-bottom: 68px
+
+  body:has(.talk) &
+    margin-bottom: 136px
+
 // a list and its editor take turns where there is no room for both
 @media (max-width: 1000px)
   .page > .split.picks

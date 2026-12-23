@@ -109,7 +109,8 @@ q-page.page
       header.head(v-else)
         q-input.grow(
           v-model="find"
-          placeholder="Find a model"
+          :placeholder="Screen.width < 480 ? 'Find' : 'Find a model'"
+          aria-label="Find a model"
           outlined
           dense
           @keydown.enter="shown[0] && select(shown[0].id)"
@@ -246,7 +247,7 @@ q-page.page
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Notify } from 'quasar'
+import { Notify, Screen } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedArrowBack,
