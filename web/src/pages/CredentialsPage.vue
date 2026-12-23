@@ -55,8 +55,8 @@ q-page.page
                 i.st(:class="isAsked(c) ? 'busy turning' : credentialHealth(c.id).state")
                 span.ellipsis {{ c.name }}
             td.at.dim.ellipsis.gt-xs(:title="c.command || c.baseURL") {{ c.command || hostOf(c.baseURL) }}
-            td(:title="credentialHealth(c.id).text")
-              | {{ isAsked(c) ? 'Asking' : brief(credentialHealth(c.id)) }}
+            td(:title="`${credentialHealth(c.id).text}\n${spentOf(c.id)}`.trim()")
+              | {{ brief(c) }}
             td.r.gt-xs {{ usersOf(c.id).length }}
       .empty(v-if="config.credentials.length && !shown.length")
         | {{ find ? 'Nothing by that name.' : 'None needs a look now.' }}
@@ -95,7 +95,8 @@ import { count } from '@/format'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { useAsked, useSelection } from '@/selection'
 import { config, credentialsByName, usersOf, type Credential } from '@/stores/config'
-import { credentialHealth, reason, state, type Health } from '@/stores/state'
+import { spentOf } from '@/stores/quota'
+import { credentialHealth, reason, state } from '@/stores/state'
 import { vWalk } from '@/walk'
 
 const { editing, key, select, start } = useSelection(() => credentialsByName.value, 'id')
@@ -153,7 +154,11 @@ function hostOf(url: string) {
 }
 
 // The list says how it is; its tooltip and the editor, since when or until when.
-function brief({ cooling, text }: Health) {
+function brief(c: Credential) {
+  if (isAsked(c)) return 'Asking'
+
+  const { state, cooling, text } = credentialHealth(c.id)
+  if (state === 'healthy' && spentOf(c.id)) return 'Limit spent'
   return cooling ? reason(cooling.class) : text.split(',')[0]
 }
 

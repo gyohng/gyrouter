@@ -16,6 +16,8 @@ q-menu(ref="menu" @show="field?.focus()" @hide="find = ''")
         span.state
           i.st(:class="c.state")
           | {{ c.name }}
+        q-item-section.push(v-if="c.note" side)
+          span.hint {{ c.note }}
   .empty(v-if="!found.length") Nothing by that name.
 </template>
 
@@ -25,8 +27,8 @@ import type { QInput, QList, QMenu } from 'quasar'
 import { fits } from '@/find'
 import { vWalk } from '@/walk'
 
-// kind heads those of one kind, which stand together.
-export type Choice = { name: string; state: string; kind?: string }
+// kind heads those of one kind, which stand together; note is said beside the name.
+export type Choice = { name: string; state: string; kind?: string; note?: string }
 
 // A menu to pick from by typing or by the arrows, to be put in the button that opens it.
 const props = defineProps<{ choices: T[]; placeholder: string }>()

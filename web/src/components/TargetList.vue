@@ -54,6 +54,8 @@
                 span.state
                   i.st(:class="credentialHealth(opt.id).state")
                   | {{ opt.name }}
+              q-item-section(v-if="spentOf(opt.id)" side)
+                span.hint limit spent
         q-select.grow(
           :ref="el => fields.set(t, el as QSelect)"
           :model-value="t.model"

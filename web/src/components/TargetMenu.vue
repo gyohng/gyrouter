@@ -10,6 +10,7 @@ FindMenu(
 import { computed } from 'vue'
 import FindMenu from '@/components/FindMenu.vue'
 import { credentialsByName, modelsByName, type Target } from '@/stores/config'
+import { spentOf } from '@/stores/quota'
 import { credentialHealth, modelHealth } from '@/stores/state'
 
 // What a model can be given as a target: a credential, or a model other than itself.
@@ -21,6 +22,7 @@ const choices = computed(() => {
     kind: 'Credentials',
     name: c.name,
     state: credentialHealth(c.id).state,
+    note: spentOf(c.id) && 'limit spent',
     target: { credential: c.id, model: '' } as Partial<Target>,
   }))
 
