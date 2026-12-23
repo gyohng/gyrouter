@@ -36,8 +36,8 @@ type Reading struct {
 	Plan   string  `json:"plan,omitzero"`
 	Quotas []Quota `json:"quotas"`
 	Note   string  `json:"note,omitzero"`
-	// Refused is the account refusing for its quota, in the upstream's words, where no
-	// figure shows it: Kimi's month.
+	// Refused is the account refusing for its quota, in the upstream's words, whatever the
+	// figures say.
 	Refused string `json:"refused,omitzero"`
 	Error   string `json:"error,omitzero"` // why there is nothing to show
 	At      int64  `json:"at"`             // unix ms; of the response, for the headers kind

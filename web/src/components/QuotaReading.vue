@@ -83,7 +83,7 @@ const over = computed(() => {
   return past.map(q => `${q.name}${allowed(q)}`).join(' · ')
 })
 
-// A limit no figure shows, as Kimi's monthly total, still shows in how the upstream answers:
+// A limit no figure shows still shows in how the upstream answers:
 // the credential is cooling for its quota, or the tracker's own check was refused for it.
 const refused = computed(() => {
   const id = props.tracker.credential
