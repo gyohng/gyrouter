@@ -82,7 +82,7 @@ import type { Request } from '@/stores/log'
 import { spentOf } from '@/stores/quota'
 import { cooled, cooledName, credentialHealth, mending } from '@/stores/state'
 import { remedy, state, stranded, troubled } from '@/stores/state'
-import { spanOf, stretches } from '@/timeline'
+import { HOUR, spanOf, stretches } from '@/timeline'
 
 const steps = [
   {
@@ -137,6 +137,12 @@ const when = computed(() => {
   return hour && due(hour.t)
 })
 
+// One at a mouse alone: a finger points where it happens to press.
+const pointedAt = computed(() => {
+  const hour = hours.value[pointed.value ?? -1]
+  return hour && matchMedia('(hover: hover)').matches ? `span=${hour.t}-${hour.t + HOUR}` : ''
+})
+
 const trends = computed(() => {
   const of = (figure: (s: Sum) => number) => hours.value.map(h => figure(h.sum))
   const all = total(sums.value)
@@ -150,7 +156,7 @@ const trends = computed(() => {
       points: of(s => s.requests),
       bad: of(s => s.errors),
       format: whole,
-      to: '/log?window=24h',
+      to: `/log?${pointedAt.value || 'window=24h'}`,
       unitTo: errors ? '/log?window=24h&outcome=failed' : undefined,
     },
     {

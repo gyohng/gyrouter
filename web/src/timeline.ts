@@ -35,7 +35,7 @@ export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
 
   const midnight = new Date(quarter.value).setHours(0, 0, 0, 0),
     next = new Date(quarter.value).setHours(24, 0, 0, 0),
-    hour = quarter.value - (quarter.value % HOUR)
+    hour = quarter.value - new Date(quarter.value).getMinutes() * 60_000 // where the reader is
 
   if (range === '24h') return { from: hour - 23 * HOUR, to: hour + HOUR, size: HOUR }
   if (range === '7d') return { from: midnight - 6 * DAY, to: next, size: DAY }
@@ -46,11 +46,11 @@ export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
 }
 
 // As much of the time before a span as has passed of the span itself, starting as many whole
-// days earlier, and in quarters.
+// days earlier.
 export function before({ from, to }: Span): Span {
   const back = Math.max(Math.ceil((to - from - HOUR) / DAY), 1) * DAY,
     passed = Math.max(Math.min(Date.now(), to) - from, 0)
-  return { from: from - back, to: from - back + passed, size: back / 4 }
+  return { from: from - back, to: from - back + passed, size: back }
 }
 
 export function stretches(span: Span): Stretch[] {

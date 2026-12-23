@@ -28,3 +28,14 @@ test('a bar belongs to its day after the clocks change', () => {
   expect(dates(days('2026-03-27', '2026-03-31'))).toEqual([27, 28, 29, 30, 31])
   expect(dates(days('2026-10-24', '2026-10-27'))).toEqual([24, 25, 26, 27, 27]) // an hour is left
 })
+
+test('an hour begins with the clock on the wall', () => {
+  const was = now.value
+  process.env.TZ = 'Asia/Kolkata' // half an hour off
+  now.value = new Date('2026-12-24T13:40').getTime()
+
+  expect(new Date(spanOf('24h').to).getHours()).toBe(14)
+  expect(new Date(spanOf('24h').to).getMinutes()).toBe(0)
+  now.value = was
+  process.env.TZ = 'Europe/London'
+})

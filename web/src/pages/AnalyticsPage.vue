@@ -18,10 +18,10 @@ q-page.page
         | cost
         em(v-if="was?.cost" :title="since") {{ against(all.cost, was.cost) }}
     q-btn-toggle.seg(
-      v-model="range"
+      :model-value="range"
       :options="options(RANGES)"
       v-bind="SEG"
-      @update:model-value="keep('range', $event)"
+      @update:model-value="pickRange"
     )
 
   .pane
@@ -256,7 +256,7 @@ import { grouped } from '@/grouped'
 import { arranged, type Order } from '@/order'
 import { added, addedSpeeds, fetchSpeeds, fetchSums } from '@/stores/analytics'
 import { amounts, prompt, split, tokens, total } from '@/stores/analytics'
-import type { Cut, Point, Speeds, Sum } from '@/stores/analytics'
+import type { Cut, Only, Point, Speeds, Sum } from '@/stores/analytics'
 import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import {
   config,
@@ -271,7 +271,8 @@ import {
 } from '@/stores/config'
 import { WINDOWS, type Request } from '@/stores/log'
 import { nextStep, now, state } from '@/stores/state'
-import { before, DAY, middle, RANGES, spanOf, stretches, type Range } from '@/timeline'
+import { before, DAY, middle, RANGES, spanOf, stretches } from '@/timeline'
+import type { Range, Span } from '@/timeline'
 import { vWalk } from '@/walk'
 
 const SEG = { unelevated: true, toggleColor: 'white', toggleTextColor: 'dark' }
@@ -424,6 +425,17 @@ const sums = shallowRef<Sum[]>([]),
 
 // The range as times, and the length of a bar.
 const span = computed(() => spanOf(range.value, custom))
+
+// Dates of one's own begin with those on show.
+function pickRange(to: Range) {
+  if (to === 'custom') {
+    const { from, to: end } = span.value
+    Object.assign(custom, { from: dated(middle(from, span.value)), to: dated(end - 1) })
+  }
+
+  range.value = to
+  keep('range', to)
+}
 
 const cut = computed<Cut>(() => ({
   span: span.value,
@@ -587,8 +599,7 @@ const pairs = computed(() =>
 )
 
 const lines = computed(() => {
-  if (by.value === 'pivot') return groups.value // has no columns to pick
-  if (by.value === 'keys') return pairs.value
+  if (['keys', 'pivot', 'flow'].includes(by.value)) return pairs.value
 
   const figure = FIGURES.find(f => f.name === order.value.by)
   return arranged(
@@ -649,8 +660,8 @@ function narrowed(id: string) {
   return logged(id ? { [by.value]: id } : {})
 }
 
-function logOf(key: string, model = '') {
-  return { path: '/log', query: logged({ key, model: model || only.model }) }
+function logOf(key: string, model = '', outcome = '') {
+  return { path: '/log', query: logged({ key, model: model || only.model, outcome }) }
 }
 
 function logged(more: Record<string, string>) {
@@ -717,11 +728,14 @@ async function load(isSummed = false) {
 }
 
 async function compare(asked: number) {
-  const earlier = before(span.value)
-  const got = await fetchSums({ span: earlier, by: [] }, only, 0).catch(() => [])
+  const earlier = before(span.value),
+    week = { from: earlier.from - 7 * DAY, to: earlier.from, size: 7 * DAY }
+
+  const sumOf = (s: Span, whose: Only) => fetchSums({ span: s, by: [] }, whose, 0).catch(() => [])
+  const [got, older] = await Promise.all([sumOf(earlier, only), sumOf(week, {})])
   if (asked !== turn) return
 
-  was.value = got.some(s => s.t === earlier.from) ? total(got) : undefined
+  was.value = got.length && older.length ? total(got) : undefined
 }
 
 // What is on show is counted on, request by request, and read again as the hour or day turns.

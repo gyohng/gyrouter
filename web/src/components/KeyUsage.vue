@@ -35,7 +35,14 @@ table.grid.dense.pick(:class="{ roomy: isRoomy }")
         td
           .run(aria-hidden="true")
             i(v-for="(n, i) in k.run" :key="i" :style="{ height: `${n * 100}%` }")
-      td.r(v-for="f in figures" :key="f.name" :title="exact(f, k.sum)") {{ f.say(k.sum) }}
+      td.r(v-for="f in figures" :key="f.name" :title="exact(f, k.sum)")
+        router-link.to(
+          v-if="f.name === 'Errors' && k.sum.errors && k.id"
+          :to="logOf(k.id, '', 'failed')"
+          title="The failed requests in the log"
+          @click.stop
+        ) {{ f.say(k.sum) }}
+        template(v-else) {{ f.say(k.sum) }}
       td.r
         q-btn.icon.small(
           flat
@@ -55,7 +62,13 @@ table.grid.dense.pick(:class="{ roomy: isRoomy }")
           td
             ShareBar(v-bind="scale" :parts="[m]")
           td.dim.ellipsis(:title="m.via") {{ m.via }}
-        td.r(v-for="f in figures" :key="f.name" :title="exact(f, m.sum)") {{ f.say(m.sum) }}
+        td.r(v-for="f in figures" :key="f.name" :title="exact(f, m.sum)")
+          router-link.to(
+            v-if="f.name === 'Errors' && m.sum.errors && k.id"
+            :to="logOf(k.id, m.name, 'failed')"
+            title="The failed requests in the log"
+          ) {{ f.say(m.sum) }}
+          template(v-else) {{ f.say(m.sum) }}
         td.r
           q-btn.icon.small(
             flat
@@ -109,7 +122,7 @@ const props = defineProps<{
   pick: (s: Sum) => number
   say: (n: number) => string
   colour: (model: string) => string
-  logOf: (key: string, model?: string) => RouteLocationRaw
+  logOf: (key: string, model?: string, outcome?: string) => RouteLocationRaw
 }>()
 const order = defineModel<Order>('order', { required: true })
 
