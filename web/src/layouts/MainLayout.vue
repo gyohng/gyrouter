@@ -107,7 +107,7 @@ function shortcut(e: KeyboardEvent) {
     return
   }
 
-  if (e.key !== '/' || field || document.querySelector('.q-dialog')) return
+  if (e.key !== '/' || field || document.querySelector('.q-dialog--modal')) return
 
   const search = document.querySelector<HTMLInputElement>(
     '.q-page input[placeholder^="Find"], .q-page input[placeholder="Search"]'

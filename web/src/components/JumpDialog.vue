@@ -114,7 +114,7 @@ const places = computed(() => [
   place('/log', 'Log', 'Failed requests', 'outcome', 'failed', 'errors failing failures'),
   ...modelsByName.value.map(m => place('/models', 'Model', m.id, 'model', m.id, aliases(m))),
   ...credentialsByName.value.map(c =>
-    place('/credentials', 'Credential', c.name, 'id', c.id, c.baseURL.split('://')[1])
+    place('/credentials', 'Credential', c.name, 'id', c.id, c.baseURL.toLowerCase().split('://')[1])
   ),
   ...config.policies.map(p =>
     place('/policies', 'Policy', p.name, 'id', p.id, strategyName(p.strategy))

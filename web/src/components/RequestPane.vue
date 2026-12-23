@@ -6,7 +6,7 @@ header.head
       b {{ verdict }}
       span.dim.push {{ moment(row.ts) }}
     .dim.ellipsis
-      button.to(v-if="key" type="button" @click="isEditing = true") {{ key.name }}
+      button.to(v-if="key" type="button" @click="editing = key") {{ key.name }}
       template(v-else) {{ keyName(row.key) }}
       |
       | ·
@@ -35,7 +35,7 @@ section.sec(v-if="row.trace?.length")
       q-btn.small(
         v-if="key && row.error === 'key_limit'"
         label="Change the limit"
-        @click="isEditing = true"
+        @click="editing = key"
       )
       q-btn.small(
         v-if="isAlone"
@@ -44,7 +44,7 @@ section.sec(v-if="row.trace?.length")
       )
   TraceSteps(:steps="row.trace")
 
-KeyDialog(v-if="key && isEditing" :item="key" @done="isEditing = false")
+KeyDialog(v-if="editing" :item="editing" @done="editing = undefined")
 
 section.sec(v-if="isCounted")
   h2 Tokens and cost
@@ -105,7 +105,7 @@ import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
 import { prompt } from '@/stores/analytics'
 import { draftChat } from '@/stores/chat'
-import { config, keyName, modelOf } from '@/stores/config'
+import { config, keyName, modelOf, type Key } from '@/stores/config'
 import { bodiesOf, ending, log, type Bodies, type Request } from '@/stores/log'
 import { LIMITS, reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
@@ -148,7 +148,7 @@ const isCounted = computed(() => {
 
 // The admin's own requests, and those of a key that is gone, have none to change.
 const key = computed(() => config.keys.find(k => k.id === props.row.key))
-const isEditing = ref(false)
+const editing = ref<Key>()
 
 // It failed for want of another target, which it still has not got.
 const isAlone = computed(() => {

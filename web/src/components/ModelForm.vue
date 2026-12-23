@@ -232,6 +232,7 @@ import {
   filed,
   folderFor,
   modelOf,
+  newModel,
   newTarget,
   policyOf,
   removeModels,
@@ -372,10 +373,12 @@ async function keep() {
   emit('save', form)
 }
 
-// The new policy differs from the one the model was on by its strategy alone.
+// The new policy differs from the one the model was on by its strategy alone. A copy may have
+// been on one that was never made.
 async function makePolicy() {
   const { id: strategy, name } = unmade.value!
-  const like = { ...policyOf(props.item), id: '', name: unused(name, config.policies), strategy }
+  const was = config.policies.find(p => p.id === props.item.policy) ?? policyOf(newModel())
+  const like = { ...was, id: '', name: unused(name, config.policies), strategy }
   form.policy = await save('policies', like)
 }
 

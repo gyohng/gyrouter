@@ -93,7 +93,7 @@ q-page.page
             a.card(
               v-for="r in rows"
               :key="r.id"
-              :class="{ bad: isMarked(r), landed: r.id > log.read, seen: isSeen(r) }"
+              :class="{ sel: r.id === selected?.id, bad: isMarked(r), landed: r.id > log.read, seen: isSeen(r) }"
               @click="select(r.id)"
             )
               .lane
@@ -301,6 +301,17 @@ const selected = computed(() =>
 // where the list has it; -1 if it is not in it
 const at = computed(() => rows.value.findIndex(r => r.id === selected.value?.id))
 
+// Beside its request, a list shows which one it is.
+watch(
+  () => selected.value?.id,
+  async () => {
+    if (!isNarrow.value || isPhone.value) return
+
+    await nextTick()
+    document.querySelector('.grow .sel')?.scrollIntoView({ block: 'nearest' })
+  }
+)
+
 function near(by: number) {
   return rows.value[Math.min(Math.max(at.value + by, 0), rows.value.length - 1)]!
 }
@@ -504,7 +515,7 @@ function step(e: KeyboardEvent) {
   if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return
   if (document.querySelector('.q-dialog:not(.routed)')) return // the keys are its own
 
-  if (e.key === 'Escape' && at.value >= 0) return void select()
+  if (e.key === 'Escape' && selected.value) return void select()
 
   const by = STEPS[e.key]
   if (!by || !rows.value.length || (at.value < 0 && e.key.startsWith('Arrow'))) return
@@ -708,7 +719,11 @@ onUnmounted(() => window.removeEventListener('keydown', step))
   padding: 10px 20px
   border-bottom: 1px solid var(--line)
 
-  &.bad
+  &.sel
+    background: var(--accent-wash)
+    box-shadow: inset 2px 0 var(--accent)
+
+  &.bad:not(.sel)
     background: var(--failed-wash)
 
   .n
