@@ -138,9 +138,11 @@ export function addedSpeeds({ each, points }: Speeds, rows: Request[], span: Spa
   return { each, points: news.length ? [...points, ...news] : points }
 }
 
-// How many tokens each key has used today, by its id.
+// How many tokens each key has used today, by its id, and when the server's day ends.
+export type Spent = { tokens: Record<string, number>; resets: number }
+
 export function fetchSpent() {
-  return api<Record<string, number>>('/spent')
+  return api<Spent>('/spent')
 }
 
 // When each key, or each model, was last asked for, unix ms by its id.

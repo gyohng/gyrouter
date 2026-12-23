@@ -59,11 +59,13 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
             span.hint(v-if="form.daily && spent >= form.daily")
               b {{ short(spent) }} are used today:
               |
-              | with this limit it is refused until midnight, server time.
+              | with this limit it is refused until {{ due(resets) }}.
             span.hint(v-else)
               template(v-if="spent") {{ short(spent) }} are used today.
               |
-              | Cached tokens count too. Resets at midnight, server time.
+              | Cached tokens count too.
+              |
+              template(v-if="resets") Resets daily at {{ clock(resets).slice(0, 5) }}.
         q-toggle(v-if="form.id" v-model="form.enabled" label="Enabled" dense)
 
       footer
@@ -95,7 +97,7 @@ import ModelAccess from '@/components/ModelAccess.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import { attempt, copy } from '@/attempt'
 import { erase } from '@/erase'
-import { masked, short } from '@/format'
+import { clock, due, masked, short } from '@/format'
 import { fetchSpent, lastAsked } from '@/stores/analytics'
 import { clone, config, remove, save, type Key } from '@/stores/config'
 import { adopt } from '@/unsaved'
@@ -113,12 +115,16 @@ watch(
 const isShown = ref(false)
 
 // A help with the limit, which is done without where it cannot be had.
-const spent = ref(0)
-if (form.id)
-  void fetchSpent().then(
-    all => (spent.value = all[form.id] ?? 0),
-    () => {}
-  )
+const spent = ref(0),
+  resets = ref(0)
+
+void fetchSpent().then(
+  all => {
+    spent.value = all.tokens[form.id] ?? 0
+    resets.value = all.resets
+  },
+  () => {}
+)
 
 async function store() {
   let id = ''

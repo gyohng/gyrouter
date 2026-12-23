@@ -426,12 +426,12 @@ func (s *Server) requests(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, rows)
 }
 
-// spent is how many tokens each key has used today.
+// spent is how many tokens each key has used today, and when that starts over, in unix ms.
 func (s *Server) spent(w http.ResponseWriter, r *http.Request) {
-	used := map[string]int{}
+	now, used := time.Now(), map[string]int{}
 
 	for _, k := range s.Config.Snapshot().Keys {
-		n, err := s.Proxy.Spent(k.ID, time.Now())
+		n, err := s.Proxy.Spent(k.ID, now)
 		if err != nil {
 			refuse(w, http.StatusInternalServerError, err)
 			return
@@ -440,7 +440,10 @@ func (s *Server) spent(w http.ResponseWriter, r *http.Request) {
 		used[k.ID] = n
 	}
 
-	reply(w, http.StatusOK, used)
+	reply(w, http.StatusOK, map[string]any{
+		"tokens": used,
+		"resets": proxy.Resets(now).UnixMilli(),
+	})
 }
 
 // used answers with when each key, or each model, was last asked for, in unix ms.

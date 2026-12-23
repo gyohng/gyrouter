@@ -21,7 +21,7 @@ func (s *Server) over(k *config.Key, now time.Time) *route.Failure {
 		}
 
 		if spent >= k.Daily {
-			return limited(route.Quota, midnight(now).AddDate(0, 0, 1).Sub(now),
+			return limited(route.Quota, Resets(now).Sub(now),
 				"this key has used its %d tokens for today", k.Daily)
 		}
 	}
@@ -56,6 +56,9 @@ func (s *Server) over(k *config.Key, now time.Time) *route.Failure {
 func (s *Server) Spent(key string, now time.Time) (int, error) {
 	return s.Store.Spent(key, midnight(now))
 }
+
+// Resets is when the next day of a key begins.
+func Resets(now time.Time) time.Time { return midnight(now).AddDate(0, 0, 1) }
 
 func midnight(now time.Time) time.Time {
 	y, m, d := now.Date()

@@ -155,7 +155,7 @@ q-page.page
                   span.chip.off(
                     v-if="k.daily"
                     :class="{ spent: isSpent(k) }"
-                    title="Tokens since midnight, server time"
+                    :title="spent && `Tokens, until ${due(spent.resets)}`"
                   ) {{ used(k) }}
               td.dim.gt-sm(v-if="hasNotes" :title="k.note") {{ k.note }}
               td.own.gt-xs(@click.stop)
@@ -204,11 +204,11 @@ import TailscaleTile from '@/components/TailscaleTile.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, copy } from '@/attempt'
 import { fits } from '@/find'
-import { count, masked, money, secs, short, span, whole } from '@/format'
+import { count, due, masked, money, secs, short, span, whole } from '@/format'
 import { gone, useAsked } from '@/selection'
 import { clients } from '@/snippets'
 import { amounts, fetchSpent, fetchUsed, split, tokens } from '@/stores/analytics'
-import type { Sum, Used } from '@/stores/analytics'
+import type { Spent, Sum, Used } from '@/stores/analytics'
 import { follow, lapse } from '@/stores/arrivals'
 import {
   allows,
@@ -233,7 +233,7 @@ const keyID = ref(localStorage.getItem('keyID') ?? ''),
   client = ref(clients.find(c => c.name === localStorage.getItem('client'))?.name ?? 'Claude Code')
 
 const shown = reactive(new Set<string>())
-const spent = ref<Record<string, number>>({}) // tokens today, of the keys with a daily limit
+const spent = ref<Spent>() // today, of the keys with a daily limit
 const editing = ref<Key | null>(null),
   isMaking = ref(false)
 
@@ -341,11 +341,11 @@ function access(k: Key) {
 }
 
 function isSpent(k: Key) {
-  return k.daily > 0 && (spent.value[k.id] ?? 0) >= k.daily
+  return k.daily > 0 && (spent.value?.tokens[k.id] ?? 0) >= k.daily
 }
 
 function used(k: Key) {
-  const n = spent.value[k.id]
+  const n = spent.value?.tokens[k.id]
   if (n === undefined) return `${short(k.daily)}/day`
 
   return `${n ? short(n) : 0} of ${short(k.daily)} today`
