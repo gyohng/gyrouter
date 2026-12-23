@@ -31,7 +31,7 @@ main.login
           )
 
     q-btn(type="submit" color="dark" label="Sign in" :loading="isBusy")
-    p.hint The first password was printed to the server log when gyrouter first started.
+    p.hint First time here? The password was set in GYROUTER_PASSWORD, or printed to the server log.
 
   footer.dim {{ host }}
 </template>
@@ -103,6 +103,17 @@ document.title = 'Sign in · gyrouter'
   max-width: calc(100vw - 32px)
   padding: 32px
   box-shadow: var(--shadow)
+
+// said in the gap above the button, so that the card stays where it is
+.field:has(.q-field--error)
+  margin-bottom: -15px
+
+.field :deep(.q-field__bottom)
+  min-height: 0
+  padding: 4px 0 0
+
+  .q-field__messages > div::first-letter
+    text-transform: uppercase
 
 .wordmark
   font-size: 24px
