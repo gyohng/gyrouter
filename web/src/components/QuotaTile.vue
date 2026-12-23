@@ -46,13 +46,12 @@ article.box.tile(:id="tracker.id" :style="{ gridRow: `span ${height + 16}` }")
       |
       | The upstream said: “#[SaidText(:text="refused.message")]”
 
-  .quota(v-for="{ q, pace, isOver } in quotas" :key="q.name")
+  .quota(v-for="{ q, pace } in quotas" :key="q.name")
     span {{ q.name }}
-    span.dim(v-if="isOver") {{ allowed(q) }}has reset since
-    span(v-else)
+    span
       b {{ figure(q) }}
       | {{ rest(q) }}
-    .meter.big(v-if="!isOver && q.limit && used(q)" :class="level(q)")
+    .meter.big(v-if="q.limit && used(q)" :class="level(q)")
       i(:style="{ width: `${used(q)}%` }")
       span.passed(
         v-if="pace"
@@ -60,6 +59,8 @@ article.box.tile(:id="tracker.id" :style="{ gridRow: `span ${height + 16}` }")
         :title="`${Math.round(pace.passed * 100)}% of the time has passed`"
       )
     span.hint(v-if="pace?.spentAt") At this pace it is spent in {{ span(pace.spentAt - now) }}.
+
+  p.hint(v-if="over") Reset since: {{ over }}
 
   p.hint(v-if="reading?.note") {{ reading.note }}
 
@@ -101,12 +102,17 @@ const reading = computed(() => quota.readings[props.tracker.id])
 
 const quotas = computed(() => {
   const { quotas = [], at = 0 } = reading.value ?? {}
+  const running = quotas.filter(q => !isPast(q, at, now.value))
 
-  return quotas.map(q => ({
-    q,
-    pace: paceOf(q, at, now.value),
-    isOver: isPast(q, at, now.value),
-  }))
+  return running.map(q => ({ q, pace: paceOf(q, at, now.value) }))
+})
+
+// What was read of these has run out: only how much they allow still holds.
+const over = computed(() => {
+  const { quotas = [], at = 0 } = reading.value ?? {}
+  const past = quotas.filter(q => isPast(q, at, now.value))
+
+  return past.map(q => `${q.name}${allowed(q)}`).join(' · ')
 })
 
 // A limit no figure shows, as Kimi's monthly total, still shows in how the upstream answers:
@@ -149,7 +155,7 @@ function figure(q: Quota) {
 }
 
 function allowed(q: Quota) {
-  return q.limit && q.unit !== '%' ? `${amount(q.limit, q.unit)} · ` : ''
+  return q.limit && q.unit !== '%' ? `\u00a0${amount(q.limit, q.unit)}` : ''
 }
 
 // What follows the figure: the count behind a share, and when it starts over.
