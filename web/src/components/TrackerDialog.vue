@@ -79,7 +79,8 @@ import { erase } from '@/erase'
 import { clone, config, credentialOf, credentialsByName } from '@/stores/config'
 import { remove, save, some } from '@/stores/config'
 import type { Tracker } from '@/stores/config'
-import { kindFor, kindsFor, PASSING, readAgain, UNOFFICIAL, untracked } from '@/stores/quota'
+import { kindFor, kindsFor, PASSING, readAgain } from '@/stores/quota'
+import { track, UNOFFICIAL, untracked } from '@/stores/quota'
 import { adopt } from '@/unsaved'
 
 // The tracker to edit; one without an id is made.
@@ -130,8 +131,7 @@ async function trackAll() {
 
   const isDone = await attempt(async () => {
     for (const c of [...others.value]) {
-      const made = { id: '', name: `${c.name} limits`, credential: c.id, kind: kindFor(c) }
-      const id = await save('trackers', made)
+      const id = await track(c)
       void attempt(() => readAgain(id))
     }
   })

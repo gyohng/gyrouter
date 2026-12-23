@@ -213,6 +213,8 @@ q-form(:inert="isHeld" @submit="keep")
       span.hint {{ count(users.length, 'model') }}
     ModelChips(:models="users")
 
+  AccountQuota(v-if="item.id" :credential="item")
+
   TerminalPane(
     v-if="isAtTerminal"
     :key="logins"
@@ -252,6 +254,7 @@ import {
   symOutlinedVisibility,
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
+import AccountQuota from '@/components/AccountQuota.vue'
 import CompatFields from '@/components/CompatFields.vue'
 import ExtraFields from '@/components/ExtraFields.vue'
 import FoldSection from '@/components/FoldSection.vue'

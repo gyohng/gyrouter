@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import { api } from '@/api/http'
-import { config, type Credential } from '@/stores/config'
+import { config, save, type Credential, type Tracker } from '@/stores/config'
+import { when } from '@/stores/state'
 
 // One figure of an account: an amount used of a limit, or, with no limit, an amount by
 // itself — a balance, or what was spent.
@@ -69,6 +70,12 @@ export function untracked() {
   return config.credentials.filter(c => ownKind(c) && !isTracked(c))
 }
 
+// track starts to read a credential, with the kind made for it.
+export function track(c: Credential) {
+  const made = { id: '', name: `${c.name} limits`, credential: c.id, kind: kindFor(c) }
+  return save('trackers', made)
+}
+
 // These read what the answers passing through a credential state anyway, and ask nothing.
 export const PASSING = ['headers', 'claude']
 
@@ -88,6 +95,15 @@ export function readQuota(id: string) {
 
 export function readAgain(id: string) {
   return read(id, () => api<Reading>(`/quota/${id}`, {}))
+}
+
+// readWhen says how old the figures of a tracker are.
+export function readWhen({ id, kind }: Tracker) {
+  const last = quota.readings[id]
+  if (!last) return quota.reading[id] ? 'reading…' : 'not read yet'
+  if (!PASSING.includes(kind)) return `read ${when(last.at)}`
+
+  return last.error ? 'nothing read' : `from an answer ${when(last.at)}`
 }
 
 // told takes what answers passing through have just said.
