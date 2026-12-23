@@ -1,5 +1,7 @@
+import { watch } from 'vue'
 import { Notify } from 'quasar'
 import { attempt, confirmed } from '@/attempt'
+import { finals } from '@/stores/config'
 
 // Back is the way back from what was done.
 export type Back = () => Promise<void>
@@ -54,8 +56,13 @@ export function tell(message: string, undone: string, back: Back, timeout = 10_0
   const actions = timeout > 10_000 ? [undo, keep] : [undo]
   const look = { timeout, multiLine: message.length > 60, group: false } // two alike are two
 
-  const onDismiss = () => void undos.splice(undos.indexOf(press), 1)
   const dismiss = Notify.create({ message, ...look, actions, onDismiss })
+  const unwatch = watch(finals, () => dismiss())
+
+  function onDismiss() {
+    unwatch()
+    undos.splice(undos.indexOf(press), 1)
+  }
 
   function press() {
     dismiss()

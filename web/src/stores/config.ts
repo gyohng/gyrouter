@@ -1,4 +1,4 @@
-import { computed, reactive, toRaw } from 'vue'
+import { computed, reactive, ref, toRaw } from 'vue'
 import { api } from '@/api/http'
 
 // The quirks of an endpoint. Every one left out is the ordinary behaviour.
@@ -304,10 +304,18 @@ export function told(m: Model) {
   return config.combos[m.id] ?? m.meta
 }
 
+// finals counts the changes that have no Undo. One that was offered before them works no more.
+export const finals = ref(0)
+
+async function finish() {
+  finals.value++
+  await loadConfig()
+}
+
 // A password given with the settings becomes the new one.
 export async function saveSettings(settings: Settings, password?: string) {
   await api('/settings', { ...settings, password }, 'PUT')
-  await loadConfig()
+  await finish()
 }
 
 // The config file as it is kept, secrets included; what is not listed here passes through.
@@ -343,7 +351,7 @@ export async function save<K extends keyof Listed>(kind: K, item: Listed[K]) {
   if (id) await api(`/${kind}/${id}`, item, 'PUT')
   else id = (await api<Listed[K]>(`/${kind}`, item)).id
 
-  await loadConfig()
+  await finish()
   return id
 }
 
@@ -352,6 +360,7 @@ export async function save<K extends keyof Listed>(kind: K, item: Listed[K]) {
 export async function reorder(kind: keyof Listed, ids: string[]) {
   try {
     await api(`/${kind}`, ids, 'PUT')
+    finals.value++
   } finally {
     await loadConfig()
   }
@@ -367,10 +376,13 @@ function pathOf(id: string) {
 
 // A model's id is its name, so the id it had says which one to replace.
 export async function saveModel(model: Model, was?: string) {
-  if (was) await api(`/models/${pathOf(was)}`, model, 'PUT')
-  else await api('/models', [model])
+  if (!was) {
+    await api('/models', [model])
+    return loadConfig()
+  }
 
-  await loadConfig()
+  await api(`/models/${pathOf(was)}`, model, 'PUT')
+  await finish()
 }
 
 export async function removeModels(ids: string[]) {
