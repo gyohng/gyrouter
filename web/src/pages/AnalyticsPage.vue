@@ -452,13 +452,13 @@ function filled(query: Record<string, string>) {
   return Object.fromEntries(Object.entries(query).filter(([, v]) => v))
 }
 
-// The log is opened on the row, within what the page is narrowed to.
+// The log is opened on the row, within what the page is narrowed to and the days it shows.
 function narrowed(id: string) {
   const { from, to } = span.value,
-    picked = { ...only, [by.value]: id }
+    picked = id ? { ...only, [by.value]: id } : only
 
-  if (range.value === 'custom') return filled({ ...picked, span: `${from}-${to}` })
-  return filled({ ...picked, window: range.value === 'today' ? '24h' : range.value })
+  if (range.value === '24h') return filled({ ...picked, window: '24h' })
+  return filled({ ...picked, span: `${from}-${to}` })
 }
 
 // Those of a row that failed, or of the whole page.

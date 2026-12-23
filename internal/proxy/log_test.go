@@ -209,3 +209,25 @@ func TestImageUsage(t *testing.T) {
 		}
 	}
 }
+
+// A request is logged with whom its error came from, and one that nobody was asked with nobody.
+func TestLoggedWith(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		for i := range c.Credentials {
+			c.Credentials[i].APIs = []string{"chat"} // which counts no tokens: it is estimated
+		}
+	})
+
+	w.post("/v1/messages/count_tokens", ask)
+	if row := w.logged(1)[0]; row.Status != 200 || row.Credential != "" {
+		t.Errorf("an estimate was logged as %+v", row)
+	}
+
+	w.plays["a/m"] = []http.HandlerFunc{reply(400, `{"error":{"message":"messages is required"}}`)}
+	w.plays["b/m"] = []http.HandlerFunc{reply(429, `{"error":{"message":"Rate limit reached"}}`)}
+
+	w.post("/v1/chat/completions", ask)
+	if row := w.logged(2)[0]; row.Error != "request" || row.Credential != "a" {
+		t.Errorf("a refusal was logged as %+v", row)
+	}
+}

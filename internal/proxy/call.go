@@ -51,7 +51,8 @@ type call struct {
 	began     time.Time
 	first     time.Time // when the answer started
 	trace     []Step
-	last      route.Leaf // the last target tried
+	failed    route.Leaf // the target whose failure the client is told of, if nobody answers
+	refused   bool       // that one refused the request itself
 	committed bool       // the answer has started: it belongs to this client, whatever happens next
 	served    route.Leaf
 	usage     dialect.Usage
@@ -330,7 +331,6 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	l = c.leveled(l)
 	step := Step{Model: l.Model.ID, Credential: l.Credential.Name, Upstream: l.Target.Model}
 	began := time.Now()
-	c.last = l
 	c.s.asks(c.running, l.Credential.ID, l.Target.Model)
 
 	// What a failed attempt counted is not what the target that answers spent.
@@ -351,6 +351,11 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 
 		if f.Wait > 0 {
 			step.Wait = f.Wait.Round(time.Second).String()
+		}
+
+		// As the walk ends: the first refusal of the request goes before what failed after it.
+		if !c.refused || f.Class == route.Cancelled {
+			c.failed, c.refused = l, f.Class == route.Request
 		}
 	}
 
@@ -765,15 +770,13 @@ func (c *call) record(model string, status int, f *route.Failure) {
 
 	row.Trace, _ = json.Marshal(c.trace)
 
-	// Where nobody answered, it failed with the last one asked.
-	if cr := c.last.Credential; cr != nil {
-		row.Credential, row.Upstream = cr.ID, c.last.Target.Model
-	}
-
 	if c.committed {
-		row.Served = c.served.Model.ID
+		row.Served, row.Credential = c.served.Model.ID, c.served.Credential.ID
+		row.Upstream = c.served.Target.Model
 		row.TTFT = c.first.Sub(c.began).Milliseconds()
 		row.Cost = cost(c.usage, c.served.Model.Meta.Price)
+	} else if f != nil && c.failed.Credential != nil {
+		row.Credential, row.Upstream = c.failed.Credential.ID, c.failed.Target.Model
 	}
 
 	if c.kept != nil {

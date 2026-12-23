@@ -16,9 +16,15 @@ function set(c: Credential, parked: boolean) {
   return save('credentials', { ...clone(c), parked })
 }
 
+let last = 0 // when something was last parked
+
 // park has no model ask an account until it is brought back, and tells which are left with
 // nobody else to ask.
 export async function park(c: Credential) {
+  // In a list the next one moves under the cursor: a double click is not meant for it.
+  if (Date.now() - last < 1000) return
+  last = Date.now()
+
   const before = silent()
   let toll = ''
 
