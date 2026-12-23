@@ -699,6 +699,10 @@ func TestKeys(t *testing.T) {
 			if got.status != tt.status || !strings.Contains(got.body, tt.says) {
 				t.Errorf("got %d %s, want %d %s", got.status, got.body, tt.status, tt.says)
 			}
+
+			if isFinal := got.header.Get("x-should-retry") == "false"; isFinal != (tt.status == 401) {
+				t.Errorf("a %d that is not to be asked again: %v", got.status, isFinal)
+			}
 		})
 	}
 }

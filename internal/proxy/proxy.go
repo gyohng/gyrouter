@@ -198,6 +198,8 @@ func unauthorized(w http.ResponseWriter, r *http.Request, ep endpoint, cfg *conf
 		message = "this API key is turned off"
 	}
 
+	// Without it Claude Code tries again for minutes, and says nothing meanwhile.
+	w.Header().Set("x-should-retry", "false")
 	refuse(w, ep, http.StatusUnauthorized, "authentication_error", "invalid_api_key", message)
 }
 
