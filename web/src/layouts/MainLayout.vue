@@ -81,6 +81,14 @@ watch(
   { immediate: true }
 )
 
+// Safari lays its keyboard over the page, and over a message at the bottom of it.
+const seen = window.visualViewport!
+
+function clearKeyboard() {
+  const covered = seen.scale > 1 ? 0 : Math.max(0, innerHeight - seen.height - seen.offsetTop)
+  document.body.style.setProperty('--covered', `${covered}px`)
+}
+
 // A page picked closes the drawer, the one already open included; the cooling menu hangs from it.
 function shut(e: Event) {
   if (hasDrawer.value && (e.target as Element).closest('a[href]')) shell.drawer = false
@@ -141,10 +149,14 @@ const typed = () => (typedAt = undos.at(-1))
 onMounted(() => {
   window.addEventListener('keydown', shortcut)
   window.addEventListener('input', typed)
+  seen.addEventListener('resize', clearKeyboard)
+  seen.addEventListener('scroll', clearKeyboard)
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', shortcut)
   window.removeEventListener('input', typed)
+  seen.removeEventListener('resize', clearKeyboard)
+  seen.removeEventListener('scroll', clearKeyboard)
 })
 
 async function leave() {
