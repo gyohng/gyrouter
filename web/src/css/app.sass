@@ -529,6 +529,26 @@ a.chip:hover, button.chip:hover
     border-bottom: 0
     font-weight: 600
 
+// A table wider than its place keeps its names while the rest slides under them. The shade says
+// there is more; what covers it travels with the table, and gets there at its end. A number
+// fades as it goes under a name: cut short it would read as another.
+.overflow-auto:has(> .grid)
+  --cover: linear-gradient(to left, var(--paper) 30%, transparent)
+  --shade: linear-gradient(to left, rgba(16, 24, 40, 0.12), transparent)
+  background: var(--cover) right / 48px 100% no-repeat local, var(--shade) right / 14px 100% no-repeat
+
+  :where(.grid) th:not(:first-child)
+    background: none
+
+:where(.overflow-auto) > .grid :first-child:is(th, td)
+  position: sticky
+  left: 0
+  z-index: 1
+  padding-right: 16px
+
+:where(.overflow-auto) > .grid :is(th, td):first-child
+  background: linear-gradient(to left, transparent, var(--paper) 16px)
+
 .dots
   display: inline-flex
   gap: 5px
