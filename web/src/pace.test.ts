@@ -37,6 +37,7 @@ test('too early, or too little, to tell', () => {
 
 test('a figure from before is of the time until then', () => {
   expect(pace('1 week', 50, 3.5 * DAY, DAY)).toEqual([50, 36])
+  expect(pace('1 week', 68, 76 * HOUR, 23 * HOUR)).toEqual([55, undefined]) // in 9 h, from 23 h ago
   expect(pace('1 week', 90, 3.5 * DAY, DAY)).toEqual([50, undefined])
 })
 

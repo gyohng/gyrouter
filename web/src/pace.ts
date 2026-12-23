@@ -36,7 +36,8 @@ export function isPast({ name, resetAt }: Quota, read: number, now: number) {
 }
 
 // paceOf is how much of a limit's period has passed, and when the limit is spent if it goes on
-// as it did until it was read: only where that is before it resets, and enough was used to tell.
+// as it did until it was read: only where that is before it resets, enough was used to tell, and
+// the reading is not older than what it foretells is far.
 export function paceOf(q: Quota, read: number, now: number) {
   const from = beganAt(q),
     used = q.amount / q.limit
@@ -46,6 +47,6 @@ export function paceOf(q: Quota, read: number, now: number) {
     spentAt = read + ((read - from) * (1 - used)) / used
 
   const isTelling = read - from >= length * 0.05 && used >= 0.2
-  const isSoon = spentAt > now && spentAt < q.resetAt!
+  const isSoon = spentAt - now > now - read && spentAt < q.resetAt!
   return { passed: (now - from) / length, spentAt: isTelling && isSoon ? spentAt : undefined }
 }
