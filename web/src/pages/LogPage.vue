@@ -110,18 +110,18 @@ q-page.page
             thead
               tr
                 th(scope="col" style="width: 2.9%" aria-label="Outcome")
-                th(scope="col" style="width: 9.6%") Time
+                th(scope="col" style="width: 9.8%") Time
                 th(scope="col" style="width: 7.6%") Key
-                th(scope="col" style="width: 13%") Model
-                th(scope="col" style="width: 15.6%") Credential → upstream
-                th.spare(scope="col" style="width: 8.5%") API
-                th.r(scope="col" style="width: 5.5%") In
-                th.r.spare(scope="col" style="width: 6%") Cached
-                th.r(scope="col" style="width: 5.5%") Out
+                th(scope="col" style="width: 14.5%") Model
+                th(scope="col" style="width: 16.8%") Credential → upstream
+                th.spare(scope="col" style="width: 8.3%") API
+                th.r(scope="col" style="width: 5.1%") In
+                th.r.spare(scope="col" style="width: 5.9%") Cached
+                th.r(scope="col" style="width: 5.1%") Out
                 th.r(scope="col" style="width: 5%") Tok/s
-                th.r.spare(scope="col" style="width: 5.8%") TTFB
-                th(scope="col" style="width: 7.8%") Duration
-                th.r(scope="col" style="width: 7.4%") Cost $
+                th.r.spare(scope="col" style="width: 5.2%") TTFB
+                th(scope="col" style="width: 7%") Duration
+                th.r(scope="col" style="width: 7.3%") Cost $
             tbody(v-walk)
               tr(v-for="r in busy" :key="`running ${r.id}`")
                 td
