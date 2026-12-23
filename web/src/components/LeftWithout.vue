@@ -27,9 +27,3 @@ const rest = computed(() => {
   return props.models.length > 1 ? 'have' : 'has'
 })
 </script>
-
-<style lang="sass" scoped>
-a
-  text-decoration: underline
-  text-underline-offset: 2px
-</style>

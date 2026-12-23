@@ -255,10 +255,6 @@ void load()
   height: auto
   padding-block: 6px
 
-.hint a
-  text-decoration: underline
-  text-underline-offset: 2px
-
 .facts
   display: grid
   grid-template-columns: repeat(2, minmax(0, 1fr))

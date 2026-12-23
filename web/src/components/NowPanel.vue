@@ -233,10 +233,6 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
 .moving
   margin: 16px 0 0
 
-  a
-    text-decoration: underline
-    text-underline-offset: 2px
-
 .n, .done
   display: grid
   flex: none

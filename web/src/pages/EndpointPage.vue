@@ -74,7 +74,13 @@ q-page.page
           @click="copySnippet"
         )
       pre.code {{ snippet(masked(secret)) }}
-      p.hint(v-if="!copied") Copy fills in the whole key.
+      p.hint(v-if="!copied")
+        | Copy fills in the whole key.
+        |
+        template(v-if="isLocal(base)")
+          | The address works on this machine only.
+          |
+          router-link(to="/settings#public-url") Set a public one
       p.hint.lane(v-else role="status")
         i.st(:class="heard ? ending(heard) : 'busy'")
         span {{ heard ? outcome(heard) : 'Copied. Waiting for a request with this key…' }}
@@ -213,8 +219,14 @@ useAsked(edit)
 // where there is not.
 const isWide = computed(() => Screen.width > 1100)
 
+// No other machine gets anywhere with an address like this.
+function isLocal(url: string) {
+  return /^(localhost|127\.|\[::1\])/.test(new URL(url).hostname)
+}
+
 const urls = computed(() => {
-  const rows = [{ name: 'This page', url: location.origin, reach: 'How this browser got here' }]
+  const here = isLocal(location.origin) ? 'This machine only' : 'How this browser got here'
+  const rows = [{ name: 'This page', url: location.origin, reach: here }]
 
   // The public URL the settings name, or else the domains built-in TLS serves.
   const said = config.settings.publicURL.replace(/\/+$/, '')
