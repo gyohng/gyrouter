@@ -876,8 +876,10 @@ div.dialog // as particular as Quasar's own corners
   font: 13px/18px var(--sans)
   color: var(--ink)
 
+  // Quasar fades these, and the tabs not picked, below what is easy to read
   &::placeholder
-    color: var(--ink-4)
+    color: var(--ink-3)
+    opacity: 1
 
 .q-field__prefix, .q-field__suffix
   font-size: 12px
@@ -1012,6 +1014,9 @@ div.dialog // as particular as Quasar's own corners
   font: 500 13px/1 var(--sans)
   color: var(--ink-3)
   text-transform: none
+
+.q-tab--inactive
+  opacity: 1
 
 .q-tab__label
   font: inherit
