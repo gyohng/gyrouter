@@ -158,7 +158,7 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) {
 
 	k := key(r, cfg)
 	if k == nil {
-		unauthorized(w, ep)
+		unauthorized(w, r, ep, cfg)
 		return
 	}
 

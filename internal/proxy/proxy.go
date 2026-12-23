@@ -113,15 +113,20 @@ func (s *Server) Routes(mux *http.ServeMux, pages http.Handler) {
 
 var anonymous = &config.Key{ID: "anonymous", Name: "anonymous", Enabled: true}
 
-// key finds the API key a request carries, or nil when it has no right to be here. Both
-// headers are read on every endpoint: Anthropic clients send the second.
-func key(r *http.Request, cfg *config.Config) *config.Key {
-	secret := r.Header.Get("x-api-key")
+// secret is the API key a request carries. Both headers are read on every endpoint: Anthropic
+// clients send the second.
+func secret(r *http.Request) string {
 	if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-		secret = bearer
+		return bearer
 	}
 
-	if secret == "" {
+	return r.Header.Get("x-api-key")
+}
+
+// key finds the key a request was made with, or nil when it has no right to be here.
+func key(r *http.Request, cfg *config.Config) *config.Key {
+	sent := secret(r)
+	if sent == "" {
 		if !cfg.Settings.RequireKey && Local(r) {
 			return anonymous
 		}
@@ -129,7 +134,7 @@ func key(r *http.Request, cfg *config.Config) *config.Key {
 		return nil
 	}
 
-	k := cfg.Key(secret)
+	k := cfg.Key(sent)
 	if k == nil || !k.Enabled {
 		return nil
 	}
@@ -182,9 +187,18 @@ func refuse(w http.ResponseWriter, ep endpoint, status int, kind, code, message 
 	dialect.WriteError(w, ep.dialect, status, e)
 }
 
-func unauthorized(w http.ResponseWriter, ep endpoint) {
-	refuse(w, ep, http.StatusUnauthorized, "authentication_error", "invalid_api_key",
-		"missing or unknown API key")
+// unauthorized tells apart what is mended in the client and what in the admin.
+func unauthorized(w http.ResponseWriter, r *http.Request, ep endpoint, cfg *config.Config) {
+	message := "there is no such API key here"
+
+	switch sent := secret(r); {
+	case sent == "":
+		message = "no API key was sent: it goes in Authorization: Bearer, or in x-api-key"
+	case cfg.Key(sent) != nil:
+		message = "this API key is turned off"
+	}
+
+	refuse(w, ep, http.StatusUnauthorized, "authentication_error", "invalid_api_key", message)
 }
 
 // noModel answers for a model that does not exist and for one the key may not use alike,

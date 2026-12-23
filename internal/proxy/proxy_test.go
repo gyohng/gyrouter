@@ -682,21 +682,22 @@ func TestKeys(t *testing.T) {
 		headers []string
 		model   string
 		status  int
+		says    string
 	}{
-		{"bearer", []string{"Authorization", "Bearer gy-all"}, "one", 200},
-		{"x-api-key", []string{"Authorization", "", "x-api-key", "gy-all"}, "one", 200},
-		{"none", []string{"Authorization", ""}, "one", 401},
-		{"unknown", []string{"Authorization", "Bearer gy-wrong"}, "one", 401},
-		{"disabled", []string{"Authorization", "Bearer gy-off"}, "one", 401},
-		{"allowed by pattern", []string{"Authorization", "Bearer gy-narrow"}, "folder/solo", 200},
-		{"outside its pattern", []string{"Authorization", "Bearer gy-narrow"}, "one", 404},
+		{"bearer", []string{"Authorization", "Bearer gy-all"}, "one", 200, ""},
+		{"x-api-key", []string{"Authorization", "", "x-api-key", "gy-all"}, "one", 200, ""},
+		{"none", []string{"Authorization", ""}, "one", 401, "no API key was sent"},
+		{"unknown", []string{"Authorization", "Bearer gy-wrong"}, "one", 401, "no such API key"},
+		{"disabled", []string{"Authorization", "Bearer gy-off"}, "one", 401, "turned off"},
+		{"allowed by pattern", []string{"Authorization", "Bearer gy-narrow"}, "folder/solo", 200, ""},
+		{"outside its pattern", []string{"Authorization", "Bearer gy-narrow"}, "one", 404, "does not exist"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := w.post("/v1/chat/completions", `{"model":"`+tt.model+`"}`, tt.headers...)
-			if got.status != tt.status {
-				t.Errorf("got %d %s, want %d", got.status, got.body, tt.status)
+			if got.status != tt.status || !strings.Contains(got.body, tt.says) {
+				t.Errorf("got %d %s, want %d %s", got.status, got.body, tt.status, tt.says)
 			}
 		})
 	}

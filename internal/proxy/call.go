@@ -104,9 +104,11 @@ type Step struct {
 
 func (s *Server) serve(ep endpoint) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		k := key(r, s.Config.Snapshot())
+		cfg := s.Config.Snapshot()
+
+		k := key(r, cfg)
 		if k == nil {
-			unauthorized(w, ep)
+			unauthorized(w, r, ep, cfg)
 			return
 		}
 
