@@ -61,14 +61,14 @@ q-page.page
           )
             .push(v-if="!isRunning || i < chat.turns.length - 1")
               q-btn.small(
-                v-if="i === chat.turns.length - 1 && !isOpening && !isEditing(chat)"
+                v-if="isLast(i) && modelOf(chat.model)"
                 flat
                 :icon="symOutlinedRefresh"
                 :label="t.model === chat.model ? 'Retry' : `Retry with ${chat.model}`"
                 @click="attempt(() => retry(chat))"
               )
               q-btn.icon.small(
-                v-if="i === chat.turns.length - 1 && !isOpening && !isEditing(chat)"
+                v-if="isLast(i) && modelOf(chat.model)"
                 flat
                 :icon="symOutlinedKeyboardArrowDown"
                 title="Ask another model"
@@ -76,7 +76,7 @@ q-page.page
               )
                 ModelMenu(:models="talks" @pick="askOf")
               q-btn.small(
-                v-if="i === chat.turns.length - 1 && !isOpening && !isEditing(chat)"
+                v-if="isLast(i)"
                 flat
                 :icon="symOutlinedEdit"
                 label="Edit"
@@ -200,7 +200,7 @@ q-page.page
               :icon="symOutlinedArrowUpward"
               label="Send"
               aria-label="Send"
-              :disable="!text.trim() || !chat.model || isOpening"
+              :disable="!text.trim() || !modelOf(chat.model) || isOpening"
               @mousedown.prevent
               @click="send"
             )
@@ -283,11 +283,18 @@ const isOpening = computed(() => {
   return id ? id !== chat.value.id : chat.value.turns.length > 0
 })
 
+// The last answer can be asked for anew.
+function isLast(turn: number) {
+  return turn === chat.value.turns.length - 1 && !isOpening.value && !isEditing(chat.value)
+}
+
 // Why the model may not answer: what its first target says, when none of them is ready. While
 // it answers here it may be busy with just that.
 const trouble = computed(() => {
+  if (isRunning.value || !chat.value.model) return ''
+
   const model = modelOf(chat.value.model)
-  if (!model || isRunning.value) return ''
+  if (!model) return `There is no ${chat.value.model} any more: pick another model.`
 
   const health = modelHealth(model)
   if (isReady(health)) return ''
@@ -386,7 +393,7 @@ function send() {
   const to = chat.value,
     said = text.value
 
-  if (!said.trim() || !to.model || isRunning.value || isOpening.value) return
+  if (!said.trim() || !modelOf(to.model) || isRunning.value || isOpening.value) return
 
   text.value = chats.edits.get(to.id)?.unsent ?? ''
   isAtEnd.value = true
