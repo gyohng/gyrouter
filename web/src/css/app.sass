@@ -62,7 +62,7 @@ h1, h2, h3, p, dl, dd
   margin: 0
 
 // Safari measures a line too short with those figures, and loses the space before a link in it.
-p
+p, .quoted
   font-feature-settings: normal
 
 // an address or a name with nowhere to break would stretch the page
@@ -351,15 +351,24 @@ table .model, .q-btn .model
   border-bottom: 1px solid var(--line)
   background: var(--paper)
 
-  // the buttons stay whole: what is said gives way first, then the name
-  > h3, > .dim
+  // an editor's buttons go under its name where they would leave no room for how it is
+  .q-form > &
+    flex-wrap: wrap
+
+  > h3
     min-width: 0
     overflow: hidden
     text-overflow: ellipsis
     white-space: nowrap
 
   > .dim
-    flex: 1 1 0
+    display: -webkit-box
+    flex: 1 1 90px
+    min-width: 0
+    overflow: hidden
+    line-height: 16px
+    -webkit-box-orient: vertical
+    -webkit-line-clamp: 2
 
   > .lane
     flex: none
