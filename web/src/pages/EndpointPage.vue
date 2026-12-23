@@ -92,6 +92,11 @@ q-page.page
           title="This request in the log"
           :to="`/log?id=${heard.id}`"
         )
+      p.hint(v-if="isGuessed")
+        | The context window of {{ model }} is not known here, so {{ client }} guesses it and may
+        | let a conversation grow too long.
+        |
+        router-link(:to="{ path: '/models', query: { model, window: null } }") Look it up
 
     section.sec
       header
@@ -286,12 +291,16 @@ const keyless = computed(() => {
   return `No keys yet. Without one, ${answered} answered.`
 })
 
-function snippet(key: string) {
-  const chosen = clients.find(c => c.name === client.value)!
-  const m = modelOf(model.value),
-    limits = m ? told(m) : { context: 0, maxOutput: 0 }
+const chosen = computed(() => clients.find(c => c.name === client.value)!),
+  limits = computed(() => {
+    const m = modelOf(model.value)
+    return m ? told(m) : { context: 0, maxOutput: 0 }
+  })
 
-  return chosen.snippet(base.value, key, model.value || 'MODEL', limits)
+const isGuessed = computed(() => !!model.value && chosen.value.minds && !limits.value.context)
+
+function snippet(key: string) {
+  return chosen.value.snippet(base.value, key, model.value || 'MODEL', limits.value)
 }
 
 function access(k: Key) {

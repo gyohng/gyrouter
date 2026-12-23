@@ -133,7 +133,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
       )
     EffortMap(v-model="form.efforts")
 
-  FoldSection(title="Metadata and price" :hint="reports")
+  FoldSection(:key="`${isLookedUp}`" title="Metadata and price" :hint="reports" :open="isLookedUp")
     .cols.c4
       label.field
         span.label Context, tokens
@@ -276,6 +276,13 @@ const form = edit(() => begun(clone(props.item)))
 
 const isTesting = ref(false),
   isAsking = ref(false)
+
+// ?window in the address, where a client is not told the context window, looks it up.
+const isLookedUp = ref(false)
+useAsked(() => {
+  isLookedUp.value = true
+  if (canAsk.value) void discover()
+}, 'window')
 
 // A new model begins with the one target it cannot answer without.
 function begun(m: Model) {

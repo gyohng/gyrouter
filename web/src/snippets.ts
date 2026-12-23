@@ -23,15 +23,18 @@ function listed(model: string, contextWindow: number, maxTokens: number) {
   return [`"id": "${model}"`, `"name": "${model}"`, ...known].join(', ')
 }
 
-export const clients: { name: string; snippet: Snippet }[] = [
+// minds: it keeps a conversation within what the model takes, and guesses that where it is not told.
+export const clients: { name: string; minds?: boolean; snippet: Snippet }[] = [
   {
     name: 'Claude Code',
+    minds: true,
     snippet: (base, key, model, { context }) => `export ANTHROPIC_BASE_URL=${base}
 export ANTHROPIC_AUTH_TOKEN=${key}
 ${context ? `export CLAUDE_CODE_MAX_CONTEXT_TOKENS=${context}\n` : ''}claude --model ${model}`,
   },
   {
     name: 'Codex',
+    minds: true,
     snippet: (base, key, model, { context }) => `# ~/.codex/config.toml
 model = "${model}"
 ${context ? `model_context_window = ${context}\n` : ''}model_provider = "gyrouter"
@@ -47,6 +50,7 @@ export GYROUTER_API_KEY=${key}`,
   },
   {
     name: 'opencode',
+    minds: true,
     snippet: (base, key, model, { context, maxOutput }) => `// opencode.json
 {
   "$schema": "https://opencode.ai/config.json",
@@ -63,6 +67,7 @@ export GYROUTER_API_KEY=${key}`,
   },
   {
     name: 'pi',
+    minds: true,
     snippet: (base, key, model, { context, maxOutput }) => `// ~/.pi/agent/models.json
 {
   "providers": {
