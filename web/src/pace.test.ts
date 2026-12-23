@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { paceOf } from '@/pace'
+import { isPast, paceOf } from '@/pace'
 import { DAY, HOUR } from '@/timeline'
 
 const now = Date.UTC(2026, 5, 15)
@@ -45,4 +45,15 @@ test('nothing of what is spent, has no period, or is past it', () => {
   expect(pace('Balance', 5, DAY)).toBeUndefined()
   expect(pace('Tokens per day', 5, HOUR)).toBeUndefined()
   expect(pace('5 hours', 5, -HOUR)).toBeUndefined()
+})
+
+test('what was read before a limit started over says nothing of it now', () => {
+  const past = (name: string, age: number, resetAt = 0) =>
+    isPast({ name, amount: 9, limit: 10, unit: 'requests', resetAt }, now - age, now)
+
+  expect(past('Requests', HOUR, now - 1)).toBe(true)
+  expect(past('Requests', HOUR, now + 1)).toBe(false)
+  expect(past('Requests per minute', HOUR)).toBe(true)
+  expect(past('Requests per day', HOUR)).toBe(false)
+  expect(past('Balance', 40 * DAY)).toBe(false)
 })

@@ -1,7 +1,7 @@
 import type { Quota } from '@/stores/quota'
 import { DAY, HOUR } from '@/timeline'
 
-const UNITS = { hour: HOUR, day: DAY, week: 7 * DAY }
+const UNITS = { minute: HOUR / 60, hour: HOUR, day: DAY, week: 7 * DAY }
 
 // When the period of a limit began: its name says how long it is, "5 hours" or "Month, code".
 // What is counted per hour or day is let go bit by bit, and has no beginning.
@@ -24,6 +24,15 @@ function monthsBefore(t: number, many: number) {
   at.setUTCMonth(at.getUTCMonth() - many)
   if (at.getUTCDate() !== day) at.setUTCDate(0)
   return at.getTime()
+}
+
+// isPast is whether a limit has started over since it was read. One counted per minute, hour or
+// day has when that long has passed, also where no reset is stated.
+export function isPast({ name, resetAt }: Quota, read: number, now: number) {
+  const unit = / per (minute|hour|day)$/.exec(name)?.[1] as keyof typeof UNITS | undefined,
+    end = resetAt || (unit && read + UNITS[unit])
+
+  return !!end && now >= end
 }
 
 // paceOf is how much of a limit's period has passed, and when the limit is spent if it goes on

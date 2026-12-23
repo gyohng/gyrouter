@@ -46,12 +46,13 @@ article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
       |
       | The upstream said: “#[SaidText(:text="refused.message")]”
 
-  .quota(v-for="{ q, pace } in quotas" :key="q.name")
+  .quota(v-for="{ q, pace, isOver } in quotas" :key="q.name")
     span {{ q.name }}
-    span
+    span.dim(v-if="isOver") {{ allowed(q) }}has reset since
+    span(v-else)
       b {{ figure(q) }}
       | {{ rest(q) }}
-    .meter.big(v-if="q.limit && used(q)" :class="level(q)")
+    .meter.big(v-if="!isOver && q.limit && used(q)" :class="level(q)")
       i(:style="{ width: `${used(q)}%` }")
       span.passed(
         v-if="pace"
@@ -83,7 +84,7 @@ import SaidText from '@/components/SaidText.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
 import { ago, clock, short, span, whole } from '@/format'
-import { paceOf } from '@/pace'
+import { isPast, paceOf } from '@/pace'
 import { credentialName, usedAt, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, UNOFFICIAL, type Quota } from '@/stores/quota'
 import { cooled, now, state } from '@/stores/state'
@@ -98,9 +99,15 @@ const isAsking = ref(false),
 
 const reading = computed(() => quota.readings[props.tracker.id])
 
-const quotas = computed(() =>
-  reading.value?.quotas.map(q => ({ q, pace: paceOf(q, reading.value!.at, now.value) }))
-)
+const quotas = computed(() => {
+  const { quotas = [], at = 0 } = reading.value ?? {}
+
+  return quotas.map(q => ({
+    q,
+    pace: paceOf(q, at, now.value),
+    isOver: isPast(q, at, now.value),
+  }))
+})
 
 // A limit no figure shows, as Kimi's monthly total, still shows in how the upstream answers:
 // the credential is cooling for its quota, or the tracker's own check was refused for it.
@@ -139,6 +146,10 @@ function amount(n: number, unit: string) {
 
 function figure(q: Quota) {
   return q.limit ? `${used(q)}%` : `${amount(q.amount, q.unit)} ${q.unit}`
+}
+
+function allowed(q: Quota) {
+  return q.limit && q.unit !== '%' ? `${amount(q.limit, q.unit)} · ` : ''
 }
 
 // What follows the figure: the count behind a share, and when it starts over.
