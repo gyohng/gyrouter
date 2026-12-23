@@ -11,7 +11,7 @@ q-dialog(
         h1 Import models
         q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
 
-      .body(:style="{ '--all': `${(listed?.length ?? 0) * 28 + 14}px` }")
+      .body(:style="{ '--row': `${ROW}px`, '--all': `${(listed?.length ?? 0) * ROW + 14}px` }")
         .cols
           label.field
             span.label From
@@ -53,6 +53,7 @@ q-dialog(
               :autofocus="Screen.width > 760"
               outlined
               dense
+              @update:model-value="chosen = undefined"
               @keydown.enter="tickFirst"
             )
               template(#prepend)
@@ -68,7 +69,7 @@ q-dialog(
             v-else
             v-slot="{ item }"
             :items="shown"
-            :virtual-scroll-item-size="28"
+            :virtual-scroll-item-size="ROW"
           )
             q-checkbox(
               :key="item.id"
@@ -81,7 +82,13 @@ q-dialog(
               span.hint {{ has(item.id) ? 'here already' : about(item) }}
 
       footer
-        span.hint.grow
+        .grow(v-if="ticked.length || chosen")
+          q-btn.small(
+            flat
+            :label="chosen ? 'Show all' : `Show the ${ticked.length} ticked`"
+            @click="lookOver"
+          )
+        span.hint.grow(v-else)
           template(v-if="!refusal && !isStandIn") Each one ticked becomes a model with this one target.
         q-btn(v-close-popup label="Cancel")
         q-btn(
@@ -140,6 +147,7 @@ const props = defineProps<{ from?: string }>()
 const emit = defineEmits<{ done: [refusal: string] }>()
 
 const HANDFUL = 6 // models, most often all wanted
+const ROW = Screen.width > 760 ? 28 : 36 // px, room for a thumb
 
 const router = useRouter()
 
@@ -152,6 +160,7 @@ const credential = ref(props.from ?? (unused ?? config.credentials[0])?.id ?? ''
 const listed = ref<Listed[]>(),
   ticked = ref<string[]>([]),
   refusal = ref(''),
+  chosen = ref<string[]>(), // the ticked ones to look over, listed until told otherwise
   isBusy = ref(false),
   isStandIn = ref(false)
 
@@ -159,7 +168,7 @@ const peers = computed(() => peersOf(credential.value))
 
 // What is shared with the account to stand in for comes first, and what is here already last.
 const shown = computed(() => {
-  const found = listed.value!.filter(l => fits(l.id, find.value)),
+  const found = listed.value!.filter(l => chosen.value?.includes(l.id) ?? fits(l.id, find.value)),
     place = (l: Listed) => (shared(l.id).length ? 0 : has(l.id) ? 2 : 1),
     at = new Map(found.map(l => [l, place(l)]))
 
@@ -176,6 +185,7 @@ let asked = 0 // how many times
 async function list() {
   listed.value = undefined
   ticked.value = []
+  chosen.value = undefined
   isStandIn.value = false
   refusal.value = ''
 
@@ -213,6 +223,11 @@ async function addRoot() {
 function tick() {
   const others = ticked.value.filter(id => !fresh.value.includes(id))
   ticked.value = isAll.value ? others : [...others, ...fresh.value]
+}
+
+function lookOver() {
+  chosen.value = chosen.value ? undefined : [...ticked.value]
+  find.value = ''
 }
 
 // Enter ticks the first found and makes way for the next search; with none it imports.
@@ -330,7 +345,7 @@ void list()
 
   .q-checkbox
     display: flex
-    height: 28px
+    height: var(--row)
 
   .hint
     margin-left: 10px
