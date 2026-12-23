@@ -151,7 +151,23 @@ q-page.page(@dragover="over" @drop="dropped")
             @keydown.esc="isRunning ? stopChat(chat.id) : unedit()"
           )
           .lane
+            //- on a phone the name of the model needs the room
             q-btn.icon(
+              v-if="Screen.width <= 760"
+              flat
+              :icon="symOutlinedAdd"
+              :text-color="chat.system ? 'primary' : undefined"
+              aria-label="Add to the chat"
+              :disable="isOpening"
+            )
+              q-menu(auto-close no-refocus)
+                q-list(dense)
+                  q-item(clickable @click="chooser?.click()")
+                    q-item-section Text file
+                  q-item(clickable :active="!!chat.system" @click="direct")
+                    q-item-section System prompt
+            q-btn.icon(
+              v-if="Screen.width > 760"
               flat
               :icon="symOutlinedTune"
               :text-color="chat.system ? 'primary' : undefined"
@@ -161,6 +177,7 @@ q-page.page(@dragover="over" @drop="dropped")
               @click="isDirecting = !isDirecting"
             )
             q-btn.icon(
+              v-if="Screen.width > 760"
               flat
               :icon="symOutlinedAttachFile"
               :disable="isOpening"
@@ -511,6 +528,11 @@ function unedit() {
 function enter(e: KeyboardEvent) {
   e.preventDefault()
   send()
+}
+
+// The menu it is picked from holds the focus until it has closed.
+function direct() {
+  setTimeout(() => (isDirecting.value = !isDirecting.value), 200)
 }
 
 function chosen() {
