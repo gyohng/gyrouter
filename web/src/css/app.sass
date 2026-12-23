@@ -417,12 +417,16 @@ table .model, .q-btn .model
 
 .empty
   display: grid
+  grid-template-columns: minmax(0, auto)
   place-content: center
   justify-items: center
   gap: 12px
   padding: 48px 20px
   color: var(--ink-3)
   text-align: center
+
+  > *
+    max-width: 100%
 
 .page > .empty
   flex: 1

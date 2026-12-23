@@ -203,6 +203,16 @@ q-page.page
           q-btn(label="Try again" @click="logs.loadLog()")
         .empty(v-else-if="!rows.length && !busy.length")
           span {{ isFiltered ? `No request ${during} is like that.` : `No requests ${during}.` }}
+          .lane.wrap.justify-center(v-if="meant.length")
+            | Did you mean
+            q-btn.meant(
+              v-for="id in meant"
+              :key="id"
+              no-wrap
+              :aria-label="id"
+              @click="log.text = id"
+            )
+              ModelName(:id="id")
           .lane
             q-btn(v-if="!state.logged" color="dark" v-bind="nextStep")
             q-btn(v-else-if="last !== '30d'" label="Look back 30d" @click="last = '30d'")
@@ -267,8 +277,9 @@ import SparkLine from '@/components/SparkLine.vue'
 import { attempt } from '@/attempt'
 import { clock, day, dollars, moment, money, rate, secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
+import { fits } from '@/find'
 import { gone, leave } from '@/selection'
-import { prompt, tokens, total } from '@/stores/analytics'
+import { prompt, says, tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
 import { credentialName, credentialsByName } from '@/stores/config'
 import { keyChoices, keyName, modelsByName } from '@/stores/config'
@@ -532,6 +543,14 @@ const isOld = computed(() => log.isSumming || !!log.failure)
 
 const isFiltered = computed(() => FILTERS.some(f => log[f]))
 
+// The search wants a name as it is written: "gpt5.4" is offered gpt-5.4.
+const meant = computed(() => {
+  const isMeant = (id: string) => fits(id, log.text) && !says(id, log.text)
+  const ids = modelsByName.value.map(m => m.id)
+
+  return log.text ? ids.filter(isMeant).slice(0, 3) : []
+})
+
 function clear() {
   for (const f of FILTERS) Object.assign(log, { [f]: '' })
 }
@@ -664,6 +683,9 @@ onUnmounted(() => window.removeEventListener('keydown', step))
 
   tr.bad:not(.sel) td
     background: var(--failed-wash)
+
+.meant
+  max-width: 100%
 
 // clear of the head that stays above
 .seen
