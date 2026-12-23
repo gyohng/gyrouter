@@ -128,78 +128,77 @@ q-page.page
           dense
           @change="attempt(() => keepSystem(chat))"
         )
-        q-input(
-          ref="field"
-          v-model="text"
-          type="textarea"
-          placeholder="Ask anything"
-          aria-label="Message"
-          :input-style="{ maxHeight: '40vh' }"
-          autogrow
-          autofocus
-          outlined
-          dense
-          @keydown.enter.exact="enter"
-          @keydown.esc="unedit"
-        )
-        .lane
-          q-btn.icon(
-            flat
-            :icon="symOutlinedTune"
-            :text-color="chat.system ? 'primary' : undefined"
-            title="System prompt"
-            aria-label="System prompt"
-            :aria-expanded="isDirecting"
-            @click="isDirecting = !isDirecting"
-          )
-          q-select.grow(
-            v-model="chat.model"
-            :options="found"
-            :disable="isOpening"
-            aria-label="Model"
-            input-debounce="0"
-            use-input
-            fill-input
-            hide-selected
-            options-dense
-            outlined
+        .box
+          q-input(
+            ref="field"
+            v-model="text"
+            type="textarea"
+            placeholder="Ask anything"
+            aria-label="Message"
+            :input-style="{ maxHeight: '40vh' }"
+            autogrow
+            autofocus
+            borderless
             dense
-            @filter="search"
+            @keydown.enter.exact="enter"
+            @keydown.esc="unedit"
           )
-            template(v-if="modelOf(chat.model)" #prepend)
-              i.st(:class="modelHealth(modelOf(chat.model)!).state" :title="trouble")
-            template(#option="{ opt, itemProps }")
-              q-item(v-bind="itemProps")
-                span.state
-                  i.st(:class="modelHealth(modelOf(opt)!).state")
-                  | {{ opt }}
-          q-select.effort(
-            v-model="chat.effort"
-            :options="efforts"
-            :disable="isOpening"
-            aria-label="Thinking effort"
-            emit-value
-            map-options
-            options-dense
-            outlined
-            dense
-          )
-          q-btn(
-            v-if="isRunning"
-            :icon="symOutlinedStop"
-            label="Stop"
-            aria-label="Stop"
-            @click="stopChat(chat.id)"
-          )
-          q-btn(
-            v-else
-            color="dark"
-            :icon="symOutlinedArrowUpward"
-            label="Send"
-            aria-label="Send"
-            :disable="!text.trim() || !chat.model || isOpening"
-            @click="send"
-          )
+          .lane
+            q-btn.icon(
+              flat
+              :icon="symOutlinedTune"
+              :text-color="chat.system ? 'primary' : undefined"
+              title="System prompt"
+              aria-label="System prompt"
+              :aria-expanded="isDirecting"
+              @click="isDirecting = !isDirecting"
+            )
+            q-btn.pick(
+              flat
+              no-wrap
+              :disable="isOpening"
+              :title="trouble || 'Model'"
+              :aria-label="`Model: ${chat.model}`"
+            )
+              i.st(v-if="modelOf(chat.model)" :class="modelHealth(modelOf(chat.model)!).state")
+              ModelName(v-if="chat.model" :id="chat.model")
+              span(v-else) Pick a model
+              q-icon(:name="symOutlinedKeyboardArrowDown")
+              ModelMenu(
+                :models="talks"
+                no-refocus
+                @pick="chat.model = $event"
+                @hide="field?.focus()"
+              )
+            q-select.effort(
+              v-model="chat.effort"
+              :options="efforts"
+              :disable="isOpening"
+              aria-label="Thinking effort"
+              :dropdown-icon="symOutlinedKeyboardArrowDown"
+              emit-value
+              map-options
+              options-dense
+              borderless
+              dense
+            )
+            q-space
+            q-btn.act(
+              v-if="isRunning"
+              :icon="symOutlinedStop"
+              label="Stop"
+              aria-label="Stop"
+              @click="stopChat(chat.id)"
+            )
+            q-btn.act(
+              v-else
+              color="dark"
+              :icon="symOutlinedArrowUpward"
+              label="Send"
+              aria-label="Send"
+              :disable="!text.trim() || !chat.model || isOpening"
+              @click="send"
+            )
         .row.no-wrap.items-center(v-if="isEditing(chat)")
           p.hint.grow Sent, this takes the place of your last question and its answer.
           q-btn.small(label="Cancel" @click="unedit")
@@ -229,6 +228,7 @@ import { attempt, confirmed, copy } from '@/attempt'
 import ChatTurn from '@/components/ChatTurn.vue'
 import GyroMark from '@/components/GyroMark.vue'
 import ModelMenu from '@/components/ModelMenu.vue'
+import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import { fits } from '@/find'
 import { ago } from '@/format'
@@ -248,7 +248,6 @@ const talks = computed(() =>
 const models = computed(() => talks.value.map(m => m.id))
 
 const chat = ref<Chat>(newChat(models.value[0])),
-  find = ref(''),
   seek = ref(''),
   isDirecting = ref(false), // writing the system prompt
   isListing = ref(false), // on a phone, where the list and the chat take turns
@@ -278,8 +277,6 @@ const isOpening = computed(() => {
   const { id } = route.query
   return id ? id !== chat.value.id : chat.value.turns.length > 0
 })
-
-const found = computed(() => models.value.filter(id => fits(id, find.value)))
 
 // Why the model may not answer: what its first target says, when none of them is ready. While
 // it answers here it may be busy with just that.
@@ -357,11 +354,6 @@ async function drop(id: string, title: string) {
 
   if (id === chat.value.id || id === route.query.id) pick()
   await attempt(() => dropChat(id))
-}
-
-function search(typed: string, done: (change: () => void) => void) {
-  // Opened, the list is whole: what stands in the field is the choice, not a search.
-  done(() => (find.value = typed === chat.value.model ? '' : typed))
 }
 
 function edit() {
@@ -518,8 +510,35 @@ nav .head
   gap: 8px
   padding-top: 8px
 
+// one box for the question and what it is asked with
+.box
+  border: 1px solid var(--line-strong)
+  border-radius: var(--radius-lg)
+  background: var(--white)
+  box-shadow: var(--float)
+
+  &:has(textarea:focus)
+    border-color: var(--accent)
+    box-shadow: 0 0 0 3px var(--accent-wash), var(--float)
+
+  :deep(.q-textarea .q-field__native)
+    padding: 12px 16px 6px
+
+  .lane
+    gap: 4px
+    padding: 0 8px 8px
+
+.pick
+  flex: 0 1 auto
+  min-width: 0
+
+  :deep(.q-btn__content)
+    gap: 6px
+    min-width: 0
+
 .effort
-  width: 150px
+  flex: none
+  padding-left: 8px
 
 @media (max-width: 760px)
   .lists
@@ -542,22 +561,9 @@ nav .head
     padding-inline: 12px
 
   // all on one line: Send is its arrow
-  .composer .lane
-    gap: 4px
-
-  .composer .lane :deep(.q-btn .block)
+  .act :deep(.block)
     display: none !important // as Quasar's own .block is
 
-  .composer .lane :deep(.q-btn .on-left)
+  .act :deep(.on-left)
     margin: 0
-
-  .effort
-    width: 92px
-
-  // the model is typed as well as picked: its name needs the room more than an arrow does
-  .composer .grow :deep(.q-select__dropdown-icon)
-    display: none
-
-  .composer .grow :deep(input)
-    text-overflow: ellipsis
 </style>

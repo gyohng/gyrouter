@@ -138,6 +138,20 @@ h3
     font-weight: 500
     color: var(--ink)
 
+// of an id too long for its cell the folder is cut, and the name only after it
+table .model, .q-btn .model
+  display: inline-flex
+  min-width: 0
+  max-width: 100%
+  line-height: 16px
+
+  > *
+    overflow: hidden
+    text-overflow: ellipsis
+
+  > span
+    flex-shrink: 1000000
+
 // layout
 
 .lane
@@ -470,19 +484,6 @@ a.chip:hover, button.chip:hover
     white-space: nowrap
     overflow: hidden
     text-overflow: ellipsis
-
-  // of an id too long for its cell the folder is cut, and the name only after it
-  .model
-    display: inline-flex
-    max-width: 100%
-    line-height: 16px
-
-    > *
-      overflow: hidden
-      text-overflow: ellipsis
-
-    > span
-      flex-shrink: 1000000
 
   .key + .model
     max-width: calc(100% - 20px)
