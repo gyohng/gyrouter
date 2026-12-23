@@ -1,11 +1,15 @@
 # gyrouter
 
 An LLM router in one Go binary. Clients talk to it in the OpenAI or the Anthropic dialect;
-it sends each request to the credentials a model names, in order, falling back and
-balancing between them, and translates on the way. A credential is anything that answers:
-an HTTP API, an account signed in with a device code, or a vendor's CLI run in a sandbox.
+it sends each request to the credentials a model names, falling back from one that fails to
+the next, and translates on the way. A policy says which comes first: the top one, each in
+turn, by weight, at random, the same one for a whole conversation, or the least busy.
 
-On loopback it adds about 55 µs to a stream's first byte, piped or translated
+A credential is anything that answers: an HTTP API, an account signed in with a device code,
+or a vendor's CLI run in a sandbox. Claude, Codex and Antigravity subscriptions go through
+their own CLIs and nothing else.
+
+On loopback it adds about 60 µs to a stream's first byte, piped or translated
 (`go test -bench Stream ./internal/proxy`).
 
 The admin UI is on the same port: the endpoint and its keys, credentials, models,
@@ -22,6 +26,10 @@ GYROUTER_PASSWORD=change-me ./gyrouter
 Open http://localhost:8080, add a credential and import its models. The Endpoint page makes the
 key and has a snippet for each client. The address works with or without `/v1` on the end, for
 OpenAI-style and Anthropic-style clients alike.
+
+Coming from 9router, import its backup in the settings. Subscriptions that are
+reached through a CLI here, such as Claude and Codex, are left out and to be added as that; a
+Grok account has to sign in again.
 
 | Variable | Default | |
 |---|---|---|
