@@ -50,6 +50,7 @@
         use-input
         new-value-mode="add-unique"
         hide-dropdown-icon
+        hide-bottom-space
         outlined
         dense
         :rules="[v => v.length > 0 || 'Tick a model, or choose All models: none would allow every one']"
@@ -71,6 +72,7 @@ type Node = {
   isCombo?: boolean
   disabled: boolean // inside a ticked folder: allowed already
   children?: Node[]
+  handler?: () => void // what a click on its name does
 }
 
 // The patterns a key may use; none allows every model.
@@ -126,6 +128,7 @@ function nodesIn(prefix: string, isCovered: boolean): Node[] {
       label: m.id.slice(prefix.length),
       isCombo: m.targets.some(t => t.use),
       disabled: isCovered,
+      handler: () => toggle(m.id),
     })),
   ]
 }
@@ -151,6 +154,11 @@ function tickFirst() {
   find.value = ''
 }
 
+function toggle(id: string) {
+  const isOn = ticked.value.includes(id)
+  tick(isOn ? ticked.value.filter(k => k !== id) : [...ticked.value, id])
+}
+
 // Ticks say which of the tree's own patterns are stored; whatever else was typed stays.
 function tick(keys: string[]) {
   const own = new Set(all.value.map(n => n.key))
@@ -169,6 +177,9 @@ function tick(keys: string[]) {
   padding: 6px 8px
   max-height: 280px
   overflow: auto
+
+  :deep(.q-tree__node-header)
+    cursor: pointer
 
   .count
     margin-left: 8px
