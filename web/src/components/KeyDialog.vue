@@ -19,12 +19,14 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
           span.label Key
           q-input.mono(
             :model-value="isShown ? form.key : masked(form.key)"
-            placeholder="a new one is made when you save"
+            placeholder="a new one once saved"
             readonly
             outlined
             dense
           )
-            template(v-if="form.key" #append)
+            template(v-if="!form.key" #append)
+              q-btn.small(flat label="Undo" @click="keepKey")
+            template(v-else #append)
               q-btn.icon.small(
                 flat
                 :icon="isShown ? symOutlinedVisibilityOff : symOutlinedVisibility"
@@ -123,6 +125,10 @@ async function store() {
 
   if (!form.key) emit('made', id)
   emit('done')
+}
+
+function keepKey() {
+  form.key = config.keys.find(k => k.id === form.id)!.key
 }
 
 // The name a new key is given is there to be typed over.
