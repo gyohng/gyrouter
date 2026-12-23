@@ -20,6 +20,7 @@ section.sec(ref="pane")
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { symOutlinedClose } from '@quasar/extras/material-symbols-outlined'
 import { FitAddon } from '@xterm/addon-fit'
+import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { shell } from '@/api/terminal'
@@ -40,7 +41,13 @@ const isTyping = computed(() => !!props.cli && (props.typing || !isInstalled.val
 const tokens = getComputedStyle(document.documentElement)
 const token = (name: string) => tokens.getPropertyValue(name).trim()
 
+// Signing in begins at an address the CLI prints.
+function visit(_: MouseEvent, address: string) {
+  window.open(address, '_blank', 'noopener')
+}
+
 const term = new Terminal({
+  linkHandler: { activate: visit },
   fontFamily: token('--mono'),
   fontSize: 12,
   lineHeight: 1.4,
@@ -65,6 +72,7 @@ function send(data: string | Uint8Array<ArrayBuffer>) {
 
 onMounted(() => {
   term.loadAddon(fit)
+  term.loadAddon(new WebLinksAddon(visit))
   term.open(screen.value!)
   resized.observe(screen.value!)
 
