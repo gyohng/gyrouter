@@ -6,7 +6,7 @@ q-form(:inert="isHeld" @submit="keep")
       span.chip default
       span.hint Used when a model names no policy. It can be edited, not deleted.
 
-    .lane.push
+    .lane.push(v-if="item.id")
       q-btn.icon(
         flat
         :icon="symOutlinedFileCopy"
@@ -14,7 +14,7 @@ q-form(:inert="isHeld" @submit="keep")
         @click="emit('copy', { ...clone(form), id: '', name: unused(form.name, config.policies) })"
       )
       q-btn.icon(
-        v-if="item.id && !isDefault"
+        v-if="!isDefault"
         flat
         text-color="negative"
         :icon="symOutlinedDelete"
@@ -269,7 +269,7 @@ async function drop() {
 // two icons fit beside the name, so it is the hint that goes beneath
 @media (max-width: 760px)
   // so few actions leave the name room beside the way back
-  .back + .q-form > .head > h3
+  .back + .q-form > .head:has(> .lane) > h3
     margin-left: 32px
 
   .head

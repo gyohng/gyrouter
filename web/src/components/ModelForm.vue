@@ -8,16 +8,9 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
     span.chip(v-else-if="form.meta.kind") {{ form.meta.kind }}
     span.dim(v-if="saved") {{ modelHealth(saved).text }}
 
-    .lane.push
-      q-btn(
-        :icon="symOutlinedPlayArrow"
-        label="Test"
-        title="⌘↩"
-        :disable="!saved"
-        @click="isTesting = true"
-      )
+    .lane.push(v-if="saved")
+      q-btn(:icon="symOutlinedPlayArrow" label="Test" title="⌘↩" @click="isTesting = true")
       q-btn.icon(
-        v-if="saved"
         flat
         :icon="symOutlinedReceiptLong"
         :to="{ path: '/log', query: { model: item.id } }"
@@ -30,7 +23,6 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         @click="emit('copy', { ...clone(form), id: '' })"
       )
       q-btn.icon(
-        v-if="saved"
         flat
         text-color="negative"
         :icon="symOutlinedDelete"

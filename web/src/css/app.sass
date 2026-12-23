@@ -1083,6 +1083,11 @@ div.dialog // as particular as Quasar's own corners
     > .lane
       padding-left: 32px
 
+    // what is not saved yet has no actions, so its name goes beside the way back
+    &:not(:has(> .lane))
+      min-height: calc(var(--control) + 12px)
+      padding-left: 52px
+
   // an editor's head: the way back and the actions on one line, the name beneath
   .head
     flex-wrap: wrap

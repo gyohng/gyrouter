@@ -6,24 +6,17 @@ q-form(:inert="isHeld" @submit="keep")
       i.st(:class="health.state")
       span.dim {{ health.text }}
 
-    .lane.push
-      q-btn(:icon="symOutlinedPlayArrow" label="Test" :disable="!item.id" @click="test")
-      q-btn(
-        :icon="symOutlinedDownload"
-        label="Import"
-        :disable="!item.id"
-        @click="isImporting = true"
-      )
+    .lane.push(v-if="item.id")
+      q-btn(:icon="symOutlinedPlayArrow" label="Test" @click="test")
+      q-btn(:icon="symOutlinedDownload" label="Import" @click="isImporting = true")
       q-btn(
         v-if="isProcess"
         :icon="symOutlinedTerminal"
         label="Terminal"
-        :disable="!item.id"
         :aria-pressed="isAtTerminal"
         @click="isAtTerminal = !isAtTerminal"
       )
       q-btn.icon(
-        v-if="item.id"
         flat
         :icon="symOutlinedReceiptLong"
         :to="{ path: '/log', query: { credential: item.id } }"
@@ -36,7 +29,6 @@ q-form(:inert="isHeld" @submit="keep")
         @click="emit('copy', { ...clone(form), id: '', name: unused(form.name, config.credentials) })"
       )
       q-btn.icon(
-        v-if="item.id"
         flat
         text-color="negative"
         :icon="symOutlinedDelete"

@@ -388,6 +388,9 @@ function learnedBy(t: Target) {
   > .lane
     padding: 8px 8px 0 4px
 
+    &:last-child
+      padding-bottom: 8px
+
   &:last-child .more
     border-radius: 0 0 6px 6px
 
