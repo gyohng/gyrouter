@@ -95,7 +95,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
     .lane.wrap
       q-select.policy(
         :model-value="form.policy || DEFAULT_POLICY"
-        :options="config.policies"
+        :options="policies"
         option-value="id"
         option-label="name"
         aria-label="Policy"
@@ -106,13 +106,18 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         dense
         @update:model-value="form.policy = $event === DEFAULT_POLICY ? '' : $event"
       )
+        template(#option="{ itemProps, opt }")
+          q-item(v-bind="itemProps")
+            q-item-section {{ opt.name }}
+            q-item-section.hint(v-if="strategies.includes(opt)" side) new
       q-btn.icon.small(
+        v-if="!unmade"
         flat
         :icon="symOutlinedArrowForward"
         :to="{ path: '/policies', query: { id: form.policy || DEFAULT_POLICY } }"
         aria-label="Open the policy"
       )
-      span.hint.grow {{ strategy?.says }}
+      span.hint.grow {{ strategy?.says }}{{ unmade ? ' Saving makes a policy of it.' : '' }}
 
   section.sec(v-if="isChat")
     header
@@ -218,7 +223,7 @@ import { attempt, copy } from '@/attempt'
 import { erase } from '@/erase'
 import { short } from '@/format'
 import { leave } from '@/selection'
-import { strategies } from '@/strategies'
+import { strategies, type Strategy } from '@/strategies'
 import {
   clone,
   config,
@@ -228,8 +233,11 @@ import {
   folderFor,
   modelOf,
   newTarget,
+  policyOf,
   removeModels,
+  save,
   tollOf,
+  unused,
   type Model,
   type Target,
 } from '@/stores/config'
@@ -351,8 +359,24 @@ function lay<T extends object>(over: T, was: Partial<T>, now: Partial<T>) {
   }
 }
 
-function keep() {
-  if (!isAsking.value) emit('save', form)
+async function keep() {
+  if (isAsking.value || isHeld.value) return
+
+  if (unmade.value) {
+    isHeld.value = true
+    const isMade = await attempt(makePolicy)
+    isHeld.value = false
+    if (!isMade) return
+  }
+
+  emit('save', form)
+}
+
+// The new policy differs from the one the model was on by its strategy alone.
+async function makePolicy() {
+  const { id: strategy, name } = unmade.value!
+  const like = { ...policyOf(props.item), id: '', name: unused(name, config.policies), strategy }
+  form.policy = await save('policies', like)
 }
 
 function test() {
@@ -369,7 +393,17 @@ const legs = computed(() => reached(form.targets, ''))
 // Where each target comes down to one account, the list of targets says which.
 const isDeep = computed(() => form.targets.some(t => reached([t], '').length > 1))
 
+// A strategy no policy has yet can be picked as well, and gets its policy when the model is saved.
+const policies = computed(() => {
+  const isFree = (s: Strategy) => !config.policies.some(p => p.strategy === s.id)
+  return [...config.policies, ...strategies.filter(isFree)]
+})
+
+const unmade = computed(() => strategies.find(s => s.id === form.policy))
+
 const strategy = computed(() => {
+  if (unmade.value) return unmade.value
+
   const policy = config.policies.find(p => p.id === (form.policy || DEFAULT_POLICY))
   return strategies.find(s => s.id === policy?.strategy)
 })
