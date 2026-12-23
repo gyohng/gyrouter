@@ -63,8 +63,8 @@ q-page.page
         :bars="bars"
         :series="series"
         :say="say"
-        :opens="span.size === DAY ? 'Click for its hours' : undefined"
-        @open="openDay"
+        :opens="span.size === DAY ? 'Click for its hours' : 'Click for its requests'"
+        @open="open"
       )
       div(v-else-if="speeds.points.length" :class="{ stale: isReading || failure }")
         SpeedPanel(
@@ -430,18 +430,26 @@ function drill(id: string) {
   void router.push({ query: { ...view.value, [was]: id, by: DRILL[was] } })
 }
 
-// A day on the chart opens as the range, hour by hour.
-function openDay(t: number) {
-  void router.push({ query: { ...view.value, range: 'custom', from: dated(t), to: dated(t) } })
+// A day on the chart opens as the range, hour by hour, and an hour in the log.
+function open(t: number) {
+  const { size } = span.value,
+    days = { from: dated(t), to: dated(t) }
+
+  if (size === DAY) void router.push({ query: { ...view.value, range: 'custom', ...days } })
+  else void router.push({ path: '/log', query: filled({ ...only, span: `${t}-${t + size}` }) })
+}
+
+function filled(query: Record<string, string>) {
+  return Object.fromEntries(Object.entries(query).filter(([, v]) => v))
 }
 
 // The log is opened on the row, within what the page is narrowed to.
 function narrowed(id: string) {
-  const days = range.value === 'custom' ? '30d' : range.value,
-    window = days === 'today' ? '24h' : days
+  const { from, to } = span.value,
+    picked = { ...only, [by.value]: id }
 
-  const all = Object.entries({ ...only, [by.value]: id, window })
-  return Object.fromEntries(all.filter(([, v]) => v))
+  if (range.value === 'custom') return filled({ ...picked, span: `${from}-${to}` })
+  return filled({ ...picked, window: range.value === 'today' ? '24h' : range.value })
 }
 
 function download() {

@@ -18,7 +18,7 @@ q-page.page
         b {{ money(all.cost) }}
         | cost
     q-btn-toggle.seg(
-      v-model="log.window"
+      v-model="last"
       :options="windows"
       unelevated
       toggle-color="white"
@@ -44,6 +44,9 @@ q-page.page
               | {{ t.label }}
               span.count {{ whole(t.count) }}
         .chips.push
+          button.chip.big.on(v-if="span" type="button" title="Back to now" @click="log.span = ''")
+            | {{ spanName(span) }}
+            q-icon(:name="symOutlinedClose" size="14px")
           FilterChip(v-model="log.key" label="Key" :options="keys" :name-of="keyName")
           FilterChip(v-model="log.model" label="Model" :options="models")
           FilterChip(
@@ -187,14 +190,10 @@ q-page.page
           | {{ log.failure }}
           q-btn(label="Try again" @click="logs.loadLog()")
         .empty(v-else-if="!rows.length && !busy.length")
-          span {{ isFiltered ? `No request in the last ${log.window} is like that.` : `No requests in the last ${log.window}.` }}
+          span {{ isFiltered ? `No request ${during} is like that.` : `No requests ${during}.` }}
           .lane
             q-btn(v-if="!state.logged" color="dark" v-bind="nextStep")
-            q-btn(
-              v-else-if="log.window !== '30d'"
-              label="Look back 30d"
-              @click="log.window = '30d'"
-            )
+            q-btn(v-else-if="last !== '30d'" label="Look back 30d" @click="last = '30d'")
             q-btn(v-if="isFiltered" label="Clear the filters" @click="clear")
 
     aside.pane.rail(
@@ -235,6 +234,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import {
+  symOutlinedClose,
   symOutlinedKeyboardArrowDown,
   symOutlinedKeyboardArrowUp,
   symOutlinedPause,
@@ -258,6 +258,7 @@ import { follow, lapse } from '@/stores/arrivals'
 import * as logs from '@/stores/log'
 import { CLASSES, nextStep, now, reason, state } from '@/stores/state'
 import type { Request } from '@/stores/log'
+import { DAY, spanName } from '@/timeline'
 import { vWalk } from '@/walk'
 
 const { log, rows, sums, ending } = logs
@@ -266,6 +267,16 @@ const route = useRoute(),
   router = useRouter()
 
 const windows = Object.keys(logs.WINDOWS).map(w => ({ label: w, value: w }))
+
+// A window is up to now: picking one lets go of the stretch of time the log was kept to.
+const span = computed(logs.fixed)
+const last = computed({
+  get: () => (span.value ? '' : log.window),
+  set: w => Object.assign(log, { window: w, span: '' }),
+})
+const during = computed(() =>
+  span.value ? `on ${spanName(span.value)}` : `in the last ${log.window}`
+)
 
 // A phone scrolls the page, cards stand in for a table too narrow to read, and the rail
 // comes once there is room beside the table.
@@ -387,11 +398,11 @@ const keys = computed(() => config.keys.map(k => ({ value: k.id, label: k.name }
   errors = CLASSES.map(c => ({ value: c, label: reason(c) }))
 
 // Over days, a minute has next to nothing.
-const isLong = computed(() => logs.WINDOWS[log.window] > 1440)
+const isLong = computed(() => logs.reach() > DAY)
 
 function pace(n: number) {
-  const minutes = logs.WINDOWS[log.window] / (isLong.value ? 1440 : 1)
-  return short(Math.round(n / minutes)).replace('–', '0')
+  const units = logs.reach() / (isLong.value ? DAY : 60_000)
+  return short(Math.round(n / units)).replace('–', '0')
 }
 
 // Where a request ended: the credential that answered, or the last one tried.
@@ -426,21 +437,22 @@ function bar(r: Request, part: number) {
 
 // The filters live in the address as well, so a filtered log can be linked to and kept.
 const FILTERS = ['key', 'model', 'credential', 'error', 'outcome', 'text'] as const
+const ADDRESSED = [...FILTERS, 'span'] as const
 
 function readAddress() {
-  for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
+  for (const f of ADDRESSED) Object.assign(log, { [f]: route.query[f] ?? '' })
 
   // What a link filters for may be days old.
   const { window: asked } = route.query
   if (String(asked) in logs.WINDOWS) log.window = asked as typeof log.window
-  else if (FILTERS.some(f => log[f])) log.window = '7d'
+  else if (ADDRESSED.some(f => log[f])) log.window = '7d'
 
-  log.isFitting = !asked && !FILTERS.some(f => log[f])
+  log.isFitting = !asked && !ADDRESSED.some(f => log[f])
 }
 
 readAddress()
 
-const isAsAddressed = () => FILTERS.every(f => log[f] === (route.query[f] ?? ''))
+const isAsAddressed = () => ADDRESSED.every(f => log[f] === (route.query[f] ?? ''))
 
 // The page's own addresses say what it filters for: one that differs was gone to from the menu,
 // jumped to, or come back to.
@@ -453,10 +465,10 @@ watch(
 )
 
 async function select(id?: number) {
-  const set = FILTERS.filter(f => log[f]).map(f => [f, log[f]]),
+  const set = ADDRESSED.filter(f => log[f]).map(f => [f, log[f]]),
     query = Object.fromEntries(set) as Record<string, string>
 
-  if (set.length || log.window !== '1h') query.window = log.window
+  if (!log.span && (set.length || log.window !== '1h')) query.window = log.window
 
   if (!id && route.query.id) return leave(router, query)
 
@@ -520,7 +532,7 @@ async function older(_: number, done: () => void) {
   done()
 }
 
-const summed = () => [log.window, log.key, log.model, log.credential, log.text],
+const summed = () => [log.window, log.span, log.key, log.model, log.credential, log.text],
   picked = () => [...summed(), log.outcome, log.error]
 
 watch(picked, (_, was) => {
@@ -529,7 +541,8 @@ watch(picked, (_, was) => {
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 
   logs.loadLog(isSummed)
-  if (route.query.window === log.window && isAsAddressed()) return // gone to, with what it opens
+  const isSame = route.query.window === (log.span ? undefined : log.window)
+  if (isSame && isAsAddressed()) return // gone to, with what it opens
   if (isOwn) return void select(Number(route.query.id) || undefined)
   void select(isNarrow.value ? undefined : selected.value?.id) // there it hides the list
 })

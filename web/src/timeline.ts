@@ -64,6 +64,12 @@ function title(t: number, size: number) {
   return size < DAY ? `${weekday.format(t)}, ${hour}` : weekday.format(t)
 }
 
+// What a stretch of time is called: a day or an hour by its own name, others by their ends.
+export function spanName({ from, to }: { from: number; to: number }) {
+  if (to - from <= DAY) return title(from, to - from > HOUR ? DAY : HOUR)
+  return `${day.format(from)} – ${day.format(to - 1)}`
+}
+
 // A label under some stretches: every fourth hour, every fifth day, and each new month.
 function tick(t: number, i: number, span: Span) {
   const d = new Date(t)

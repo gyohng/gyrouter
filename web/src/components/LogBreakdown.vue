@@ -1,7 +1,7 @@
 <template lang="pug">
 header.head
   h3 Breakdown
-  span.dim the last {{ log.window }} · nothing selected
+  span.dim {{ span ? spanName(span) : `the last ${log.window}` }} · nothing selected
 
 template(v-for="p in parts" :key="p.title")
   .share.cap
@@ -26,8 +26,11 @@ import ModelName from '@/components/ModelName.vue'
 import { dollars, share, whole } from '@/format'
 import { split, type Sum } from '@/stores/analytics'
 import { keyName } from '@/stores/config'
-import { log, sums } from '@/stores/log'
+import { fixed, log, sums } from '@/stores/log'
 import { reason } from '@/stores/state'
+import { spanName } from '@/timeline'
+
+const span = computed(fixed)
 
 // What the window's traffic was made of, while no request is open; or its failures, where
 // only those are listed.

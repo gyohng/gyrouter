@@ -61,6 +61,7 @@ export const log = reactive({
   credential: '',
   error: '', // a class of failure
   text: '',
+  span: '', // from-to in unix ms: a stretch of time to keep to, in place of the window
 
   isFitting: false, // an empty window gives way to one with requests in it
   isPaused: false,
@@ -78,14 +79,25 @@ export const rows = shallowRef<Request[]>([])
 // The window by key, model and class of error, in stretches.
 export const sums = shallowRef<Sum[]>([])
 
+export function fixed() {
+  const [from = 0, to = 0] = log.span.split('-').map(Number)
+  return to > from ? { from, to } : undefined
+}
+
+// How long a time the log shows, in ms.
+export function reach() {
+  const span = fixed()
+  return span ? span.to - span.from : WINDOWS[log.window] * 60_000
+}
+
 // The length of a stretch, in ms.
 export function stretch() {
-  return (WINDOWS[log.window] * 60_000) / STRETCHES
+  return reach() / STRETCHES
 }
 
 // The last stretch is the one it is now.
 function since() {
-  return Date.now() - (STRETCHES - 1) * stretch()
+  return fixed()?.from ?? Date.now() - (STRETCHES - 1) * stretch()
 }
 
 function cut(): Cut {
@@ -95,7 +107,7 @@ function cut(): Cut {
 
 function picked(more: Record<string, number> = {}) {
   const { key, model, credential, error, outcome, text, from } = log
-  const all = { from, key, model, credential, error, outcome, text, ...more }
+  const all = { from, to: fixed()?.to, key, model, credential, error, outcome, text, ...more }
   const set = Object.entries(all).filter(([, v]) => v)
 
   return new URLSearchParams(set.map(([k, v]) => [k, String(v)]))
@@ -234,7 +246,7 @@ function isPicked(r: Request) {
 
 // The running requests the filters let through. None has an outcome yet.
 export function pickedRunning() {
-  if (log.outcome || log.error) return []
+  if (log.outcome || log.error || fixed()) return []
 
   const { key, model, credential } = log
 
@@ -249,8 +261,9 @@ export function pickedRunning() {
 // place puts requests among the rows by when they began, as the server does. One that would
 // come after the last is among the older rows still to be fetched.
 function place(more: Request[]) {
-  const last = (log.hasOlder && rows.value.at(-1)?.ts) || log.from
-  const ours = more.filter(r => r.ts >= last && isPicked(r))
+  const last = (log.hasOlder && rows.value.at(-1)?.ts) || log.from,
+    end = fixed()?.to ?? Infinity
+  const ours = more.filter(r => r.ts >= last && r.ts < end && isPicked(r))
   if (!ours.length) return
 
   rows.value = [...ours, ...rows.value].sort((a, b) => b.ts - a.ts || b.id - a.id)
@@ -269,7 +282,7 @@ export function arrived(more: Request[]) {
 // moveOn has the window start later by as many stretches as have passed.
 export function moveOn() {
   const passed = Math.ceil((Date.now() - cut().span.to) / stretch())
-  if (passed <= 0 || log.isPaused) return
+  if (passed <= 0 || log.isPaused || fixed()) return
 
   log.from += passed * stretch()
   sums.value = sums.value.filter(s => s.t >= log.from)
