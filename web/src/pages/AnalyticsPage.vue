@@ -107,6 +107,16 @@ q-page.page
         :log-of="logOf"
       )
 
+      FlowMap(
+        v-else-if="by === 'flow' && sums.length"
+        :sums="sums"
+        :pick="pick"
+        :say="say"
+        :names="SIDES.map(side => UNDER[side][1])"
+        :colour="colour"
+        @pick="narrow"
+      )
+
       table.grid.dense.pivot(
         v-else-if="by === 'pivot'"
         :style="{ minWidth: `max(950px, ${220 + 76 * (groups.length + 1)}px)` }"
@@ -128,7 +138,7 @@ q-page.page
             td.r(v-for="k in groups" :key="k.id") {{ say(pick(k.sum)) }}
             td.r {{ say(pick(all)) }}
 
-      table.grid.dense(v-else-if="by !== 'keys'")
+      table.grid.dense(v-else-if="by !== 'keys' && by !== 'flow'")
         thead
           tr
             SortHead(v-model="order" name="" :title="GROUPS[by]")
@@ -192,6 +202,7 @@ import {
   symOutlinedReceiptLong,
 } from '@quasar/extras/material-symbols-outlined'
 import BarChart from '@/components/BarChart.vue'
+import FlowMap from '@/components/FlowMap.vue'
 import FilterChip from '@/components/FilterChip.vue'
 import KeyDialog from '@/components/KeyDialog.vue'
 import KeyUsage, { type Figure } from '@/components/KeyUsage.vue'
@@ -230,6 +241,7 @@ const METRICS = { requests: 'Requests', tokens: 'Tokens', cost: 'Cost', speed: '
 
 const GROUPS = {
   keys: 'Key + models',
+  flow: 'Flow',
   key: 'Key',
   model: 'Model',
   pivot: 'Key × model',
@@ -238,13 +250,16 @@ const GROUPS = {
   client: 'Client',
 }
 
+const whose = (id: string) => keyName(id) || 'no key'
+
 // Where a sum belongs under each grouping, and how that reads. The server groups by key,
 // model, credential and client, in that order; the pivot's columns are keys, and the parts of
 // each key are models.
 const UNDER: Record<keyof typeof GROUPS, [(s: Sum) => string, (id: string) => string]> = {
-  key: [s => s.group[0]!, keyName],
-  pivot: [s => s.group[0]!, keyName],
+  key: [s => s.group[0]!, whose],
+  pivot: [s => s.group[0]!, whose],
   keys: [s => s.group[1]!, id => id],
+  flow: [s => s.group[0]!, whose],
   model: [s => s.group[1]!, id => id],
   credential: [s => s.group[2]!, id => (id ? credentialName(id) : 'none reached')],
   folder: [s => folderOf(s.group[1]!), id => id || 'no folder'],
@@ -422,7 +437,7 @@ const groups = computed(() => ranked(...UNDER[by.value]))
 // A speed is not of a key and a model at once.
 const speedBy = computed(() => {
   if (by.value === 'keys') return 'model'
-  return by.value === 'pivot' ? 'key' : by.value
+  return by.value === 'pivot' || by.value === 'flow' ? 'key' : by.value
 })
 
 // The pivot has a row for every model and a column for every key.
@@ -496,7 +511,7 @@ function byMetric(): Order {
 const pairs = computed(() =>
   ranked(
     s => `${s.group[0]}\n${s.group[1]}`,
-    id => id.replace(/(.*)\n/, (_, key: string) => `${keyName(key)} / `)
+    id => id.replace(/(.*)\n/, (_, key: string) => `${whose(key)} / `)
   )
 )
 
@@ -512,6 +527,14 @@ const lines = computed(() => {
     g => figure!.of(g.sum)
   )
 })
+
+// What the flow runs between. One picked narrows the page to it, and picked again no longer does.
+const SIDES = ['key', 'model', 'credential'] as const
+
+function narrow(side: number, id: string) {
+  const name = SIDES[side]!
+  only[name] = only[name] === id ? '' : id
+}
 
 function drill(id: string) {
   if (!id || !(by.value in DRILL)) return
