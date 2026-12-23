@@ -5,6 +5,7 @@ package config
 import (
 	"crypto/rand"
 	"encoding/json/jsontext"
+	"slices"
 	"strings"
 	"time"
 )
@@ -294,6 +295,15 @@ func NewSecret() string { return strings.ToLower(rand.Text()) }
 
 func (c *Config) Credential(id string) *Credential { return c.credentials[id] }
 func (c *Config) Model(id string) *Model           { return c.models[id] }
+
+// Asks reports whether some model has "<credential>/<upstream model>" for a target.
+func (c *Config) Asks(target string) bool {
+	return slices.ContainsFunc(c.Models, func(m Model) bool {
+		return slices.ContainsFunc(m.Targets, func(t Target) bool {
+			return t.Credential+"/"+t.Model == target
+		})
+	})
+}
 
 // Policy returns the named policy, or the default one for an empty name.
 func (c *Config) Policy(id string) *Policy {

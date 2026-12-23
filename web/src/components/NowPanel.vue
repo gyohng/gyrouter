@@ -26,7 +26,7 @@ section.now(v-else)
     )
 
   .row(v-if="waiting.length > 1")
-    b {{ state.cooling.length }} cooling down
+    b {{ troubled }}
     q-btn.small(label="Try all" :loading="isTryingAll" @click="tryAgain(waiting)")
   .row(v-for="c in state.cooling" :key="c.key")
     i.st(:class="cooled(c).state")
@@ -63,7 +63,7 @@ import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { config } from '@/stores/config'
 import { cooled, cooledName, credentialHealth, mending } from '@/stores/state'
-import { remedy, state } from '@/stores/state'
+import { remedy, state, troubled } from '@/stores/state'
 import { spanOf, stretches } from '@/timeline'
 
 const steps = [

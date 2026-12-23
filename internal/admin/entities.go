@@ -54,6 +54,7 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 // change applies an edit to the config and answers with what was saved, or with the first
 // thing wrong with the result.
 func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Config) error) {
+	before := s.Config.Snapshot()
 	err := s.Config.Update(edit)
 
 	switch {
@@ -62,7 +63,20 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 	case err != nil:
 		refuse(w, http.StatusBadRequest, err)
 	default:
+		s.release(before)
 		reply(w, http.StatusOK, saved)
+	}
+}
+
+// release ends the cooldowns of targets that no model has any more.
+func (s *Server) release(before *config.Config) {
+	now := s.Config.Snapshot()
+	cooling, _, _ := s.Router.State()
+
+	for _, c := range cooling {
+		if before.Asks(c.Key) && !now.Asks(c.Key) {
+			s.Router.Reset(c.Key)
+		}
 	}
 }
 

@@ -413,6 +413,27 @@ func TestDeletes(t *testing.T) {
 	}
 }
 
+// A cooldown goes with the last model that has its target, and not before.
+func TestCooldownOfDroppedTarget(t *testing.T) {
+	d := newDesk(t)
+	a := d.account("first")
+
+	target := fmt.Sprintf(`"targets":[{"credential":%q,"model":"good"}]`, a)
+	d.ok("POST", "/api/models", `[{"id":"one",`+target+`},{"id":"two",`+target+`}]`, nil)
+	d.s.Router.Restore([]route.Cooling{{Key: a + "/good"}, {Key: a + "/tried"}}, nil)
+
+	for _, step := range []struct {
+		model string
+		left  int
+	}{{"one", 2}, {"two", 1}} {
+		d.ok("DELETE", "/api/models", fmt.Sprintf("[%q]", step.model), nil)
+
+		if cooling, _, _ := d.s.Router.State(); len(cooling) != step.left {
+			t.Errorf("without %s, cooling is %+v", step.model, cooling)
+		}
+	}
+}
+
 func TestEntities(t *testing.T) {
 	d := newDesk(t)
 	a := d.account("first")

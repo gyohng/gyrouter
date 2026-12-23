@@ -256,6 +256,16 @@ export function cooled(c: Cooling): Health {
 
 export const failures = computed(() => state.cooling.filter(c => !LIMITS.includes(c.class)).length)
 
+// How many targets are in trouble. They cool while one still waits for its limit to lift; past
+// that they only wait to be asked.
+export const troubled = computed(() => {
+  const isCooling = state.cooling.some(
+    c => LIMITS.includes(c.class) && Date.parse(c.until) > now.value
+  )
+
+  return `${state.cooling.length} ${isCooling ? 'cooling' : 'failing'}`
+})
+
 function working(credential: string): Health {
   const n = state.running.filter(r => r.credential === credential).length
   const limit = credentialOf(credential)?.limit

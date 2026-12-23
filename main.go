@@ -109,8 +109,8 @@ func run(log *slog.Logger) error {
 
 	// One deleted under a request that then failed is still there.
 	cooling = slices.DeleteFunc(cooling, func(c route.Cooling) bool {
-		id, _, _ := strings.Cut(c.Key, "/")
-		return cfg.Snapshot().Credential(id) == nil
+		id, _, isTarget := strings.Cut(c.Key, "/")
+		return cfg.Snapshot().Credential(id) == nil || isTarget && !cfg.Snapshot().Asks(c.Key)
 	})
 
 	router.Restore(cooling, answered)

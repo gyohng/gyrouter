@@ -1,11 +1,11 @@
 <template lang="pug">
 a.cooling(v-if="state.cooling.length")
   i.st(:class="worst")
-  | {{ failures === state.cooling.length ? `${failures} failed` : `${state.cooling.length} cooling` }}
+  | {{ troubled }}
   q-menu(anchor="top right" self="bottom left" :offset="[8, 0]")
     .menu
       header
-        h3.grow Cooling down
+        h3.grow {{ troubled }}
         q-btn.small(
           v-if="waiting.length > 1"
           label="Try all"
@@ -32,9 +32,9 @@ a.cooling(v-if="state.cooling.length")
 import { computed } from 'vue'
 import SaidText from '@/components/SaidText.vue'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
-import { cooled, cooledName, failures, remedy, state } from '@/stores/state'
+import { cooled, cooledName, failures, remedy, state, troubled } from '@/stores/state'
 
-// What the router is leaving alone, from any page, each a click from being tried again.
+// What does not answer, from any page, each a click from being tried again.
 const worst = computed(() => (failures.value ? 'failed' : 'cooling'))
 const waiting = computed(() => state.cooling.filter(c => !remedy(c)).map(c => c.key))
 </script>
