@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"compress/gzip"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -741,6 +742,28 @@ func TestReplyCut(t *testing.T) {
 
 	if got := w.Body.String(); got != `{"request":"你�"}` {
 		t.Errorf("a body cut inside a character: %s", got)
+	}
+}
+
+func TestZipped(t *testing.T) {
+	h := zipped(func(w http.ResponseWriter, _ *http.Request) { reply(w, http.StatusTeapot, "tea") })
+
+	for _, accepts := range []string{"", "gzip, br"} {
+		w, r := httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("Accept-Encoding", accepts)
+		h(w, r)
+
+		var body io.Reader = w.Body
+		if w.Header().Get("Content-Encoding") == "gzip" {
+			body, _ = gzip.NewReader(w.Body)
+		} else if accepts != "" {
+			t.Error("not compressed")
+		}
+
+		got, err := io.ReadAll(body)
+		if err != nil || w.Code != http.StatusTeapot || string(got) != `"tea"` {
+			t.Errorf("accepting %q: %d %q, %v", accepts, w.Code, got, err)
+		}
 	}
 }
 

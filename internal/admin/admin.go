@@ -3,11 +3,14 @@
 package admin
 
 import (
+	"compress/gzip"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync/atomic"
 
 	"github.com/gyohng/gyrouter/internal/config"
@@ -51,7 +54,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/logout", s.Private(http.HandlerFunc(s.logout)))
 
 	for pattern, h := range map[string]http.HandlerFunc{
-		"GET /api/config":   s.config,
+		"GET /api/config":   zipped(s.config),
 		"PUT /api/settings": s.settings,
 		"GET /api/export":   s.export,
 		"POST /api/import":  s.replace,
@@ -67,18 +70,18 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"GET /api/instance":                  s.instance,
 		"POST /api/reset":                    s.reset,
 		"POST /api/test":                     s.test,
-		"GET /api/credentials/{id}/models":   s.upstreamModels,
+		"GET /api/credentials/{id}/models":   zipped(s.upstreamModels),
 		"GET /api/credentials/{id}/model":    s.upstreamModel,
 		"GET /api/credentials/{id}/terminal": s.terminal,
 		"POST /api/credentials/{id}/signin":  s.beginSignIn,
 		"GET /api/live":                      s.socket,
 
-		"GET /api/requests":        s.requests,
+		"GET /api/requests":        zipped(s.requests),
 		"GET /api/spent":           s.spent,
-		"GET /api/requests/{id}":   s.bodies,
+		"GET /api/requests/{id}":   zipped(s.bodies),
 		"DELETE /api/running/{id}": s.stop,
-		"GET /api/analytics":       s.analytics,
-		"GET /api/speeds":          s.speeds,
+		"GET /api/analytics":       zipped(s.analytics),
+		"GET /api/speeds":          zipped(s.speeds),
 
 		"POST /api/chat":         s.Proxy.Chat,
 		"GET /api/chats":         s.chats,
@@ -167,6 +170,32 @@ func reply(w http.ResponseWriter, status int, v any) {
 	w.WriteHeader(status)
 	json.MarshalWrite(w, v, jsontext.AllowInvalidUTF8(true)) // a kept body is cut at any byte
 }
+
+// zipped compresses what a handler answers with, for those that may answer with megabytes.
+func zipped(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Vary", "Accept-Encoding")
+
+		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			next(w, r)
+			return
+		}
+
+		w.Header().Set("Content-Encoding", "gzip")
+
+		z, _ := gzip.NewWriterLevel(w, gzip.BestSpeed) // fails only on a bad level
+		defer z.Close()
+
+		next(zipWriter{w, z}, r)
+	}
+}
+
+type zipWriter struct {
+	http.ResponseWriter
+	z io.Writer
+}
+
+func (w zipWriter) Write(b []byte) (int, error) { return w.z.Write(b) }
 
 // refuse answers with a problem in words the form can show as they are.
 func refuse(w http.ResponseWriter, status int, err error) {
