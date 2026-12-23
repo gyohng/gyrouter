@@ -1196,6 +1196,67 @@ func TestCerts(t *testing.T) {
 	}
 }
 
+// What a model leaves unsaid is filled in, what it says stays, and all of it can be undone.
+func TestDiscover(t *testing.T) {
+	d := newDesk(t)
+	a, b := d.account("a"), d.account("b")
+
+	d.ok("POST", "/api/models", fmt.Sprintf(`[
+		{"id":"blank","targets":[{"credential":%q,"model":"good"}]},
+		{"id":"own","targets":[{"credential":%q,"model":"good"}],"meta":{"context":7},"efforts":{"low":"l"}},
+		{"id":"unasked","targets":[{"credential":%[1]q,"model":"good"}]},
+		{"id":"nobody","targets":[{"credential":%[1]q,"model":"bad"}]},
+		{"id":"combo","targets":[{"use":"blank"}]}]`, a, b), nil)
+
+	var got struct {
+		Undo    string   `json:"undo"`
+		Filled  []string `json:"filled"`
+		Unknown []string `json:"unknown"`
+	}
+
+	const asked = `["blank","own","nobody","combo"]`
+	d.ok("POST", "/api/discover", asked, &got)
+
+	if said := fmt.Sprint(got.Filled, got.Unknown); said != "[blank own] [nobody]" {
+		t.Errorf("filled in and unknown: %s", said)
+	}
+
+	models := func() []config.Model { return d.s.Config.Snapshot().Models }
+
+	blank, own := models()[0], models()[1]
+	if blank.Meta.Context != 1000 || blank.Meta.Name != "Good" || len(blank.Efforts) != 2 {
+		t.Errorf("one that said nothing: %+v", blank)
+	}
+
+	if own.Meta.Context != 7 || own.Meta.MaxOutput != 100 || own.Efforts["low"] != "l" ||
+		len(own.Efforts) != 1 {
+		t.Errorf("one that said something: %+v", own)
+	}
+
+	if models()[2].Meta.Context != 0 || models()[4].Meta.Context != 0 {
+		t.Error("others were filled in too")
+	}
+
+	d.ok("POST", "/api/undo/"+got.Undo, "", nil)
+
+	if models()[0].Meta.Context != 0 || len(models()[0].Efforts) != 0 {
+		t.Errorf("undone, it is %+v", models()[0])
+	}
+
+	d.ok("POST", "/api/discover", asked, nil)
+
+	got.Undo = ""
+	d.ok("POST", "/api/discover", asked, &got)
+
+	if got.Undo != "" || len(got.Filled) != 0 {
+		t.Errorf("with nothing left to fill in: %+v", got)
+	}
+
+	if status, _ := d.call("POST", "/api/discover", `["gone"]`, nil); status != 404 {
+		t.Errorf("one that is not there: %d", status)
+	}
+}
+
 // undoable is the answer to a change that can be undone.
 type undoable struct {
 	Undo string `json:"undo"`

@@ -382,6 +382,15 @@ export async function assign(models: string[], policy: string) {
   return undoable(await api('/assign', { models, policy }))
 }
 
+type Discovered = { undo?: string; filled: string[]; unknown: string[] }
+
+// discover fills in what models leave unsaid from their upstreams and models.dev. With nothing
+// to fill in there is nothing to undo.
+export async function discover(models: string[]) {
+  const { undo, filled, unknown } = await api<Discovered>('/discover', models)
+  return { filled, unknown, back: undo ? await undoable({ undo }) : undefined }
+}
+
 // A model goes by what it is shown as, and by what its targets are asked for, too.
 export function aliases({ meta, targets }: Model) {
   return [meta.name, ...targets.map(t => t.model)].join(' ')

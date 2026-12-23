@@ -89,8 +89,14 @@ type step struct {
 // like it follow, which are undone before it.
 func (s *Server) undoable(w http.ResponseWriter, edit func(c *config.Config) error) {
 	id := config.NewID()
+	s.change(w, map[string]string{"undo": id}, s.undoing(id, edit))
+}
 
-	s.change(w, map[string]string{"undo": id}, func(c *config.Config) error {
+// undoing is an edit that is remembered by an id, to be undone.
+func (s *Server) undoing(
+	id string, edit func(c *config.Config) error,
+) func(c *config.Config) error {
+	return func(c *config.Config) error {
 		if err := edit(c); err != nil {
 			return err
 		}
@@ -99,7 +105,7 @@ func (s *Server) undoable(w http.ResponseWriter, edit func(c *config.Config) err
 		s.steps = append(steps[max(0, len(steps)-9):], step{id, s.Config.Snapshot(), c})
 
 		return nil
-	})
+	}
 }
 
 func (s *Server) undo(w http.ResponseWriter, r *http.Request) {

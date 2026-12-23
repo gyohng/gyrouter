@@ -1,0 +1,170 @@
+package admin
+
+import (
+	"cmp"
+	"context"
+	"net/http"
+	"reflect"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/upstream"
+)
+
+// known is all there is to learn of some models of an upstream, listed there or not.
+func (s *Server) known(
+	ctx context.Context, cr *config.Credential, names []string,
+) ([]upstream.Listed, error) {
+	found := make([]upstream.Listed, len(names))
+	models, unlisted := s.listed(ctx, cr)
+
+	for i, name := range names {
+		found[i].ID = name
+
+		for _, m := range models {
+			if m.ID == name {
+				found[i] = m
+			}
+		}
+	}
+
+	return found, cmp.Or(s.Catalog.Describe(ctx, cr, found), unlisted)
+}
+
+func isBlank(l upstream.Listed) bool {
+	return reflect.DeepEqual(l, upstream.Listed{ID: l.ID})
+}
+
+// discover fills in what models leave unsaid, each from its first target, and answers with
+// those that gained something and those nothing is known of. A combo is told of by its members.
+func (s *Server) discover(w http.ResponseWriter, r *http.Request) {
+	var ids []string
+	if !read(w, r, &ids) {
+		return
+	}
+
+	cfg := s.Config.Snapshot()
+	if !hasModels(cfg, ids) {
+		refuse(w, http.StatusNotFound, errMissing)
+		return
+	}
+
+	names := map[string][]string{} // by credential, so that each is asked once
+
+	for i := range cfg.Models {
+		m := &cfg.Models[i]
+		if t := m.Targets[0]; t.Use == "" && slices.Contains(ids, m.ID) {
+			names[t.Credential] = append(names[t.Credential], t.Model)
+		}
+	}
+
+	found := s.askAll(r.Context(), cfg, names)
+
+	var out struct {
+		Undo    string   `json:"undo,omitzero"`
+		Filled  []string `json:"filled"`
+		Unknown []string `json:"unknown"`
+	}
+
+	fillAll := func(c *config.Config) error {
+		out.Filled, out.Unknown = nil, nil
+
+		for i := range c.Models {
+			m := &c.Models[i]
+
+			l, isAsked := found[[2]string{m.Targets[0].Credential, m.Targets[0].Model}]
+			if !isAsked || !slices.Contains(ids, m.ID) {
+				continue
+			}
+
+			if isBlank(l) {
+				out.Unknown = append(out.Unknown, m.ID)
+			} else if fill(m, l) {
+				out.Filled = append(out.Filled, m.ID)
+			}
+		}
+
+		return nil
+	}
+
+	draft := *cfg
+	draft.Models = slices.Clone(cfg.Models)
+	fillAll(&draft)
+
+	if len(out.Filled) == 0 {
+		reply(w, http.StatusOK, out)
+		return
+	}
+
+	out.Undo = config.NewID()
+	s.change(w, &out, s.undoing(out.Undo, fillAll))
+}
+
+// askAll asks every credential at once for what it knows of its models, by credential and name.
+func (s *Server) askAll(
+	ctx context.Context, cfg *config.Config, names map[string][]string,
+) map[[2]string]upstream.Listed {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	var (
+		wg  sync.WaitGroup
+		mu  sync.Mutex
+		all = map[[2]string]upstream.Listed{}
+	)
+
+	for id, own := range names {
+		wg.Go(func() {
+			cr := cfg.Credential(id)
+
+			found, err := s.known(ctx, cr, own)
+			if err != nil {
+				s.Log.Warn("not all could be learned of models", "credential", cr.Name, "err", err)
+			}
+
+			mu.Lock()
+			defer mu.Unlock()
+
+			for _, l := range found {
+				all[[2]string{id, l.ID}] = l
+			}
+		})
+	}
+
+	wg.Wait()
+
+	return all
+}
+
+// fill gives a model what it does not say itself, and answers whether that was anything.
+func fill(m *config.Model, l upstream.Listed) bool {
+	was := *m
+	meta := &m.Meta
+
+	meta.Name = cmp.Or(meta.Name, l.Name)
+	meta.Kind = cmp.Or(meta.Kind, l.Kind)
+	meta.Context = cmp.Or(meta.Context, l.Context)
+	meta.MaxOutput = cmp.Or(meta.MaxOutput, l.MaxOutput)
+	meta.Reasoning = meta.Reasoning || l.Reasoning || len(l.Efforts) > 0
+	meta.Tools = meta.Tools || l.Tools
+	meta.Price = cmp.Or(meta.Price, l.Price)
+
+	if len(meta.Input) == 0 {
+		meta.Input = l.Input
+	}
+
+	if len(meta.Output) == 0 {
+		meta.Output = l.Output
+	}
+
+	if len(m.Efforts) == 0 && len(l.Efforts) > 0 {
+		m.Efforts = map[string]string{}
+		for _, e := range l.Efforts {
+			m.Efforts[e] = e
+		}
+	}
+
+	return !reflect.DeepEqual(was, *m)
+}

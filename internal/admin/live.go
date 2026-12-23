@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"slices"
 	"strconv"
@@ -340,7 +339,6 @@ func (s *Server) listed(ctx context.Context, cr *config.Credential) ([]upstream.
 	return upstream.Families(models), err
 }
 
-// upstreamModel is all there is to learn of one model of an upstream, listed there or not.
 func (s *Server) upstreamModel(w http.ResponseWriter, r *http.Request) {
 	cr := s.Config.Snapshot().Credential(r.PathValue("id"))
 	if cr == nil {
@@ -352,18 +350,9 @@ func (s *Server) upstreamModel(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	name := r.URL.Query().Get("name")
-	found := []upstream.Listed{{ID: name}}
 
-	models, unlisted := s.listed(ctx, cr)
-	for _, m := range models {
-		if m.ID == name {
-			found[0] = m
-		}
-	}
-
-	failed := cmp.Or(s.Catalog.Describe(ctx, cr, found), unlisted)
-
-	if reflect.DeepEqual(found[0], upstream.Listed{ID: name}) {
+	found, failed := s.known(ctx, cr, []string{name})
+	if isBlank(found[0]) {
 		refuse(w, http.StatusNotFound, cmp.Or(failed, fmt.Errorf(
 			"neither %s nor models.dev says anything of %s", cr.Name, name)))
 

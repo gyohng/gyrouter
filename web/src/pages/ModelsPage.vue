@@ -59,7 +59,7 @@ q-page.page
         b.grow.text-no-wrap
           | {{ picked.length }}
           |
-          span.gt-xs selected
+          span.said selected
         q-btn(
           v-if="picked.length > 1"
           label="Combine"
@@ -85,6 +85,14 @@ q-page.page
                 q-item-section {{ p.name }}
         q-btn.icon(
           flat
+          :icon="symOutlinedTravelExplore"
+          :loading="isLearning"
+          :title="`Discover: ${LEARN}`"
+          aria-label="Discover"
+          @click="learn(picked)"
+        )
+        q-btn.icon(
+          flat
           text-color="negative"
           :icon="symOutlinedDelete"
           title="Delete"
@@ -108,6 +116,15 @@ q-page.page
         )
           template(#prepend)
             q-icon(:name="symOutlinedSearch")
+        q-btn.icon(
+          v-if="shown.length"
+          flat
+          :icon="symOutlinedTravelExplore"
+          :loading="isLearning"
+          :title="`Discover all: ${LEARN}`"
+          aria-label="Discover all"
+          @click="learn(shown.map(m => m.id))"
+        )
         q-btn(:icon="symOutlinedDownload" label="Import" @click="isImporting = true")
         q-btn(:icon="symOutlinedAdd" label="New model" @click="start(newModel())")
 
@@ -225,6 +242,7 @@ q-page.page
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { Notify } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedArrowBack,
@@ -234,13 +252,14 @@ import {
   symOutlinedEdit,
   symOutlinedKeyboardArrowDown,
   symOutlinedSearch,
+  symOutlinedTravelExplore,
 } from '@quasar/extras/material-symbols-outlined'
 import ImportDialog from '@/components/ImportDialog.vue'
 import ModelForm from '@/components/ModelForm.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
-import { asked } from '@/attempt'
-import { erase, undoably, type Back } from '@/erase'
+import { asked, attempt } from '@/attempt'
+import { erase, tell, undoably, type Back } from '@/erase'
 import { fits } from '@/find'
 import { count, short } from '@/format'
 import { folder, useAsked, useSelection } from '@/selection'
@@ -252,6 +271,7 @@ import {
   clone,
   config,
   DEFAULT_POLICY,
+  discover,
   folderOf,
   modelOf,
   modelsByName,
@@ -283,7 +303,10 @@ useAsked(credential => {
 })
 
 const find = ref(''),
-  isImporting = ref(false)
+  isImporting = ref(false),
+  isLearning = ref(false)
+
+const LEARN = 'fill in what is missing: context, prices, efforts and the rest'
 
 useAsked(() => (isImporting.value = true), 'import')
 
@@ -473,6 +496,22 @@ async function follow(policy: Policy) {
   if (await undoably(() => assign(ids, id), done, 'It is as it was')) ticked.value = []
 }
 
+async function learn(ids: string[]) {
+  isLearning.value = true
+  await attempt(async () => {
+    const { filled, unknown, back } = await discover(ids)
+
+    const gained = filled.length ? `${count(filled.length, 'model')} filled in` : 'Nothing new',
+      missed = unknown.length ? `. Nothing is known of ${some(unknown)}` : '',
+      message = gained + missed
+
+    if (back) tell(message, 'It is as it was', back)
+    else Notify.create({ message })
+    ticked.value = []
+  })
+  isLearning.value = false
+}
+
 function dropFolder(path: string) {
   const inside = config.models.map(m => m.id).filter(id => isIn(path, id))
   return drop(inside, `${path} and its ${count(inside.length, 'model')}`)
@@ -542,10 +581,10 @@ tr:hover .tick, .tick:focus-within, .picking .tick
   container-type: inline-size
 
 @container (max-width: 480px)
-  .head .q-field ~ .q-btn :deep(.q-icon)
+  .head .q-field ~ .q-btn:not(.icon) :deep(.q-icon)
     display: none
 
-  .price, .ruled .context
+  .said, .price, .ruled .context
     display: none
 
   .grid .context
@@ -557,6 +596,22 @@ tr:hover .tick, .tick:focus-within, .picking .tick
 
   .ruled .grid .context
     padding-right: 20px
+
+// all that can be done with the ticked ones, on one line
+@container (max-width: 400px)
+  .picking .head
+    gap: 6px
+
+    .q-btn
+      padding: 0 9px
+
+    .icon
+      width: 36px
+      min-width: 0
+      padding: 0
+
+      + .icon
+        margin-left: -6px
 
 @container (max-width: 340px)
   .context
