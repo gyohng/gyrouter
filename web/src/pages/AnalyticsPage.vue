@@ -99,7 +99,7 @@ q-page.page
         thead
           tr
             th(scope="col" style="width: 24%") Model
-            th.r(v-for="k in groups" :key="k.id" scope="col") {{ k.name }}
+            th.r(v-for="k in groups" :key="k.id" :title="k.name" scope="col") {{ k.name }}
             th.r(scope="col") All keys
         tbody
           tr(v-for="m in models" :key="m.id")
@@ -605,6 +605,18 @@ watch(
 
 .grid
   min-width: 950px // what a tablet has on its side
+
+// a name takes a second line where its column is narrow
+@media (max-width: 1199px)
+  .grid tbody td:first-child
+    padding-block: 5px
+    line-height: 16px
+    white-space: normal
+    overflow-wrap: anywhere
+
+    .model
+      display: inline-block
+      vertical-align: middle
 
 // beside the ranges there is no room for all of them
 @media (max-width: 1199px)

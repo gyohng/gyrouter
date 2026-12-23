@@ -9,7 +9,7 @@ q-page.page
       .stack
         h2 Base URLs
         .scroll
-          table.grid.flush
+          table.grid.flush.urls
             thead
               tr
                 th(scope="col" style="width: 16%") Listener
@@ -467,6 +467,11 @@ async function enable(k: Key, enabled: boolean) {
 
 .spent
   color: var(--failed)
+
+// an address too long for a phone is read over two lines
+.urls td
+  white-space: normal
+  overflow-wrap: anywhere
 
 .keys
   // a masked key and its two buttons
