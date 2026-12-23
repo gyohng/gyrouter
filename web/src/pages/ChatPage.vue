@@ -556,8 +556,9 @@ nav .head
   height: 44px
   line-height: 18px
 
-// how old a chat is gives its place to the button that deletes it
-@media (min-width: 761px)
+// how old a chat is gives its place to the button that deletes it; a finger, which points at
+// nothing before it presses, finds them side by side
+@media (min-width: 761px) and (hover: hover)
   .tree a
     position: relative
 

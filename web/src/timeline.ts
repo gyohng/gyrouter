@@ -75,7 +75,7 @@ function title(t: number, size: number) {
 
 // What a stretch of time is called: a day or an hour by its own name, others by their ends.
 export function spanName({ from, to }: { from: number; to: number }) {
-  if (to - from <= DAY + HOUR) return title(from, to - from > HOUR ? DAY : HOUR)
+  if (to - from <= DAY + HOUR) return title((from + to) / 2, to - from > HOUR ? DAY : HOUR)
   return `${day.format(from)} – ${day.format(to - 1)}`
 }
 

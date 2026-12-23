@@ -260,7 +260,7 @@ export const failures = computed(() => state.cooling.filter(c => !LIMITS.include
 // that they only wait to be asked.
 export const troubled = computed(() => {
   const isCooling = state.cooling.some(
-    c => LIMITS.includes(c.class) && Date.parse(c.until) > now.value
+    c => LIMITS.includes(c.class) && Date.parse(c.reset ?? c.until) > now.value
   )
 
   return `${state.cooling.length} ${isCooling ? 'cooling' : 'failing'}`

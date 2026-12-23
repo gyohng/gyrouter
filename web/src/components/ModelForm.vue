@@ -57,9 +57,10 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
       h2 Targets
       span.hint Tried from the top: a credential, or another model. Drag to reorder.
       q-btn.small.push(ref="adder" :icon="symOutlinedAdd" label="Add target")
-        //- What is picked goes on to a field of its own; the focus is not to come back here.
+        //- What is picked may go on to a field of its own; add says where the focus goes.
         TargetMenu(:self="item.id" no-refocus @pick="add")
     TargetList(
+      ref="rows"
       v-model="form.targets"
       :self="item.id"
       :is-weighted="strategy?.id === 'weighted'"
@@ -257,7 +258,8 @@ const emit = defineEmits<{ save: [Model]; copy: [Model] }>()
 const router = useRouter()
 
 // ?fallback in the address, as a request that failed has it, starts with another target.
-const adder = useTemplateRef<QBtn>('adder')
+const adder = useTemplateRef<QBtn>('adder'),
+  rows = useTemplateRef<InstanceType<typeof TargetList>>('rows')
 useAsked(() => adder.value?.$el.click(), 'fallback')
 
 const form = edit(() => begun(clone(props.item)))
@@ -411,6 +413,12 @@ function reached(targets: Target[], through: string, seen = new Set<string>()): 
 
 function add(target: Partial<Target>) {
   form.targets.push({ ...newTarget(), ...target })
+  if (target.use) setTimeout(toLast) // once the menu lets go of the focus
+}
+
+// The last target's handle, where the arrows put it in its place.
+function toLast() {
+  rows.value?.$el.lastElementChild.querySelector('.grip').focus()
 }
 
 function flip(list: string[], value: string) {

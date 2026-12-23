@@ -38,7 +38,9 @@ function walk(this: HTMLElement, e: KeyboardEvent) {
   e.preventDefault()
   if (!step) return items[at]!.click()
 
-  items[step(at, items.length - 1)]!.focus()
+  const next = items[step(at, items.length - 1)]!
+  next.focus()
+  next.scrollIntoView({ block: 'nearest' }) // out from under what sticks to the top
   settle(this)
 }
 
