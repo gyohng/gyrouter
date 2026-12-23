@@ -12,9 +12,18 @@ function pairs(numbers: Record<string, number>) {
 
 const HELLO = '[{"role": "user", "content": "Say hello."}]'
 
-function limited(context: number, output: number) {
-  const known = pairs({ context, output }).join(', ')
-  return known ? `{ "limit": { ${known} } }` : '{}'
+// opencode wants both limits or neither, and takes an output of 32,000 where it is not told.
+// Version 1 offers thinking and pictures only when told, and 2 takes it that pictures are fine.
+function described({ context, maxOutput, reasoning, input }: Meta) {
+  const known: string[] = []
+  if (context) known.push(`"limit": { "context": ${context}, "output": ${maxOutput || 32000} }`)
+  if (reasoning) known.push('"reasoning": true')
+  if (input.length) {
+    const takes = input.includes('image') ? '"text", "image"' : '"text"'
+    known.push(`"modalities": { "input": [${takes}] }`)
+  }
+
+  return known.length ? `{ ${known.join(', ')} }` : '{}'
 }
 
 // Without being told, pi offers no thinking and sends no pictures.
@@ -54,7 +63,7 @@ export GYROUTER_API_KEY=${key}`,
   {
     name: 'opencode',
     minds: true,
-    snippet: (base, key, model, { context, maxOutput }) => `// opencode.json
+    snippet: (base, key, model, meta) => `// opencode.json
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "gyrouter/${model}",
@@ -63,7 +72,9 @@ export GYROUTER_API_KEY=${key}`,
       "npm": "@ai-sdk/openai-compatible",
       "name": "gyrouter",
       "options": { "baseURL": "${base}/v1", "apiKey": "${key}" },
-      "models": { "${model}": ${limited(context, maxOutput)} }
+      "models": {
+        "${model}": ${described(meta)}
+      }
     }
   }
 }`,
