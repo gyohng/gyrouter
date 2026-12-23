@@ -1,5 +1,8 @@
 <template lang="pug">
-.asked(v-if="turn.role === 'user'") {{ turn.text }}
+.asked(v-if="turn.role === 'user'" ref="question")
+  div(:class="{ folded: isLong && !isWhole }") {{ turn.text }}
+  button.thinking(v-if="isLong" type="button" :aria-expanded="isWhole" @click="unfold")
+    | {{ isWhole ? 'Show less' : 'Show all' }}
 article.answer(v-else)
   template(v-if="turn.thinking")
     button.thinking(type="button" :aria-expanded="isOpen" @click="toggle")
@@ -39,7 +42,7 @@ article.answer(v-else)
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import {
   symOutlinedChevronRight,
   symOutlinedKeyboardArrowDown,
@@ -56,6 +59,19 @@ const props = defineProps<{ turn: Turn; running: boolean; reading: boolean }>()
 const emit = defineEmits<{ read: []; flip: [at: number] }>()
 
 const at = computed(() => props.turn.at ?? 0)
+
+// A question with a file in it is not to be scrolled past, every time, line by line.
+const isLong = computed(() => /^(.*\n){16}|^[^]{1500}/.test(props.turn.text)),
+  isWhole = ref(false),
+  question = ref<HTMLElement>()
+
+async function unfold() {
+  emit('read')
+  isWhole.value = !isWhole.value
+
+  await nextTick()
+  if (!isWhole.value) question.value!.scrollIntoView({ block: 'nearest' })
+}
 
 // What there still is to put right about the model's targets.
 const fix = computed(() => {
@@ -114,6 +130,14 @@ const counted = computed(() => {
   line-height: 22px
   white-space: pre-wrap
   overflow-wrap: anywhere
+
+  .thinking
+    margin-top: 6px
+
+.folded
+  max-height: 220px
+  overflow: hidden
+  mask-image: linear-gradient(#000 70%, transparent)
 
 .answer
   display: grid
