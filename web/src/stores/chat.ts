@@ -39,13 +39,20 @@ const kept = JSON.parse(sessionStorage.getItem('unsent') ?? '{"drafts":[],"blank
 
 export const chats = reactive({
   list: [] as Listed[],
+  failure: '', // why the list could not be read
   drafts: new Map(kept.drafts), // what is being written, by chat
   edits: new Map<string, Edit>(), // whose draft is the last question, changed
   running: new Map<string, { chat: Chat; stop: AbortController }>(),
 })
 
 export async function loadChats() {
-  chats.list = await api<Listed[]>('/chats')
+  try {
+    chats.list = await api<Listed[]>('/chats')
+    chats.failure = ''
+  } catch (e) {
+    chats.failure = (e as Error).message
+    throw e
+  }
 }
 
 // Where in a chat the words of a search are said, and the piece of text around them.

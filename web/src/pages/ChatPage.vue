@@ -35,7 +35,10 @@ q-page.page(@dragover="over" @drop="dropped")
             :aria-label="`Delete ${c.title}`"
             @click.stop="drop(c.id, c.title)"
           )
-      .empty(v-if="!chats.list.length") Your chats are kept here.
+      .empty(v-if="!chats.list.length && chats.failure")
+        | {{ chats.failure }}
+        q-btn(label="Try again" @click="attempt(loadChats)")
+      .empty(v-else-if="!chats.list.length") Your chats are kept here.
       .empty(v-else-if="!sought.length && found.typed === seek") {{ found.error || 'No chat has that.' }}
 
     section.pane.talk(aria-label="Chat" :class="{ fresh: !chat.turns.length }")
@@ -277,7 +280,7 @@ import { fits } from '@/find'
 import { ago } from '@/format'
 import { gone } from '@/selection'
 import { chats, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
-import { flip, isEditing, lastQuestion, retry, say, stopChat } from '@/stores/chat'
+import { flip, isEditing, lastQuestion, loadChats, retry, say, stopChat } from '@/stores/chat'
 import type { Chat, Found } from '@/stores/chat'
 import { isParked, LEVELS, modelOf, talks } from '@/stores/config'
 import { requestAt } from '@/stores/log'

@@ -562,6 +562,8 @@ async function compare(asked: number) {
 
 // What is on show is counted on, request by request, and read again as the hour or day turns.
 function keepUp(rows: Request[]) {
+  if (failure.value) return void load()
+
   sums.value = added(sums.value, rows, cut.value, only)
   if (metric.value === 'speed') speeds.value = addedSpeeds(speeds.value, rows, span.value, only)
 }

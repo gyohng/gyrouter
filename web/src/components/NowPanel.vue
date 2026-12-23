@@ -72,6 +72,7 @@ import type { Cut, Sum } from '@/stores/analytics'
 import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { config } from '@/stores/config'
+import type { Request } from '@/stores/log'
 import { spentOf } from '@/stores/quota'
 import { cooled, cooledName, credentialHealth, mending } from '@/stores/state'
 import { remedy, state, stranded, troubled } from '@/stores/state'
@@ -130,7 +131,7 @@ const trends = computed(() => {
   return [
     {
       title: 'Requests',
-      value: whole(all.requests),
+      value: isRead.value ? whole(all.requests) : '–',
       unit: errors ? `${whole(errors)} failed` : '',
       points: of(s => s.requests),
       bad: of(s => s.errors),
@@ -172,20 +173,34 @@ function credential(id: string) {
 // Those a new key or another target would not put right.
 const waiting = computed(() => state.cooling.filter(c => !remedy(c)).map(c => c.key))
 
-let turn = 0
+let turn = 0,
+  isMissed = false // the last reading failed
 
 async function load() {
   const asked = ++turn
-  const [got, more] = await caughtUp(until => fetchSums(day.value, {}, until))
-  if (asked !== turn) return
+  isMissed = false
 
-  sums.value = added(got, more, day.value, {})
-  isRead.value = true
+  try {
+    const [got, more] = await caughtUp(until => fetchSums(day.value, {}, until))
+    if (asked !== turn) return
+
+    sums.value = added(got, more, day.value, {})
+    isRead.value = true
+  } catch (e) {
+    isMissed = asked === turn
+    throw e
+  }
+}
+
+// What could not be read is read again as a request ends, rather than counted from nothing.
+function arrived(rows: Request[]) {
+  if (isMissed) return void load().catch(() => {})
+  sums.value = added(sums.value, rows, day.value, {})
 }
 
 watch([day, lapse], () => void attempt(load), { immediate: true })
 watch(sums, now => emit('read', now))
-onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))))
+onUnmounted(follow(arrived))
 </script>
 
 <style lang="sass" scoped>
