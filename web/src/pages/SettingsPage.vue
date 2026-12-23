@@ -133,7 +133,7 @@ q-page.page
             span.dim {{ c.by }}
           p.hint {{ validity(c) }}
 
-  q-dialog(v-model="isChanging")
+  q-dialog(v-model="isChanging" @hide="forget")
     .dialog
       q-form(@submit="change")
         header
@@ -144,12 +144,20 @@ q-page.page
             span.label New password
             q-input(
               v-model="password"
-              type="password"
+              :class="{ mono: isShown }"
+              :type="isShown ? 'text' : 'password'"
               autocomplete="new-password"
               outlined
               dense
               autofocus
             )
+              template(#append)
+                q-btn.icon.small(
+                  flat
+                  :icon="isShown ? symOutlinedVisibilityOff : symOutlinedVisibility"
+                  :aria-label="isShown ? 'Hide the password' : 'Show the password'"
+                  @click="isShown = !isShown"
+                )
             span.hint Every other session is signed out. This one stays.
         footer
           q-btn(v-close-popup label="Cancel")
@@ -162,6 +170,8 @@ import {
   symOutlinedClose,
   symOutlinedDownload,
   symOutlinedUpload,
+  symOutlinedVisibility,
+  symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
 import NumberInput from '@/components/NumberInput.vue'
 import PageBar from '@/components/PageBar.vue'
@@ -182,6 +192,7 @@ const file = useTemplateRef('file')
 const form = reactive(clone(config.settings))
 
 const isChanging = ref(false),
+  isShown = ref(false), // the new password, as it is typed
   password = ref(''),
   here = ref<Instance>()
 
@@ -210,6 +221,11 @@ watch(
   (now, was) => isStoring || adopt(form, was, now),
   { flush: 'sync' }
 )
+
+function forget() {
+  password.value = ''
+  isShown.value = false
+}
 
 // The snippets put their own path after it, and want it whole.
 function completed(address: string) {
@@ -258,7 +274,6 @@ async function change() {
   if (!(await attempt(changed, 'Password changed'))) return
 
   isChanging.value = false
-  password.value = ''
 }
 
 type Holding = Record<'credentials' | 'models' | 'keys' | 'policies', unknown[] | null>
