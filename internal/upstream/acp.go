@@ -358,7 +358,7 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 		} `json:"agentCapabilities"`
 	}
 
-	first, cancel := context.WithTimeout(ctx, time.Minute)
+	first, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 
 	version := map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}}
@@ -369,6 +369,15 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 	if err := g.call(first, "initialize", version, &hello); err != nil {
 		stop()
 		<-g.gone
+
+		switch said := strings.TrimSpace(string(g.said.kept)); {
+		case errors.Is(err, errGone) && said != "":
+			return nil, fmt.Errorf("%s: %s", cr.Name, said)
+		case errors.Is(err, errGone):
+			err = errors.New("it stopped before it began, as a command does that is no agent.")
+		case errors.Is(err, context.DeadlineExceeded):
+			err = errors.New("it said nothing for a minute, as a command does that is no agent.")
+		}
 
 		return nil, errors.New(g.said.failure(cr.Name, err))
 	}

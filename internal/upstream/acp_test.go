@@ -16,6 +16,10 @@ import (
 
 // fakeAgent speaks the Agent Client Protocol on its stdio.
 func fakeAgent(mode string) {
+	if mode == "quits" {
+		os.Exit(0)
+	}
+
 	if mode == "dies" {
 		fmt.Fprintln(os.Stderr, "not signed in")
 		os.Exit(1)
@@ -219,7 +223,9 @@ func TestACP(t *testing.T) {
 			fails: "does not take the model m-1"},
 		{name: "an agent that reaches for a tool of its own is stopped", mode: "tool",
 			fails: "reached for a tool of its own, Run ls"},
-		{name: "an agent that will not start says why", mode: "dies", fails: "not signed in"},
+		{name: "an agent that will not start says why", mode: "dies",
+			fails: "Agent: not signed in"},
+		{name: "a command that is no agent", mode: "quits", fails: "stopped before it began"},
 		{name: "an image it is only linked to is not seen", mode: "sees",
 			body: `{"model":"m","messages":[{"role":"user","content":[` +
 				`{"type":"image_url","image_url":{"url":"https://example.com/a.png"}}]}]}`,

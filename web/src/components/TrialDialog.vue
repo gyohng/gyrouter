@@ -113,7 +113,10 @@ const answer = computed(() => (json.value ? written(json.value) : trial.value!.a
 // What it comes to, which is mostly all there is to know.
 const said = computed(() => {
   const vector = json.value?.data?.[0]?.embedding
-  return vector ? `${vector.length} numbers` : json.value?.choices?.[0]?.message?.content
+  if (vector) return `${vector.length} numbers`
+
+  const text = json.value?.choices?.[0]?.message?.content
+  return text === '' ? '(an answer without text)' : text
 })
 
 // The attempts have said what went wrong.
