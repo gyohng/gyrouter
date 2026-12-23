@@ -74,7 +74,7 @@ q-page.page
           @click="copySnippet"
         )
       pre.code {{ snippet(masked(secret)) }}
-      p.hint Copy fills in the whole key. gyrouter never writes into another tool's config: you paste, it stays yours.
+      p.hint Copy fills in the whole key.
 
     section.sec
       header

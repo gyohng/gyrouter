@@ -26,7 +26,7 @@ export const strategies: Strategy[] = [
   {
     id: 'weighted',
     name: 'Weighted',
-    says: 'Round robin by the weight set beside each target: one of 3 gets three requests for every one of 1. For accounts of different sizes.',
+    says: 'Takes turns by the weight beside each target: 3 gets three requests for every one of 1. For accounts of different sizes.',
     lands: '12131121',
   },
   {

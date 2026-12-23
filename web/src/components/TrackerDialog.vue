@@ -46,7 +46,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
 
         .note(v-if="PASSING.includes(form.kind)")
           q-icon(:name="symOutlinedInfo")
-          span Reads the limits stated in the answers that pass through this credential anyway. It sends nothing of its own.
+          span Reads the limits off the answers that pass through anyway. It sends nothing of its own.
         .note(v-if="UNOFFICIAL.includes(form.kind)")
           q-icon(:name="symOutlinedWarning")
           span This asks an endpoint outside the vendor's documentation. It can change without notice.

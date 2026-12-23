@@ -75,7 +75,7 @@ q-page.page
             suffix="requests"
             :disable="!form.log.bodies"
           )
-          span.hint The newest requests keep theirs; older ones lose them first. Leave it empty to keep them all.
+          span.hint The oldest go first. Leave it empty to keep them all.
 
       section.sec
         header
@@ -87,7 +87,7 @@ q-page.page
         #import.set
           span.name Import
           q-btn(:icon="symOutlinedUpload" label="Choose a file" @click="file!.click()")
-          span.hint A gyrouter config replaces this one, all but the password. A 9router backup is added to it: API connections, models, combos and keys. A Grok account comes signed out; Codex and Claude accounts are reached through their CLI instead.
+          span.hint A gyrouter config replaces this one, all but the password. A 9router backup is added to it, without its Codex and Claude accounts; a Grok account has to sign in again.
         input(ref="file" type="file" accept=".json,.yaml,.yml" hidden @change="bring")
 
     aside.pane(aria-label="This instance")

@@ -25,7 +25,7 @@ q-form(:inert="isHeld" @submit="keep")
   section.sec
     header
       h2 Strategy
-      span.hint Where the walk starts. From there it goes on in list order, wrapping around, skipping targets that are cooling.
+      span.hint Where a request starts. From there it goes down the list and around, past targets that are cooling.
     label.field.name
       span.label Name
       q-input(v-model="form.name" :autofocus="!item.id" outlined dense)
@@ -63,7 +63,7 @@ q-form(:inert="isHeld" @submit="keep")
       q-toggle(v-model="form.probeAside" dense)
       span
         b Probe aside
-        span.hint A cooled target is tried with a prompt of its own, a few tokens long, while the request goes on to the next target. Off, the request itself is the probe, and waits on it.
+        span.hint A few tokens try a cooled target while the request goes on to the next one. Off, the request itself tries it, and waits.
 
   section.sec
     header

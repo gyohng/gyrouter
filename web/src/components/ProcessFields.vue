@@ -26,7 +26,7 @@ section.sec
     label.field(v-if="form.method === 'tmux'")
       span.label Idle prompt
       q-input.mono(v-model="form.ready" outlined dense)
-      span.hint A pattern the screen's last line, its trailing spaces aside, matches while the program waits.
+      span.hint What the screen's last line matches while the program waits, less its trailing spaces.
 
     label.field.span2
       span.label Command
