@@ -17,7 +17,7 @@ template(v-for="p in parts" :key="p.title")
       i(:style="{ width: r.width }")
 
 .empty(v-if="!parts.length && !log.isSumming && !log.failure")
-  | {{ isOfErrors ? 'Nothing failed' : 'Nothing has come through' }} in this window.
+  | {{ isOfErrors ? 'Nothing failed.' : 'Nothing to break down.' }}
 </template>
 
 <script setup lang="ts">
