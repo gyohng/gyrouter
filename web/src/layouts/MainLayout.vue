@@ -15,7 +15,13 @@ q-layout(view="lHh LpR lFf")
         q-icon(:name="p.icon")
         | {{ p.label }}
 
-      a.jump(:title="chord('K')" @click="isJumping = true")
+      a.jump(
+        role="button"
+        tabindex="0"
+        :title="chord('K')"
+        @click="isJumping = true"
+        @keydown.enter="isJumping = true"
+      )
         q-icon(:name="sym.symOutlinedSearch")
         | Jump
       CoolingMenu

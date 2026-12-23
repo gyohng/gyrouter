@@ -1,5 +1,5 @@
 <template lang="pug">
-a.cooling(v-if="state.cooling.length")
+a.cooling(v-if="state.cooling.length" role="button" tabindex="0")
   i.st(:class="worst")
   | {{ troubled }}
   //- beside the narrow rail, or over the drawer, which leaves no room beside it

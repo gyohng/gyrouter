@@ -1,6 +1,6 @@
 <template lang="pug">
-//- no-refocus: the form it opens takes the focus, not the button that opened this
-q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="emit('done')")
+//- no-refocus: the form it opens takes the focus; left without one, the button that opened this
+q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="leave")
   .dialog.wide
     header
       h1 New credential
@@ -49,6 +49,13 @@ import { fresh, fromURL, groups, isKey, ownerOf, type Preset } from '@/presets'
 import type { Credential } from '@/stores/config'
 
 const emit = defineEmits<{ pick: [Credential]; done: [] }>()
+
+const opener = document.activeElement
+
+function leave() {
+  if (opener instanceof HTMLElement) opener.focus()
+  emit('done')
+}
 
 const find = ref(''),
   key = ref('') // pasted, and not known by its looks
