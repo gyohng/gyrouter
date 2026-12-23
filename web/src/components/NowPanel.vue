@@ -36,25 +36,30 @@ section.now(v-else)
     span.dim {{ cooled(c).text }}
     span.hint.quoted
       SaidText(:text="c.message")
-    q-btn.small(v-if="remedy(c)" v-bind="remedy(c)")
-    q-btn.small(
-      v-else
-      :label="canAsk(c.key) ? 'Try now' : 'Reset'"
-      :loading="retrying.has(c.key)"
-      @click="tryAgain([c.key])"
-    )
+    .lane.does
+      ParkButton(:id="c.key.split('/')[0]!")
+      q-btn.small(v-if="remedy(c)" v-bind="remedy(c)")
+      q-btn.small(
+        v-else
+        :label="canAsk(c.key) ? 'Try now' : 'Reset'"
+        :loading="retrying.has(c.key)"
+        @click="tryAgain([c.key])"
+      )
 
   .row(v-for="c in signedOut" :key="c.id")
     i.st.out
     router-link.ellipsis(:to="credential(c.id)") {{ c.name }}
     span.dim Signed out
-    q-btn.small(v-bind="mending(c.id)")
+    .lane.does
+      ParkButton(:id="c.id")
+      q-btn.small(v-bind="mending(c.id)")
 </template>
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { symOutlinedCheck } from '@quasar/extras/material-symbols-outlined'
 import LeftWithout from '@/components/LeftWithout.vue'
+import ParkButton from '@/components/ParkButton.vue'
 import SaidText from '@/components/SaidText.vue'
 import SparkLine from '@/components/SparkLine.vue'
 import { attempt } from '@/attempt'
@@ -194,7 +199,7 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
 // The same columns in every row: what, how it is, what the upstream said, what to do.
 .row
   display: grid
-  grid-template-columns: 14px minmax(0, 3fr) 250px minmax(0, 5fr) 118px
+  grid-template-columns: 14px minmax(0, 3fr) 250px minmax(0, 5fr) 150px
   align-items: center
   gap: 0 10px
   min-height: 40px
@@ -204,7 +209,7 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
   > b
     grid-column: 1 / 4
 
-  > .q-btn
+  > .q-btn, > .does
     grid-column: -2
     justify-self: end
 
@@ -267,7 +272,7 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
     > .hint
       grid-area: 3 / 2 / auto / span 2
 
-    > .q-btn
+    > .q-btn, > .does
       grid-area: 1 / 3 / span 2
 
 @media (max-width: 1100px)

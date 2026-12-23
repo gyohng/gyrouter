@@ -33,12 +33,16 @@ export async function erase(
 }
 
 // undoably does something and says so, with a button to take it back.
-export async function undoably(action: () => Promise<Back>, done: string, undone: string) {
+export async function undoably(
+  action: () => Promise<Back>,
+  done: string | (() => string),
+  undone: string
+) {
   let back!: Back
   const isDone = await attempt(async () => {
     back = await action()
   })
-  if (isDone) tell(done, undone, back)
+  if (isDone) tell(typeof done === 'string' ? done : done(), undone, back)
 
   return isDone
 }

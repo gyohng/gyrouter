@@ -24,7 +24,8 @@ article.box.tile(:id="tracker.id" :style="{ gridRow: `span ${height + 16}` }")
       | {{ credentialName(tracker.credential) }}
     |
     | ·
-    | {{ read }}
+    |
+    span(:title="reading && moment(reading.at)") {{ read }}
     template(v-if="UNOFFICIAL.includes(tracker.kind)")
       |
       | ·
@@ -84,12 +85,11 @@ import {
 import SaidText from '@/components/SaidText.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
-import { ago, clock, short, span, whole } from '@/format'
+import { moment, short, span, whole } from '@/format'
 import { isPast, paceOf } from '@/pace'
 import { credentialName, usedAt, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, UNOFFICIAL, type Quota } from '@/stores/quota'
-import { cooled, now, state } from '@/stores/state'
-import { DAY } from '@/timeline'
+import { cooled, now, state, when } from '@/stores/state'
 
 // What one tracker last read of its account.
 const props = defineProps<{ tracker: Tracker }>()
@@ -129,12 +129,9 @@ const refused = computed(() => {
 
 const read = computed(() => {
   if (!reading.value) return quota.reading[props.tracker.id] ? 'reading…' : 'not read yet'
-  if (!PASSING.includes(props.tracker.kind)) return `read at ${clock(reading.value.at)}`
+  if (!PASSING.includes(props.tracker.kind)) return `read ${when(reading.value.at)}`
 
-  if (reading.value.error) return 'nothing read'
-
-  const age = now.value - reading.value.at
-  return age < DAY ? `from the answer at ${clock(reading.value.at)}` : `from ${ago(age)} ago`
+  return reading.value.error ? 'nothing read' : `from an answer ${when(reading.value.at)}`
 })
 
 function reread() {

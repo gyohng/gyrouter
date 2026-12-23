@@ -11,7 +11,7 @@ q-form(:inert="isHeld" @submit="keep")
         v-if="item.parked"
         :icon="symOutlinedPlayArrow"
         label="Bring it back"
-        @click="park(false)"
+        @click="bringBack(item)"
       )
       q-btn(v-else :icon="symOutlinedPlayArrow" label="Test" @click="test")
       q-btn(:icon="symOutlinedDownload" label="Import" @click="isImporting = true")
@@ -34,7 +34,7 @@ q-form(:inert="isHeld" @submit="keep")
         :icon="symOutlinedPause"
         title="Park: keep it, and have no model ask it"
         aria-label="Park"
-        @click="park(true)"
+        @click="park(item)"
       )
       q-btn.icon(
         flat
@@ -238,7 +238,7 @@ q-form(:inert="isHeld" @submit="keep")
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Notify, type QInput } from 'quasar'
+import type { QInput } from 'quasar'
 import {
   symOutlinedContentCopy,
   symOutlinedDelete,
@@ -266,24 +266,21 @@ import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, copy } from '@/attempt'
 import { erase } from '@/erase'
 import { count } from '@/format'
+import { bringBack, park } from '@/park'
 import { baseOf, keyOf, known, loginOf, type Preset } from '@/presets'
 import { leave, useAsked } from '@/selection'
 import {
   clone,
   config,
-  isParked,
   kindsOf,
-  modelOf,
   quirks,
   remove,
   save,
-  some,
   tollOf,
   unused,
   usedAt,
   usersOf,
   type Credential,
-  type Target,
 } from '@/stores/config'
 import { credentialHealth, isKeyRefused, reset } from '@/stores/state'
 import { changes, discard, edit, isHeld, store } from '@/unsaved'
@@ -427,31 +424,6 @@ async function keep() {
 function another() {
   const { credentials } = config
   return { ...clone(form), id: '', name: unused(form.name, credentials), parked: false }
-}
-
-// The models that have every target parked, their own or those of the models they use.
-function silent() {
-  const isOut = (t: Target): boolean =>
-    isParked(t) || (!!t.use && modelOf(t.use)!.targets.every(isOut))
-
-  return config.models.filter(m => m.targets.every(isOut)).map(m => m.id)
-}
-
-// At once, and apart from what is being edited. A model with nobody else to ask is named.
-async function park(parked: boolean) {
-  const { id, name } = props.item,
-    before = silent()
-
-  // Brought back, it starts afresh.
-  const send = async () => {
-    await save('credentials', { ...clone(props.item), parked })
-    if (!parked) await reset(id)
-  }
-  if (!(await attempt(send))) return
-
-  const left = silent().filter(id => !before.includes(id))
-  const toll = left.length ? `, and nobody else answers for ${some(left)}` : ''
-  Notify.create({ message: parked ? `${name} is parked${toll}` : `${name} is back` })
 }
 
 // The quirks become the preset's; extra JSON already written here stays.
