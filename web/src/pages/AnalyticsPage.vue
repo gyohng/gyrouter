@@ -142,7 +142,13 @@ q-page.page
           tr(v-for="m in models" :key="m.id")
             td
               ModelName(:id="m.id")
-            td.r(v-for="k in groups" :key="k.id" :class="heat(cell(m.id, k.id))") {{ say(cell(m.id, k.id)) }}
+            td.r(v-for="k in groups" :key="k.id" :class="heat(cell(m.id, k.id))")
+              router-link.to(
+                v-if="cells.has(`${m.id} ${k.id}`)"
+                :to="logOf(k.id, m.id)"
+                :title="told(m.id, k)"
+              ) {{ say(cell(m.id, k.id)) }}
+              template(v-else) –
             td.r {{ say(pick(m.sum)) }}
         tfoot
           tr
@@ -476,16 +482,30 @@ const uncounted = computed(() => {
 // A cell is the total of its sums: a speed does not add up.
 const cells = computed(() => {
   const at = grouped(sums.value, s => `${s.group[1]} ${s.group[0]}`)
-  return new Map([...at].map(([k, list]) => [k, pick(total(list))]))
+  return new Map([...at].map(([k, list]) => [k, total(list)]))
 })
 
 function cell(model: string, key: string) {
-  return cells.value.get(`${model} ${key}`) ?? 0
+  const sum = cells.value.get(`${model} ${key}`)
+  return sum ? pick(sum) : 0
 }
+
+// All there is to a cell, whichever of it the table is showing.
+function told(model: string, { id, name }: { id: string; name: string }) {
+  const s = cells.value.get(`${model} ${id}`)!
+  const parts = [count(s.requests, 'request')]
+  if (tokens(s)) parts.push(`${short(tokens(s))} tokens`)
+  if (s.cost) parts.push(money(s.cost))
+  if (s.errors) parts.push(`${share(s.errors, s.requests)} failed`)
+
+  return `${name}, ${model}\n${parts.join(' · ')}`
+}
+
+const hottest = computed(() => Math.max(...[...cells.value.values()].map(pick)))
 
 // The larger a cell against the largest, the deeper its tint.
 function heat(n: number) {
-  const part = n / Math.max(...cells.value.values())
+  const part = n / hottest.value
   const depth = [0.02, 0.1, 0.3, 0.6].filter(edge => part > edge).length
 
   return depth ? `heat-${depth}` : ''
