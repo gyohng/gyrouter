@@ -172,9 +172,10 @@ q-page.page
                   dense
                   size="30px"
                 )
-              ModelName(:id="m.id")
-              span.chip(v-if="m.targets.some(t => t.use)") combo
-              span.chip(v-else-if="config.kinds[m.id]") {{ config.kinds[m.id] }}
+              .lane
+                ModelName(:id="m.id")
+                span.chip(v-if="m.targets.some(t => t.use)") combo
+                span.chip(v-else-if="config.kinds[m.id]") {{ config.kinds[m.id] }}
             td
               span.dots
                 i.st(
@@ -449,8 +450,14 @@ function price(m: Model) {
 .split
   grid-template-columns: 184px minmax(400px, 1fr) minmax(0, 640px)
 
-td .chip
-  margin-left: 6px
+// beside the tick, which stands in the margin
+td .lane
+  display: inline-flex
+  max-width: 100%
+  vertical-align: middle
+
+  .chip
+    flex: none
 
 // In the margin, and out of sight until it is pointed at or there is no pointer.
 .tick

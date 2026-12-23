@@ -3,7 +3,7 @@ q-dialog(:model-value="true" @show="begin" @hide="emit('done')")
   .dialog
     header
       h1 Test
-      span.dim(v-if="'model' in what") {{ what.model }}
+      span.dim.ellipsis(v-if="'model' in what") {{ what.model }}
       q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
 
     .body

@@ -452,4 +452,9 @@ async function enable(k: Key, enabled: boolean) {
 
     .mono
       white-space: nowrap
+
+    td:first-child
+      max-width: 30vw
+      overflow: hidden
+      text-overflow: ellipsis
 </style>
