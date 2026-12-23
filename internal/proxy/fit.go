@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -175,8 +176,16 @@ func isGemini(l route.Leaf) bool {
 			strings.HasPrefix(l.Target.Model, "google/")
 }
 
-func isKimi(url string) bool {
-	return strings.Contains(url, "kimi.com") || strings.Contains(url, "moonshot")
+// isKimi tells Kimi's own endpoints, overseas and in China, by the end of the host's name.
+func isKimi(base string) bool {
+	u, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+
+	isUnder := func(domain string) bool { return strings.HasSuffix("."+u.Hostname(), "."+domain) }
+
+	return slices.ContainsFunc([]string{"kimi.ai", "kimi.com", "moonshot.ai", "moonshot.cn"}, isUnder)
 }
 
 // asSystem gives the developer messages of a chat body the role every endpoint knows.

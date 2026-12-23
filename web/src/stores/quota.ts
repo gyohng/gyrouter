@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 import { api } from '@/api/http'
 import { span } from '@/format'
 import { isPast } from '@/pace'
-import { config, save, type Credential, type Tracker } from '@/stores/config'
+import { config, placeOf, save, type Credential, type Tracker } from '@/stores/config'
 import { credentialHealth, lastAnswer, now, when, type Health } from '@/stores/state'
 
 // One figure of an account: an amount used of a limit, or, with no limit, an amount by
@@ -33,7 +33,7 @@ const KINDS: Kind[] = [
   { value: 'headers', label: 'Rate-limit headers' },
   { value: 'openrouter', label: 'OpenRouter key', host: 'openrouter.ai' },
   { value: 'zai', label: 'Z.ai coding plan', host: 'z.ai' },
-  { value: 'kimi', label: 'Kimi coding plan', host: 'kimi.com' },
+  { value: 'kimi', label: 'Kimi coding plan', host: 'kimi.ai' },
   { value: 'minimax', label: 'MiniMax coding plan', host: 'minimax.io' },
   { value: 'deepseek', label: 'DeepSeek balance', host: 'deepseek.com' },
   { value: 'moonshot', label: 'Moonshot balance', host: 'moonshot.ai' },
@@ -59,7 +59,7 @@ export function kindFor(c?: Credential) {
 }
 
 function ownKind(c?: Credential) {
-  const url = c?.baseURL ?? ''
+  const url = placeOf(c?.baseURL ?? '')
   const host = URL.canParse(url) ? new URL(url).hostname : ''
   const isOwn = (k: Kind) => k.driver || (k.host && `.${host}`.endsWith(`.${k.host}`))
 

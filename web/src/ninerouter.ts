@@ -4,6 +4,7 @@ import {
   newKey,
   newModel,
   newTarget,
+  placeOf,
   type ConfigFile,
   type Credential,
   type Model,
@@ -79,7 +80,7 @@ const presets = groups.flatMap(g => g.presets),
 const newID = () => Math.random().toString(36).slice(2, 8)
 
 // an empty key is left out of the export, and an account's key is no part of it
-const reach = (c: Credential) => `${c.auth} ${c.baseURL} ${c.auth === 'key' ? c.key : ''}`
+const reach = (c: Credential) => `${c.auth} ${placeOf(c.baseURL)} ${c.auth === 'key' ? c.key : ''}`
 
 // fromNineRouter adds what the backup holds to the file, and says what it left out: an
 // account that signs in comes signed out, and one only a vendor's CLI may use stays behind.

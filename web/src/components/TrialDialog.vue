@@ -3,7 +3,7 @@ q-dialog(:model-value="true" @show="begin" @hide="emit('done')")
   .dialog
     header
       h1 Test
-      span.dim.ellipsis(v-if="'model' in what") {{ what.model }}
+      span.dim.model(v-if="'model' in what") {{ what.model }}
       q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
 
     .body
@@ -203,6 +203,10 @@ if ('model' in props.what || upstream.value) void run()
 </script>
 
 <style lang="sass" scoped>
+.model
+  line-height: 16px
+  overflow-wrap: anywhere
+
 .said
   font-size: 15px
   line-height: 22px

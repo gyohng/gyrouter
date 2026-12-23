@@ -1,6 +1,7 @@
 import {
   config,
   newCredential,
+  placeOf,
   unused,
   type Compat,
   type Credential,
@@ -91,7 +92,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
         says: 'chat · coding plan',
         keys: /^sk-kimi-/,
         apis: chat,
-        baseURL: 'https://api.kimi.com/coding/v1',
+        baseURL: 'https://api.kimi.ai/coding/v1',
         compat: toggle,
       },
       {
@@ -273,7 +274,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
 export function known({ baseURL, apis, compat }: Credential) {
   if (!URL.canParse(baseURL)) return
 
-  const { host } = new URL(baseURL)
+  const { host } = new URL(placeOf(baseURL))
   const preset = groups
     .flatMap(g => g.presets)
     .find(
@@ -330,12 +331,14 @@ export function fromURL(text: string): Credential | undefined {
     preset = all
       .filter(p => p.baseURL && !p.oauth && (!api || p.apis!.includes(api)))
       .find(p => {
-        const known = p.baseURL!
-        return path ? known === asLocal(baseURL) : new URL(known).origin === asLocal(origin)
+        const known = p.baseURL!,
+          place = (url: string) => placeOf(asLocal(url))
+        return path ? known === place(baseURL) : new URL(known).origin === place(origin)
       })
 
+  // at the host that was given, which may be another of the preset's
   if (preset) {
-    return { ...fresh(preset), baseURL: reached(preset.baseURL!.replace('localhost', hostname)) }
+    return { ...fresh(preset), baseURL: reached(origin + new URL(preset.baseURL!).pathname) }
   }
 
   return {

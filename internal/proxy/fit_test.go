@@ -32,6 +32,21 @@ func TestIsGemini(t *testing.T) {
 	}
 }
 
+func TestIsKimi(t *testing.T) {
+	for base, want := range map[string]bool{
+		"https://api.kimi.ai/coding/v1":     true,
+		"https://api.kimi.com/coding/v1":    true,
+		"https://kimi.ai:443/v1":            true,
+		"https://api.moonshot.cn/v1":        true,
+		"https://notkimi.ai/v1":             false,
+		"https://llm.example.net/kimi.ai/1": false,
+	} {
+		if got := isKimi(base); got != want {
+			t.Errorf("%s: %v", base, got)
+		}
+	}
+}
+
 func TestEffort(t *testing.T) {
 	some := map[string]string{"low": "low", "high": "high", "max": "max"}
 

@@ -13,6 +13,9 @@ test('an endpoint is known by its host and dialect, until its quirks are set', (
   expect(at('https://api.groq.com/openai/v1', ['chat'])).toBe('Groq')
   expect(at('https://api.groq.com/openai/v1', ['chat'], { thinking: 'effort' })).toBeUndefined()
 
+  expect(at('https://api.kimi.ai/coding/v1', ['chat'])).toBe('Kimi')
+  expect(at('https://api.kimi.com/coding/v1', ['chat'])).toBe('Kimi')
+
   expect(at('https://llm.example.net/v1', ['chat'])).toBeUndefined()
   expect(at('', ['chat'])).toBeUndefined()
 })
@@ -50,6 +53,11 @@ test('a pasted address starts its preset, or a custom one', () => {
   expect(start('https://api.deepseek.com/v1/chat/completions')?.[0]).toBe('DeepSeek')
   expect(start('https://api.openai.com/v1/models')?.[0]).toBe('OpenAI')
   expect(start('http://localhost:11434/')?.[0]).toBe('Ollama')
+
+  const kimi = (host: string) => ['Kimi', `https://api.${host}/coding/v1`, 'chat']
+  expect(start('https://api.kimi.ai')).toEqual(kimi('kimi.ai'))
+  expect(start('https://api.kimi.com')).toEqual(kimi('kimi.com'))
+  expect(start('https://api.kimi.com/coding/v1/chat/completions')).toEqual(kimi('kimi.com'))
 
   expect(start('http://spark:8000')).toEqual(['spark', 'http://spark:8000/v1', 'chat'])
   expect(start('https://api.z.ai/api/anthropic/v1/messages')).toEqual([

@@ -530,13 +530,19 @@ export function usersOf(credential: string) {
   return config.models.filter(m => m.targets.some(t => t.credential === credential))
 }
 
+// placeOf is an address by which two at the same place are told: Kimi answers the same accounts
+// overseas and in China.
+export function placeOf(baseURL: string) {
+  return baseURL.replace(/\bkimi\.com(?=[:/]|$)/, 'kimi.ai')
+}
+
 // peersOf is the other accounts at the same place that models already use.
 export function peersOf(id: string) {
   const own = credentialOf(id)
   const isPeer = (c: Credential) =>
     c.id !== id &&
     c.method === own?.method &&
-    c.baseURL === own.baseURL &&
+    placeOf(c.baseURL) === placeOf(own.baseURL) &&
     c.command === own.command
 
   return config.credentials.filter(c => isPeer(c) && usersOf(c.id).length)
