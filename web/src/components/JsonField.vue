@@ -15,7 +15,8 @@ q-input.mono(
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
+import { halfTyped } from '@/unsaved'
 import { isRaw, read, written } from '@/yaml'
 
 // An object typed as YAML or JSON; an empty field is no object at all. What was typed reaches
@@ -53,6 +54,12 @@ watch([model, isRaw], ([now], [, wasRaw]) => {
 
 function take(v: string | number | null) {
   text.value = String(v ?? '')
-  if (problem(text.value) === true) model.value = parsed(text.value)
+  if (problem(text.value) !== true) return void halfTyped.add(me)
+
+  halfTyped.delete(me)
+  model.value = parsed(text.value)
 }
+
+const me = Symbol()
+onUnmounted(() => halfTyped.delete(me))
 </script>

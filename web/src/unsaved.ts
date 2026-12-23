@@ -10,6 +10,11 @@ const form = shallowRef<object>(),
 
 export const changes = computed(() => (form.value ? diff(saved.value, form.value) : []))
 
+// The fields whose text does not parse yet, and so is no change so far.
+export const halfTyped = reactive(new Set<symbol>())
+
+export const unsaved = computed(() => changes.value.length + halfTyped.size)
+
 type Fields = Record<string, unknown>
 
 function isGroup(v: unknown): v is Fields {
@@ -91,9 +96,9 @@ export function discard() {
 
 // mayLeave asks before unsaved changes are lost.
 export async function mayLeave() {
-  if (!changes.value.length) return true
+  if (!unsaved.value) return true
 
-  const lost = count(changes.value.length, 'unsaved change')
+  const lost = count(unsaved.value, 'unsaved change')
   if (!(await confirmed(`Leave and lose ${lost}?`, 'Discard'))) return false
 
   discard()
@@ -101,5 +106,5 @@ export async function mayLeave() {
 }
 
 window.addEventListener('beforeunload', e => {
-  if (changes.value.length) e.preventDefault()
+  if (unsaved.value) e.preventDefault()
 })

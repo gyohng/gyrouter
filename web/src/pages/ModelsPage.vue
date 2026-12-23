@@ -298,7 +298,7 @@ import {
 } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
 import { offerSwap } from '@/swap'
-import { changes, discard, isHeld, mayLeave, store } from '@/unsaved'
+import { discard, isHeld, mayLeave, store, unsaved } from '@/unsaved'
 import { vWalk } from '@/walk'
 
 const route = useRoute()
@@ -401,7 +401,7 @@ function openFolder(path: string) {
   folder.value = path
 
   const open = modelOf(editing.value?.id)
-  if (open && !isIn(path, open.id) && !changes.value.length) void select()
+  if (open && !isIn(path, open.id) && !unsaved.value) void select()
 }
 
 async function keep(form: Model) {

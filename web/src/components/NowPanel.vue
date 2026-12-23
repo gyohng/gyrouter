@@ -106,9 +106,10 @@ const next = computed(() => (config.credentials.length ? 1 : 0))
 
 const router = useRouter()
 
-usePaste(() => {
-  if (!config.credentials.length) void router.push('/credentials?new')
-})
+usePaste(
+  () => void router.push('/credentials?new'),
+  () => !config.credentials.length
+)
 
 const emit = defineEmits<{ read: [Sum[]] }>()
 

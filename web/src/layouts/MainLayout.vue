@@ -85,7 +85,7 @@ watch(
 const seen = window.visualViewport!
 
 function clearKeyboard() {
-  const covered = seen.scale > 1 ? 0 : Math.max(0, innerHeight - seen.height - seen.offsetTop)
+  const covered = seen.scale > 1.01 ? 0 : Math.max(0, innerHeight - seen.height - seen.offsetTop)
   document.body.style.setProperty('--covered', `${covered}px`)
 }
 
