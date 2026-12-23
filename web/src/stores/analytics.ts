@@ -2,6 +2,7 @@ import { fits } from '@/find'
 import { grouped } from '@/grouped'
 import { api } from '@/api/http'
 import type { Request } from '@/stores/log'
+import { when } from '@/stores/state'
 import type { Span } from '@/timeline'
 
 // The traffic of one group in one stretch of time.
@@ -124,6 +125,19 @@ export function addedSpeeds({ each, points }: Speeds, rows: Request[], span: Spa
 // What each key with tokens for a day has used of them, by its id.
 export function fetchSpent() {
   return api<Record<string, number>>('/spent')
+}
+
+// When each key, or each model, was last asked for, unix ms by its id.
+export type Used = Record<string, number>
+
+export function fetchUsed(by: 'keys' | 'models') {
+  return api<Used>(`/used/${by}`)
+}
+
+// What to know before something is deleted: that somebody still asks for it.
+export function lastAsked(used: Used, ids: string[]) {
+  const last = Math.max(0, ...ids.map(id => used[id] ?? 0))
+  return last ? ` Last used ${when(last)}.` : ''
 }
 
 // prompt is all that was sent: the input counts only what the cache had no part in.

@@ -355,23 +355,25 @@ const stretches = computed(() => {
   return Array.from({ length: logs.STRETCHES }, (_, i) => at(i))
 })
 
-// A stretch's count, as so many a minute.
-function perStretch(n: number) {
-  return pace(n * logs.STRETCHES)
+// A stretch's count, at the pace its trend is told in.
+function perStretch(n: number, unit: Unit) {
+  return pace(n * logs.STRETCHES, unit)
 }
 
 const trends = computed(() => {
   const of = (figure: (s: Sum) => number) => stretches.value.map(figure)
-  const a = all.value
+  const a = all.value,
+    asked = unitOf(a.requests),
+    written = unitOf(tokens(a))
 
   return [
     {
       title: 'Requests',
-      value: pace(a.requests),
-      unit: isLong.value ? '/day' : '/min',
+      value: pace(a.requests, asked),
+      unit: `/${asked}`,
       points: of(s => s.requests),
       bad: of(s => s.errors),
-      format: perStretch,
+      format: (n: number) => perStretch(n, asked),
     },
     {
       title: 'First byte',
@@ -382,10 +384,10 @@ const trends = computed(() => {
     },
     {
       title: 'Tokens',
-      value: pace(tokens(a)),
-      unit: isLong.value ? '/day' : '/min',
+      value: pace(tokens(a), written),
+      unit: `/${written}`,
       points: of(tokens),
-      format: perStretch,
+      format: (n: number) => perStretch(n, written),
     },
     {
       title: 'Speed',
@@ -411,11 +413,21 @@ const keys = computed(() => config.keys.map(k => ({ value: k.id, label: k.name }
   credentials = computed(() => credentialsByName.value.map(c => ({ value: c.id, label: c.name }))),
   errors = CLASSES.map(c => ({ value: c, label: reason(c) }))
 
-// Over days, a minute has next to nothing.
 const isLong = computed(() => logs.reach() > DAY)
 
-function pace(n: number) {
-  const units = logs.reach() / (isLong.value ? DAY : 60_000)
+const UNITS = { min: 60_000, hour: 3_600_000, day: DAY }
+type Unit = keyof typeof UNITS
+
+// Over days a minute has next to nothing, and so it has where little is asked.
+function unitOf(n: number): Unit {
+  if (isLong.value) return 'day'
+
+  const each = logs.reach() / (n || Infinity)
+  return each <= UNITS.min ? 'min' : each <= UNITS.hour ? 'hour' : 'day'
+}
+
+function pace(n: number, unit: Unit) {
+  const units = logs.reach() / UNITS[unit]
   return short(Math.round(n / units)).replace('–', '0')
 }
 

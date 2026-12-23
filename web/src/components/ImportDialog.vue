@@ -34,7 +34,10 @@ q-dialog(
         div(v-if="listed && peers.length")
           q-checkbox(v-model="isStandIn" dense @update:model-value="tickShared")
             | Stand in for {{ peers.map(c => c.name).join(', ') }}
-          p.hint A model that both have gets this account as its next target.
+          p.hint
+            | A model that both have gets this account as its next target.
+            |
+            template(v-if="isStandIn && missing.length") Not in its list, and left without it: {{ some(missing) }}.
 
         .note(v-if="refusal")
           q-icon(:name="symOutlinedBlock")
@@ -137,6 +140,7 @@ import {
   newTarget,
   peersOf,
   save,
+  some,
   usersOf,
 } from '@/stores/config'
 import { type Model, type Target } from '@/stores/config'
@@ -165,6 +169,14 @@ const listed = ref<Listed[]>(),
   isStandIn = ref(false)
 
 const peers = computed(() => peersOf(credential.value))
+
+// What models here ask the others for, and this one does not list.
+const missing = computed(() => {
+  const theirs = config.models.flatMap(m => m.targets).filter(isTheirs)
+  const names = new Set(theirs.map(t => t.model!))
+
+  return [...names].filter(name => !listed.value!.some(l => l.id === name))
+})
 
 // What is shared with the account to stand in for comes first, and what is here already last.
 const shown = computed(() => {
@@ -242,16 +254,17 @@ function tickFirst(e: KeyboardEvent) {
   find.value = ''
 }
 
+function isTheirs(t: Target) {
+  return peers.value.some(c => c.id === t.credential)
+}
+
 // Another account at the same place may have the model here already, once or more, and a target
 // set up for it in each.
 function shared(upstream: string) {
   if (!isStandIn.value) return []
 
-  const isTheirs = (t: Target) =>
-    t.model === upstream && peers.value.some(c => c.id === t.credential)
-
   return config.models.flatMap(m => {
-    const target = m.targets.find(isTheirs)
+    const target = m.targets.find(t => t.model === upstream && isTheirs(t))
     return target && !reaches(m, upstream) ? [{ id: m.id, target }] : []
   })
 }

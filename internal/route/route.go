@@ -144,6 +144,10 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 	}
 
 	message := fmt.Sprintf("every upstream of %s is cooling down or busy", m.ID)
+	if w.soonest.IsZero() {
+		message = fmt.Sprintf("every upstream of %s is parked", m.ID)
+	}
+
 	if w.why != "" {
 		left := max(w.soonest.Sub(r.now()), time.Second).Round(time.Second)
 		message += fmt.Sprintf("; the first is tried again in %s, having said: %s", left, w.why)
@@ -299,8 +303,8 @@ func (r *Router) order(
 	cfg *config.Config, m *config.Model, p *config.Policy, session func() string,
 ) []int {
 	var live []int
-	for i, t := range m.Targets {
-		if !t.Parked {
+	for i := range m.Targets {
+		if !cfg.IsParked(&m.Targets[i]) {
 			live = append(live, i)
 		}
 	}
@@ -389,7 +393,7 @@ func (r *Router) load(cfg *config.Config, t *config.Target) int {
 
 	for i := range used.Targets {
 		u := &used.Targets[i]
-		if u.Parked || r.isCooling(u) {
+		if cfg.IsParked(u) || r.isCooling(u) {
 			continue
 		}
 

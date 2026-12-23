@@ -1,7 +1,15 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
 import { ago, due, span } from '@/format'
-import { byName, config, credentialName, credentialOf, modelOf, talks } from '@/stores/config'
+import {
+  byName,
+  config,
+  credentialName,
+  credentialOf,
+  isParked,
+  modelOf,
+  talks,
+} from '@/stores/config'
 import type { Meta, Model, Settings, Target } from '@/stores/config'
 
 // A target, or a whole credential, that the router is leaving alone.
@@ -280,6 +288,7 @@ function working(credential: string): Health {
 
 export function credentialHealth(id: string): Health {
   const c = credentialOf(id)
+  if (c?.parked) return { state: 'out', text: 'Parked' }
   if (c?.auth === 'oauth' && !c.oauth?.expires) return { state: 'out', text: 'Signed out' }
 
   const own = state.cooling.find(c => c.key === id)
@@ -299,7 +308,7 @@ export function credentialHealth(id: string): Health {
 
 // The account itself is shut out, and waiting will not help.
 export function isRefused(t: Target, { state, cooling }: Health) {
-  return !!t.credential && !t.parked && (cooling?.class === 'auth' || state === 'out')
+  return !!t.credential && !isParked(t) && (cooling?.class === 'auth' || state === 'out')
 }
 
 // What puts right a credential that the upstream refused: a new key, or signing in again.
@@ -329,6 +338,7 @@ export function isReady({ state }: Health) {
 
 export function targetHealth(t: Target): Health {
   if (t.parked) return { state: 'out', text: 'Parked' }
+  if (isParked(t)) return { state: 'out', text: 'Its account is parked' }
   if (t.use) return modelHealth(modelOf(t.use)!)
 
   const key = `${t.credential}/${t.model}`
@@ -345,14 +355,14 @@ export function targetHealth(t: Target): Health {
 // Told by the minute: a list of models need not be gone through every second.
 const minute = computed(() => now.value - (now.value % 60_000))
 
-function when(time: string | number) {
+export function when(time: string | number) {
   const age = ago(minute.value - new Date(time).getTime())
   return age === 'now' ? 'just now' : `${age} ago`
 }
 
 // A model answers while one of its targets does; a parked one is not counted.
 export function modelHealth(m: Model): Health {
-  const targets = m.targets.filter(t => !t.parked).map(targetHealth)
+  const targets = m.targets.filter(t => !isParked(t)).map(targetHealth)
   if (!targets.length) return { state: 'out', text: 'Every target is parked' }
   if (targets.length === 1) return targets[0]!
 
@@ -369,7 +379,7 @@ export function stranded({ key }: Cooling) {
   const isDown = (t: Target) => ['failed', 'cooling', 'out'].includes(targetHealth(t).state)
 
   return config.models.filter(
-    m => m.targets.some(t => !t.parked && isMet(t)) && m.targets.every(isDown)
+    m => m.targets.some(t => !isParked(t) && isMet(t)) && m.targets.every(isDown)
   )
 }
 

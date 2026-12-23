@@ -115,7 +115,9 @@ const shown = computed(() => {
 
 // What to ask each one listed for: what is cooling down there, or else any model in use.
 const askable = computed(() =>
-  shown.value.flatMap(({ id }) => {
+  shown.value.flatMap(({ id, parked }) => {
+    if (parked) return []
+
     const cooling = state.cooling.map(c => c.key).filter(key => isOf(id, key) && canAsk(key))
     return cooling.length ? cooling : [id].filter(canAsk)
   })
@@ -141,9 +143,9 @@ function isWell(c: Credential) {
   return ['healthy', 'busy'].includes(credentialHealth(c.id).state)
 }
 
-// Of one nobody has asked yet there is nothing to look at.
+// Of one parked, or not asked by anybody yet, there is nothing to look at.
 function isUnwell(c: Credential) {
-  return !isWell(c) && credentialHealth(c.id).state !== 'untried'
+  return !c.parked && !isWell(c) && credentialHealth(c.id).state !== 'untried'
 }
 
 function hostOf(url: string) {

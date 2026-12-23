@@ -65,6 +65,9 @@ func newFixture(t *testing.T) *fixture {
 		}, config.Credential{
 			ID: "plan", Name: "plan", Method: "http", APIs: []string{"chat"},
 			BaseURL: "http://upstream.test/v1", Auth: "key", Shared: true,
+		}, config.Credential{
+			ID: "away", Name: "away", Method: "http", APIs: []string{"chat"},
+			BaseURL: "http://upstream.test/v1", Auth: "key", Parked: true,
 		})
 
 		base := c.Policies[0]
@@ -112,6 +115,9 @@ func newFixture(t *testing.T) *fixture {
 			model("aside", "aside", "a/m", "b/m"),
 			model("alone", "aside", "a/m"),
 			model("parked", "", "park:a/m", "b/m"),
+			model("leave", "", "away/m", "b/m"),
+			model("nobody", "", "away/m", "park:a/m"),
+			model("least-away", "least-busy", "use:leave", "use:other"),
 			model("least", "least-busy", "a/m", "b/m"),
 			model("least-combo", "least-busy", "use:other", "use:two"),
 			model("planned", "", "plan/m", "b/m"),
@@ -541,6 +547,12 @@ func TestLimit(t *testing.T) {
 func TestParked(t *testing.T) {
 	f := newFixture(t)
 	f.expect("parked", "b/m", "")
+	f.expect("leave", "b/m", "")
+	f.expect("least-away", "b/m", "")
+
+	if end := f.expect("nobody", "", RateLimit); !strings.Contains(end.Message, "is parked") {
+		t.Errorf("with every target parked it says %q", end.Message)
+	}
 }
 
 func TestLeastBusy(t *testing.T) {

@@ -3,7 +3,7 @@
   .target(
     v-for="(t, i) in targets"
     :key="idOf(t)"
-    :class="{ parked: t.parked }"
+    :class="{ parked: isParked(t) }"
     :style="{ '--at': i }"
   )
     .lane
@@ -173,6 +173,7 @@ import { fits } from '@/find'
 import {
   credentialOf,
   credentialsByName,
+  isParked,
   kindsOf,
   modelOf,
   modelsByName,
@@ -324,9 +325,9 @@ function move(from: number, to: number) {
 
 // 3 of 3, 1 and 1 → "60%"
 function part(t: Target) {
-  if (t.parked) return '–'
+  if (isParked(t)) return '–'
 
-  const all = targets.value.filter(o => !o.parked).reduce((sum, o) => sum + (o.weight || 1), 0)
+  const all = targets.value.filter(o => !isParked(o)).reduce((sum, o) => sum + (o.weight || 1), 0)
   return `${Math.round(((t.weight || 1) / all) * 100)}%`
 }
 

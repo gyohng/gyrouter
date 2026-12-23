@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,6 +87,16 @@ func TestLog(t *testing.T) {
 	answered, err := s.Answered()
 	if err != nil || len(answered) != 1 || answered["c1/glm-flash"].UnixMilli() != at(1)+600 {
 		t.Errorf("answered %v, %v", answered, err)
+	}
+
+	keys, err := s.KeysUsed()
+	if err != nil || !maps.Equal(keys, map[string]int64{"k1": at(1), "k2": at(3)}) {
+		t.Errorf("keys used %v, %v", keys, err)
+	}
+
+	models, err := s.ModelsUsed()
+	if err != nil || models["fast"] != at(2) || models["glm/flash"] != at(1) {
+		t.Errorf("models used %v, %v", models, err)
 	}
 
 	t.Run("in files that are the owner's alone", func(t *testing.T) {

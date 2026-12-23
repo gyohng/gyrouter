@@ -86,6 +86,7 @@ import NumberInput from '@/components/NumberInput.vue'
 import { attempt, copy } from '@/attempt'
 import { erase } from '@/erase'
 import { masked } from '@/format'
+import { fetchUsed, lastAsked } from '@/stores/analytics'
 import { clone, config, remove, save, type Key } from '@/stores/config'
 import { adopt } from '@/unsaved'
 
@@ -115,7 +116,8 @@ function offer(e: Event) {
 }
 
 async function drop() {
-  const toll = ' Every client using it is cut off.'
+  const used = await fetchUsed('keys').catch(() => ({}))
+  const toll = ` Every client using it is cut off.${lastAsked(used, [form.id])}`
   if (await erase(form.name, () => remove('keys', form.id), toll)) emit('done')
 }
 </script>

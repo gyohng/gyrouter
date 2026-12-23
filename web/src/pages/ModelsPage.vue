@@ -244,12 +244,16 @@ import { erase, undoably, type Back } from '@/erase'
 import { fits } from '@/find'
 import { count, short } from '@/format'
 import { folder, useAsked, useSelection } from '@/selection'
+import { fetchUsed, lastAsked } from '@/stores/analytics'
 import {
+  aliases,
   assign,
   byName,
+  clone,
   config,
   DEFAULT_POLICY,
   folderOf,
+  modelOf,
   modelsByName,
   moveModels,
   newModel,
@@ -265,6 +269,7 @@ import {
   type Policy,
 } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
+import { offerSwap } from '@/swap'
 import { discard, isHeld, mayLeave, store } from '@/unsaved'
 import { vWalk } from '@/walk'
 
@@ -288,7 +293,7 @@ const folders = computed(() => {
 })
 
 const named = computed(() => {
-  return modelsByName.value.filter(m => fits(`${m.id} ${m.meta.name}`, find.value))
+  return modelsByName.value.filter(m => fits(`${m.id} ${aliases(m)}`, find.value))
 })
 
 const shown = computed(() => {
@@ -338,9 +343,13 @@ function isIn(path: string, id: string) {
 
 async function keep(form: Model) {
   const { id } = form,
-    was = editing.value?.id ?? ''
+    was = editing.value?.id ?? '',
+    before = clone(editing.value!.targets)
 
-  if (await store(form, was, m => saveModel(m, was), `${id} saved`)) await select(id)
+  if (!(await store(form, was, m => saveModel(m, was), `${id} saved`))) return
+
+  offerSwap(before, modelOf(id)!.targets)
+  await select(id)
 }
 
 // With Shift, all from the one ticked last to this one.
@@ -465,7 +474,8 @@ function dropFolder(path: string) {
 }
 
 async function drop(ids: string[], what: string) {
-  const toll = ` That is ${some(ids)}.${tollOf('', ids)}`
+  const used = await fetchUsed('models').catch(() => ({}))
+  const toll = ` That is ${some(ids)}.${lastAsked(used, ids)}${tollOf('', ids)}`
   if (await erase(what, () => removeModels(ids), toll)) ticked.value = []
 }
 

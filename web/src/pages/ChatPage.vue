@@ -246,7 +246,7 @@ import { ago } from '@/format'
 import { chats, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
 import { flip, isEditing, lastQuestion, retry, say, stopChat } from '@/stores/chat'
 import type { Chat, Found } from '@/stores/chat'
-import { LEVELS, modelOf, talks } from '@/stores/config'
+import { isParked, LEVELS, modelOf, talks } from '@/stores/config'
 import { requestAt } from '@/stores/log'
 import { isReady, modelHealth, nextStep, now, targetHealth } from '@/stores/state'
 import { vWalk } from '@/walk'
@@ -331,7 +331,7 @@ const trouble = computed(() => {
   const health = modelHealth(model)
   if (isReady(health)) return ''
 
-  const first = model.targets.find(t => !t.parked)
+  const first = model.targets.find(t => !isParked(t))
   return first ? targetHealth(first).text : health.text
 })
 

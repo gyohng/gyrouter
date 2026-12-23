@@ -31,7 +31,7 @@ import { symOutlinedAdd, symOutlinedSearch } from '@quasar/extras/material-symbo
 import { opened, recent } from '@/recent'
 import { clients } from '@/snippets'
 import { chats, loadChats } from '@/stores/chat'
-import { config, credentialsByName, modelsByName, type Model } from '@/stores/config'
+import { aliases, config, credentialsByName, modelsByName } from '@/stores/config'
 import { strategies } from '@/strategies'
 
 type Page = { to: string; label: string; icon: string }
@@ -93,11 +93,6 @@ function made(label: string, to: string, words = ''): Place {
   return { label, hint: 'New', to, icon: symOutlinedAdd, words: `add create ${words}` }
 }
 
-// A model goes by what it is shown as, and by what its targets are asked for, too.
-function aliases({ meta, targets }: Model) {
-  return [meta.name, ...targets.map(t => t.model)].join(' ').toLowerCase()
-}
-
 function strategyName(id: string) {
   return strategies.find(s => s.id === id)!.name.toLowerCase()
 }
@@ -112,7 +107,9 @@ const places = computed(() => [
   made('Add tracker', '/quota?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page', words: WORDS[p.to] })),
   place('/log', 'Log', 'Failed requests', 'outcome', 'failed', 'errors failing failures'),
-  ...modelsByName.value.map(m => place('/models', 'Model', m.id, 'model', m.id, aliases(m))),
+  ...modelsByName.value.map(m =>
+    place('/models', 'Model', m.id, 'model', m.id, aliases(m).toLowerCase())
+  ),
   ...credentialsByName.value.map(c =>
     place('/credentials', 'Credential', c.name, 'id', c.id, c.baseURL.toLowerCase().split('://')[1])
   ),

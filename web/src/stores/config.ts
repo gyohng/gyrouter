@@ -58,6 +58,7 @@ export type Credential = {
   compat: Compat
   limit: number
   shared?: boolean // its quota and rate limits are the account's, not each model's
+  parked?: boolean // kept with all its targets, and not asked
 }
 
 // A credential with an upstream model name, or another model.
@@ -381,6 +382,21 @@ export async function assign(models: string[], policy: string) {
   return undoable(await api('/assign', { models, policy }))
 }
 
+// A model goes by what it is shown as, and by what its targets are asked for, too.
+export function aliases({ meta, targets }: Model) {
+  return [meta.name, ...targets.map(t => t.model)].join(' ')
+}
+
+// asks finds a model's target for an upstream's model by a credential.
+export function asks(m: Model, credential: string, name: string) {
+  return m.targets.some(t => t.credential === credential && t.model === name)
+}
+
+// retarget has every model that asks a credential for one upstream model ask for another.
+export async function retarget(credential: string, from: string, to: string) {
+  return undoable(await api('/retarget', { credential, from, to }))
+}
+
 // Models are moved to a folder, or to the top level for '', and what names them follows.
 export async function moveModels(models: string[], to: string) {
   return undoable(await api('/move', { models, to }))
@@ -466,6 +482,11 @@ export function modelOf(id?: string) {
 
 export function policyOf(m: Model) {
   return config.policies.find(p => p.id === (m.policy || DEFAULT_POLICY))!
+}
+
+// A target is not tried when it is parked, by itself or with its credential.
+export function isParked(t: Target) {
+  return !!(t.parked || credentialOf(t.credential)?.parked)
 }
 
 // The models with a target on the credential.

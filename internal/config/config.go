@@ -79,6 +79,8 @@ type Credential struct {
 
 	// Its quota and rate limits are the account's, not each model's: one refusal cools them all.
 	Shared bool `json:"shared,omitzero"`
+
+	Parked bool `json:"parked,omitzero"` // kept with all its targets, and not asked
 }
 
 type OAuth struct {
@@ -300,9 +302,14 @@ func (c *Config) Model(id string) *Model           { return c.models[id] }
 func (c *Config) Asks(target string) bool {
 	return slices.ContainsFunc(c.Models, func(m Model) bool {
 		return slices.ContainsFunc(m.Targets, func(t Target) bool {
-			return !t.Parked && t.Credential+"/"+t.Model == target
+			return t.Credential+"/"+t.Model == target && !c.IsParked(&t)
 		})
 	})
+}
+
+// IsParked reports whether a target is not to be tried, by itself or with its credential.
+func (c *Config) IsParked(t *Target) bool {
+	return t.Parked || t.Use == "" && c.credentials[t.Credential].Parked
 }
 
 // Policy returns the named policy, or the default one for an empty name.

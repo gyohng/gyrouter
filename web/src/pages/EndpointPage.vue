@@ -113,6 +113,7 @@ q-page.page
             tr(v-for="k in config.keys" :key="k.id" @click="edit(k)")
               td
                 b {{ k.name }}
+                .spent.lt-sm(v-if="isSpent(k)") {{ used(k) }}
               td.own(@click.stop)
                 .lane
                   span.mono {{ shown.has(k.id) ? k.key : masked(k.key) }}
@@ -136,13 +137,13 @@ q-page.page
                   span.chip.off(v-if="k.rate") {{ whole(k.rate) }}/min
                   span.chip.off(
                     v-if="k.daily"
-                    :class="{ spent: (spent[k.id] ?? 0) >= k.daily }"
+                    :class="{ spent: isSpent(k) }"
                     title="Tokens, since the server's midnight"
                   ) {{ used(k) }}
               td.dim.gt-sm(v-if="hasNotes" :title="k.note") {{ k.note }}
               td.own.gt-xs(@click.stop)
                 router-link(v-if="uses.has(k.id)" :to="`/log?window=24h&key=${k.id}`") {{ uses.get(k.id) }}
-                span.dim(v-else-if="day") Not used
+                span.dim(v-else-if="day && lastUsed") {{ lastUse(k) }}
               td.own(@click.stop)
                 q-toggle(
                   :model-value="k.enabled"
@@ -186,7 +187,7 @@ import { count, masked, money, secs, short, span, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { useAsked } from '@/selection'
 import { clients } from '@/snippets'
-import { fetchSpent, total, type Sum } from '@/stores/analytics'
+import { fetchSpent, fetchUsed, total, type Sum, type Used } from '@/stores/analytics'
 import { follow, lapse } from '@/stores/arrivals'
 import {
   allows,
@@ -200,7 +201,7 @@ import {
   type Key,
 } from '@/stores/config'
 import { ending, type Request } from '@/stores/log'
-import { now, reason, state } from '@/stores/state'
+import { now, reason, state, when } from '@/stores/state'
 import { quarter } from '@/timeline'
 
 const keyID = ref(localStorage.getItem('keyID') ?? ''),
@@ -307,6 +308,10 @@ function access(k: Key) {
     .join(', ')
 }
 
+function isSpent(k: Key) {
+  return k.daily > 0 && (spent.value[k.id] ?? 0) >= k.daily
+}
+
 function used(k: Key) {
   const n = spent.value[k.id]
   if (n === undefined) return `${short(k.daily)}/day`
@@ -314,8 +319,9 @@ function used(k: Key) {
   return `${n ? short(n) : 0} of ${short(k.daily)} today`
 }
 
-// What each key was used for in the last day.
-const day = shallowRef<Sum[]>()
+// What each key was used for in the last day, and when it last was.
+const day = shallowRef<Sum[]>(),
+  lastUsed = shallowRef<Used>()
 
 const uses = computed(() => {
   const said = [...grouped(day.value ?? [], s => s.group[0])].map(([key, sums]) => {
@@ -330,9 +336,20 @@ async function readSpent() {
   if (config.keys.some(k => k.daily)) spent.value = await fetchSpent()
 }
 
+function lastUse(k: Key) {
+  const at = lastUsed.value?.[k.id]
+  return at ? when(at) : 'Not used'
+}
+
+async function readUsed() {
+  lastUsed.value = await fetchUsed('keys')
+}
+
 // Read again when the keys change, when one of these was used, and as a day may begin.
 const reread = () => void readSpent().catch(() => {})
 watch([() => config.keys, quarter, lapse], reread, { immediate: true })
+
+watch([quarter, lapse], () => void readUsed().catch(() => {}), { immediate: true })
 
 onUnmounted(follow(rows => rows.some(r => r.key in spent.value) && reread()))
 
@@ -433,7 +450,7 @@ async function enable(k: Key, enabled: boolean) {
     grid-column: 1 / -1
     max-width: 440px
 
-.chip.spent
+.spent
   color: var(--failed)
 
 .keys

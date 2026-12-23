@@ -511,6 +511,45 @@ func TestEntities(t *testing.T) {
 	}
 }
 
+func TestRetarget(t *testing.T) {
+	d := newDesk(t)
+	a, b := d.account("first"), d.account("second")
+
+	models := func() string {
+		said := []string{}
+		for _, m := range d.s.Config.Snapshot().Models {
+			for _, t := range m.Targets {
+				said = append(said, fmt.Sprintf("%s:%s/%s", m.ID, strings.NewReplacer(a, "a", b, "b").Replace(t.Credential), t.Model))
+			}
+		}
+
+		return strings.Join(said, " ")
+	}
+
+	of := func(credential, name string) string {
+		return fmt.Sprintf(`{"credential":%q,"model":%q}`, credential, name)
+	}
+
+	d.ok("POST", "/api/models", fmt.Sprintf(`[{"id":"one","targets":[%s]},{"id":"two","targets":[%s,%s]},
+		{"id":"both","targets":[%s,%s]}]`,
+		of(a, "old"), of(b, "old"), of(a, "old"), of(a, "old"), of(a, "new")), nil)
+
+	was := models()
+
+	var done undoable
+	d.ok("POST", "/api/retarget", fmt.Sprintf(`{"credential":%q,"from":"old","to":"new"}`, a), &done)
+
+	if got := models(); got != "one:a/new two:b/old two:a/new both:a/old both:a/new" {
+		t.Errorf("retargeted: %s", got)
+	}
+
+	d.ok("POST", "/api/undo/"+done.Undo, "", nil)
+
+	if got := models(); got != was {
+		t.Errorf("undone: %s", got)
+	}
+}
+
 func TestFolders(t *testing.T) {
 	d := newDesk(t)
 	target := fmt.Sprintf(`"targets":[{"credential":%q,"model":"good"}]`, d.account("first"))

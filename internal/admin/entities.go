@@ -67,14 +67,16 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 	}
 }
 
-// release ends the cooldowns of accounts that are gone, and of targets no model has.
+// release ends the cooldowns of accounts that are gone or parked, and of targets no model has.
 func (s *Server) release() {
 	now := s.Config.Snapshot()
 	cooling, _, _ := s.Router.State()
 
 	for _, c := range cooling {
 		id, _, isTarget := strings.Cut(c.Key, "/")
-		if now.Credential(id) == nil || isTarget && !now.Asks(c.Key) {
+		cr := now.Credential(id)
+
+		if cr == nil || cr.Parked || isTarget && !now.Asks(c.Key) {
 			s.Router.Reset(c.Key)
 		}
 	}
@@ -379,6 +381,36 @@ func (s *Server) assign(w http.ResponseWriter, r *http.Request) {
 		for i := range c.Models {
 			if slices.Contains(in.Models, c.Models[i].ID) {
 				c.Models[i].Policy = in.Policy
+			}
+		}
+
+		return nil
+	})
+}
+
+// retarget has the models that ask a credential for one upstream model ask it for another. One
+// that asks for both is left as it is.
+func (s *Server) retarget(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Credential string `json:"credential"`
+		From       string `json:"from"`
+		To         string `json:"to"`
+	}
+	if !read(w, r, &in) {
+		return
+	}
+
+	asks := func(m *config.Model, name string) int {
+		return slices.IndexFunc(m.Targets, func(t config.Target) bool {
+			return t.Credential == in.Credential && t.Model == name
+		})
+	}
+
+	s.undoable(w, func(c *config.Config) error {
+		for i := range c.Models {
+			m := &c.Models[i]
+			if at := asks(m, in.From); at >= 0 && asks(m, in.To) < 0 {
+				m.Targets[at].Model = in.To
 			}
 		}
 

@@ -440,6 +440,22 @@ func (s *Server) spent(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, used)
 }
 
+// used answers with when each key, or each model, was last asked for, in unix ms.
+func (s *Server) used(w http.ResponseWriter, r *http.Request) {
+	list := s.Store.KeysUsed
+	if r.PathValue("by") == "models" {
+		list = s.Store.ModelsUsed
+	}
+
+	used, err := list()
+	if err != nil {
+		refuse(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	reply(w, http.StatusOK, used)
+}
+
 // stop cancels a running request; its row in the log says so.
 func (s *Server) stop(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)

@@ -7,7 +7,13 @@ q-form(:inert="isHeld" @submit="keep")
       span.dim {{ health.text }}
 
     .lane.push(v-if="item.id")
-      q-btn(:icon="symOutlinedPlayArrow" label="Test" @click="test")
+      q-btn(
+        v-if="item.parked"
+        :icon="symOutlinedPlayArrow"
+        label="Bring it back"
+        @click="park(false)"
+      )
+      q-btn(v-else :icon="symOutlinedPlayArrow" label="Test" @click="test")
       q-btn(:icon="symOutlinedDownload" label="Import" @click="isImporting = true")
       q-btn(
         v-if="isProcess"
@@ -24,9 +30,17 @@ q-form(:inert="isHeld" @submit="keep")
       )
       q-btn.icon(
         flat
+        :disable="item.parked"
+        :icon="symOutlinedPause"
+        title="Park: keep it, and have no model ask it"
+        aria-label="Park"
+        @click="park(true)"
+      )
+      q-btn.icon(
+        flat
         :icon="symOutlinedFileCopy"
         aria-label="Duplicate"
-        @click="emit('copy', { ...clone(form), id: '', name: unused(form.name, config.credentials) })"
+        @click="emit('copy', another())"
       )
       q-btn.icon(
         flat
@@ -224,13 +238,14 @@ q-form(:inert="isHeld" @submit="keep")
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { QInput } from 'quasar'
+import { Notify, type QInput } from 'quasar'
 import {
   symOutlinedContentCopy,
   symOutlinedDelete,
   symOutlinedDownload,
   symOutlinedFileCopy,
   symOutlinedLogin,
+  symOutlinedPause,
   symOutlinedPlayArrow,
   symOutlinedReceiptLong,
   symOutlinedTerminal,
@@ -256,10 +271,12 @@ import { leave, useAsked } from '@/selection'
 import {
   clone,
   config,
+  isParked,
   kindsOf,
   quirks,
   remove,
   save,
+  some,
   tollOf,
   unused,
   usedAt,
@@ -405,6 +422,21 @@ async function keep() {
   else if (isNewKey) test()
 }
 
+function another() {
+  const { credentials } = config
+  return { ...clone(form), id: '', name: unused(form.name, credentials), parked: false }
+}
+
+// At once, and apart from what is being edited. A model with nobody else to ask is named.
+async function park(parked: boolean) {
+  const { name } = props.item
+  if (!(await attempt(() => save('credentials', { ...clone(props.item), parked })))) return
+
+  const left = users.value.filter(m => m.targets.every(isParked)).map(m => m.id)
+  const toll = left.length ? `, and nobody else answers for ${some(left)}` : ''
+  Notify.create({ message: parked ? `${name} is parked${toll}` : `${name} is back` })
+}
+
 // The quirks become the preset's; extra JSON already written here stays.
 function settleAs({ compat, extra }: Preset) {
   Object.assign(form.compat, compat)
@@ -412,8 +444,10 @@ function settleAs({ compat, extra }: Preset) {
 }
 
 // A credential is tried under one of its upstream's names for a model: the one a model here
-// already uses, to begin with.
+// already uses, to begin with. One that is parked is not asked.
 function test() {
+  if (props.item.parked) return
+
   trial.value = { credential: props.item.id, upstream: usedAt(props.item.id) }
 }
 

@@ -218,6 +218,43 @@ func (s *Store) Answered() (map[string]time.Time, error) {
 	return last, rows.Err()
 }
 
+// KeysUsed is when each key was last used, in unix ms.
+func (s *Store) KeysUsed() (map[string]int64, error) {
+	return s.latest(`SELECT key, MAX(ts) FROM requests GROUP BY key`)
+}
+
+// ModelsUsed is when each model was last asked for, or answered for another, in unix ms.
+func (s *Store) ModelsUsed() (map[string]int64, error) {
+	return s.latest(`SELECT name, MAX(ts) FROM (
+		SELECT model AS name, ts FROM requests UNION ALL SELECT served, ts FROM requests
+	) GROUP BY name`)
+}
+
+func (s *Store) latest(query string) (map[string]int64, error) {
+	rows, err := s.r.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	last := map[string]int64{}
+
+	for rows.Next() {
+		var (
+			name string
+			ts   int64
+		)
+
+		if err := rows.Scan(&name, &ts); err != nil {
+			return nil, err
+		}
+
+		last[name] = ts
+	}
+
+	return last, rows.Err()
+}
+
 // Spent is how many tokens a key has used since a time.
 func (s *Store) Spent(key string, since time.Time) (n int, err error) {
 	return n, s.r.QueryRow(`SELECT COALESCE(SUM(input + output + cache_read + cache_write), 0)

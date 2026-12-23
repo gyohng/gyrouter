@@ -20,20 +20,28 @@ import { ref, watch } from 'vue'
 const model = defineModel<number>()
 const text = ref(model.value ? String(model.value) : '')
 
+const TIMES: Record<string, number> = { k: 1e3, m: 1e6 }
+
+// "200k" and "1.5M" are numbers too, as they are written everywhere else here.
+function said(s: string) {
+  const [, digits, unit] = /^(.*?)\s*([km]?)$/i.exec(s.trim())!
+  return digits ? Number(digits) * (TIMES[unit!.toLowerCase()] ?? 1) : unit ? NaN : 0
+}
+
 function isNumber(s: string) {
-  return Number(s) >= 0 && Number(s) < Infinity
+  return said(s) >= 0 && said(s) < Infinity
 }
 
 function check(s: string) {
-  return isNumber(s) || 'A plain number: 1000, 0.5'
+  return isNumber(s) || 'A number: 1000, 0.5, 200k'
 }
 
 watch(model, n => {
-  if (n !== (Number(text.value) || 0)) text.value = n ? String(n) : ''
+  if (n !== (said(text.value) || 0)) text.value = n ? String(n) : ''
 })
 
 function take(v: string | number | null) {
   text.value = String(v ?? '')
-  if (isNumber(text.value)) model.value = Number(text.value)
+  if (isNumber(text.value)) model.value = said(text.value)
 }
 </script>

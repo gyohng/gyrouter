@@ -95,7 +95,7 @@ const emit = defineEmits<{ read: [Sum[]] }>()
 const isAnswered = computed(() => Object.keys(state.answered).length > 0)
 
 const signedOut = computed(() =>
-  config.credentials.filter(c => credentialHealth(c.id).state === 'out')
+  config.credentials.filter(c => !c.parked && credentialHealth(c.id).state === 'out')
 )
 
 // The last day, hour by hour.
