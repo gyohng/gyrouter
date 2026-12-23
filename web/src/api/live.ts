@@ -24,7 +24,8 @@ type Handlers = {
 
 type Line = { on: Handlers; last: () => number; lost: () => void }
 
-const QUIET = 35_000, // ms; the server says something every fifteen seconds
+const TOGETHER = 50, // ms
+  QUIET = 35_000, // ms; the server says something every fifteen seconds
   LONGEST = 10_000 // between two tries
 
 let line: Line | undefined,
@@ -61,13 +62,27 @@ function connect() {
   socket = s
   heard = Date.now()
 
+  // What comes close together is taken in together: a busy server says hundreds of things a
+  // second, and the page is drawn anew after each.
+  let said: string[] = []
+
+  const takeIn = () => {
+    const all = said
+    said = []
+    if (socket !== s) return
+
+    for (const one of all) {
+      const { event, data } = JSON.parse(one) as { event: string; data: never }
+      if (event in on) on[event as keyof Handlers](data)
+    }
+  }
+
   s.onmessage = (e: MessageEvent<string>) => {
     if (socket !== s) return
     heard = Date.now()
     wait = 0
 
-    const { event, data } = JSON.parse(e.data) as { event: string; data: never }
-    if (event in on) on[event as keyof Handlers](data)
+    if (said.push(e.data) === 1) setTimeout(takeIn, TOGETHER)
   }
 
   s.onclose = () => {

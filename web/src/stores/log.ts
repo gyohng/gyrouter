@@ -276,8 +276,17 @@ export function arrived(more: Request[]) {
   if (log.isPaused) return
   if (log.failure) return loadLog()
 
+  // They push out as many at the end, which are there to be fetched again: a list that only grew
+  // would be drawn slower and slower.
+  const most = Math.max(rows.value.length, PAGE)
+
   moveOn()
   place(more)
+  if (rows.value.length > most) {
+    rows.value = rows.value.slice(0, most)
+    log.hasOlder = true
+  }
+
   sums.value = added(sums.value, more, cut(), log)
 }
 
