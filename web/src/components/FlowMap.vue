@@ -1,6 +1,6 @@
 <template lang="pug">
 p.sec.dim(v-if="!map.nodes.length") All of it comes to nothing: there is no flow to draw.
-.flow(v-else @mouseleave="pointed = undefined")
+.flow(v-else :class="{ narrow: isNarrow }" @mouseleave="pointed = undefined")
   .heads(aria-hidden="true")
     span Key
     span Model
@@ -28,12 +28,14 @@ p.sec.dim(v-if="!map.nodes.length") All of it comes to nothing: there is no flow
       @click="choose(n)"
     )
       i(:style="{ height: `${n.thick}px` }")
-      span.name.ellipsis {{ n.name }}
-      span.dim {{ say(passing(n)) }}
+      .said
+        span.name.ellipsis {{ n.label }}
+        span.dim {{ say(passing(n)) }}
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { Screen } from 'quasar'
 import { count } from '@/format'
 import { grouped } from '@/grouped'
 import type { Sum } from '@/stores/analytics'
@@ -53,8 +55,12 @@ const emit = defineEmits<{ pick: [side: number, id: string] }>()
 const SIDES = [0, 1, 2]
 const REST = '\n' // the id of all that have no place of their own
 const MOST = 9, // names on a side, before the rest are one
-  THICK = 320, // px, all of the traffic
-  LINE = 24 // px, the least a name needs
+  THICK = 320 // px, all of the traffic
+
+// On a phone a figure stands under its name, and the models leave more room to the credentials.
+const isNarrow = computed(() => Screen.width <= 760),
+  line = computed(() => (isNarrow.value ? 34 : 24)), // px, the least a name needs
+  middle = computed(() => (isNarrow.value ? 40 : 50))
 
 type Ribbon = { ids: string[]; n: number }
 
@@ -93,7 +99,7 @@ const map = computed(() => {
     names[side]!.map(id => {
       const n = sum(ribbons.filter(r => r.ids[side] === id)),
         thick = Math.max(n * scale, 1.5)
-      return { id, side, thick, height: Math.max(thick, LINE) + 6 }
+      return { id, side, thick, height: Math.max(thick, line.value) + 6 }
     })
   )
 
@@ -105,7 +111,7 @@ const map = computed(() => {
 
     return list.map(n => {
       const name = n.id === REST ? count(left[n.side]!, 'other') : props.names[n.side]!(n.id)
-      const node = { ...n, name, y }
+      const node = { ...n, name, label: n.side === 1 ? bare(name) : name, y }
       y += n.height
       return node
     })
@@ -136,13 +142,18 @@ const map = computed(() => {
   const drawn = ribbons.map(r => {
     const [a, b, c, d] = ends.map(at => at.get(r.id)!),
       thick = Math.max(r.n * scale, 0.5),
-      paths = [band(0, a!, 50, b!, thick), band(50, c!, 100, d!, thick)]
+      paths = [band(0, a!, middle.value, b!, thick), band(middle.value, c!, 100, d!, thick)]
 
     return { ...r, paths, colour: r.ids[0] === REST ? 's6' : props.colour(r.ids[0]!) }
   })
 
   return { height, nodes, ribbons: drawn }
 })
+
+// A model's name without its folder, where there is no room for both.
+function bare(name: string) {
+  return isNarrow.value ? name.slice(name.lastIndexOf('/') + 1) : name
+}
 
 function band(x: number, y: number, x2: number, y2: number, thick: number) {
   const mid = (x + x2) / 2
@@ -244,6 +255,11 @@ path
     border-radius: 2px
     background: var(--ink-2)
 
+  .said
+    display: flex
+    gap: 8px
+    min-width: 0
+
   .name
     font-weight: 500
 
@@ -266,9 +282,26 @@ path
 
 .side-2
   right: 0
-  flex-direction: row-reverse
 
-@media (max-width: 760px)
+  &, .said
+    flex-direction: row-reverse
+
+.narrow
+  .heads span:nth-child(2), .side-1
+    left: 40%
+
+  .side-1
+    max-width: 35%
+
+  .side-2
+    max-width: 24%
+    text-align: right
+
   .node
     gap: 4px
+
+  .said
+    flex-direction: column
+    gap: 0
+    line-height: 14px
 </style>
