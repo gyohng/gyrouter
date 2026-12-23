@@ -129,12 +129,13 @@ func (e *Events) leave(sub chan []byte) {
 	delete(e.subs, sub)
 }
 
-// hello is the first a page is told: how things are, and the requests logged since the last
-// one it knows of. After too many, or from a log begun anew, it has to read them again.
+// hello is the first a page is told: how things are, what is known of the quotas, and the
+// requests logged since the last one it knows of. After too many, or from a log begun anew, it has to read them again.
 type hello struct {
-	State   State           `json:"state"`
-	Missed  []store.Request `json:"missed"`
-	IsStale bool            `json:"isStale"`
+	State   State                    `json:"state"`
+	Quota   map[string]quota.Reading `json:"quota"`
+	Missed  []store.Request          `json:"missed"`
+	IsStale bool                     `json:"isStale"`
 }
 
 func (s *Server) hello(after int64) (hello, error) {
@@ -143,12 +144,14 @@ func (s *Server) hello(after int64) (hello, error) {
 		return hello{}, err
 	}
 
+	known := s.Quota.Known(s.Config.Snapshot().Trackers)
+
 	missed, err := s.Store.Requests(store.Query{After: after})
 	if len(missed) == store.Page || st.Logged < after {
-		return hello{State: st, IsStale: true}, err
+		return hello{State: st, Quota: known, IsStale: true}, err
 	}
 
-	return hello{State: st, Missed: missed}, err
+	return hello{State: st, Quota: known, Missed: missed}, err
 }
 
 // socket is a page's one connection: hello, then each change as it happens.

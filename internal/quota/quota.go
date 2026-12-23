@@ -171,6 +171,31 @@ func (r *Reader) Stated(trackers []config.Tracker) map[string]Reading {
 	return all
 }
 
+// Known is what these trackers were last seen to show, by their ids, without asking anyone.
+func (r *Reader) Known(trackers []config.Tracker) map[string]Reading {
+	known := map[string]Reading{}
+
+	for _, t := range trackers {
+		got := r.kept(t.ID)
+		if isStated(t.Kind) {
+			got = r.stated(t.Kind, t.Credential)
+		}
+
+		if got.At != 0 {
+			known[t.ID] = got
+		}
+	}
+
+	return known
+}
+
+func (r *Reader) kept(tracker string) Reading {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return r.read[tracker]
+}
+
 func (r *Reader) Restore(stated map[string]Reading) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -180,11 +205,7 @@ func (r *Reader) Restore(stated map[string]Reading) {
 
 // Read answers with a tracker's reading: the one kept while it is fresh, a new one otherwise.
 func (r *Reader) Read(ctx context.Context, t config.Tracker, cr *config.Credential) Reading {
-	r.mu.Lock()
-	kept, ok := r.read[t.ID]
-	r.mu.Unlock()
-
-	if ok && time.Since(time.UnixMilli(kept.At)) < fresh {
+	if kept := r.kept(t.ID); time.Since(time.UnixMilli(kept.At)) < fresh {
 		return kept
 	}
 

@@ -43,7 +43,7 @@ function lost() {
   state.live = false
 }
 
-function greeted({ state: now, missed, isStale }: Hello) {
+function greeted({ state: now, quota, missed, isStale }: Hello) {
   if (now.started !== state.started) void compare()
   if (isBack) void loadConfig()
   isBack = true
@@ -51,6 +51,7 @@ function greeted({ state: now, missed, isStale }: Hello) {
 
   const { logged = 0, ...rest } = now
   Object.assign(state, rest, { live: true })
+  told(quota)
   if (isStale) startOver(logged)
   else arrive(missed)
 }

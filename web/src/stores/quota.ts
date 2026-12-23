@@ -1,7 +1,9 @@
 import { reactive } from 'vue'
 import { api } from '@/api/http'
+import { span } from '@/format'
+import { isPast } from '@/pace'
 import { config, save, type Credential, type Tracker } from '@/stores/config'
-import { when } from '@/stores/state'
+import { now, when } from '@/stores/state'
 
 // One figure of an account: an amount used of a limit, or, with no limit, an amount by
 // itself — a balance, or what was spent.
@@ -104,6 +106,24 @@ export function readWhen({ id, kind }: Tracker) {
   if (!PASSING.includes(kind)) return `read ${when(last.at)}`
 
   return last.error ? 'nothing read' : `from an answer ${when(last.at)}`
+}
+
+// spentOf names the limits of a credential that are used up, and when they start over.
+export function spentOf(credential = '') {
+  const said = ({ name, resetAt }: Quota) =>
+    resetAt ? `${name} (resets in ${span(resetAt - now.value)})` : name
+
+  const spent = config.trackers
+    .filter(t => t.credential === credential)
+    .map(t => quota.readings[t.id])
+    .flatMap(r => r?.quotas?.filter(q => isSpent(q) && !isPast(q, r.at, now.value)) ?? [])
+    .map(said)
+
+  return spent.length ? `Spent: ${spent.join(' · ')}` : ''
+}
+
+function isSpent({ amount, limit }: Quota) {
+  return limit > 0 && amount >= limit
 }
 
 // told takes what answers passing through have just said.

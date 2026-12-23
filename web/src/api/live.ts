@@ -4,7 +4,12 @@ import type { Running, state } from '@/stores/state'
 
 // What the server says of itself on each connection: how things are, and the requests logged
 // since the last one this page knew of. After too many of them it is stale.
-export type Hello = { state: Partial<typeof state>; missed: Request[]; isStale: boolean }
+export type Hello = {
+  state: Partial<typeof state>
+  quota: Record<string, Reading> // by tracker, as last read
+  missed: Request[]
+  isStale: boolean
+}
 
 // What it says from then on, as it happens.
 type Handlers = {

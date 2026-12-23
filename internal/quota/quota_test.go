@@ -255,6 +255,13 @@ func TestStated(t *testing.T) {
 	if news := is.News(told); len(news) != 0 {
 		t.Errorf("told again %+v", news)
 	}
+
+	is.read = map[string]Reading{"3": {Plan: "max", At: 1}}
+	told = append(told, config.Tracker{ID: "3", Kind: "zai"}, config.Tracker{ID: "4", Kind: "zai"})
+	if known := is.Known(told); known["3"].Plan != "max" || known["4"].At != 0 ||
+		show(known["1"]) != "Requests 6/10 requests @0" {
+		t.Errorf("known %+v", known)
+	}
 }
 
 // A page left while its trackers are read leaves the reading, not its own going away.
