@@ -239,6 +239,20 @@ async function leave() {
       height: 40px
       margin-bottom: 0
 
+// and so has one zoomed in on a laptop
+@media (max-height: 650px)
+  .nav
+    gap: 0
+
+    a
+      gap: 1px
+      padding-block: 3px 2px
+      font-size: 10px
+      line-height: 12px
+
+    .q-icon
+      font-size: 17px
+
 // the same, as a drawer
 .q-drawer--mobile .nav
   align-items: stretch
@@ -252,6 +266,9 @@ async function leave() {
     padding: 0 12px
     font: 500 14px/20px var(--sans)
     color: var(--ink-2)
+
+  .q-icon
+    font-size: 20px
 
   .mark
     gap: 10px
