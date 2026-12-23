@@ -63,6 +63,11 @@ async function renew() {
     return
   }
 
+  // Safari takes a file that once failed to load for missing, even in a page loaded anew, until
+  // it is fetched.
+  const files = document.querySelectorAll<HTMLLinkElement>('link[href*="/assets/"]')
+  await Promise.allSettled([...files].map(f => fetch(f.href)))
+
   sessionStorage.setItem('reloaded', String(Date.now()))
   window.location.assign(heading)
 }
