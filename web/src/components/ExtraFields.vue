@@ -35,5 +35,6 @@ function set(k: string, v?: Record<string, unknown>) {
 
 <style lang="sass" scoped>
 .extra
+  grid-template-columns: minmax(0, 1fr) // the tabs scroll where they do not fit
   gap: 8px
 </style>
