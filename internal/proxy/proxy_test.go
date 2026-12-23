@@ -501,6 +501,8 @@ func TestWalk(t *testing.T) {
 			steps: []step{
 				{body: `{"model":"nope"}`, status: 404, says: "the model nope does not exist; GET"},
 				{body: `{"model":"Solo"}`, status: 404, says: "did you mean folder/solo?"},
+				{body: `{"model":"Folder-so.lo"}`, status: 404, says: "did you mean folder/solo?"},
+				{body: `{"model":"solo-20260501"}`, status: 404, says: "did you mean folder/solo?"},
 				{path: "/v1/nope", status: 404, says: "there is no POST /v1/nope here"},
 				{body: `{"model":"one","stream":true`, status: 400, says: "has to be a JSON object"},
 				{body: `{"messages":[]}`, status: 400, says: "names no model"},

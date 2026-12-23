@@ -215,14 +215,21 @@ func noModel(w http.ResponseWriter, ep endpoint, cfg *config.Config, k *config.K
 		"the model "+id+" does not exist; "+hint)
 }
 
-// similar finds up to three models whose id has in it what was asked for, whatever the case
-// and the folder.
+// marks are what a model's name is easily written without, or with another of.
+var marks = strings.NewReplacer("/", "", "-", "", "_", "", ".", "", " ", "")
+
+// similar finds up to three models whose id has in it what was asked for, or whose name that
+// goes on from, as with a date. The case, the folder and the marks do not matter.
 func similar(cfg *config.Config, k *config.Key, id string) []string {
+	bare := func(id string) string { return marks.Replace(strings.ToLower(id)) }
+
 	var near []string
-	name := strings.ToLower(path.Base(id))
+	asked := bare(path.Base(id))
 
 	for _, m := range cfg.Models {
-		if len(near) < 3 && k.Allows(m.ID) && strings.Contains(strings.ToLower(m.ID), name) {
+		isNear := strings.Contains(bare(m.ID), asked) ||
+			strings.HasPrefix(asked, bare(path.Base(m.ID)))
+		if len(near) < 3 && isNear && k.Allows(m.ID) {
 			near = append(near, m.ID)
 		}
 	}
