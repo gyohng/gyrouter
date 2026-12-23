@@ -54,12 +54,3 @@ function pick(id: string) {
   emit('pick', id)
 }
 </script>
-
-<style lang="sass" scoped>
-.find
-  position: sticky
-  top: 0
-  z-index: 1
-  padding: 8px
-  background: var(--paper)
-</style>

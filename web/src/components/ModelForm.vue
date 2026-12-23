@@ -58,20 +58,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
       span.hint Tried from the top: a credential, or another model. Drag to reorder.
       q-btn.small.push(ref="adder" :icon="symOutlinedAdd" label="Add target")
         //- What is picked goes on to a field of its own; the focus is not to come back here.
-        q-menu(auto-close no-refocus)
-          q-list(v-walk)
-            q-item(clickable autofocus @click="add({ use: '' })")
-              q-item-section Another model…
-            q-item(
-              v-for="c in credentialsByName"
-              :key="c.id"
-              clickable
-              @click="add({ credential: c.id, model: '' })"
-            )
-              q-item-section
-                span.state
-                  i.st(:class="credentialHealth(c.id).state")
-                  | {{ c.name }}
+        TargetMenu(:self="item.id" no-refocus @pick="add")
     TargetList(
       v-model="form.targets"
       :self="item.id"
@@ -224,6 +211,7 @@ import ModelName from '@/components/ModelName.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import SaveBar from '@/components/SaveBar.vue'
 import TargetList from '@/components/TargetList.vue'
+import TargetMenu from '@/components/TargetMenu.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, copy } from '@/attempt'
 import { erase } from '@/erase'
@@ -234,7 +222,6 @@ import {
   clone,
   config,
   credentialOf,
-  credentialsByName,
   DEFAULT_POLICY,
   filed,
   folderFor,
@@ -245,16 +232,9 @@ import {
   type Model,
   type Target,
 } from '@/stores/config'
-import {
-  credentialHealth,
-  describe,
-  modelHealth,
-  targetHealth,
-  upstreamModel,
-} from '@/stores/state'
+import { describe, modelHealth, targetHealth, upstreamModel } from '@/stores/state'
 import { useAsked } from '@/selection'
 import { edit, isHeld } from '@/unsaved'
-import { vWalk } from '@/walk'
 
 type Leg = { target: Target; through: string }
 
