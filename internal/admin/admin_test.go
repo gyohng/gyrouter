@@ -641,7 +641,7 @@ func TestExportImport(t *testing.T) {
 
 	// Brought back over a changed instance, a backup restores all but the password.
 	d.ok("PUT", "/api/settings", `{"password":"another"}`, nil)
-	d.account("second")
+	second := d.account("second")
 
 	var gone undoable
 	d.ok("POST", "/api/import", string(backup), &gone)
@@ -651,6 +651,10 @@ func TestExportImport(t *testing.T) {
 
 	if len(cfg.Credentials) != 1 || cfg.Credentials[0].Name != "first" {
 		t.Errorf("after the import: %+v", cfg.Credentials)
+	}
+
+	if cfg.Gone[second] != "second" {
+		t.Errorf("the log has no name for what the import replaced: %v", cfg.Gone)
 	}
 
 	d.ok("POST", "/api/undo/"+gone.Undo, "", nil)

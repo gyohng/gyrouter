@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"path"
 	"slices"
@@ -691,6 +692,20 @@ func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
 
 	s.undoable(w, func(c *config.Config) error {
 		next.Settings.Password, next.Settings.Secret = c.Settings.Password, c.Settings.Secret
+
+		// The log goes on naming what was here.
+		gone := map[string]string{}
+		for _, cr := range c.Credentials {
+			gone[cr.ID] = cr.Name
+		}
+		for _, k := range c.Keys {
+			gone[k.ID] = k.Name
+		}
+
+		maps.Copy(gone, c.Gone)
+		maps.Copy(gone, next.Gone)
+		next.Gone = gone
+
 		*c = next
 
 		return nil
