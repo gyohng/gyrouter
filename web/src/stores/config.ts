@@ -490,7 +490,7 @@ export function credentialOf(id?: string) {
 // The log names keys and credentials by id, and either may be gone from the config by now.
 function goneName(id: string) {
   if (!id || id === 'admin') return id // nobody's key, or this page's own
-  return `${config.gone[id] ?? id} (deleted)`
+  return `${config.gone[id] || id} (deleted)`
 }
 
 export function credentialName(id: string) {

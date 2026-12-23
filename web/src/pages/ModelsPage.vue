@@ -44,7 +44,7 @@ q-page.page
           v-for="f in folders"
           :key="f.path"
           :aria-current="folder === f.path || undefined"
-          @click="folder = f.path"
+          @click="openFolder(f.path)"
         )
           i.st(:class="f.health")
           span.ellipsis(:title="f.path") {{ f.path || 'Top level' }}
@@ -143,7 +143,7 @@ q-page.page
                 :key="f.path"
                 clickable
                 :active="folder === f.path"
-                @click="folder = f.path"
+                @click="openFolder(f.path)"
               )
                 q-item-section(side)
                   i.st(:class="f.health")
@@ -298,7 +298,7 @@ import {
 } from '@/stores/config'
 import { folderHealth, targetHealth } from '@/stores/state'
 import { offerSwap } from '@/swap'
-import { discard, isHeld, mayLeave, store } from '@/unsaved'
+import { changes, discard, isHeld, mayLeave, store } from '@/unsaved'
 import { vWalk } from '@/walk'
 
 const route = useRoute()
@@ -394,6 +394,14 @@ const summary = computed(() => {
 // A folder holds what is filed under it, however deep; the top level, only what has no folder.
 function isIn(path: string, id: string) {
   return folderOf(id) === path || (path !== '' && id.startsWith(`${path}/`))
+}
+
+// A model from elsewhere makes way for the folder's first, unless it is being edited.
+function openFolder(path: string) {
+  folder.value = path
+
+  const open = modelOf(editing.value?.id)
+  if (open && !isIn(path, open.id) && !changes.value.length) void select()
 }
 
 async function keep(form: Model) {

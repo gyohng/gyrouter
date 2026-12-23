@@ -44,7 +44,7 @@ a.cooling(
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import SaidText from '@/components/SaidText.vue'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { spentOf } from '@/stores/quota'
@@ -56,6 +56,14 @@ const isOpen = ref(false)
 // What does not answer, from any page, each a click from being tried again.
 const worst = computed(() => (failures.value ? 'failed' : 'cooling'))
 const waiting = computed(() => state.cooling.filter(c => !remedy(c)).map(c => c.key))
+
+// Gone with the last of them, it would open by itself with the next.
+watch(
+  () => state.cooling.length,
+  n => {
+    if (!n) isOpen.value = false
+  }
+)
 </script>
 
 <style lang="sass" scoped>

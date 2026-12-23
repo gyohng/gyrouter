@@ -60,7 +60,7 @@ section.sec(v-if="isCounted")
 section.sec(v-if="isBare")
   p.hint(v-if="row.error === 'key_limit'") Refused for the key's limit. Its content was not kept.
   p.hint(v-else)
-    | The content of this request was not kept.
+    | The content of this request is not kept.
     |
     router-link(to="/settings#keep-bodies") The settings
     |

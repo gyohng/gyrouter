@@ -28,7 +28,7 @@ q-page.page
                     :aria-label="`Copy the ${u.name} URL`"
                     @click="copy(u.url, 'URL')"
                   )
-        p.hint Every client can use any of them, with or without #[span.mono /v1] at the end.
+        p.hint Each works with any kind of client, with or without #[span.mono /v1] at the end.
       TailscaleTile(v-if="isWide")
 
     section.sec(v-if="config.models.length")

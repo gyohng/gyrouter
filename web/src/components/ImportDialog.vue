@@ -35,7 +35,7 @@ q-dialog(
           q-checkbox(v-model="isStandIn" dense @update:model-value="tickShared")
             | Stand in for {{ peers.map(c => c.name).join(', ') }}
           p.hint
-            | Models that both have get this account as a fallback.
+            | Models that both have get this account as their next target.
             |
             template(v-if="isStandIn && missing.length") Not in its list, and left without it: {{ some(missing) }}.
 

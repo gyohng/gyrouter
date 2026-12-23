@@ -37,7 +37,13 @@ export function askedPassword(message: string) {
 
 function prompted(message: string, prompt: { model: string; type?: 'password' }, ok: string) {
   const isValid = (said: string) => said.trim() !== ''
-  const onFocus = (e: Event) => (e.target as HTMLInputElement).select() // to be typed over
+
+  // What is there is to be typed over, but not what was typed: coming back to the window is a
+  // focus too.
+  const onFocus = (e: Event) => {
+    const field = e.target as HTMLInputElement
+    if (field.value === prompt.model) field.select()
+  }
 
   return new Promise<string | undefined>(resolve => {
     const dialog = Dialog.create({
