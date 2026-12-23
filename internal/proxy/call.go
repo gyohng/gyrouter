@@ -680,6 +680,12 @@ func (c *call) fail(f *route.Failure) int {
 	}
 
 	message := cmp.Or(f.Message, fmt.Sprintf("the upstream answered %d", f.Status))
+
+	// "Incorrect API key" would otherwise be taken for the client's own.
+	if f.Message != "" && f.Status != 0 && f.Class != route.Request {
+		message = "the upstream said: " + message
+	}
+
 	refuse(c.w, c.ep, status, kind, f.Code, message)
 
 	return status

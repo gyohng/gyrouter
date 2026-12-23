@@ -458,7 +458,7 @@ func TestWalk(t *testing.T) {
 				"b/m": {reply(500, `oops`)},
 			},
 			steps: []step{
-				{status: 502, says: `"type":"api_error"`, hits: "a/m b/m"},
+				{status: 502, says: `"message":"the upstream said: oops","type":"api_error"`, hits: "a/m b/m"},
 				{body: `{"model":"folder/solo"}`, status: 429, says: "all_targets_cooling", hits: "",
 					header: [2]string{"Retry-After", "300"}},
 			},

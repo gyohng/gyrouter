@@ -119,7 +119,7 @@ const said = computed(() => {
 // The attempts have said what went wrong.
 const isTold = computed(() => {
   const message = json.value?.error?.message
-  return !!message && trial.value!.trace.some(s => s.note === message)
+  return trial.value!.trace.some(s => s.note && message?.endsWith(s.note))
 })
 
 // What is typed stands when the field is left, which would clear it. The list is a part of it.
