@@ -5,6 +5,12 @@ header.bar
     span.wordmark gyrouter
     span.dim /
     h1 {{ title }}
+    span.chip.offline(
+      v-if="!state.live"
+      role="status"
+      title="Not up to date until gyrouter answers"
+    )
+      | Offline
   slot
 </template>
 
@@ -12,7 +18,7 @@ header.bar
 import { watchEffect } from 'vue'
 import { symOutlinedMenu } from '@quasar/extras/material-symbols-outlined'
 import { shell } from '@/stores/session'
-import { failures } from '@/stores/state'
+import { failures, state } from '@/stores/state'
 
 // open is what of the page's is being looked at.
 const props = defineProps<{ title: string; open?: string }>()
@@ -29,6 +35,19 @@ watchEffect(() => {
 .menu
   display: none
 
+// not for a connection that is back at once
+.offline
+  background: var(--failed-wash)
+  color: var(--failed)
+  animation: tell 1.5s steps(1)
+
+@keyframes tell
+  from
+    visibility: hidden
+    max-width: 0
+    padding: 0
+    margin-left: -8px
+
 @media (max-width: 760px), (max-height: 480px)
   .menu
     display: inline-flex
@@ -36,4 +55,17 @@ watchEffect(() => {
 
   .wordmark, .wordmark + .dim
     display: none
+
+// a full bar has room for one of them
+@media (max-width: 760px)
+  h1:has(+ .offline)
+    max-width: 0
+    margin-right: -8px
+    overflow: hidden
+    animation: yield 1.5s steps(1)
+
+@keyframes yield
+  from
+    max-width: 50vw
+    margin-right: 0
 </style>
