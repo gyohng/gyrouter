@@ -55,11 +55,11 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/logout", s.Private(http.HandlerFunc(s.logout)))
 
 	for pattern, h := range map[string]http.HandlerFunc{
-		"GET /api/config":   zipped(s.config),
-		"PUT /api/settings": s.settings,
-		"GET /api/export":   s.export,
-		"POST /api/import":  s.replace,
-		"POST /api/undo":    s.undo,
+		"GET /api/config":     zipped(s.config),
+		"PUT /api/settings":   s.settings,
+		"GET /api/export":     s.export,
+		"POST /api/import":    s.replace,
+		"POST /api/undo/{id}": s.undo,
 
 		"POST /api/models":           s.addModels,
 		"PUT /api/models/{id...}":    s.putModel,

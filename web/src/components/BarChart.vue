@@ -4,10 +4,10 @@
     span 0
     span(v-for="n in 4" :key="n") {{ say((top * n) / 4, top) }}
   .plot
-    div(v-for="b in bars" :key="b.t")
+    div(v-for="(b, i) in bars" :key="b.t")
       template(v-for="(v, k) in b.values" :key="k")
         i(v-if="v" :class="`s${k + 1}`" :style="{ height: `${(v / top) * 220}px` }")
-      q-tooltip.tip(anchor="top middle" self="bottom middle" :offset="[0, 6]")
+      q-tooltip.tip(v-bind="beside(i)" :offset="[6, 0]")
         b {{ b.title }}
         div(v-for="(v, k) in b.values" :key="k")
           i.key(:class="`s${k + 1}`")
@@ -37,6 +37,13 @@ const top = computed(() => {
 
   return [1, 2, 4, 6, 8, 10].map(n => n * unit).find(n => n >= most)!
 })
+
+// Above a bar there is no room for the figures of many series: they stand towards the middle.
+function beside(i: number) {
+  return i < props.bars.length / 2
+    ? ({ anchor: 'top right', self: 'top left' } as const)
+    : ({ anchor: 'top left', self: 'top right' } as const)
+}
 
 function sum(values: number[]) {
   return values.reduce((a, b) => a + b, 0)

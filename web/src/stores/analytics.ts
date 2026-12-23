@@ -124,8 +124,13 @@ export function fetchSpent() {
   return api<Record<string, number>>('/spent')
 }
 
+// prompt is all that was sent: the input counts only what the cache had no part in.
+export function prompt(s: Pick<Sum, 'input' | 'cacheRead' | 'cacheWrite'>) {
+  return s.input + s.cacheRead + s.cacheWrite
+}
+
 export function tokens(s: Sum) {
-  return s.input + s.output + s.cacheRead + s.cacheWrite
+  return prompt(s) + s.output
 }
 
 function nothing(group: string[]): Sum {

@@ -68,6 +68,7 @@ export const log = reactive({
   isSumming: false,
   failure: '', // why it could not be read
   hasOlder: false,
+  stuck: '', // why older ones could not be read; it is not tried again by itself
   read: 0, // the last request there was when the rows were read: a later one has just landed
   from: 0, // where the window starts, which moves on a stretch at a time
 })
@@ -117,6 +118,7 @@ function fail(e: unknown) {
 async function loadRows() {
   const turn = ++rowsTurn
   log.isReading = true
+  log.stuck = ''
 
   try {
     const [got, more] = await caughtUp(until => {
@@ -180,11 +182,16 @@ export function loadLog(isSummed = false) {
 export async function loadOlder() {
   const turn = rowsTurn,
     before = rows.value.at(-1)!.id
-  const got = await api<Request[]>(`/requests?${picked({ before })}`)
-  if (turn !== rowsTurn) return
 
-  rows.value = [...rows.value, ...got]
-  log.hasOlder = got.length === PAGE
+  try {
+    const got = await api<Request[]>(`/requests?${picked({ before })}`)
+    if (turn !== rowsTurn) return
+
+    rows.value = [...rows.value, ...got]
+    log.hasOlder = got.length === PAGE
+  } catch (e) {
+    if (turn === rowsTurn) log.stuck = (e as Error).message
+  }
 }
 
 // The one request with an id, wherever in the log it is.

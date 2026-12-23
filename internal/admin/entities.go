@@ -52,8 +52,8 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 }
 
 // change applies an edit to the config and answers with what was saved, or with the first
-// thing wrong with the result.
-func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Config) error) {
+// thing wrong with the result. It tells whether it was saved.
+func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Config) error) bool {
 	err := s.Config.Update(edit)
 
 	switch {
@@ -64,28 +64,41 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 	default:
 		reply(w, http.StatusOK, saved)
 	}
+
+	return err == nil
 }
 
 // deletion is the config around the last thing deleted, or the last import.
-type deletion struct{ before, after *config.Config }
+type deletion struct {
+	id            string
+	before, after *config.Config
+}
 
-// erase is a change that can be undone until the next one.
+// erase is a change that can be undone until the next one, by the id it answers with.
 func (s *Server) erase(w http.ResponseWriter, edit func(c *config.Config) error) {
-	s.change(w, struct{}{}, func(c *config.Config) error {
+	id := config.NewID()
+	var d, was *deletion
+
+	isSaved := s.change(w, map[string]string{"undo": id}, func(c *config.Config) error {
 		if err := edit(c); err != nil {
 			return err
 		}
 
-		s.deleted.Store(&deletion{s.Config.Snapshot(), c})
+		d = &deletion{id, s.Config.Snapshot(), c}
+		was = s.deleted.Swap(d)
 
 		return nil
 	})
+
+	if !isSaved {
+		s.deleted.CompareAndSwap(d, was)
+	}
 }
 
 func (s *Server) undo(w http.ResponseWriter, r *http.Request) {
 	s.change(w, struct{}{}, func(c *config.Config) error {
 		d := s.deleted.Load()
-		if d == nil || d.after != s.Config.Snapshot() {
+		if d == nil || d.id != r.PathValue("id") || d.after != s.Config.Snapshot() {
 			return errLate
 		}
 

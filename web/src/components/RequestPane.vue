@@ -80,6 +80,7 @@ import TraceSteps from '@/components/TraceSteps.vue'
 import { copy } from '@/attempt'
 import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
+import { prompt } from '@/stores/analytics'
 import { draftChat } from '@/stores/chat'
 import { config, keyName, modelOf } from '@/stores/config'
 import { bodiesOf, ending, log, type Bodies, type Request } from '@/stores/log'
@@ -140,7 +141,7 @@ const isAmongLike = computed(() => log.model === like.value.model && log.error =
 const facts = computed(() => {
   const r = props.row
   const all: [string, number, string][] = [
-    ['Input', r.input, whole(r.input)],
+    ['Input', prompt(r), whole(prompt(r))],
     ['Output', r.output, whole(r.output)],
     ['Cache read', r.cacheRead, whole(r.cacheRead)],
     ['Cache write', r.cacheWrite, whole(r.cacheWrite)],

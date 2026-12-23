@@ -363,10 +363,10 @@ async function look(began: number) {
 }
 
 async function drop(id: string, title: string) {
-  const isOpen = id === chat.value.id || id === route.query.id
-
   const dropped = async () => {
     const restore = await dropChat(id)
+
+    const isOpen = route.path === '/chat' && [chat.value.id, route.query.id].includes(id)
     if (isOpen) pick()
 
     return async () => {

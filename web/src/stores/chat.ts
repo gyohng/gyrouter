@@ -105,8 +105,13 @@ export function draftChat(text: string, model: string) {
 
 // dropChat deletes a chat, and answers with how to bring it back as it was.
 export async function dropChat(id: string) {
-  const chat = await openChat(id),
-    draft = chats.drafts.get(id),
+  // Another page may have deleted it already.
+  const chat = await openChat(id).catch(async e => {
+    await loadChats()
+    throw e
+  })
+
+  const draft = chats.drafts.get(id),
     edit = chats.edits.get(id)
 
   stopChat(id)

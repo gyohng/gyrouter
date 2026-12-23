@@ -9,7 +9,7 @@ q-page.page
         b {{ whole(all.errors) }}
         | {{ all.errors === 1 ? 'error' : 'errors' }} · {{ share(all.errors, all.requests) }}
       span.gt-sm
-        b {{ short(all.input + all.cacheRead + all.cacheWrite) }}
+        b {{ short(prompt(all)) }}
         | in
       span.gt-sm
         b {{ short(all.output) }}
@@ -67,7 +67,7 @@ q-page.page
       .grow(:class="{ scroll: !isPhone }")
         q-infinite-scroll(
           :class="{ stale: log.isReading }"
-          :disable="!log.hasOlder || !!stuck"
+          :disable="!log.hasOlder || !!log.stuck"
           :offset="300"
           :scroll-target="isPhone ? 'body' : undefined"
           @load="older"
@@ -166,7 +166,7 @@ q-page.page
                     span(v-if="where(r).upstream && !failure(r)") {{ where(r).upstream }}
                     em(v-if="failure(r)") {{ failure(r) }}
                 td.spare {{ r.api }}
-                td.r {{ short(r.input) }}
+                td.r {{ short(prompt(r)) }}
                 td.r.spare {{ short(r.cacheRead) }}
                 td.r {{ short(r.output) }}
                 td.r {{ rate(r.speed) }}
@@ -179,9 +179,9 @@ q-page.page
                     | {{ secs(r.duration) }}
                 td.r.cost {{ dollars(r.cost) }}
 
-        .empty(v-if="stuck")
-          | {{ stuck }}
-          q-btn(label="Try again" @click="stuck = ''")
+        .empty(v-if="log.stuck")
+          | {{ log.stuck }}
+          q-btn(label="Try again" @click="log.stuck = ''")
         .empty.late(v-else-if="log.isReading && !rows.length") Reading…
         .empty(v-else-if="log.failure")
           | {{ log.failure }}
@@ -246,7 +246,7 @@ import SparkLine from '@/components/SparkLine.vue'
 import { clock, day, dollars, moment, money, rate, secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { leave } from '@/selection'
-import { tokens, total } from '@/stores/analytics'
+import { prompt, tokens, total } from '@/stores/analytics'
 import type { Sum } from '@/stores/analytics'
 import { config, credentialName, credentialsByName, keyName, modelsByName } from '@/stores/config'
 import { follow, lapse } from '@/stores/arrivals'
@@ -477,15 +477,8 @@ function pause() {
   if (!log.isPaused) logs.loadLog()
 }
 
-const stuck = ref('') // why the older ones could not be read; it is not tried again by itself
-
 async function older(_: number, done: () => void) {
-  try {
-    await logs.loadOlder()
-  } catch (e) {
-    stuck.value = (e as Error).message
-  }
-
+  await logs.loadOlder()
   done()
 }
 
@@ -493,7 +486,6 @@ const summed = () => [log.window, log.key, log.model, log.credential, log.text],
   picked = () => [...summed(), log.outcome, log.error]
 
 watch(picked, (_, was) => {
-  stuck.value = ''
   log.isFitting = false
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 

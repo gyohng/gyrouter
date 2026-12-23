@@ -316,10 +316,20 @@ export async function exportConfig() {
   return api<ConfigFile>('/export')
 }
 
+// What deletes or replaces answers with how to undo it, which the server refuses once anything
+// else has changed.
+async function undoable({ undo }: { undo: string }) {
+  await loadConfig()
+
+  return async () => {
+    await api(`/undo/${undo}`, {})
+    await loadConfig()
+  }
+}
+
 // importConfig puts a whole config, as exported, in place of this one.
 export async function importConfig(file: unknown) {
-  await api('/import', file)
-  await loadConfig()
+  return undoable(await api('/import', file))
 }
 
 type Listed = { credentials: Credential; policies: Policy; keys: Key; trackers: Tracker }
@@ -343,14 +353,7 @@ export async function reorder(kind: keyof Listed, ids: string[]) {
 }
 
 export async function remove(kind: keyof Listed, id: string) {
-  await api(`/${kind}/${id}`, undefined, 'DELETE')
-  await loadConfig()
-}
-
-// undo brings back what was last deleted; the server refuses it once anything else has changed.
-export async function undo() {
-  await api('/undo', {})
-  await loadConfig()
+  return undoable(await api(`/${kind}/${id}`, undefined, 'DELETE'))
 }
 
 function pathOf(id: string) {
@@ -366,8 +369,7 @@ export async function saveModel(model: Model, was?: string) {
 }
 
 export async function removeModels(ids: string[]) {
-  await api('/models', ids, 'DELETE')
-  await loadConfig()
+  return undoable(await api('/models', ids, 'DELETE'))
 }
 
 // assign puts models on a policy, or on the default one for ''.

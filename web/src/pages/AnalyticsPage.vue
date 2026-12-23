@@ -157,7 +157,7 @@ import { against, count, dollars, moment, money, rate, secs, share, short, whole
 import { grouped } from '@/grouped'
 import { arranged, type Order } from '@/order'
 import { added, addedSpeeds, fetchSpeeds, fetchSums } from '@/stores/analytics'
-import { split, tokens, total } from '@/stores/analytics'
+import { prompt, split, tokens, total } from '@/stores/analytics'
 import type { Cut, Point, Speeds, Sum } from '@/stores/analytics'
 import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import {
@@ -215,9 +215,7 @@ const DRILL = { key: 'model', model: 'credential', credential: 'model' } as cons
 const COUNTED = ['requests', 'errors', 'input', 'output', 'cacheRead', 'cacheWrite'] as const
 const COLUMNS = [...COUNTED, 'reasoning', 'cost', 'ttft', 'duration', 'speed'] as const
 
-// The table's columns: what each is ordered by, and says. Input counts only what was not
-// cached: the prompt is the three together.
-const prompt = (s: Sum) => s.input + s.cacheRead + s.cacheWrite
+// The table's columns: what each is ordered by, and says.
 const cached = (s: Sum) => (prompt(s) ? share(s.cacheRead, prompt(s)) : '–')
 
 type Figure = { name: string; of: (s: Sum) => number; say: (s: Sum) => string }
@@ -225,7 +223,7 @@ type Figure = { name: string; of: (s: Sum) => number; say: (s: Sum) => string }
 const FIGURES: Figure[] = [
   { name: 'Requests', of: s => s.requests, say: s => whole(s.requests) },
   { name: 'Errors', of: s => s.errors / s.requests, say: s => share(s.errors, s.requests) },
-  { name: 'Input', of: s => s.input, say: s => short(s.input) },
+  { name: 'Input', of: prompt, say: s => short(prompt(s)) },
   { name: 'Cached %', of: s => s.cacheRead / (prompt(s) || 1), say: cached },
   { name: 'Output', of: s => s.output, say: s => short(s.output) },
   { name: 'Reasoning', of: s => s.reasoning, say: s => short(s.reasoning) },

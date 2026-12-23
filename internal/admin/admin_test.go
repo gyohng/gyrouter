@@ -563,7 +563,9 @@ func TestExportImport(t *testing.T) {
 	// Brought back over a changed instance, a backup restores all but the password.
 	d.ok("PUT", "/api/settings", `{"password":"another"}`, nil)
 	d.account("second")
-	d.ok("POST", "/api/import", string(backup), nil)
+
+	var gone erased
+	d.ok("POST", "/api/import", string(backup), &gone)
 
 	var cfg config.Config
 	d.ok("GET", "/api/config", "", &cfg)
@@ -572,7 +574,7 @@ func TestExportImport(t *testing.T) {
 		t.Errorf("after the import: %+v", cfg.Credentials)
 	}
 
-	d.ok("POST", "/api/undo", "", nil)
+	d.ok("POST", "/api/undo/"+gone.Undo, "", nil)
 
 	if n := len(d.s.Config.Snapshot().Credentials); n != 2 {
 		t.Errorf("%d credentials after undoing the import, want both", n)
@@ -1125,6 +1127,11 @@ func TestCerts(t *testing.T) {
 }
 
 // What was deleted comes back with all that went with it, until something else is changed.
+// erased is the answer to a deletion or an import.
+type erased struct {
+	Undo string `json:"undo"`
+}
+
 func TestUndo(t *testing.T) {
 	d := newDesk(t)
 	first := d.account("first")
@@ -1138,13 +1145,25 @@ func TestUndo(t *testing.T) {
 		return len(c.Models), len(c.Credentials)
 	}
 
-	d.ok("DELETE", "/api/credentials/"+first, "", nil)
+	var gone, later erased
+	undo := func(id string) int {
+		status, _ := d.call("POST", "/api/undo/"+id, "", nil)
+		return status
+	}
+
+	d.ok("DELETE", "/api/credentials/"+first, "", &gone)
 
 	if models, credentials := count(); models != 0 || credentials != 0 {
 		t.Fatalf("%d models and %d credentials after deleting the only one", models, credentials)
 	}
 
-	d.ok("POST", "/api/undo", "", nil)
+	if status, _ := d.call("POST", "/api/import", `{"models":[{"id":"x"}]}`, nil); status != http.StatusBadRequest {
+		t.Fatalf("an import that does not hold together: %d", status)
+	}
+
+	if status := undo(gone.Undo); status != http.StatusOK {
+		t.Errorf("undoing it after a refused change: %d", status)
+	}
 
 	if models, credentials := count(); models != 2 || credentials != 1 {
 		t.Errorf("%d models and %d credentials after undoing it", models, credentials)
@@ -1154,18 +1173,24 @@ func TestUndo(t *testing.T) {
 		t.Errorf("the credential came back with the key %q", key)
 	}
 
-	if status, _ := d.call("POST", "/api/undo", "", nil); status != http.StatusBadRequest {
+	if status := undo(gone.Undo); status != http.StatusBadRequest {
 		t.Errorf("undoing it twice: %d", status)
 	}
 
-	d.ok("DELETE", "/api/models", `["both"]`, nil)
+	d.ok("DELETE", "/api/models", `["both"]`, &gone)
+	d.ok("DELETE", "/api/models", `["one"]`, &later)
+
+	if status := undo(gone.Undo); status != http.StatusBadRequest {
+		t.Errorf("undoing the one before the last: %d", status)
+	}
+
 	d.account("second")
 
-	if status, _ := d.call("POST", "/api/undo", "", nil); status != http.StatusBadRequest {
+	if status := undo(later.Undo); status != http.StatusBadRequest {
 		t.Errorf("undoing it after another change: %d", status)
 	}
 
-	if _, credentials := count(); credentials != 2 {
-		t.Errorf("%d credentials, want both", credentials)
+	if models, credentials := count(); models != 0 || credentials != 2 {
+		t.Errorf("%d models and %d credentials, want none and both", models, credentials)
 	}
 }

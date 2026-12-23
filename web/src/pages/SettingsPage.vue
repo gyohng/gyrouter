@@ -166,7 +166,7 @@ import {
 import NumberInput from '@/components/NumberInput.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, confirmed } from '@/attempt'
-import { tell } from '@/erase'
+import { tell, type Back } from '@/erase'
 import { bytes, count, span } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
@@ -294,25 +294,31 @@ async function replace(theirs: Partial<Holding>, name: string) {
   const question = `Replace the config here (${holding(config)}) with ${name} (${holding(theirs)})?`
   const isEmpty = !config.credentials.length && !config.models.length && !config.keys.length
   if (!isEmpty && !(await confirmed(question, 'Replace'))) return
-  if (!(await attempt(() => importConfig(theirs)))) return
+
+  let back!: Back
+  const replaced = async () => {
+    back = await importConfig(theirs)
+  }
+  if (!(await attempt(replaced))) return
 
   Object.assign(form, clone(config.settings))
-  tell('Config replaced', 'The config is as it was')
+  tell('Config replaced', 'The config is as it was', back)
 }
 
 async function add(backup: Backup) {
-  let left: string[] = []
+  let left: string[] = [],
+    back!: Back
 
   const added = async () => {
     const current = await exportConfig()
     left = fromNineRouter(backup, current)
-    await importConfig(current)
+    back = await importConfig(current)
   }
 
   if (!(await attempt(added))) return
 
   const out = [...new Set(left)].join(', ')
-  tell(out ? `Added. Left out: ${out}.` : 'Added', 'The config is as it was')
+  tell(out ? `Added. Left out: ${out}.` : 'Added', 'The config is as it was', back)
 }
 
 async function load() {
