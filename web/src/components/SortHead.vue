@@ -24,11 +24,16 @@ function arrange() {
 </script>
 
 <style lang="sass" scoped>
+// the whole cell sorts, not its letters alone
 button
+  display: block
+  width: 100%
+  height: 28px
   padding: 0
   border: 0
   background: none
   font: inherit
+  text-align: inherit
   color: inherit
   cursor: pointer
 

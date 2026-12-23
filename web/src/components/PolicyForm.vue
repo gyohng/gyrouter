@@ -60,7 +60,7 @@ q-form(:inert="isHeld" @submit="keep")
         span.hint {{ t.hint }}
     CooldownLine(:policy="form")
     label.aside
-      q-toggle(v-model="form.probeAside" dense)
+      q-toggle(v-model="form.probeAside" aria-label="Probe aside" dense)
       span
         b Probe aside
         span.hint A few tokens try a cooled target while the request goes on to the next one. Off, the request itself tries it, and waits.
