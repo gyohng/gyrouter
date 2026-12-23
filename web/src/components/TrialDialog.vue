@@ -48,16 +48,17 @@ q-dialog(:model-value="true" @show="begin" @hide="emit('done')")
 
         TraceSteps(:steps="trial.trace")
 
-        template(v-if="said")
-          p.said {{ said }}
+        template(v-if="said || isTold")
+          p.said(v-if="said") {{ said }}
           q-btn.small.whole(
             flat
             :label="isWhole ? 'Hide the whole answer' : 'Show the whole answer'"
             @click="isWhole = !isWhole"
           )
-        pre.code(v-if="!said || isWhole") {{ answer }}
+        pre.code(v-if="isWhole || !(said || isTold)") {{ answer }}
 
     footer
+      q-btn(v-if="'model' in what" label="Test again" :loading="isRunning" @click="run")
       q-btn(v-close-popup label="Close")
 </template>
 
@@ -95,6 +96,7 @@ const isOK = computed(() => trial.value!.status < 400)
 type Answer = {
   choices?: { message?: { content?: string } }[]
   data?: { embedding?: number[] }[]
+  error?: { message?: string }
 }
 
 // An answer cut short, or an error page, is no JSON and is shown as it came.
@@ -112,6 +114,12 @@ const answer = computed(() => (json.value ? written(json.value) : trial.value!.a
 const said = computed(() => {
   const vector = json.value?.data?.[0]?.embedding
   return vector ? `${vector.length} numbers` : json.value?.choices?.[0]?.message?.content
+})
+
+// The attempts have said what went wrong.
+const isTold = computed(() => {
+  const message = json.value?.error?.message
+  return !!message && trial.value!.trace.some(s => s.note === message)
 })
 
 // What is typed stands when the field is left, which would clear it. The list is a part of it.
