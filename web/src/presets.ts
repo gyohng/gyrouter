@@ -304,6 +304,14 @@ const REQUESTS = {
 // This machine by its other names, the last being its name from inside a container.
 const HERE = /^(127\.0\.0\.1|\[::1\]|host\.docker\.internal)$/
 
+// hostOf is what a server is called until it is given a name.
+export function hostOf(url: string) {
+  if (!URL.canParse(url)) return ''
+
+  const { hostname } = new URL(url)
+  return hostname === 'localhost' || HERE.test(hostname) ? 'Local' : hostname
+}
+
 // reached is the address of a server on this machine as gyrouter has to call it: in a container,
 // localhost is the container.
 function reached(url: string) {
@@ -343,7 +351,7 @@ export function fromURL(text: string): Credential | undefined {
 
   return {
     ...fresh(all.find(p => p.baseURL === '')!),
-    name: unused(asLocal(hostname).replace(/^localhost$/, 'Local'), config.credentials),
+    name: unused(hostOf(address), config.credentials),
     apis: [api ?? (path.includes('/anthropic') ? 'messages' : 'chat')],
     baseURL: reached(baseURL),
   }

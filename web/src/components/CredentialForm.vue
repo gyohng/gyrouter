@@ -286,7 +286,7 @@ import { erase } from '@/erase'
 import { count } from '@/format'
 import { bringBack, park } from '@/park'
 import { cliOf } from '@/clis'
-import { baseOf, keyOf, known, type Preset } from '@/presets'
+import { baseOf, hostOf, keyOf, known, type Preset } from '@/presets'
 import { leave, useAsked } from '@/selection'
 import {
   clone,
@@ -439,6 +439,7 @@ async function keep() {
   let id = ''
   if (!isProcess.value) {
     Object.assign(form, { key: keyOf(form.key), baseURL: baseOf(form.baseURL) })
+    follow()
   }
 
   const { item } = props,
@@ -454,6 +455,15 @@ async function keep() {
 
   if (isMending) isImporting.value = true
   else if (isNewKey) test()
+}
+
+// One that is called by its address goes on to be.
+function follow() {
+  const { name, baseURL } = props.item,
+    now = hostOf(form.baseURL)
+  if (!now || now === hostOf(baseURL)) return
+
+  if (form.name === name && name === hostOf(baseURL)) form.name = unused(now, config.credentials)
 }
 
 function another() {
