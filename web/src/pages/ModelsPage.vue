@@ -56,7 +56,16 @@ q-page.page
       @keydown.esc="ticked = []"
     )
       header.head(v-if="picked.length")
-        b.grow {{ picked.length }} selected
+        b.grow.text-no-wrap
+          | {{ picked.length }}
+          |
+          span.gt-xs selected
+        q-btn(
+          v-if="picked.length > 1"
+          label="Combine"
+          title="One new model that tries these in turn, in the order they were ticked"
+          @click="combine"
+        )
         q-btn(label="Move")
           q-menu(auto-close)
             q-list(dense)
@@ -74,9 +83,12 @@ q-page.page
             q-list(dense)
               q-item(v-for="p in config.policies" :key="p.id" clickable @click="follow(p)")
                 q-item-section {{ p.name }}
-        q-btn(
+        q-btn.icon(
+          flat
           text-color="negative"
-          label="Delete"
+          :icon="symOutlinedDelete"
+          title="Delete"
+          aria-label="Delete"
           @click="drop(picked, count(picked.length, 'model'))"
         )
         q-btn.icon(
@@ -241,6 +253,7 @@ import {
   modelsByName,
   moveModels,
   newModel,
+  newTarget,
   policyOf,
   removeModels,
   renameFolder,
@@ -343,6 +356,13 @@ function tick(id: string, isStretch = false) {
 
 function tickAll() {
   ticked.value = isAllPicked.value ? [] : shown.value.map(m => m.id)
+}
+
+async function combine() {
+  const ids = ticked.value.filter(id => picked.value.includes(id))
+  await start({ ...newModel(), targets: ids.map(use => ({ ...newTarget(), use })) })
+
+  if (!editing.value?.id) ticked.value = []
 }
 
 async function held<T>(action: () => Promise<T>) {

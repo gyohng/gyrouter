@@ -293,7 +293,7 @@ function begun(m: Model) {
   if (!m.targets.length) m.targets.push(newTarget())
 
   const only = config.credentials.length === 1 ? config.credentials[0]!.id : ''
-  m.targets[0]!.credential ||= only
+  if (m.targets[0]!.use === undefined) m.targets[0]!.credential ||= only
   return m
 }
 
