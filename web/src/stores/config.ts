@@ -474,7 +474,7 @@ export function peersOf(id: string) {
 }
 
 // tollOf says what else goes with a credential or with models: the models with no other target,
-// and in turn those that use nothing else; others lose a target.
+// and in turn those that use nothing else; others lose a target, and keys their last model.
 export function tollOf(credential: string, models: string[] = []) {
   const gone = new Set(models)
   const isGone = (t: Target) => t.credential === credential || gone.has(t.use ?? '')
@@ -490,6 +490,13 @@ export function tollOf(credential: string, models: string[] = []) {
 
   if (lost.length) said.push(` With no other target, these go too: ${some(lost)}.`)
   if (others.length) said.push(` These lose a target: ${some(others.map(m => m.id))}.`)
+
+  const left = config.models.filter(m => !gone.has(m.id))
+  const isStranded = (k: Key) =>
+    config.models.some(m => allows(k, m.id)) && !left.some(m => allows(k, m.id))
+  const keys = left.length ? config.keys.filter(isStranded).map(k => k.name) : []
+
+  if (keys.length) said.push(` These keys are left with no model: ${some(keys)}.`)
   return said.join('')
 }
 

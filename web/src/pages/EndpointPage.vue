@@ -268,6 +268,8 @@ function snippet(key: string) {
 }
 
 function access(k: Key) {
+  if (config.models.length && !config.models.some(m => allows(k, m.id))) return 'No model left of'
+
   const allowed = k.models.filter(p => !p.startsWith('!'))
   if (!allowed.length) return k.models.length ? 'All models, but' : 'All models'
 
