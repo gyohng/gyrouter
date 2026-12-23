@@ -9,17 +9,25 @@ FindMenu(
 <script setup lang="ts">
 import { computed } from 'vue'
 import FindMenu from '@/components/FindMenu.vue'
-import { credentialsByName, modelsByName, type Target } from '@/stores/config'
+import { credentialOf, credentialsByName, isPeer, modelsByName } from '@/stores/config'
+import type { Credential, Target } from '@/stores/config'
 import { accountHealth, spentOf } from '@/stores/quota'
 import { modelHealth } from '@/stores/state'
 
-// What a model can be given as a target: a credential, or a model other than itself.
-const props = defineProps<{ self: string }>()
+// What a model can be given as a target: a credential, or a model other than itself. The other
+// accounts of a provider it has already are what it most likely falls back on.
+const props = defineProps<{ self: string; targets?: Target[] }>()
 defineEmits<{ pick: [target: Partial<Target>] }>()
 
 const choices = computed(() => {
-  const credentials = credentialsByName.value.map(c => ({
-    kind: 'Credentials',
+  const used = props.targets?.map(t => credentialOf(t.credential)) ?? []
+  const isNear = (c: Credential) => !used.includes(c) && used.some(u => u && isPeer(c, u))
+
+  const near = credentialsByName.value.filter(isNear),
+    rest = credentialsByName.value.filter(c => !near.includes(c))
+
+  const credentials = [...near, ...rest].map(c => ({
+    kind: near.includes(c) ? 'Same provider' : 'Credentials',
     name: c.name,
     state: accountHealth(c.id).state,
     note: spentOf(c.id) && 'limit spent',

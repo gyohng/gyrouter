@@ -50,7 +50,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
       span.hint Tried from the top: a credential, or another model. Drag to reorder.
       q-btn.small.push(ref="adder" :icon="symOutlinedAdd" label="Add target")
         //- What is picked may go on to a field of its own; add says where the focus goes.
-        TargetMenu(:self="item.id" no-refocus @pick="add")
+        TargetMenu(:self="item.id" :targets="form.targets" no-refocus @pick="add")
     TargetList(
       ref="rows"
       @mending="mending = $event"

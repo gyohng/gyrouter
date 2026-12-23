@@ -568,16 +568,20 @@ export function placeOf(baseURL: string) {
   return baseURL.replace(/\bkimi\.com(?=[:/]|$)/, 'kimi.ai')
 }
 
-// peersOf is the other accounts at the same place that models already use.
-export function peersOf(id: string) {
-  const own = credentialOf(id)
-  const isPeer = (c: Credential) =>
-    c.id !== id &&
+// isPeer is whether two credentials are different accounts at the same place.
+export function isPeer(c: Credential, own?: Credential) {
+  return (
+    c.id !== own?.id &&
     c.method === own?.method &&
     placeOf(c.baseURL) === placeOf(own.baseURL) &&
     c.command === own.command
+  )
+}
 
-  return config.credentials.filter(c => isPeer(c) && usersOf(c.id).length)
+// peersOf is the peers of a credential that models already use.
+export function peersOf(id: string) {
+  const own = credentialOf(id)
+  return config.credentials.filter(c => isPeer(c, own) && usersOf(c.id).length)
 }
 
 // tollOf says what else goes with a credential or with models: the models with no other target,
