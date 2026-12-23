@@ -13,6 +13,7 @@ article.box.tile(:id="tracker.id" :style="{ gridRow: `span ${height + 16}` }")
     span.chip(v-if="reading?.plan") {{ reading.plan }}
     q-btn.icon.small.push(flat :icon="symOutlinedEdit" aria-label="Edit" @click="emit('edit')")
     q-btn.icon.small(
+      v-if="!PASSING.includes(tracker.kind)"
       flat
       :icon="symOutlinedRefresh"
       :loading="quota.reading[tracker.id]"
@@ -51,7 +52,7 @@ import QuotaReading from '@/components/QuotaReading.vue'
 import { attempt } from '@/attempt'
 import { moment } from '@/format'
 import { credentialName, type Tracker } from '@/stores/config'
-import { quota, readAgain, readWhen, UNOFFICIAL } from '@/stores/quota'
+import { PASSING, quota, readAgain, readWhen, UNOFFICIAL } from '@/stores/quota'
 
 // What one tracker last read of its account.
 const props = defineProps<{ tracker: Tracker }>()

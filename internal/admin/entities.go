@@ -718,7 +718,8 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 }
 
 // replace takes a config in whole, in place of the one there is. The password stays this
-// instance's own: a backup from elsewhere must not lock its operator out.
+// instance's own: a backup from elsewhere must not lock its operator out. So does its node on
+// the tailnet, which only its own switch starts and stops.
 func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
 	var next config.Config
 	if !read(w, r, &next) {
@@ -732,6 +733,7 @@ func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
 
 	s.undoable(w, func(c *config.Config) error {
 		next.Settings.Password, next.Settings.Secret = c.Settings.Password, c.Settings.Secret
+		next.Settings.Tailscale = c.Settings.Tailscale
 
 		// The log goes on naming what was here.
 		gone := map[string]string{}

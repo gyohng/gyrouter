@@ -4,6 +4,7 @@ section.sec(v-for="t in trackers" :key="t.id")
     h2 Quota
     span.hint {{ readWhen(t) }}
     q-btn.icon.small.push(
+      v-if="!PASSING.includes(t.kind)"
       flat
       :icon="symOutlinedRefresh"
       :loading="quota.reading[t.id]"
@@ -29,7 +30,7 @@ import { symOutlinedRefresh } from '@quasar/extras/material-symbols-outlined'
 import QuotaReading from '@/components/QuotaReading.vue'
 import { attempt } from '@/attempt'
 import { config, type Credential } from '@/stores/config'
-import { kindFor, quota, readAgain, readQuota, readWhen } from '@/stores/quota'
+import { kindFor, PASSING, quota, readAgain, readQuota, readWhen } from '@/stores/quota'
 import { track, UNOFFICIAL, untracked } from '@/stores/quota'
 
 // What a credential's account has left, beside its settings.

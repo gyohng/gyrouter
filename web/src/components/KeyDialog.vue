@@ -1,5 +1,10 @@
 <template lang="pug">
-q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done')")
+q-dialog(
+  :model-value="true"
+  :maximized="Screen.width <= 760"
+  :no-backdrop-dismiss="diff(item, form).length > 0"
+  @hide="emit('done')"
+)
   .dialog
     q-form(@submit="store")
       header
@@ -96,7 +101,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
         )
         q-space
         q-btn(v-close-popup label="Cancel")
-        q-btn(type="submit" color="dark" label="Save")
+        q-btn(type="submit" color="dark" label="Save" :loading="isSaving")
 </template>
 
 <script setup lang="ts">
@@ -112,6 +117,7 @@ import {
 import ModelAccess from '@/components/ModelAccess.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import { attempt, copy } from '@/attempt'
+import { diff } from '@/diff'
 import { erase } from '@/erase'
 import { clock, due, masked, short } from '@/format'
 import { typeOver } from '@/selection'
@@ -130,7 +136,8 @@ watch(
   (now, was) => now && was && adopt(form, was, now)
 )
 
-const isShown = ref(false)
+const isShown = ref(false),
+  isSaving = ref(false)
 
 // A help with the limit, which is done without where it cannot be had.
 const spent = ref(0),
@@ -146,7 +153,10 @@ void fetchSpent().then(
 
 async function store() {
   let id = ''
-  if (!(await attempt(async () => (id = await save('keys', form))))) return
+  isSaving.value = true
+  const isSaved = await attempt(async () => (id = await save('keys', form)))
+  isSaving.value = false
+  if (!isSaved) return
 
   if (!form.key) emit('made', id)
   emit('done')

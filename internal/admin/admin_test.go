@@ -652,9 +652,14 @@ func TestExportImport(t *testing.T) {
 		t.Fatalf("the export is %s", backup)
 	}
 
-	// Brought back over a changed instance, a backup restores all but the password.
+	// Brought back over a changed instance, a backup restores all but the password and Tailscale.
 	d.ok("PUT", "/api/settings", `{"password":"another"}`, nil)
 	second := d.account("second")
+
+	_ = d.s.Config.Update(func(c *config.Config) error {
+		c.Settings.Tailscale.Hostname = "here"
+		return nil
+	})
 
 	var gone undoable
 	d.ok("POST", "/api/import", string(backup), &gone)
@@ -664,6 +669,10 @@ func TestExportImport(t *testing.T) {
 
 	if len(cfg.Credentials) != 1 || cfg.Credentials[0].Name != "first" {
 		t.Errorf("after the import: %+v", cfg.Credentials)
+	}
+
+	if host := cfg.Settings.Tailscale.Hostname; host != "here" {
+		t.Errorf("the import renamed the node on the tailnet to %q", host)
 	}
 
 	if cfg.Gone[second] != "second" {

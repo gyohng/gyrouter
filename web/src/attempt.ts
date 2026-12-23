@@ -6,7 +6,9 @@ export async function attempt(action: () => Promise<unknown>, done?: string) {
   try {
     await action()
   } catch (e) {
-    Notify.create({ type: 'negative', position: 'top', message: (e as Error).message })
+    const { message } = e as Error
+    const timeout = Math.max(3000, message.length * 60) // to be read
+    Notify.create({ type: 'negative', position: 'top', message, timeout })
     return false
   }
 

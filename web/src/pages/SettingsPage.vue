@@ -88,7 +88,7 @@ q-page.page
         #import.set
           span.name Import
           q-btn(:icon="symOutlinedUpload" label="Choose a file" @click="file!.click()")
-          span.hint A gyrouter config replaces this one, all but the password. A 9router backup is added to it. Its Codex, Claude and Antigravity accounts stay behind: add those anew, each through its own CLI. A Grok account has to sign in again.
+          span.hint A gyrouter config replaces this one, all but the password and Tailscale. A 9router backup is added to it. Its Codex, Claude and Antigravity accounts stay behind: add those anew, each through its own CLI. A Grok account has to sign in again.
         input(ref="file" type="file" accept=".json,.yaml,.yml" hidden @change="bring")
 
     aside.pane(aria-label="This instance")
@@ -179,7 +179,7 @@ import {
 import NumberInput from '@/components/NumberInput.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, confirmed } from '@/attempt'
-import { tell, undoably, type Back } from '@/erase'
+import { tell, type Back } from '@/erase'
 import { bytes, count, span } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
@@ -316,9 +316,14 @@ async function replace(theirs: Partial<Holding>, name: string) {
   const isEmpty = !config.credentials.length && !config.models.length && !config.keys.length
   if (!isEmpty && !(await confirmed(question, 'Replace'))) return
 
-  const replaced = () => importConfig(theirs)
-  if (await undoably(replaced, 'Config replaced', 'The config is as it was'))
-    Object.assign(form, clone(config.settings))
+  let back!: Back
+  const replaced = async () => {
+    back = await importConfig(theirs)
+  }
+  if (!(await attempt(replaced))) return
+
+  tell('Config replaced', 'The config is as it was', back, 30_000)
+  Object.assign(form, clone(config.settings))
 }
 
 async function add(backup: Backup) {
@@ -345,7 +350,7 @@ async function add(backup: Backup) {
   }
 
   if (!(await attempt(added))) return
-  if (!news) return void Notify.create(`Nothing in it is new.${out}`)
+  if (!news) return void Notify.create({ message: `Nothing in it is new.${out}`, timeout: 10_000 })
 
   tell(`Added ${news}.${out}`, 'The config is as it was', back, 30_000)
   await router.push('/credentials')
