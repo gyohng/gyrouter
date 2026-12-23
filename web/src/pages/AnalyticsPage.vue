@@ -131,13 +131,13 @@ q-page.page
 
       table.grid.dense.pivot(
         v-else-if="by === 'pivot'"
-        :style="{ minWidth: `max(950px, ${220 + 76 * (groups.length + 1)}px)` }"
+        :style="{ minWidth: `${breadth.table}px` }"
       )
         thead
           tr
-            th(scope="col" style="width: 220px") Model
+            th(scope="col" :style="{ width: `${breadth.name}px` }") Model
             th.r(v-for="k in groups" :key="k.id" scope="col") {{ k.name }}
-            th.r(scope="col") All keys
+            th.r(scope="col" :style="{ width: `${breadth.all}px` }") All keys
         tbody
           tr(v-for="m in models" :key="m.id")
             td
@@ -469,6 +469,17 @@ const speedBy = computed(() => {
 
 // The pivot has a row for every model and a column for every key.
 const models = computed(() => ranked(...UNDER.model))
+
+// A phone shows a name and three keys beside it. The last column has the page's margin too.
+const breadth = computed(() => {
+  const isNarrow = Screen.width <= 760,
+    name = isNarrow ? 150 : 220,
+    each = isNarrow ? 68 : 76,
+    all = each + 14,
+    least = name + each * groups.value.length + all
+
+  return { name, all, table: Math.max(isNarrow ? 0 : 950, least) }
+})
 
 // The models keyName use the costs leave out, the most used first. A price counts from when it is
 // set, and is that of the model that answered.
