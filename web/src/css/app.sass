@@ -1334,3 +1334,14 @@ div.dialog // as particular as Quasar's own corners
 
   h1
     font-size: 16px
+
+// Windows' high contrast takes every background away. Those that say something by themselves
+// stay, and what is picked gets a line around it.
+@media (forced-colors: active)
+  .st, .key, .meter, .plot, .spread, .room, .run, .wait,
+  .q-checkbox__inner, .q-toggle__inner, .q-tab__indicator
+    forced-color-adjust: none
+
+  [aria-current], [aria-pressed='true'], tr.sel, .pick.on
+    outline: 2px solid Highlight !important // Quasar takes it off its buttons
+    outline-offset: -2px
