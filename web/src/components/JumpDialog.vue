@@ -35,6 +35,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { symOutlinedAdd, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { chord } from '@/chord'
+import { has } from '@/find'
 import { opened, recent } from '@/recent'
 import { clients } from '@/snippets'
 import { chats, loadChats } from '@/stores/chat'
@@ -162,10 +163,10 @@ const shown = computed(() => {
 
   function rank({ label, hint, words: more = '' }: Place) {
     const said = `${label} ${hint}`.toLowerCase()
-    if (!words.every(w => `${said} ${more}`.includes(w))) return -1
+    if (!words.every(w => has(`${said} ${more}`, w))) return -1
     if (label.toLowerCase().startsWith(words[0]!)) return 0
 
-    return said.includes(words[0]!) ? 1 : 2
+    return has(said, words[0]!) ? 1 : 2
   }
 
   const found = places.value.filter(o => rank(o) >= 0)
