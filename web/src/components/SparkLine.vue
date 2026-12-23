@@ -1,10 +1,10 @@
 <template lang="pug">
 figure.trend(:class="{ leads: to }" @mousemove="point" @mouseleave="emit('hover')")
-  figcaption
+  figcaption(ref="caption" :style="{ width: held }")
     h2
       router-link.whole(v-if="to" :to="to") {{ title }}
       template(v-else) {{ title }}
-      span(v-if="when") {{ when }}
+      span(v-if="over && at === undefined") {{ over }}
     b
       | {{ shown }}
       router-link.to(v-if="unitTo" :to="unitTo") {{ unit }}
@@ -26,16 +26,17 @@ figure.trend(:class="{ leads: to }" @mousemove="point" @mouseleave="emit('hover'
     polygon.bad(v-if="bad" :points="`0,28 ${lineOf(bad)} 150,28`")
     path(:d="`M150 ${y(points.at(-1) ?? 0)}h0`")
     line(v-if="at !== undefined" :x1="x(at)" :x2="x(at)" y1="0" y2="32")
+  .when(v-if="at !== undefined") {{ when }}
 </template>
 
 <script setup lang="ts">
-import { computed, useId, useTemplateRef } from 'vue'
+import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 // One figure of the window and how it went, stretch by stretch. The trends of a page point
 // at one stretch together: `at` is the one pointed at, `when` its time, and `format` says
 // its figure; `bad` is the part of the points that failed, on the same scale. `to` is where
-// the whole of it leads, `unitTo` what its unit alone does.
+// the whole of it leads, `unitTo` what its unit alone does, and `over` how long a time it is of.
 const props = defineProps<{
   title: string
   value: string
@@ -45,6 +46,7 @@ const props = defineProps<{
   bad?: number[]
   at?: number
   when?: string
+  over?: string
   to?: RouteLocationRaw
   unitTo?: RouteLocationRaw
 }>()
@@ -52,7 +54,20 @@ const props = defineProps<{
 const emit = defineEmits<{ hover: [at?: number] }>()
 
 const id = useId()
-const spark = useTemplateRef<SVGElement>('spark')
+const spark = useTemplateRef<SVGElement>('spark'),
+  caption = useTemplateRef('caption')
+
+// While a stretch is pointed at, the words keep their room: a figure of another width would move
+// the line from under the cursor.
+const held = ref<string>()
+
+watch(
+  () => props.at,
+  (at, was) => {
+    if (at === undefined) held.value = undefined
+    else if (was === undefined) held.value = `${caption.value!.getBoundingClientRect().width}px`
+  }
+)
 
 const top = computed(() => Math.max(...props.points) || 1)
 
@@ -85,6 +100,7 @@ function point(e: MouseEvent) {
 
 <style lang="sass" scoped>
 .trend
+  position: relative
   display: flex
   align-items: center
   justify-content: space-between
@@ -98,6 +114,7 @@ function point(e: MouseEvent) {
 
   figcaption
     flex: none
+    white-space: nowrap
 
     h2 span
       margin-left: 6px
@@ -115,9 +132,16 @@ function point(e: MouseEvent) {
       font: 12px var(--sans)
       color: var(--ink-3)
 
-.leads
-  position: relative
+// under the line, where it takes no room from it
+.when
+  position: absolute
+  right: 16px
+  bottom: 0
+  font-size: 10px
+  line-height: 11px
+  color: var(--ink-3)
 
+.leads
   &:hover
     background: var(--ground)
 

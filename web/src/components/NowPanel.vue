@@ -21,7 +21,8 @@ section.now(v-else)
       :key="t.title"
       v-bind="t"
       :at="pointed"
-      :when="when ?? (i ? undefined : '24h')"
+      :when="when"
+      :over="i ? undefined : '24h'"
       @hover="pointed = $event"
     )
 
@@ -65,7 +66,7 @@ import ParkButton from '@/components/ParkButton.vue'
 import SaidText from '@/components/SaidText.vue'
 import SparkLine from '@/components/SparkLine.vue'
 import { attempt } from '@/attempt'
-import { money, rate, short, whole } from '@/format'
+import { due, money, rate, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { added, fetchSums, tokens, total } from '@/stores/analytics'
 import type { Cut, Sum } from '@/stores/analytics'
@@ -120,7 +121,8 @@ const hours = computed(() => {
 })
 
 const when = computed(() => {
-  return pointed.value === undefined ? undefined : hours.value[pointed.value]?.title
+  const hour = hours.value[pointed.value ?? -1]
+  return hour && due(hour.t)
 })
 
 const trends = computed(() => {
