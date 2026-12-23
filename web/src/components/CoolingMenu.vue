@@ -22,6 +22,7 @@ a.cooling(v-if="state.cooling.length")
         .grow
           router-link.ellipsis(v-close-popup :to="`/credentials?id=${c.key.split('/')[0]}`") {{ cooledName(c.key) }}
           .dim {{ cooled(c).text }}
+          .hint(v-if="c.class === 'quota'") {{ spentOf(c.key.split('/')[0]) }}
           .hint.quoted
             SaidText(:text="c.message")
         q-btn.small(v-if="remedy(c)" v-close-popup v-bind="remedy(c)")
@@ -37,6 +38,7 @@ a.cooling(v-if="state.cooling.length")
 import { computed } from 'vue'
 import SaidText from '@/components/SaidText.vue'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
+import { spentOf } from '@/stores/quota'
 import { hasDrawer } from '@/stores/session'
 import { cooled, cooledName, failures, remedy, state, troubled } from '@/stores/state'
 

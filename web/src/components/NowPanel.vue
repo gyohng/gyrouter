@@ -33,7 +33,9 @@ section.now(v-else)
     .what
       router-link(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
       LeftWithout(:models="stranded(c)")
-    span.dim {{ cooled(c).text }}
+    .dim
+      | {{ cooled(c).text }}
+      .hint(v-if="c.class === 'quota'") {{ spentOf(c.key.split('/')[0]) }}
     span.hint.quoted
       SaidText(:text="c.message")
     .lane.does
@@ -70,6 +72,7 @@ import type { Cut, Sum } from '@/stores/analytics'
 import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { config } from '@/stores/config'
+import { spentOf } from '@/stores/quota'
 import { cooled, cooledName, credentialHealth, mending } from '@/stores/state'
 import { remedy, state, stranded, troubled } from '@/stores/state'
 import { spanOf, stretches } from '@/timeline'
