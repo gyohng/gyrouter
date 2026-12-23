@@ -455,6 +455,10 @@ func (s *Server) retarget(w http.ResponseWriter, r *http.Request) {
 		Credentials []string `json:"credentials"`
 		From        string   `json:"from"`
 		To          string   `json:"to"`
+
+		// the model that went first, before and after
+		Was config.Model `json:"was"`
+		Now config.Model `json:"now"`
 	}
 	if !read(w, r, &in) {
 		return
@@ -472,12 +476,34 @@ func (s *Server) retarget(w http.ResponseWriter, r *http.Request) {
 			for _, id := range in.Credentials {
 				if at := asks(m, id, in.From); at >= 0 && asks(m, id, in.To) < 0 {
 					m.Targets[at].Model = in.To
+					if at == 0 {
+						follow(m, &in.Was, &in.Now)
+					}
 				}
 			}
 		}
 
 		return nil
 	})
+}
+
+// follow gives a model the figures of the one that went first, where it had the same before.
+func follow(m, was, now *config.Model) {
+	if m.Meta.Price == was.Meta.Price {
+		m.Meta.Price = now.Meta.Price
+	}
+	if m.Meta.Context == was.Meta.Context {
+		m.Meta.Context = now.Meta.Context
+	}
+	if m.Meta.MaxOutput == was.Meta.MaxOutput {
+		m.Meta.MaxOutput = now.Meta.MaxOutput
+	}
+	if m.Meta.Reasoning == was.Meta.Reasoning {
+		m.Meta.Reasoning = now.Meta.Reasoning
+	}
+	if maps.Equal(m.Efforts, was.Efforts) {
+		m.Efforts = maps.Clone(now.Efforts)
+	}
 }
 
 // move files models in a folder, or at the top level.

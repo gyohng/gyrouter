@@ -51,7 +51,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   symOutlinedClose,
   symOutlinedContentCopy,
@@ -60,6 +60,8 @@ import {
 import QrCode from '@/components/QrCode.vue'
 import { copy } from '@/attempt'
 import { span } from '@/format'
+import { credentialOf } from '@/stores/config'
+import { rereadOf } from '@/stores/quota'
 import { beginSignIn, signing } from '@/stores/signin'
 import { now } from '@/stores/state'
 
@@ -75,6 +77,18 @@ const page = computed(() => signing.device!.link ?? signing.device!.url)
 function copyCode() {
   void copy(signing.device!.code, 'Code')
 }
+
+// A phone may drop the connection while the account's page is in front, and miss the word that
+// it went through. The credential, loaded again since, has it.
+watch(
+  () => credentialOf(props.credential)?.oauth?.expires,
+  until => {
+    if (!until || !signing.device || signing.isOver) return
+
+    signing.isOver = true
+    rereadOf(props.credential)
+  }
+)
 
 async function begin() {
   try {

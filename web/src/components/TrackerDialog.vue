@@ -122,7 +122,11 @@ settle()
 
 // What was saved is read at once: a tile with nothing on it says little.
 async function store() {
-  const saved = async () => readAgain(await save('trackers', form))
+  const saved = async () => {
+    const id = await save('trackers', form)
+    void attempt(() => readAgain(id))
+  }
+
   if (await attempt(saved)) emit('done')
 }
 

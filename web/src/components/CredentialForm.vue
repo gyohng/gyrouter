@@ -371,12 +371,12 @@ const bounds = computed(() => {
 // A hosted preset leaves only the key to give; a server of one's own has an address to check.
 const isFilled = !props.item.id && form.baseURL.startsWith('https://')
 
-// A key the upstream refused is there to be pasted over.
+// A key the upstream refused is there to be pasted over, and so is the one a copy came with.
 const keyField = useTemplateRef<QInput>('keyField')
 const isRefused = computed(() => health.value.cooling?.class === 'auth')
 
 function offerKey() {
-  if (isRefused.value) keyField.value?.select()
+  if (isRefused.value || (!props.item.id && form.preset && form.key)) keyField.value?.select()
 }
 
 onMounted(offerKey)

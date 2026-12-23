@@ -363,30 +363,44 @@ async function discover() {
   }
 }
 
-// A new model is filled in from the target it begins with, and again from another picked in
-// its place. What the operator wrote meanwhile, or before, stays.
+// A model is filled in from the target it begins with, and again from another picked in its
+// place. What the operator wrote meanwhile stays, and so does a name once it is saved.
 const { id, meta, efforts } = clone(form)
 let given = { id: props.item.id ? '' : id, meta, efforts },
   turn = 0
 
+watch(
+  () => JSON.stringify([props.item.meta, props.item.efforts]),
+  () => (given = clone(props.item))
+)
+
 async function begin(t: Target) {
-  if (!isNew || form.targets[0] !== t) return
+  if (form.targets[0] !== t) return
 
   const { credential, model } = t
   const fresh = clone(props.item)
-  fresh.id = filed(props.folder || folderFor(credential!), model!)
-  if (form.id === given.id) form.id = fresh.id
-  given.id = fresh.id
+
+  if (isNew) {
+    fresh.id = filed(props.folder || folderFor(credential!), model!)
+    if (form.id === given.id) form.id = fresh.id
+    given.id = fresh.id
+  }
+
+  const [first] = props.item.targets,
+    isBack = !isNew && first?.credential === credential && first?.model === model
 
   const mine = ++turn
   isAsking.value = true
   // One its upstream does not list is described by hand.
-  const found = await upstreamModel(credential!, model!).catch(() => undefined)
+  const ask = () => upstreamModel(credential!, model!).catch(() => undefined),
+    found = isBack ? undefined : await ask()
 
   if (mine !== turn) return // another was picked meanwhile, and is asked about by itself
   isAsking.value = false
   if (t.credential !== credential || t.model !== model) return
 
+  // Another model's price for what is cached is not this one's.
+  if (found?.price) fresh.meta.price = newModel().meta.price
   if (found) describe(fresh, found)
   lay(form.meta, given.meta, fresh.meta)
   lay(form, { efforts: given.efforts }, { efforts: fresh.efforts })

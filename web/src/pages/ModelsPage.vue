@@ -415,11 +415,11 @@ function openFolder(path: string) {
 async function keep(form: Model) {
   const { id } = form,
     was = modelOf(editing.value?.id)?.id ?? '',
-    before = clone(editing.value!.targets)
+    before = clone(editing.value!)
 
   if (!(await store(form, was, m => saveModel(m, was), `${id} saved`))) return
 
-  if (was) offerSwap(before, modelOf(id)!.targets)
+  if (was) offerSwap(before, modelOf(id)!)
   if (was && was !== id) void offerName(was, id)
   await select(id)
 }

@@ -20,7 +20,7 @@ q-page.page
             dense
             @update:model-value="store"
           )
-          span.hint Off lets anyone who can reach the endpoint use every model.
+          span.hint Off: programs on this machine need none. Everyone else still does.
         #private.set
           span.name Keep the admin UI private
           q-toggle(
