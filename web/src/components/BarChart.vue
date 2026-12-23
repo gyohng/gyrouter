@@ -3,8 +3,8 @@
   .yaxis
     span 0
     span(v-for="n in 4" :key="n") {{ say((top * n) / 4, top) }}
-  .plot
-    div(v-for="(b, i) in bars" :key="b.t")
+  .plot(:class="{ opens }")
+    div(v-for="(b, i) in bars" :key="b.t" @click="opens && emit('open', b.t)")
       template(v-for="(v, k) in b.values" :key="k")
         i(v-if="v" :class="`s${k + 1}`" :style="{ height: `${(v / top) * 220}px` }")
       q-tooltip.tip(v-bind="beside(i)" :offset="[6, 0]")
@@ -16,6 +16,8 @@
         div
           span.dim Total
           b {{ say(sum(b.values), top) }}
+        div(v-if="opens")
+          span.dim {{ opens }}
   .xaxis
     span(v-for="b in bars" :key="b.t") {{ b.tick }}
 </template>
@@ -26,9 +28,10 @@ import { computed } from 'vue'
 export type Bar = { t: number; title: string; tick: string; values: number[] }
 
 // Bars over time, each stacked from the same series in the same order. say writes a figure as
-// finely as the top of the scale asks for.
-type Props = { bars: Bar[]; series: string[]; say: (n: number, top: number) => string }
-const props = defineProps<Props>()
+// finely as the top of the scale asks for. opens says what a click on a bar does, if anything.
+type Say = (n: number, top: number) => string
+const props = defineProps<{ bars: Bar[]; series: string[]; say: Say; opens?: string }>()
+const emit = defineEmits<{ open: [t: number] }>()
 
 // The scale ends on a round figure that quarters well.
 const top = computed(() => {
@@ -90,6 +93,9 @@ function sum(values: number[]) {
 
     &:hover
       background: rgba(27, 28, 30, 0.04)
+
+  &.opens
+    cursor: pointer
 
 .xaxis
   grid-column: 2

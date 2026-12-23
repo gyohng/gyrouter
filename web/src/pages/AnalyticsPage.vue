@@ -63,6 +63,8 @@ q-page.page
         :bars="bars"
         :series="series"
         :say="say"
+        :opens="span.size === DAY ? 'Click for its hours' : undefined"
+        @open="openDay"
       )
       div(v-else-if="speeds.points.length" :class="{ stale: isReading || failure }")
         SpeedPanel(
@@ -252,7 +254,9 @@ const range = ref<Range>('7d'),
   by = ref<keyof typeof GROUPS>('model'),
   metric = ref<keyof typeof METRICS>('cost')
 
-const today = new Date().toLocaleDateString('sv') // 2026-12-20
+const dated = (t: number) => new Date(t).toLocaleDateString('sv') // 2026-12-20
+
+const today = dated(Date.now())
 const custom = reactive({ from: today, to: today }),
   only = reactive({ key: '', model: '', credential: '' })
 
@@ -424,6 +428,11 @@ function drill(id: string) {
 
   const was = by.value as keyof typeof DRILL
   void router.push({ query: { ...view.value, [was]: id, by: DRILL[was] } })
+}
+
+// A day on the chart opens as the range, hour by hour.
+function openDay(t: number) {
+  void router.push({ query: { ...view.value, range: 'custom', from: dated(t), to: dated(t) } })
 }
 
 // The log is opened on the row, within what the page is narrowed to.
