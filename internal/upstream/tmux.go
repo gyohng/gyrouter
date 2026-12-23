@@ -1,6 +1,7 @@
 package upstream
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"fmt"
@@ -66,24 +67,33 @@ func (p *Local) tmux(
 		return string(out), err
 	}
 
-	// settled waits until the screen shows the idle prompt and has stopped changing.
-	settled := func() (string, error) {
-		last := ""
+	// settled waits until the screen shows the idle prompt and has stopped changing. One that
+	// stands still for the patience given, if any, is not going to.
+	settled := func(patience time.Duration) (string, error) {
+		last, since := "", time.Now()
 
 		for {
-			screen, err := run("", "capture-pane", "-p", "-J", "-S", "-", "-t", session)
+			shown, err := run("", "display-message", "-p", "-t", session, "#{pane_dead}", ";",
+				"capture-pane", "-p", "-J", "-S", "-", "-t", session)
 			if err != nil {
 				return "", err
 			}
 
+			dead, screen, _ := strings.Cut(shown, "\n")
 			screen = strings.TrimRight(screen, "\n ")
 			bottom := screen[strings.LastIndexByte(screen, '\n')+1:]
 
-			if screen == last && ready.MatchString(bottom) {
+			switch {
+			case dead == "1":
+				return "", fmt.Errorf("%s ended: %s", cr.Name, lastWords(screen))
+			case screen != last:
+				last, since = screen, time.Now()
+			case ready.MatchString(bottom):
 				return screen, nil
+			case patience > 0 && time.Since(since) > patience:
+				return "", fmt.Errorf("%s's screen ends in %q, which the idle prompt %s does not match",
+					cr.Name, bottom, cr.Ready)
 			}
-
-			last = screen
 
 			select {
 			case <-ctx.Done():
@@ -93,13 +103,15 @@ func (p *Local) tmux(
 		}
 	}
 
-	open := []string{"new-session", "-d", "-s", session, "-x", "200", "-y", "50"}
+	// A program that ends leaves its last words on the screen.
+	open := []string{"start-server", ";", "set-option", "-g", "remain-on-exit", "on", ";",
+		"new-session", "-d", "-s", session, "-x", "200", "-y", "50"}
 	if _, err := run("", append(open, program...)...); err != nil {
 		return err
 	}
 	defer run("", "kill-session", "-t", session)
 
-	before, err := settled()
+	before, err := settled(20 * time.Second)
 	if err != nil {
 		return err
 	}
@@ -124,7 +136,7 @@ func (p *Local) tmux(
 	case <-time.After(time.Second):
 	}
 
-	after, err := settled()
+	after, err := settled(0)
 	if err != nil {
 		return err
 	}
@@ -139,6 +151,14 @@ func (p *Local) tmux(
 	}
 
 	return nil
+}
+
+// lastWords is the end of what a program left on its screen, above tmux's own word on it.
+func lastWords(screen string) string {
+	said, _, _ := strings.Cut(screen, "Pane is dead (")
+	said = strings.TrimSpace(said)
+
+	return cmp.Or(strings.ToValidUTF8(said[max(0, len(said)-300):], ""), "it said nothing")
 }
 
 // gained is what a screen shows that it did not before: the lines past what the two have

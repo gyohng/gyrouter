@@ -41,6 +41,17 @@ func TestTmux(t *testing.T) {
 		}
 	}
 
+	for mode, want := range map[string]string{
+		"dies": "Terminal ended: not signed in", "quits": "Terminal ended: it said nothing",
+	} {
+		ends := *cr
+		ends.Name, ends.Env = "Terminal", "GY_FAKE="+mode
+
+		if _, err := asked(t, p, &ends, hello, ""); err == nil || err.Error() != want {
+			t.Errorf("one that %s: %v", mode, err)
+		}
+	}
+
 	// tmux is this machine's, found whatever PATH the credential gives its program.
 	cr.Env += "\nPATH=/nowhere"
 	if _, err := asked(t, p, cr, hello, ""); err != nil {
