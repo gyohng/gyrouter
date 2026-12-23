@@ -196,6 +196,13 @@ export function isKeyRefused(refusal: string) {
   return /answered 40[13]\b/.test(refusal)
 }
 
+// Whether it did not come because the address leads nowhere.
+export function isAstray(refusal: string) {
+  return /^(nothing is listening at|there is no host named|\S+ does not (answer|speak https)$)/.test(
+    refusal
+  )
+}
+
 export function upstreamModel(credential: string, name: string) {
   return api<Listed>(`/credentials/${credential}/model?name=${encodeURIComponent(name)}`)
 }

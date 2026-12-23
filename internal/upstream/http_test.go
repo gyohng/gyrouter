@@ -1,6 +1,9 @@
 package upstream
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gyohng/gyrouter/internal/config"
@@ -25,6 +28,32 @@ func TestAddress(t *testing.T) {
 
 		if got := req.URL.String(); got != tt.want {
 			t.Errorf("%s with %s is asked at %s, want %s", tt.base, tt.path, got, tt.want)
+		}
+	}
+}
+
+func TestUnreached(t *testing.T) {
+	plain := httptest.NewServer(http.NotFoundHandler())
+	defer plain.Close()
+
+	gone := httptest.NewServer(nil)
+	gone.Close()
+
+	host := func(s *httptest.Server) string { return strings.TrimPrefix(s.URL, "http://") }
+
+	tests := []struct{ base, proxy, want string }{
+		{gone.URL, "", "nothing is listening at " + host(gone)},
+		{"https://" + host(plain), "", host(plain) + " does not speak https"},
+		{"http://nowhere.invalid", "", "there is no host named nowhere.invalid"},
+		{"http://a.test", gone.URL, "proxyconnect tcp: "},
+	}
+
+	for _, tt := range tests {
+		cr := &config.Credential{Method: "http", BaseURL: tt.base, Proxy: tt.proxy}
+
+		_, err := Post(t.Context(), cr, "m", "/chat/completions", "application/json", nil, nil)
+		if err == nil || !strings.HasPrefix(err.Error(), tt.want) {
+			t.Errorf("%s: %v, want %s", tt.base, err, tt.want)
 		}
 	}
 }

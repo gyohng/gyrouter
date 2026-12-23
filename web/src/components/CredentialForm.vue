@@ -114,11 +114,18 @@ q-form(:inert="isHeld" @submit="keep")
 
   //- What shapes an HTTP request means nothing to a process.
   template(v-if="!isProcess")
-    FoldSection(title="Endpoint" :open="!isFilled")
+    FoldSection(:key="`${isAstrayed}`" title="Endpoint" :open="!isFilled || isAstrayed")
       .cols
         label.field.span2
           span.label Base URL
-          q-input(v-model="form.baseURL" inputmode="url" placeholder="https://" outlined dense)
+          q-input(
+            ref="urlField"
+            v-model="form.baseURL"
+            inputmode="url"
+            placeholder="https://"
+            outlined
+            dense
+          )
           span.hint(v-if="form.baseURL") Requests go to #[span.mono {{ whole }}]
         .field.span2
           span.label Dialects
@@ -238,7 +245,15 @@ q-form(:inert="isHeld" @submit="keep")
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRouter } from 'vue-router'
 import type { QInput } from 'quasar'
 import {
@@ -365,6 +380,15 @@ function offerKey() {
 }
 
 onMounted(offerKey)
+
+// ?address in the address, where nothing was found at the one it has.
+const urlField = useTemplateRef<QInput>('urlField'),
+  isAstrayed = ref(false)
+
+useAsked(() => {
+  isAstrayed.value = true
+  void nextTick(() => urlField.value?.select())
+}, 'address')
 
 // A list that did not come is asked for again once what was wrong with the credential is saved.
 let isMending = false

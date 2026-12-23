@@ -4,10 +4,15 @@ package upstream
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/gyohng/gyrouter/internal/config"
 )
@@ -104,7 +109,36 @@ func send(req *http.Request, cr *config.Credential, model string) (*http.Respons
 		return nil, err
 	}
 
-	return t.RoundTrip(req)
+	res, err := t.RoundTrip(req)
+	if err != nil {
+		return nil, plainly(err, req.URL.Host)
+	}
+
+	return res, nil
+}
+
+// plainly says in words what is wrong with the address of a host that could not be asked. What
+// went wrong at a proxy stays as it is.
+func plainly(err error, host string) error {
+	var (
+		op     *net.OpError
+		lookup *net.DNSError
+		record tls.RecordHeaderError
+	)
+	isDialed := errors.As(err, &op) && op.Op == "dial"
+
+	switch {
+	case isDialed && errors.Is(err, syscall.ECONNREFUSED):
+		return fmt.Errorf("nothing is listening at %s", host)
+	case isDialed && errors.As(err, &lookup) && lookup.IsNotFound:
+		return fmt.Errorf("there is no host named %s", lookup.Name)
+	case isDialed && op.Timeout(), errors.Is(err, context.DeadlineExceeded):
+		return fmt.Errorf("%s does not answer", host)
+	case errors.As(err, &record):
+		return fmt.Errorf("%s does not speak https", host)
+	}
+
+	return err
 }
 
 var (

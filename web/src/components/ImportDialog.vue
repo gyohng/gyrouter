@@ -108,11 +108,17 @@ q-dialog(
         )
         q-btn(
           v-else-if="refusal && !isKeyRefused(refusal)"
-          :color="isRootless ? undefined : 'dark'"
+          :color="better ? undefined : 'dark'"
           label="Try again"
           @click="list"
         )
-        q-btn(v-if="isRootless" color="dark" label="Add /v1" @click="addRoot")
+        q-btn(
+          v-if="isAstray(refusal) && !better"
+          v-close-popup
+          label="Change the address"
+          :to="`/credentials?id=${credential}&address`"
+        )
+        q-btn(v-if="better" color="dark" :label="better.label" @click="move(better.url)")
         q-btn(v-if="isKeyRefused(refusal)" v-close-popup color="dark" v-bind="mending(credential)")
         q-btn(
           v-if="!refusal"
@@ -159,6 +165,7 @@ import { type Model, type Target } from '@/stores/config'
 import {
   describe,
   installing,
+  isAstray,
   isKeyRefused,
   isMissing,
   mending,
@@ -247,11 +254,18 @@ const isRootless = computed(
     /^https?:\/\/[^/?]+\/?$/.test(credentialOf(credential.value)?.baseURL ?? '')
 )
 
-async function addRoot() {
-  const at = credentialOf(credential.value)!
-  const rooted = { ...clone(at), baseURL: `${at.baseURL.replace(/\/$/, '')}/v1` }
+// The address it probably has.
+const better = computed(() => {
+  const url = credentialOf(credential.value)?.baseURL ?? ''
+  if (isRootless.value) return { label: 'Add /v1', url: `${url.replace(/\/$/, '')}/v1` }
 
-  if (await attempt(() => save('credentials', rooted))) await list()
+  const isPlain = refusal.value.endsWith('does not speak https')
+  return isPlain ? { label: 'Use http', url: url.replace(/^https/, 'http') } : undefined
+})
+
+async function move(baseURL: string) {
+  const moved = { ...clone(credentialOf(credential.value)!), baseURL }
+  if (await attempt(() => save('credentials', moved))) await list()
 }
 
 // All of what the search shows, or none of it; what it hides stays as it was.
