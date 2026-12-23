@@ -39,8 +39,8 @@ q-page.page
       table.grid.pick
         thead
           tr
-            th(scope="col") Name
-            th.gt-xs(scope="col") Points at
+            th.name(scope="col") Name
+            th.at.gt-xs(scope="col") Points at
             th(scope="col" style="width: 112px") State
             th.r.gt-xs(scope="col" style="width: 64px") Used
         tbody(v-walk)
@@ -54,7 +54,7 @@ q-page.page
               .lane
                 i.st(:class="isAsked(c) ? 'busy turning' : credentialHealth(c.id).state")
                 span.ellipsis {{ c.name }}
-            td.dim.ellipsis.gt-xs(:title="c.command || c.baseURL") {{ c.command || hostOf(c.baseURL) }}
+            td.at.dim.ellipsis.gt-xs(:title="c.command || c.baseURL") {{ c.command || hostOf(c.baseURL) }}
             td(:title="credentialHealth(c.id).text")
               | {{ isAsked(c) ? 'Asking' : brief(credentialHealth(c.id)) }}
             td.r.gt-xs {{ usersOf(c.id).length }}
@@ -178,4 +178,18 @@ function begin(c: Credential) {
 <style lang="sass" scoped>
 .split
   grid-template-columns: 40% minmax(0, 1fr)
+
+// Beside an open credential there may be room for the names alone.
+.pane:first-child
+  container-type: inline-size
+
+.name
+  width: 40%
+
+@container (max-width: 480px)
+  .at
+    display: none
+
+  .name
+    width: auto
 </style>
