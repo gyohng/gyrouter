@@ -7,8 +7,9 @@ const STEPS: Record<string, (at: number, last: number) => number> = {
   End: (_, last) => last,
 }
 
+// all but the headings between them
 function itemsOf(list: HTMLElement) {
-  return [...list.children] as HTMLElement[]
+  return [...list.children].filter(i => !i.matches('.q-item__label')) as HTMLElement[]
 }
 
 const opened = new WeakMap<HTMLElement, HTMLElement | undefined>() // the item last open in each list
