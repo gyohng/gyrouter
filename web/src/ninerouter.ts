@@ -97,7 +97,7 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
     const said = node?.name ?? c.provider
 
     if (!c.isActive || !from || (c.authType === 'oauth') !== !!from.oauth) {
-      left.push(c.isActive ? said : `${said}, switched off`)
+      left.push(c.isActive ? said : `${said} (switched off)`)
       continue
     }
 

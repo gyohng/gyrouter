@@ -167,6 +167,8 @@ q-page.page
 
 <script setup lang="ts">
 import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { Notify } from 'quasar'
 import {
   symOutlinedClose,
   symOutlinedDownload,
@@ -188,6 +190,7 @@ import { read } from '@/yaml'
 
 const SERVES = { http: 'HTTP', https: 'HTTPS', acme: 'ACME, redirect' }
 
+const router = useRouter()
 const file = useTemplateRef('file')
 
 const form = reactive(clone(config.settings))
@@ -281,8 +284,10 @@ type Holding = Record<'credentials' | 'models' | 'keys' | 'policies', unknown[] 
 
 // What a config holds, in a few words.
 function holding({ credentials, models, keys }: Partial<Holding>) {
-  const n = (list?: unknown[] | null) => list?.length ?? 0
-  return `${count(n(credentials), 'credential')}, ${count(n(models), 'model')}, ${count(n(keys), 'key')}`
+  const n = (what: string, list?: unknown[] | null) => list?.length && count(list.length, what)
+  const each = [n('credential', credentials), n('model', models), n('key', keys)]
+
+  return each.filter(Boolean).join(', ') || 'nothing'
 }
 
 // The file says itself whether it is a config, to replace this one, or a backup to add to it.
@@ -317,19 +322,33 @@ async function replace(theirs: Partial<Holding>, name: string) {
 }
 
 async function add(backup: Backup) {
-  let left: string[] = [],
+  let news = '', // what of it was not here yet
+    out = '',
     back!: Back
 
   const added = async () => {
-    const current = await exportConfig()
-    left = fromNineRouter(backup, current)
+    const current = await exportConfig(),
+      had = clone(current)
+
+    const left = [...new Set(fromNineRouter(backup, current))].join(', ')
+    out = left && ` Left out: ${left}.`
+
+    const brought = {
+      credentials: current.credentials.slice(had.credentials.length),
+      models: current.models.slice(had.models.length),
+      keys: current.keys.slice(had.keys.length),
+    }
+    if (!Object.values(brought).flat().length) return
+
+    news = holding(brought)
     back = await importConfig(current)
   }
 
   if (!(await attempt(added))) return
+  if (!news) return void Notify.create(`Nothing in it is new.${out}`)
 
-  const out = [...new Set(left)].join(', ')
-  tell(out ? `Added. Left out: ${out}.` : 'Added', 'The config is as it was', back)
+  tell(`Added ${news}.${out}`, 'The config is as it was', back, 30_000)
+  await router.push('/credentials')
 }
 
 async function load() {
