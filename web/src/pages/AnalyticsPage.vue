@@ -8,7 +8,8 @@ q-page.page
         em(v-if="was" :title="since") {{ against(all.requests, was.requests) }}
       span
         b {{ share(all.errors, all.requests) }}
-        | errors
+        router-link.to(v-if="all.errors" :to="failed()" title="The failed requests in the log") errors
+        template(v-else) errors
       span.gt-sm(title="The share of the prompt read from a cache")
         b {{ cached(all) }}
         | cached
@@ -114,7 +115,14 @@ q-page.page
               i.key(:class="`s${Math.min(groups.indexOf(g), 5) + 1}`")
               ModelName(v-if="by === 'model'" :id="g.id")
               template(v-else) {{ g.name }}
-            td.r(v-for="f in figures" :key="f.name") {{ f.say(g.sum) }}
+            td.r(v-for="f in figures" :key="f.name")
+              router-link.to(
+                v-if="f.name === 'Errors' && g.sum.errors && g.id && by in DRILL"
+                :to="failed(g.id)"
+                title="The failed requests in the log"
+                @click.stop
+              ) {{ f.say(g.sum) }}
+              template(v-else) {{ f.say(g.sum) }}
             td.r(v-if="by in DRILL")
               q-btn.icon.small(
                 v-if="g.id"
@@ -451,6 +459,11 @@ function narrowed(id: string) {
 
   if (range.value === 'custom') return filled({ ...picked, span: `${from}-${to}` })
   return filled({ ...picked, window: range.value === 'today' ? '24h' : range.value })
+}
+
+// Those of a row that failed, or of the whole page.
+function failed(id = '') {
+  return { path: '/log', query: { ...narrowed(id), outcome: 'failed' } }
 }
 
 function download() {
