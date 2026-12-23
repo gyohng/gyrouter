@@ -70,7 +70,7 @@ type Reader struct {
 	read    map[string]Reading // by tracker
 	asked   map[string]int     // by tracker: how often it was read
 	headers map[string]seen    // by credential: what its latest response said of limits
-	before  map[string]Reading // by kind/credential: what was stated before a restart
+	before  map[string]Reading // what Stated said before a restart
 
 	told map[string]int64 // by tracker: when what News last told of it was said
 }
@@ -153,13 +153,17 @@ func (r *Reader) News(trackers []config.Tracker) map[string]Reading {
 	return news
 }
 
-// Stated is what answers have said of the limits these trackers show, for Restore to put
-// back after a restart.
+// Stated is what these trackers last showed, for Restore to put back after a restart: what
+// answers have said by kind/credential, what was asked for by tracker.
 func (r *Reader) Stated(trackers []config.Tracker) map[string]Reading {
 	all := map[string]Reading{}
 
 	for _, t := range trackers {
 		if !isStated(t.Kind) {
+			if got := r.kept(t.ID); got.At != 0 && got.Error == "" {
+				all[t.ID] = got
+			}
+
 			continue
 		}
 
@@ -189,11 +193,16 @@ func (r *Reader) Known(trackers []config.Tracker) map[string]Reading {
 	return known
 }
 
+// kept is what a tracker showed when it was last read, before a restart or since.
 func (r *Reader) kept(tracker string) Reading {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	return r.read[tracker]
+	if got, ok := r.read[tracker]; ok {
+		return got
+	}
+
+	return r.before[tracker]
 }
 
 func (r *Reader) Restore(stated map[string]Reading) {

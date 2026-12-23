@@ -262,6 +262,12 @@ func TestStated(t *testing.T) {
 		show(known["1"]) != "Requests 6/10 requests @0" {
 		t.Errorf("known %+v", known)
 	}
+
+	var next Reader
+	next.Restore(is.Stated(told))
+	if known := next.Known(told); known["3"].Plan != "max" {
+		t.Errorf("known after a restart: %+v", known)
+	}
 }
 
 // A page left while its trackers are read leaves the reading, not its own going away.
