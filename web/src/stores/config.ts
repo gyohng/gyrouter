@@ -483,8 +483,12 @@ export const credentialsByName = computed(() =>
   config.credentials.toSorted((a, b) => byName(a.name, b.name))
 )
 
-export function credentialOf(id?: string) {
-  return config.credentials.find(c => c.id === id)
+// A page asks for these by the thousand.
+const credentialsById = computed(() => new Map(config.credentials.map(c => [c.id, c]))),
+  modelsById = computed(() => new Map(config.models.map(m => [m.id, m])))
+
+export function credentialOf(id = '') {
+  return credentialsById.value.get(id)
 }
 
 // The log names keys and credentials by id, and either may be gone from the config by now.
@@ -501,8 +505,8 @@ export function keyName(id: string) {
   return config.keys.find(k => k.id === id)?.name ?? goneName(id)
 }
 
-export function modelOf(id?: string) {
-  return config.models.find(m => m.id === id)
+export function modelOf(id = '') {
+  return modelsById.value.get(id)
 }
 
 export function hasPrice(id: string) {
@@ -528,8 +532,18 @@ export function isParked(t: Target) {
 
 // The models with a target on the credential.
 export function usersOf(credential: string) {
-  return config.models.filter(m => m.targets.some(t => t.credential === credential))
+  return users.value.get(credential) ?? []
 }
+
+const users = computed(() => {
+  const by = new Map<string, Model[]>()
+
+  for (const m of config.models)
+    for (const id of new Set(m.targets.map(t => t.credential ?? '')))
+      if (!by.get(id)?.push(m)) by.set(id, [m])
+
+  return by
+})
 
 // placeOf is an address by which two at the same place are told: Kimi answers the same accounts
 // overseas and in China.

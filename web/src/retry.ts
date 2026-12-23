@@ -2,7 +2,7 @@ import { reactive, ref } from 'vue'
 import { Notify } from 'quasar'
 import { attempt } from '@/attempt'
 import { secs } from '@/format'
-import { canTry, config, usedAt } from '@/stores/config'
+import { canTry, usedAt, usersOf, type Model } from '@/stores/config'
 import { cooledName, reason, reset, test, type Trial } from '@/stores/state'
 
 // What is cooling down and being asked again now, by its key.
@@ -13,7 +13,8 @@ export const retrying = reactive(new Set<string>()),
 // nothing, as of a model for images.
 function hello(key: string) {
   const [credential, ...model] = key.split('/')
-  const user = config.models.find(m => m.targets.some(t => `${t.credential}/${t.model}` === key))
+  const isUser = (m: Model) => m.targets.some(t => `${t.credential}/${t.model}` === key),
+    user = usersOf(credential!).find(isUser)
   const upstream = model.join('/') || usedAt(credential!)
 
   return upstream && (!user || canTry(user)) ? { credential: credential!, upstream } : undefined
