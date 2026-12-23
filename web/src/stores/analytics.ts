@@ -1,4 +1,3 @@
-import { fits } from '@/find'
 import { count, money, share, short } from '@/format'
 import { grouped } from '@/grouped'
 import { api } from '@/api/http'
@@ -56,6 +55,15 @@ export function fetchSums({ span, by }: Cut, only: Only, until: number) {
   return api<Sum[]>(`/analytics?${q}`)
 }
 
+// says is whether every word is in the text just as it is typed, as the server searches the log.
+export function says(text: string, typed: string) {
+  const said = text.toLowerCase()
+  return typed
+    .toLowerCase()
+    .split(/\s+/)
+    .every(w => said.includes(w))
+}
+
 export function isAmong(r: Request, { key, model, credential, text }: Only) {
   if (key && r.key !== key) return false
   if (credential && r.credential !== credential) return false
@@ -65,7 +73,7 @@ export function isAmong(r: Request, { key, model, credential, text }: Only) {
   const names = `${r.model} ${r.served} ${r.upstream} ${r.client}`
   const said = text.replace(/^the upstream said: /, '') // to a client; the log leaves it out
 
-  return fits(`${names} ${JSON.stringify(r.trace)}`, said)
+  return says(`${names} ${JSON.stringify(r.trace)}`, said)
 }
 
 function isWithin(r: Request, { from, to }: Span) {

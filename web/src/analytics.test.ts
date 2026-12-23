@@ -48,4 +48,5 @@ test('what was not asked for is left out', () => {
 
   const some = [request({ client: 'Codex 2' }), request({ client: 'curl' })]
   expect(added([], some, cut, { text: '2 codex' })[0]?.requests).toBe(1)
+  expect(added([], [request({ model: 'gpt-5.4' })], cut, { text: 'gpt5.4' })).toEqual([])
 })

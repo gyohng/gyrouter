@@ -1,7 +1,6 @@
 import { reactive, shallowRef } from 'vue'
 import { api } from '@/api/http'
-import { fits } from '@/find'
-import { added, fetchSums, isAmong, type Cut, type Sum } from '@/stores/analytics'
+import { added, fetchSums, isAmong, says, type Cut, type Sum } from '@/stores/analytics'
 import { caughtUp } from '@/stores/arrivals'
 import { LIMITS, now, state, type Running, type Step } from '@/stores/state'
 import { DAY, HOUR, RANGES, spanOf, type Range, type Span } from '@/timeline'
@@ -283,7 +282,7 @@ export function pickedRunning() {
     (!credential || r.credential === credential) &&
     (!span || (r.ts >= span.from && r.ts < span.to))
 
-  return state.running.filter(r => isPicked(r) && fits(r.model, log.text))
+  return state.running.filter(r => isPicked(r) && says(r.model, log.text))
 }
 
 // place puts requests among the rows by when they began, as the server does. One that would
