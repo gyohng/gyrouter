@@ -127,7 +127,12 @@ const shown = computed(() => {
   return found.sort((a, b) => rank(a) - rank(b)).slice(0, 40)
 })
 
-watch(find, () => (at.value = 0))
+// The chats may come late: what is lit stays lit as they move it down.
+watch([shown, find], ([now, words], [was, before]) => {
+  const lit = was[at.value]?.to
+  const kept = words === before ? now.findIndex(p => p.to === lit) : 0
+  at.value = Math.max(0, kept)
+})
 
 function move(e: KeyboardEvent) {
   const n = shown.value.length

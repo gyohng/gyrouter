@@ -37,10 +37,10 @@ export async function undoably(action: () => Promise<Back>, done: string, undone
 export function tell(message: string, undone: string, back: Back) {
   const handler = () => void attempt(back, undone)
   const actions = [{ label: 'Undo', color: 'white', title: '⌘Z', handler }]
-  const multiLine = message.length > 60
+  const look = { timeout: 10_000, multiLine: message.length > 60, group: false } // two alike are two
 
   const onDismiss = () => void undos.splice(undos.indexOf(press), 1)
-  const dismiss = Notify.create({ message, timeout: 10_000, multiLine, actions, onDismiss })
+  const dismiss = Notify.create({ message, ...look, actions, onDismiss })
 
   function press() {
     dismiss()

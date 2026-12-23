@@ -95,9 +95,10 @@ function shortcut(e: KeyboardEvent) {
 
   const field = e.target instanceof Element && e.target.closest('input, textarea')
 
-  // An empty field has no typing to undo.
-  const undo = field && (field as HTMLInputElement).value ? undefined : undos.at(-1)
-  if ((e.metaKey || e.ctrlKey) && e.key === 'z' && undo) {
+  // In a field the typing goes first: what it holds, or what was cleared since the last Undo came.
+  const undo = undos.at(-1)
+  const isTyping = field && ((field as HTMLInputElement).value || typedAt === undo)
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'z' && undo && !isTyping) {
     e.preventDefault()
     undo()
     return
@@ -114,8 +115,17 @@ function shortcut(e: KeyboardEvent) {
   else isJumping.value = true
 }
 
-onMounted(() => window.addEventListener('keydown', shortcut))
-onUnmounted(() => window.removeEventListener('keydown', shortcut))
+let typedAt: (typeof undos)[number] | undefined // the newest Undo when something was last typed
+const typed = () => (typedAt = undos.at(-1))
+
+onMounted(() => {
+  window.addEventListener('keydown', shortcut)
+  window.addEventListener('input', typed)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', shortcut)
+  window.removeEventListener('input', typed)
+})
 
 async function leave() {
   if (!(await mayLeave())) return

@@ -211,7 +211,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { QInput, Screen } from 'quasar'
 import {
@@ -342,6 +342,9 @@ watch(
   { immediate: true }
 )
 
+// Whichever way a chat is asked for, even the one already open, it takes over from the list.
+onUnmounted(router.afterEach(() => (isListing.value = false)))
+
 // askOf puts the last question to another model too.
 async function askOf(model: string) {
   chat.value.model = model
@@ -351,7 +354,6 @@ async function askOf(model: string) {
 }
 
 function pick(id?: string) {
-  isListing.value = false
   void router.push({ query: id ? { id } : {} })
 }
 
