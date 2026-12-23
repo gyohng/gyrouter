@@ -73,6 +73,7 @@
           @filter="(typed, done, abort) => suggest(t, typed, done, abort)"
           @input-value="pick(t, $event)"
           @update:model-value="pick(t, $event)"
+          @keydown.enter="complete(t)"
           @focus="opened = t.model ?? ''"
           @popup-hide="settle(t)"
         )
@@ -291,6 +292,18 @@ function pick(t: Target, model: string) {
   t.model = model
   if (!isOwn) t.efforts = family(t)
   if (!lists.has(t.credential ?? '')) early.add(t)
+}
+
+// Enter takes the one name that is left of a search. Any other way out keeps what was typed.
+function complete(t: Target) {
+  const typed = t.model
+  if (!typed || typed === opened.value) return
+
+  const [name, ...more] = lists.get(t.credential ?? '')?.filter(l => fits(l.id, typed)) ?? []
+  if (!name || more.length) return
+
+  pick(t, name.id)
+  fields.get(t)!.updateInputValue(name.id, true)
 }
 
 // The arrow keys try one name after another on the way to a choice: it is made once the list
