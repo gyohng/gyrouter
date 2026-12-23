@@ -12,4 +12,15 @@ window.addEventListener(
   },
   { capture: true }
 )
+
+// What is typed here is ids, addresses, keys and searches, which a phone would capitalize and
+// correct. A field for prose says so by an autocapitalize of its own.
+window.addEventListener('focusin', ({ target }) => {
+  if (!(target instanceof HTMLElement) || !target.matches('input, textarea')) return
+  if (target.hasAttribute('autocapitalize')) return
+
+  target.setAttribute('autocapitalize', 'none')
+  target.setAttribute('autocorrect', 'off')
+  target.spellcheck = false
+})
 </script>

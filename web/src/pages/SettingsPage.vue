@@ -39,6 +39,7 @@ q-page.page
           q-input(
             v-model="form.publicURL"
             aria-label="Public URL"
+            inputmode="url"
             placeholder="https://llm.example.net"
             outlined
             dense

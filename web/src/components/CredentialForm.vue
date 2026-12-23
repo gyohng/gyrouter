@@ -104,7 +104,7 @@ q-form(:inert="isHeld" @submit="keep")
       .cols
         label.field.span2
           span.label Base URL
-          q-input(v-model="form.baseURL" placeholder="https://" outlined dense)
+          q-input(v-model="form.baseURL" inputmode="url" placeholder="https://" outlined dense)
           span.hint(v-if="form.baseURL") Requests go to #[span.mono {{ whole }}]
         .field.span2
           span.label Dialects
@@ -149,7 +149,7 @@ q-form(:inert="isHeld" @submit="keep")
       .cols
         label.field
           span.label Outbound proxy
-          q-input(v-model="form.proxy" placeholder="none" outlined dense)
+          q-input(v-model="form.proxy" inputmode="url" placeholder="none" outlined dense)
           span.hint Optional. A URL this credential's requests leave through.
         label.field
           span.label Concurrent requests

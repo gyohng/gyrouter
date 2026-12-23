@@ -123,6 +123,7 @@ q-page.page
           type="textarea"
           label="System prompt"
           placeholder="How the model should behave in this chat"
+          autocapitalize="sentences"
           :input-style="{ maxHeight: '25vh' }"
           :disable="isOpening"
           autogrow
@@ -138,6 +139,7 @@ q-page.page
             type="textarea"
             placeholder="Ask anything"
             aria-label="Message"
+            autocapitalize="sentences"
             :input-style="{ maxHeight: '40vh' }"
             autogrow
             autofocus
