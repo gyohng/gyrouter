@@ -77,23 +77,26 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
     header
       h2 Resolves to
       span.hint What a request for #[b {{ form.id }}] tries, in order.
-    table.grid.dense.flush
+    table.grid.dense.flush.legs
       thead
         tr
-          th(scope="col" style="width: 6%") #
-          th(scope="col" style="width: 46%") Credential → upstream
-          th(scope="col" style="width: 24%") Through
-          th(scope="col" style="width: 24%") State
+          th(scope="col" style="width: 32px") #
+          th(scope="col" style="width: 60%") Credential → upstream
+          th(scope="col") Through
       tbody
         tr(v-for="(l, i) in legs" :key="i")
           td.dim {{ i + 1 }}
-          td {{ credentialOf(l.target.credential)?.name }} #[span.dim → {{ l.target.model }}]
+          td
+            i.st(
+              :class="targetHealth(l.target).state"
+              :title="targetHealth(l.target).text"
+              :aria-label="targetHealth(l.target).text"
+              role="img"
+            )
+            | {{ credentialOf(l.target.credential)?.name }} #[span.dim → {{ l.target.model }}]
+            .hint(v-if="!isReady(targetHealth(l.target))") {{ targetHealth(l.target).text }}
           td
             ModelName(v-if="l.through" :id="l.through")
-          td
-            span.state
-              i.st(:class="targetHealth(l.target).state")
-              | {{ targetHealth(l.target).state }}
 
   section.sec(v-if="hasPolicy")
     header
@@ -255,7 +258,7 @@ import {
   type Model,
   type Target,
 } from '@/stores/config'
-import { describe, modelHealth, targetHealth, upstreamModel } from '@/stores/state'
+import { describe, isReady, modelHealth, targetHealth, upstreamModel } from '@/stores/state'
 import { useAsked } from '@/selection'
 import { edit, isHeld } from '@/unsaved'
 
@@ -524,6 +527,21 @@ button.id
   background: none
   font: inherit
   cursor: copy
+
+// names are read whole here, over two lines if need be
+.legs td
+  padding-block: 6px
+  white-space: normal
+  overflow-wrap: anywhere
+
+  .st
+    margin-right: 8px
+
+  .hint
+    margin-left: 18px
+
+  .model
+    display: inline
 
 @media (max-width: 760px)
   .policy
