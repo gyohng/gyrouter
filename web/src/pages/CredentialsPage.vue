@@ -52,7 +52,7 @@ q-page.page
           )
             td
               .lane
-                i.st(:class="isAsked(c) ? 'busy turning' : credentialHealth(c.id).state")
+                i.st(:class="isAsked(c) ? 'busy turning' : glyph(c)")
                 span.ellipsis {{ c.name }}
             td.at.dim.ellipsis.gt-xs(:title="c.command || c.baseURL") {{ c.command || hostOf(c.baseURL) }}
             td(:title="`${credentialHealth(c.id).text}\n${spentOf(c.id)}`.trim()")
@@ -153,12 +153,22 @@ function hostOf(url: string) {
   return url.replace(/^https?:\/\//, '').split('/')[0]
 }
 
+// It answers as far as is known, but a limit of its account is spent.
+function isLimited(c: Credential) {
+  return ['healthy', 'untried'].includes(credentialHealth(c.id).state) && !!spentOf(c.id)
+}
+
+function glyph(c: Credential) {
+  return isLimited(c) ? 'cooling' : credentialHealth(c.id).state
+}
+
 // The list says how it is; its tooltip and the editor, since when or until when.
 function brief(c: Credential) {
   if (isAsked(c)) return 'Asking'
 
-  const { state, cooling, text } = credentialHealth(c.id)
-  if (['healthy', 'untried'].includes(state) && spentOf(c.id)) return 'Limit spent'
+  if (isLimited(c)) return 'Limit spent'
+
+  const { cooling, text } = credentialHealth(c.id)
   return cooling ? reason(cooling.class) : text.split(',')[0]
 }
 
