@@ -95,10 +95,13 @@ q-page.page
         | {{ uncounted.length > 4 ? ` and ${count(uncounted.length - 4, 'other')}` : '' }}
 
     .overflow-auto(v-if="metric !== 'speed'" :class="{ stale: isReading || failure }")
-      table.grid.dense.pivot(v-if="by === 'pivot'")
+      table.grid.dense.pivot(
+        v-if="by === 'pivot'"
+        :style="{ minWidth: `max(950px, ${220 + 76 * (groups.length + 1)}px)` }"
+      )
         thead
           tr
-            th(scope="col" style="width: 24%") Model
+            th(scope="col" style="width: 220px") Model
             th.r(v-for="k in groups" :key="k.id" scope="col") {{ k.name }}
             th.r(scope="col") All keys
         tbody
