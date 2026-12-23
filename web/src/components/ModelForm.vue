@@ -522,7 +522,8 @@ async function drop() {
 button.id
   min-width: 0
   text-align: left
-  padding: 0
+  margin-block: -6px // room for a finger, at no cost to the line
+  padding: 6px 0
   border: 0
   background: none
   font: inherit

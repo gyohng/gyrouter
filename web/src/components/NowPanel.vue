@@ -275,6 +275,10 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
   .what
     display: contents
 
+    // as tall as the buttons beside it, for a finger
+    > a
+      padding-block: 4px
+
 @media (max-width: 1100px)
   .trends
     grid-template-columns: repeat(2, minmax(0, 1fr))
