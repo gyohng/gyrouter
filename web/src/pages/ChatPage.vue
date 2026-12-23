@@ -57,6 +57,7 @@ q-page.page(@dragover="over" @drop="dropped")
             :turn="t"
             :running="isRunning && i === chat.turns.length - 1"
             :reading="!isAtEnd"
+            :sought="landed === `${chat.id} ${i}`"
             @read="isAtEnd = false"
             @flip="flip(chat, t, $event)"
           )
@@ -427,9 +428,11 @@ async function askOf(model: string) {
 }
 
 // A chat found by its words opens where they are said.
-const place = ref<Found>()
+const place = ref<Found>(),
+  landed = ref('') // the turn it was in
 
 async function pick(id?: string, at?: Found) {
+  landed.value = ''
   await router.push({ query: id ? { id } : {} })
 
   // The chat open here may have gone on elsewhere, to where the words are.
@@ -450,30 +453,52 @@ function pickFirst() {
   if (first && (!first.found || found.value.typed === seek.value)) void pick(first.id, first.found)
 }
 
+function longest() {
+  return found.value.typed.split(/\s+/).toSorted((a, b) => b.length - a.length)[0]!
+}
+
 // The passage with all the words, or with the longest, which is the one the list shows.
 function passage(turn: Element) {
   const { typed } = found.value,
-    [longest] = typed.split(/\s+/).toSorted((a, b) => b.length - a.length),
     parts = [...turn.querySelectorAll('p, li, td, pre, h1, h2, h3, h4')]
 
   const having = (words: string) => parts.find(e => fits(e.textContent!, words))
-  return having(typed) ?? having(longest!)
+  return having(typed) ?? having(longest())
+}
+
+// A question is one text, however long: the word itself is gone to, and lit as selected.
+function light(question: Element) {
+  const text = question.firstElementChild!.firstChild as Text,
+    word = longest(),
+    from = text.data.toLowerCase().indexOf(word.toLowerCase())
+
+  if (from < 0) return question.scrollIntoView({ block: 'start' })
+
+  getSelection()!.setBaseAndExtent(text, from, text, from + word.length)
+
+  const el = turns.value!,
+    { top } = getSelection()!.getRangeAt(0).getBoundingClientRect()
+  el.scrollTop += top - el.getBoundingClientRect().top - el.clientHeight / 2
 }
 
 watch(
   [place, chat],
-  () => {
+  async () => {
     if (place.value?.id !== chat.value.id) return
 
     const { turn: at } = place.value
     place.value = undefined
     if (!chat.value.turns[at]) return
 
+    isAtEnd.value = false
+    landed.value = `${chat.value.id} ${at}`
+    await nextTick()
+
     const turn = turns.value!.firstElementChild!.children[at]!,
       part = passage(turn) ?? turn
 
-    isAtEnd.value = false
-    part.scrollIntoView({ block: part === turn ? 'start' : 'center' })
+    if (chat.value.turns[at]!.role === 'user') light(turn)
+    else part.scrollIntoView({ block: part === turn ? 'start' : 'center' })
     part.animate([{ background: 'var(--accent-wash)' }, {}], { duration: 2500, easing: 'ease-in' })
     keepUp()
   },

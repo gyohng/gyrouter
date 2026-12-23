@@ -19,19 +19,23 @@ export type Sum = {
   cacheWrite: number
   reasoning: number
   cost: number
+  uncosted: number // requests that used tokens, but had no price
   ttft: number // mean ms, over the requests that were answered
   duration: number // mean ms
   speed: number // output tokens a second, over the time spent on them
 }
 
 const TOKENS = ['input', 'output', 'cacheRead', 'cacheWrite', 'reasoning'] as const
-const ADDED = ['requests', 'errors', 'fellBack', 'cost', ...TOKENS] as const
+const ADDED = ['requests', 'errors', 'fellBack', 'cost', 'uncosted', ...TOKENS] as const
 
 // Which rows of the log to sum: of one key, model or credential, with some words in them, or all.
 export type Only = { key?: string; model?: string; credential?: string; text?: string }
 
 // How the log is summed: over which time, in stretches of what size, grouped by what.
-export type Cut = { span: Span; by: ('key' | 'model' | 'credential' | 'client' | 'error')[] }
+export type Cut = {
+  span: Span
+  by: ('key' | 'model' | 'credential' | 'client' | 'error' | 'served')[]
+}
 
 function query({ from, to }: Span, only: Only, until: number) {
   const { key, model, credential, text } = only
@@ -85,6 +89,7 @@ export function added(sums: Sum[], rows: Request[], { span, by }: Cut, only: Onl
       requests: 1,
       errors: r.error && r.error !== 'cancelled' ? 1 : 0,
       fellBack: !r.error && r.attempts > 1 ? 1 : 0,
+      uncosted: !r.cost && prompt(r) + r.output ? 1 : 0,
     }
 
     const was = at.get(place(one))
@@ -151,10 +156,11 @@ export function tokens(s: Sum) {
 }
 
 function nothing(group: string[]): Sum {
-  const counts = { requests: 0, errors: 0, fellBack: 0, cost: 0, ttft: 0, duration: 0, speed: 0 }
+  const counts = { requests: 0, errors: 0, fellBack: 0, cost: 0, uncosted: 0 }
+  const means = { ttft: 0, duration: 0, speed: 0 }
   const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 }
 
-  return { group, t: 0, ...counts, ...tokens }
+  return { group, t: 0, ...counts, ...means, ...tokens }
 }
 
 // total adds sums into one. A mean weighs as much as the requests behind it; a speed is

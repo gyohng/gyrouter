@@ -66,7 +66,7 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import QrCode from '@/components/QrCode.vue'
 import { attempt, confirmed, copy } from '@/attempt'
-import { config, loadConfig } from '@/stores/config'
+import { config, finish } from '@/stores/config'
 import { approveAgain, forgetTailscale, setTailscale, state } from '@/stores/state'
 
 const SAID: Record<string, string> = {
@@ -98,7 +98,7 @@ const hostname = ref(config.settings.tailscale.hostname || 'gyrouter')
 async function act(change: () => Promise<unknown>) {
   await attempt(async () => {
     await change()
-    await loadConfig()
+    await finish()
   })
 }
 

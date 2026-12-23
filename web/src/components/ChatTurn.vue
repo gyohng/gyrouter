@@ -54,7 +54,8 @@ import { speed, takes, type Stats, type Turn } from '@/stores/chat'
 import { modelOf, type Target } from '@/stores/config'
 import { isRefused, mending, remedy, targetHealth } from '@/stores/state'
 
-const props = defineProps<{ turn: Turn; running: boolean; reading: boolean }>()
+// sought: a search found something in it
+const props = defineProps<{ turn: Turn; running: boolean; reading: boolean; sought: boolean }>()
 // flip: another answer to the same question is to be shown.
 const emit = defineEmits<{ read: []; flip: [at: number] }>()
 
@@ -64,6 +65,12 @@ const at = computed(() => props.turn.at ?? 0)
 const isLong = computed(() => /^(.*\n){16}|^[^]{1500}/.test(props.turn.text)),
   isWhole = ref(false),
   question = ref<HTMLElement>()
+
+watch(
+  () => props.sought,
+  is => is && (isWhole.value = true),
+  { immediate: true }
+)
 
 async function unfold() {
   emit('read')

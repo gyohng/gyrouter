@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 import { api } from '@/api/http'
-import { loadConfig } from '@/stores/config'
+import { finish } from '@/stores/config'
 import { rereadOf } from '@/stores/quota'
 
 // What a person takes to a browser to sign a credential in.
@@ -27,7 +27,7 @@ export async function beginSignIn(credential: string) {
 // signInEnded hears how a sign-in ended, this page's or another's. One that went well
 // changed the config.
 export function signInEnded({ credential, error }: { credential: string; error: string }) {
-  if (!error) void loadConfig()
+  if (!error) void finish()
 
   if (credential !== signing.credential) return
 

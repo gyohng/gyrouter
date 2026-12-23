@@ -274,6 +274,7 @@ type Sum struct {
 	CacheWrite int     `json:"cacheWrite"`
 	Reasoning  int     `json:"reasoning"`
 	Cost       float64 `json:"cost"`
+	Uncosted   int     `json:"uncosted"` // used tokens, but had no price
 	TTFT       float64 `json:"ttft"`     // mean ms, over the requests that were answered
 	Duration   float64 `json:"duration"` // mean ms
 	Speed      float64 `json:"speed"`    // output tokens a second, over the time spent on them
@@ -303,8 +304,9 @@ func (s *Store) Analytics(q Query, by []string, bucket time.Duration) ([]Sum, er
 
 	rows, err := s.r.Query(`SELECT `+t+` AS `+cols+`, COUNT(*), SUM(`+outcomes["failed"]+`),
 			SUM(`+outcomes["fellback"]+`), SUM(input), SUM(output), SUM(cache_read),
-			SUM(cache_write), SUM(reasoning), SUM(cost), COALESCE(AVG(NULLIF(ttft, 0)), 0),
-			AVG(duration),
+			SUM(cache_write), SUM(reasoning), SUM(cost),
+			SUM(cost = 0 AND input + output + cache_read + cache_write > 0),
+			COALESCE(AVG(NULLIF(ttft, 0)), 0), AVG(duration),
 			COALESCE(SUM(output) * 1000.0 / SUM(CASE WHEN output > 0 THEN `+took+` END), 0)
 		FROM requests WHERE `+where+`
 		GROUP BY `+cols+` ORDER BY `+cols, args...)
@@ -324,8 +326,8 @@ func (s *Store) Analytics(q Query, by []string, bucket time.Duration) ([]Sum, er
 		}
 
 		into = append(into, &sum.Requests, &sum.Errors, &sum.FellBack, &sum.Input, &sum.Output,
-			&sum.CacheRead, &sum.CacheWrite, &sum.Reasoning, &sum.Cost, &sum.TTFT, &sum.Duration,
-			&sum.Speed)
+			&sum.CacheRead, &sum.CacheWrite, &sum.Reasoning, &sum.Cost, &sum.Uncosted, &sum.TTFT,
+			&sum.Duration, &sum.Speed)
 
 		if err := rows.Scan(into...); err != nil {
 			return nil, err

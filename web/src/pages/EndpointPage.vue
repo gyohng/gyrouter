@@ -168,7 +168,7 @@ q-page.page
       TailscaleTile
 
   //- a key just made is the one the snippet is for: Copy is all that is left
-  KeyDialog(v-if="editing" :item="editing" @made="offer" @done="editing = null")
+  KeyDialog(v-if="editing" :key="editing.id" :item="editing" @made="offer" @done="editing = null")
 </template>
 
 <script setup lang="ts">

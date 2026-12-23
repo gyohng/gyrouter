@@ -304,10 +304,11 @@ export function told(m: Model) {
   return config.combos[m.id] ?? m.meta
 }
 
-// finals counts the changes that have no Undo. One that was offered before them works no more.
+// finals counts the changes that offer no Undo. One that was offered before them works no more.
 export const finals = ref(0)
 
-async function finish() {
+// finish follows such a change.
+export async function finish() {
   finals.value++
   await loadConfig()
 }
@@ -376,12 +377,9 @@ function pathOf(id: string) {
 
 // A model's id is its name, so the id it had says which one to replace.
 export async function saveModel(model: Model, was?: string) {
-  if (!was) {
-    await api('/models', [model])
-    return loadConfig()
-  }
+  if (was) await api(`/models/${pathOf(was)}`, model, 'PUT')
+  else await api('/models', [model])
 
-  await api(`/models/${pathOf(was)}`, model, 'PUT')
   await finish()
 }
 
@@ -506,13 +504,13 @@ export function modelOf(id?: string) {
   return config.models.find(m => m.id === id)
 }
 
-// lacksPrice is whether a model is paid for by the token, at an account with a key, and what it
-// comes to is not known.
-export function lacksPrice(id: string) {
-  const m = modelOf(id)
-  if (!m || Object.values(m.meta.price).some(Boolean)) return false
+export function hasPrice(id: string) {
+  return Object.values(modelOf(id)?.meta.price ?? {}).some(Boolean)
+}
 
-  return m.targets.some(t => {
+// isPaid is whether a model is paid for by the token, at an account with a key.
+export function isPaid(id: string) {
+  return !!modelOf(id)?.targets.some(t => {
     const c = config.credentials.find(c => c.id === t.credential)
     return c?.method === 'http' && c.auth === 'key' && !!c.key
   })

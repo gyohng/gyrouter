@@ -73,7 +73,7 @@ func TestLog(t *testing.T) {
 		{TS: at(2), Key: "k2", Model: "fast", Served: "", Credential: "", Upstream: "",
 			API: "messages", Status: 429, Error: "rate_limit", Attempts: 3, Trace: jsontext.Value(`[]`),
 			Duration: 50},
-		{TS: at(3), Key: "k2", Model: "claude/haiku", Served: "claude/haiku", Credential: "c2",
+		{TS: at(3), Key: "k2", Model: "claude/haiku", Served: "claude/haiku", Credential: "c2", Input: 7,
 			Upstream: "claude-haiku", API: "messages", Status: 499, Error: "cancelled", Attempts: 1,
 			Trace: jsontext.Value(`[]`), Duration: 70},
 	}
@@ -166,7 +166,7 @@ func TestLog(t *testing.T) {
 		want := []Sum{
 			{Group: []string{"k1", "fast"}, Requests: 2, FellBack: 1, Input: 40, Output: 60, CacheRead: 5,
 				Reasoning: 4, Cost: 0.75, TTFT: 200, Duration: 550, Speed: 60},
-			{Group: []string{"k2", "claude/haiku"}, Requests: 1, Duration: 70},
+			{Group: []string{"k2", "claude/haiku"}, Requests: 1, Input: 7, Uncosted: 1, Duration: 70},
 			{Group: []string{"k2", "fast"}, Requests: 1, Errors: 1, Duration: 50},
 		}
 		if fmt.Sprint(got) != fmt.Sprint(want) {

@@ -88,7 +88,7 @@ q-page.page
       p.dim(v-else-if="sums.length") No answer in this range wrote anything.
 
       p.hint(v-if="metric === 'cost' && uncounted.length")
-        | Not counted, having no price:
+        | Not all is counted, for want of a price at the time:
         template(v-for="(id, i) in uncounted.slice(0, 4)" :key="id")
           | {{ i ? ', ' : ' ' }}
           router-link(:to="{ path: '/models', query: { model: id, price: '' } }") {{ id }}
@@ -195,8 +195,8 @@ import {
   credentialName,
   credentialsByName,
   folderOf,
+  isPaid,
   keyName,
-  lacksPrice,
   modelsByName,
   type Key,
 } from '@/stores/config'
@@ -331,7 +331,7 @@ const span = computed(() => spanOf(range.value, custom))
 
 const cut = computed<Cut>(() => ({
   span: span.value,
-  by: ['key', 'model', 'credential', 'client'],
+  by: ['key', 'model', 'credential', 'client', 'served'],
 }))
 
 // What each filter offers.
@@ -393,9 +393,12 @@ const groups = computed(() => ranked(...UNDER[by.value]))
 // The pivot has a row for every model and a column for every key.
 const models = computed(() => ranked(...UNDER.model))
 
-// The models whose use the costs leave out, the most used first.
+// The models whose use the costs leave out, the most used first. A price counts from when it is
+// set, and is that of the model that answered.
 const uncounted = computed(() => {
-  const list = split(sums.value, UNDER.model[0]).filter(s => tokens(s) && lacksPrice(s.group[0]!))
+  const free = sums.value.filter(s => s.uncosted && isPaid(s.group[4]!))
+  const list = split(free, s => s.group[4]!)
+
   return list.sort((a, b) => tokens(b) - tokens(a)).map(s => s.group[0]!)
 })
 
