@@ -72,7 +72,8 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
           v-if="form.id"
           v-close-popup
           flat
-          label="Its requests"
+          label="Log"
+          aria-label="Its requests in the log"
           :to="{ path: '/log', query: { key: form.id } }"
         )
         q-space

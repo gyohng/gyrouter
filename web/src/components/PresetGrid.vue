@@ -9,7 +9,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
     .body
       q-input(
         v-model="find"
-        placeholder="Find a preset, or paste a key or a URL"
+        placeholder="Find, or paste a key or URL"
         outlined
         dense
         autofocus
