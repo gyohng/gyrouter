@@ -44,6 +44,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
 import { computed, ref } from 'vue'
 import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
+import { fits } from '@/find'
 import { fresh, fromURL, groups, isKey, ownerOf, type Preset } from '@/presets'
 import type { Credential } from '@/stores/config'
 
@@ -54,20 +55,30 @@ const find = ref(''),
 
 const typed = computed(() => fromURL(find.value.trim()))
 
-function named(q: string) {
+const byName = (p: Preset) => p.name,
+  byAnything = (p: Preset) => [p.name, p.also, p.says, p.command].join(' ')
+
+function search(words: string, by: (p: Preset) => string) {
   const some = groups.map(g => ({
     title: g.title,
-    presets: g.presets.filter(p => p.name.toLowerCase().includes(q) && (!key.value || takesKey(p))),
+    presets: g.presets.filter(p => fits(by(p), words) && (!key.value || takesKey(p))),
   }))
 
   return some.filter(g => g.presets.length)
 }
 
-const found = computed(() => named(find.value.trim().toLowerCase())),
-  isUnknown = computed(() => !found.value.length)
+// A name goes first: "claude" is Claude Code, and "gpt" is whatever serves it.
+const found = computed(() => {
+  const words = find.value.trim(),
+    some = search(words, byName)
+
+  return some.length ? some : search(words, byAnything)
+})
+
+const isUnknown = computed(() => !found.value.length)
 
 // What is no preset's name may still be one of the last group's: a custom one.
-const shown = computed(() => (isUnknown.value ? named('').slice(-1) : found.value))
+const shown = computed(() => (isUnknown.value ? search('', byName).slice(-1) : found.value))
 
 // Enter takes what is typed as if it were pasted, or else the first that is left: "deep",
 // Enter, and the form is open.

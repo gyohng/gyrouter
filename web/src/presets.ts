@@ -12,6 +12,7 @@ import {
 export type Preset = {
   name: string
   says: string // the line under its name in the grid
+  also?: string // what else it is looked for by
   apis?: string[] // an endpoint: its dialects, preferred first
   keys?: RegExp // how its keys begin, where that tells them from others'
   baseURL?: string
@@ -50,6 +51,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
     presets: [
       {
         name: 'OpenAI',
+        also: 'gpt chatgpt',
         says: 'responses, chat',
         keys: /^sk-(proj|svcacct)-/,
         apis: ['responses', 'chat'],
@@ -58,6 +60,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       },
       {
         name: 'Anthropic',
+        also: 'opus sonnet haiku fable',
         says: 'messages',
         keys: /^sk-ant-(?!oat)/,
         apis: ['messages'],
@@ -74,6 +77,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       },
       {
         name: 'Z.ai GLM',
+        also: 'zai zhipu bigmodel',
         says: 'chat · coding plan',
         apis: chat,
         baseURL: 'https://api.z.ai/api/coding/paas/v4',
@@ -82,6 +86,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       },
       {
         name: 'Kimi',
+        also: 'moonshot k2',
         says: 'chat · coding plan',
         keys: /^sk-kimi-/,
         apis: chat,
@@ -157,6 +162,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       },
       {
         name: 'Gemini',
+        also: 'google ai studio',
         says: 'chat, OpenAI-style',
         keys: /^(AIza|AQ\.)/,
         apis: chat,
@@ -165,6 +171,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       },
       {
         name: 'Grok',
+        also: 'supergrok premium',
         says: 'responses · sign in',
         apis: ['responses'],
         baseURL: 'https://cli-chat-proxy.grok.com/v1',
@@ -179,6 +186,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
     presets: [
       {
         name: 'LM Studio',
+        also: 'lmstudio',
         says: 'four dialects',
         apis: ['chat', 'responses', 'messages', 'completions'],
         baseURL: 'http://localhost:1234/v1',
@@ -198,6 +206,7 @@ export const groups: { title: string; presets: Preset[] }[] = [
       },
       {
         name: 'llama.cpp',
+        also: 'llamacpp gguf',
         says: 'chat, completions',
         apis: local,
         baseURL: 'http://localhost:8080/v1',
@@ -211,14 +220,29 @@ export const groups: { title: string; presets: Preset[] }[] = [
       // a subscription's token is for its CLI alone, which signs in by itself
       {
         name: 'Claude Code',
+        also: 'opus sonnet haiku fable max pro',
         says: 'cli',
         keys: /^sk-ant-oat/,
         method: 'cli',
         driver: 'claude',
         command: 'claude',
       },
-      { name: 'Codex', says: 'cli', method: 'cli', driver: 'codex', command: 'codex' },
-      { name: 'Antigravity', says: 'cli', method: 'cli', driver: 'agy', command: 'agy' },
+      {
+        name: 'Codex',
+        also: 'gpt chatgpt plus',
+        says: 'cli',
+        method: 'cli',
+        driver: 'codex',
+        command: 'codex',
+      },
+      {
+        name: 'Antigravity',
+        also: 'google',
+        says: 'cli',
+        method: 'cli',
+        driver: 'agy',
+        command: 'agy',
+      },
       { name: 'Grok Build', says: 'cli', method: 'cli', driver: 'grok', command: 'grok' },
       {
         name: 'Codex app-server',
