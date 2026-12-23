@@ -139,6 +139,9 @@ export default defineRouter(() => {
 
     part.tabIndex = -1
     part.focus()
+
+    // What is above it may only now be taking its height.
+    requestAnimationFrame(() => part.scrollIntoView({ block: 'center' }))
   })
 
   return router

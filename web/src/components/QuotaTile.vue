@@ -1,5 +1,5 @@
 <template lang="pug">
-article.box.tile(:style="{ gridRow: `span ${height + 16}` }")
+article.box.tile(:id="tracker.id" :style="{ gridRow: `span ${height + 16}` }")
   q-resize-observer(:debounce="0" @resize="height = $event.height")
   header.lane
     q-icon.grip(

@@ -22,7 +22,6 @@ q-dialog(:model-value="true" position="top" @hide="emit('done')")
         q-icon(:name="o.icon")
         span.name {{ o.label }}
         span.dim.push {{ o.hint }}
-      .empty(v-if="!shown.length") Nothing by that name.
 </template>
 
 <script setup lang="ts">
@@ -75,7 +74,7 @@ function place(page: string, hint: string, label: string, name: string, id: stri
   return { label, hint, to: `${page}?${name}=${encodeURIComponent(id)}`, icon }
 }
 
-function part([page, label, hash, words]: (typeof PARTS)[number]): Place {
+function part([page, label, hash, words]: readonly [string, string, string, string]): Place {
   const { icon, label: hint } = props.pages.find(p => p.to === page)!
   return { label, hint, to: `${page}#${hash}`, icon, words }
 }
@@ -96,6 +95,7 @@ const places = computed(() => [
   ...modelsByName.value.map(m => place('/models', 'Model', m.id, 'model', m.id)),
   ...credentialsByName.value.map(c => place('/credentials', 'Credential', c.name, 'id', c.id)),
   ...config.policies.map(p => place('/policies', 'Policy', p.name, 'id', p.id)),
+  ...config.trackers.map(t => part(['/quota', t.name, t.id, ''])),
   ...config.keys.map(k => place('/log', 'Key, its requests', k.name, 'key', k.id)),
   ...PARTS.map(part),
   ...chats.list.map(c => place('/chat', 'Chat', c.title, 'id', c.id)),
@@ -108,6 +108,11 @@ const lately = computed(() => {
 
   return known.filter(p => p && p.to !== now) as Place[]
 })
+
+// What is typed may be an error, an address or anything else the log has.
+function logged(text: string) {
+  return place('/log', 'Log', `Search the log for “${text}”`, 'text', text)
+}
 
 // Every word typed is somewhere in the name, in what it is or in what else it is looked for by.
 // A name that starts with the first word comes first, and one that has none of it last.
@@ -124,7 +129,7 @@ const shown = computed(() => {
   }
 
   const found = places.value.filter(o => rank(o) >= 0)
-  return found.sort((a, b) => rank(a) - rank(b)).slice(0, 40)
+  return [...found.sort((a, b) => rank(a) - rank(b)).slice(0, 40), logged(find.value.trim())]
 })
 
 // The chats may come late: what is lit stays lit as they move it down.
@@ -197,8 +202,4 @@ void loadChats().catch(() => {}) // without them there is still the rest
 
   &.on
     background: var(--well)
-
-.empty
-  padding: 16px 10px
-  color: var(--ink-3)
 </style>

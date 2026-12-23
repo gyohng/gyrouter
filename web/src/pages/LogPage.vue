@@ -427,14 +427,28 @@ function bar(r: Request, part: number) {
 // The filters live in the address as well, so a filtered log can be linked to and kept.
 const FILTERS = ['key', 'model', 'credential', 'error', 'outcome', 'text'] as const
 
-for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
+function readAddress() {
+  for (const f of FILTERS) Object.assign(log, { [f]: route.query[f] ?? '' })
 
-// What a link filters for may be days old.
-const { window: asked } = route.query
-if (String(asked) in logs.WINDOWS) log.window = asked as typeof log.window
-else if (FILTERS.some(f => log[f])) log.window = '7d'
+  // What a link filters for may be days old.
+  const { window: asked } = route.query
+  if (String(asked) in logs.WINDOWS) log.window = asked as typeof log.window
+  else if (FILTERS.some(f => log[f])) log.window = '7d'
 
-log.isFitting = !asked && !FILTERS.some(f => log[f])
+  log.isFitting = !asked && !FILTERS.some(f => log[f])
+}
+
+readAddress()
+
+// The page's own addresses say what it filters for: one that differs was gone to from the menu,
+// or jumped to, and says no window.
+watch(
+  () => route.query,
+  q => {
+    const isOther = !q.window && FILTERS.some(f => log[f] !== (q[f] ?? ''))
+    if (route.path === '/log' && isOther) readAddress()
+  }
+)
 
 async function select(id?: number) {
   const set = FILTERS.filter(f => log[f]).map(f => [f, log[f]]),
