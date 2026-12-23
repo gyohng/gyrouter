@@ -86,10 +86,10 @@ q-page.page
           thead
             tr
               th(scope="col" style="width: 14%") Name
-              th(scope="col" style="width: 26%") Key
+              th.secret(scope="col") Key
               th.gt-xs(scope="col") May use
-              th.gt-xs(v-if="hasNotes" scope="col" style="width: 22%") Note
-              th.gt-xs(scope="col" style="width: 20%") Last 24h
+              th.gt-sm(v-if="hasNotes" scope="col" style="width: 16%") Note
+              th.gt-xs(scope="col" style="width: 168px") Last 24h
               th(scope="col" style="width: 68px") Enabled
               th(scope="col" style="width: 5%" aria-label="Edit")
           tbody
@@ -122,7 +122,7 @@ q-page.page
                     :class="{ spent: (spent[k.id] ?? 0) >= k.daily }"
                     title="Tokens, since the server's midnight"
                   ) {{ used(k) }}
-              td.dim.gt-xs(v-if="hasNotes") {{ k.note }}
+              td.dim.gt-sm(v-if="hasNotes" :title="k.note") {{ k.note }}
               td.own.gt-xs(@click.stop)
                 router-link(v-if="uses.has(k.id)" :to="`/log?window=24h&key=${k.id}`") {{ uses.get(k.id) }}
                 span.dim(v-else-if="day") Not used
@@ -373,7 +373,9 @@ async function enable(k: Key, enabled: boolean) {
   color: var(--failed)
 
 .keys
-  min-width: 860px
+  // a masked key and its two buttons
+  .secret
+    width: 220px
 
   // the key and the switch are not for opening the row
   .own
@@ -395,8 +397,10 @@ async function enable(k: Key, enabled: boolean) {
     grid-template-columns: minmax(0, 1fr)
 
   .keys
-    min-width: 0
     table-layout: auto
+
+    .secret
+      width: auto
 
     .mono
       white-space: nowrap

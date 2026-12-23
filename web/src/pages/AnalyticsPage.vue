@@ -12,9 +12,9 @@ q-page.page
       span.gt-sm(title="The share of the prompt read from a cache")
         b {{ cached(all) }}
         | cached
-      span
+      span(title="At list prices")
         b {{ money(all.cost) }}
-        | at list prices
+        | cost
         em(v-if="was?.cost" :title="since") {{ against(all.cost, was.cost) }}
     q-btn-toggle.seg(v-model="range" :options="options(RANGES)" v-bind="SEG")
 
@@ -548,7 +548,11 @@ watch(
 
 @media (min-width: 761px) and (max-width: 900px)
   .figs
-    display: none
+    gap: 8px
+    margin-right: 0
+
+    b
+      margin-right: 3px
 
 @media (max-width: 760px)
   .tools > .lane
