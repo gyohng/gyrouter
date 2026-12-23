@@ -502,6 +502,7 @@ const STEPS: Record<string, number> = { j: 1, k: -1, ArrowDown: 1, ArrowUp: -1 }
 function step(e: KeyboardEvent) {
   const isTyping = e.target instanceof Element && e.target.closest('input, textarea')
   if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return
+  if (document.querySelector('.q-dialog:not(.routed)')) return // the keys are its own
 
   if (e.key === 'Escape' && at.value >= 0) return void select()
 

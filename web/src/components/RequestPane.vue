@@ -6,7 +6,10 @@ header.head
       b {{ verdict }}
       span.dim.push {{ moment(row.ts) }}
     .dim.ellipsis
-      | {{ keyName(row.key) }} ·
+      button.to(v-if="key" type="button" @click="isEditing = true") {{ key.name }}
+      template(v-else) {{ keyName(row.key) }}
+      |
+      | ·
       |
       router-link.to(
         v-if="modelOf(row.model)"
@@ -30,11 +33,18 @@ section.sec(v-if="row.trace?.length")
         @click="Object.assign(log, like)"
       )
       q-btn.small(
+        v-if="key && row.error === 'key_limit'"
+        label="Change the limit"
+        @click="isEditing = true"
+      )
+      q-btn.small(
         v-if="isAlone"
         label="Add a fallback"
         :to="{ path: '/models', query: { model: row.model, fallback: '' } }"
       )
   TraceSteps(:steps="row.trace")
+
+KeyDialog(v-if="key && isEditing" :item="key" @done="isEditing = false")
 
 section.sec(v-if="isCounted")
   h2 Tokens and cost
@@ -44,7 +54,8 @@ section.sec(v-if="isCounted")
       dd {{ value }}
 
 section.sec(v-if="isBare")
-  p.hint
+  p.hint(v-if="row.error === 'key_limit'") Turned away at the door, with nothing kept of what it carried.
+  p.hint(v-else)
     | What it carried is not kept.
     |
     router-link(to="/settings#keep-bodies") The settings
@@ -87,6 +98,7 @@ section.bodies(v-else)
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
+import KeyDialog from '@/components/KeyDialog.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { copy } from '@/attempt'
 import { moment, dollars, rate, secs, whole } from '@/format'
@@ -133,6 +145,10 @@ const isCounted = computed(() => {
   const { input, output, cacheRead, cacheWrite } = props.row
   return input + output + cacheRead + cacheWrite > 0
 })
+
+// The admin's own requests, and those of a key that is gone, have none to change.
+const key = computed(() => config.keys.find(k => k.id === props.row.key))
+const isEditing = ref(false)
 
 // It failed for want of another target, which it still has not got.
 const isAlone = computed(() => {
@@ -254,6 +270,14 @@ void load()
   align-items: flex-start
   height: auto
   padding-block: 10px
+
+button.to
+  padding: 0
+  border: 0
+  background: none
+  font: inherit
+  color: inherit
+  cursor: pointer
 
 .facts
   display: grid

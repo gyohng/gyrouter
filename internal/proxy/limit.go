@@ -40,7 +40,7 @@ func (s *Server) over(k *config.Key, now time.Time) *route.Failure {
 		s.asked[k.ID] = last
 
 		return limited(route.RateLimit, last[n-k.Rate].Add(time.Minute).Sub(now),
-			"this key may make %d requests a minute", k.Rate)
+			"this key's requests are limited to %d a minute", k.Rate)
 	}
 
 	if s.asked == nil {

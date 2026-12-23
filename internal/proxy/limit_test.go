@@ -29,7 +29,7 @@ func TestKeyLimits(t *testing.T) {
 
 	last := ask("gy-slow", "/v1/chat/completions")
 	if wait := last.header.Get("Retry-After"); wait == "" || wait == "0" ||
-		!strings.Contains(last.body, "2 requests a minute") {
+		!strings.Contains(last.body, "limited to 2 a minute") {
 		t.Errorf("refused with %q %s", wait, last.body)
 	}
 
@@ -50,7 +50,7 @@ func TestKeyLimits(t *testing.T) {
 	// The refusals are logged too, as nothing an upstream said.
 	turned := 0
 	for _, row := range w.logged(6) {
-		if row.Error == "key_limit" && strings.Contains(string(row.Trace), "2 requests a minute") {
+		if row.Error == "key_limit" && strings.Contains(string(row.Trace), "limited to 2 a minute") {
 			turned++
 		}
 	}
