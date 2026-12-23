@@ -43,7 +43,14 @@ section.sec(v-if="isCounted")
       dt {{ name }}
       dd {{ value }}
 
-section.bodies
+section.sec(v-if="isBare")
+  p.hint
+    | What it carried is not kept.
+    |
+    router-link(to="/settings#keep-bodies") The settings
+    |
+    | {{ keeping }}.
+section.bodies(v-else)
   q-tabs(v-model="tab" align="left" :breakpoint="0" dense)
     q-tab(v-if="words" name="words" label="In words")
     q-tab(v-for="(label, name) in BODIES" :key="name" :name="name" :label="label")
@@ -73,7 +80,7 @@ section.bodies
     p.dim(v-if="words.isShort")
       | {{ words.text ? 'It stops here' : 'It ended before it said anything' }}: the limit on output tokens was reached.
   pre.code(v-else-if="shown") {{ shown }}
-  p.dim(v-else-if="bodies") {{ tab in bodies ? 'Nothing went this way.' : 'No bodies are kept of this request.' }}
+  p.dim(v-else-if="bodies") Nothing went this way.
 </template>
 
 <script setup lang="ts">
@@ -167,6 +174,15 @@ const verdict = computed(() => {
   return attempts > 1 ? `${status} after falling back` : `${status} answered`
 })
 
+// Nothing was kept of it, or no longer is.
+const isBare = computed(() => !!bodies.value && !Object.keys(bodies.value).length)
+
+const keeping = computed(() => {
+  const { bodies, bodyRows } = config.settings.log
+  if (!bodies) return 'have that turned off'
+  return bodyRows ? `keep the last ${whole(bodyRows)} requests whole` : 'keep every request whole'
+})
+
 const question = computed(() => asked(bodies.value?.request))
 
 const words = computed(() => {
@@ -238,6 +254,10 @@ void load()
   align-items: flex-start
   height: auto
   padding-block: 6px
+
+.hint a
+  text-decoration: underline
+  text-underline-offset: 2px
 
 .facts
   display: grid
