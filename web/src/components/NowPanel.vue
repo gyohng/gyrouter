@@ -9,7 +9,10 @@ section.sec(v-if="!config.models.length")
       span.n(v-else) {{ i + 1 }}
       .grow
         b {{ s.what }}
-        .hint {{ s.how }}
+        .hint
+          | {{ s.how }}
+          |
+          span.gt-sm(v-if="!next && !i") Paste a key or a URL anywhere on this page to begin.
       q-btn(v-if="i === next" color="dark" :label="s.what" :to="s.to")
   p.hint.moving(v-if="!next")
     | Moving in? #[router-link(to="/settings#import") Bring a 9router backup or another gyrouter's config].
@@ -60,6 +63,7 @@ section.now(v-else)
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { symOutlinedCheck } from '@quasar/extras/material-symbols-outlined'
 import LeftWithout from '@/components/LeftWithout.vue'
 import ParkButton from '@/components/ParkButton.vue'
@@ -71,6 +75,7 @@ import { grouped } from '@/grouped'
 import { added, fetchSums, tokens, total } from '@/stores/analytics'
 import type { Cut, Sum } from '@/stores/analytics'
 import { caughtUp, follow, lapse } from '@/stores/arrivals'
+import { usePaste } from '@/paste'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { config } from '@/stores/config'
 import type { Request } from '@/stores/log'
@@ -98,6 +103,12 @@ const steps = [
 ]
 
 const next = computed(() => (config.credentials.length ? 1 : 0))
+
+const router = useRouter()
+
+usePaste(() => {
+  if (!config.credentials.length) void router.push('/credentials?new')
+})
 
 const emit = defineEmits<{ read: [Sum[]] }>()
 

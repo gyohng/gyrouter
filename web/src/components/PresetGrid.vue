@@ -41,10 +41,11 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { fits } from '@/find'
+import { pasted } from '@/paste'
 import { fresh, fromURL, groups, isKey, ownerOf, type Preset } from '@/presets'
 import type { Credential } from '@/stores/config'
 
@@ -123,6 +124,11 @@ function take(text: string) {
 
   return true
 }
+
+onMounted(() => {
+  take(pasted.value)
+  pasted.value = ''
+})
 </script>
 
 <style lang="sass" scoped>

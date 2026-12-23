@@ -20,6 +20,7 @@ q-page.page
 
   .empty(v-if="!config.credentials.length && !editing")
     span A credential is one way to reach one account: an endpoint and its key, or a CLI and its login.
+    span.gt-sm Paste a key or a URL anywhere on this page, or start from a preset.
     q-btn(color="dark" :icon="symOutlinedAdd" label="New credential" @click="isPicking = true")
 
   .split.picks(v-else :class="{ editing }")
@@ -92,6 +93,7 @@ import PageBar from '@/components/PageBar.vue'
 import PresetGrid from '@/components/PresetGrid.vue'
 import { fits } from '@/find'
 import { count } from '@/format'
+import { usePaste } from '@/paste'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { useAsked, useSelection } from '@/selection'
 import { config, credentialsByName, usersOf, type Credential } from '@/stores/config'
@@ -107,6 +109,7 @@ const find = ref(''),
   made = ref('') // one just saved for the first time
 
 useAsked(() => (isPicking.value = true))
+usePaste(() => (isPicking.value = true))
 
 const shown = computed(() => {
   const named = credentialsByName.value.filter(c => fits(c.name, find.value))
