@@ -29,18 +29,21 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { symOutlinedAdd, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { opened, recent } from '@/recent'
+import { clients } from '@/snippets'
 import { chats, loadChats } from '@/stores/chat'
-import { config, credentialsByName, modelsByName } from '@/stores/config'
+import { config, credentialsByName, modelsByName, type Model } from '@/stores/config'
+import { strategies } from '@/strategies'
 
 type Page = { to: string; label: string; icon: string }
 type Place = { label: string; hint: string; to: string; icon: string; words?: string | undefined }
 
 // What a page is looked for by, besides its name.
 const WORDS: Record<string, string> = {
-  '/': 'base url snippet api keys',
-  '/log': 'requests errors history',
+  '/': `base url snippet api keys client setup ${clients.map(c => c.name.toLowerCase()).join(' ')}`,
+  '/log': 'requests history',
   '/analytics': 'cost spend usage tokens speed',
   '/quota': 'limits balance credits',
+  '/settings': 'version listeners tls https certificates',
 }
 
 // The parts of pages worth going straight to: page, label, hash and words.
@@ -50,7 +53,7 @@ const PARTS = [
   ['/settings', 'Require a key', 'require-key', ''],
   ['/settings', 'Keep the admin UI private', 'private', ''],
   ['/settings', 'Public URL', 'public-url', 'address domain'],
-  ['/settings', 'Keep requests for', 'keep-requests', 'log days history'],
+  ['/settings', 'Keep requests for', 'keep-requests', 'log days history retention'],
   ['/settings', 'Keep bodies', 'keep-bodies', 'log'],
   ['/settings', 'Bodies kept', 'bodies-kept', 'log'],
   ['/settings', 'Export the config', 'export', 'backup download'],
@@ -69,9 +72,16 @@ const find = ref(''),
   at = ref(0)
 
 // A place on a page, opened by its query.
-function place(page: string, hint: string, label: string, name: string, id: string): Place {
+function place(
+  page: string,
+  hint: string,
+  label: string,
+  name: string,
+  id: string,
+  words = ''
+): Place {
   const icon = props.pages.find(p => p.to === page)!.icon
-  return { label, hint, to: `${page}?${name}=${encodeURIComponent(id)}`, icon }
+  return { label, hint, to: `${page}?${name}=${encodeURIComponent(id)}`, icon, words }
 }
 
 function part([page, label, hash, words]: readonly [string, string, string, string]): Place {
@@ -79,8 +89,17 @@ function part([page, label, hash, words]: readonly [string, string, string, stri
   return { label, hint, to: `${page}#${hash}`, icon, words }
 }
 
-function made(label: string, to: string): Place {
-  return { label, hint: 'New', to, icon: symOutlinedAdd }
+function made(label: string, to: string, words = ''): Place {
+  return { label, hint: 'New', to, icon: symOutlinedAdd, words: `add create ${words}` }
+}
+
+// A model goes by what it is shown as, and by what its targets are asked for, too.
+function aliases({ meta, targets }: Model) {
+  return [meta.name, ...targets.map(t => t.model)].join(' ').toLowerCase()
+}
+
+function strategyName(id: string) {
+  return strategies.find(s => s.id === id)!.name.toLowerCase()
 }
 
 const places = computed(() => [
@@ -89,12 +108,17 @@ const places = computed(() => [
   made('Import models', '/models?import'),
   made('New credential', '/credentials?new'),
   made('New key', '/?new'),
-  made('New policy', '/policies?new'),
+  made('New policy', '/policies?new', strategies.map(s => s.name.toLowerCase()).join(' ')),
   made('Add tracker', '/quota?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page', words: WORDS[p.to] })),
-  ...modelsByName.value.map(m => place('/models', 'Model', m.id, 'model', m.id)),
-  ...credentialsByName.value.map(c => place('/credentials', 'Credential', c.name, 'id', c.id)),
-  ...config.policies.map(p => place('/policies', 'Policy', p.name, 'id', p.id)),
+  place('/log', 'Log', 'Failed requests', 'outcome', 'failed', 'errors failing failures'),
+  ...modelsByName.value.map(m => place('/models', 'Model', m.id, 'model', m.id, aliases(m))),
+  ...credentialsByName.value.map(c =>
+    place('/credentials', 'Credential', c.name, 'id', c.id, c.baseURL.split('://')[1])
+  ),
+  ...config.policies.map(p =>
+    place('/policies', 'Policy', p.name, 'id', p.id, strategyName(p.strategy))
+  ),
   ...config.trackers.map(t => part(['/quota', t.name, t.id, ''])),
   ...config.keys.map(k => place('/log', 'Key, its requests', k.name, 'key', k.id)),
   ...PARTS.map(part),
