@@ -874,6 +874,11 @@ div.dialog // as particular as Quasar's own corners
       .q-icon
         font-size: 16px
 
+// Quasar's shrinks to nothing on every turn, and a button that is at work looks empty
+.q-spinner-mat .path
+  stroke-dasharray: 80 126
+  animation: q-spin 1s linear infinite
+
 .q-btn--standard
   background: var(--gloss)
   box-shadow: var(--lift)
