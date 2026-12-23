@@ -1,5 +1,5 @@
 <template lang="pug">
-section.sec
+section.sec(ref="pane")
   header
     h2 Terminal
     span.hint(v-if="isTyping")
@@ -30,7 +30,8 @@ import type { Cli } from '@/clis'
 const props = defineProps<{ credential: string; cli?: Cli; typing?: boolean }>()
 const emit = defineEmits<{ done: []; signed: [] }>()
 
-const screen = useTemplateRef<HTMLElement>('screen'),
+const pane = useTemplateRef<HTMLElement>('pane'),
+  screen = useTemplateRef<HTMLElement>('screen'),
   isInstalled = ref(true)
 
 // The command that signs in is typed for them, and the one that installs what is missing.
@@ -73,6 +74,7 @@ onMounted(() => {
   socket.onopen = () => {
     send(JSON.stringify({ cols: term.cols, rows: term.rows }))
     term.focus()
+    pane.value!.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }
 
   let isTyped = false
