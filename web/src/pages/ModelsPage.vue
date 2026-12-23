@@ -168,7 +168,7 @@ q-page.page
       table.grid.dense.pick
         thead
           tr
-            th(scope="col")
+            SortHead(v-model="order" name="" title="Model")
               span.tick(title="Select all" @click="tickAll")
                 q-checkbox(
                   :model-value="picked.length ? isAllPicked || null : false"
@@ -177,11 +177,15 @@ q-page.page
                   dense
                   size="30px"
                 )
-              | Model
             th(scope="col" style="width: 68px") Targets
             th(v-if="hasPolicies" scope="col" style="width: 17%") Policy
-            th.r.gt-xs.context(scope="col" style="width: 78px") Context
-            th.r.gt-xs.price(scope="col" style="width: 106px" title="In / out, per million tokens") $ per 1M
+            SortHead.gt-xs.context(v-model="order" name="Context" style="width: 78px")
+            SortHead.gt-xs.price(
+              v-model="order"
+              name="$ per 1M"
+              title="In / out, per million tokens. Sorted by the two together."
+              style="width: 106px"
+            )
         tbody(v-walk)
           tr(
             v-for="m in shown"
@@ -258,10 +262,12 @@ import ImportDialog from '@/components/ImportDialog.vue'
 import ModelForm from '@/components/ModelForm.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
+import SortHead from '@/components/SortHead.vue'
 import { asked, attempt } from '@/attempt'
 import { erase, tell, undoably, type Back } from '@/erase'
 import { fits } from '@/find'
 import { count, short } from '@/format'
+import { arranged, type Order } from '@/order'
 import { folder, useAsked, useSelection } from '@/selection'
 import { lastAsked } from '@/stores/analytics'
 import {
@@ -325,9 +331,21 @@ const named = computed(() => {
   return modelsByName.value.filter(m => fits(`${m.id} ${aliases(m)}`, find.value))
 })
 
+const order = ref<Order>({ by: '', isUp: true })
+
+function figure(m: Model, column: string) {
+  const { context, price } = told(m)
+  return column === 'Context' ? context : price.input + price.output
+}
+
+// One whose figure is not known is neither the least nor the most: it comes last.
 const shown = computed(() => {
-  const f = folder.value
-  return f === null ? named.value : named.value.filter(m => isIn(f, m.id))
+  const f = folder.value,
+    list = f === null ? named.value : named.value.filter(m => isIn(f, m.id)),
+    sorted = arranged(list, order.value, m => m.id, figure)
+
+  const isKnown = (m: Model) => !order.value.by || figure(m, order.value.by) > 0
+  return [...sorted.filter(isKnown), ...sorted.filter(m => !isKnown(m))]
 })
 
 // What is ticked and in the list: a model that a search hides is left alone.
