@@ -51,7 +51,7 @@ q-page.page
           aria-label="Metric"
           v-bind="SEG"
         )
-        span.hint {{ per }}
+        span.hint.text-no-wrap {{ per }}
         .legend(v-if="metric !== 'speed'")
           span.ellipsis(v-for="(name, k) in series" :key="name" :title="name")
             i.key(:class="`s${k + 1}`")

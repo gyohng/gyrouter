@@ -48,7 +48,7 @@ article.box.tile(:id="tracker.id" :style="{ gridRow: `span ${height + 16}` }")
 
   .quota(v-for="{ q, pace } in quotas" :key="q.name")
     span {{ q.name }}
-    span
+    span.figure
       b {{ figure(q) }}
       | {{ rest(q) }}
     .meter.big(v-if="q.limit && used(q)" :class="level(q)")
@@ -200,6 +200,10 @@ function level(q: Quota) {
 
   b
     font-weight: 600
+
+  // a hair too wide for its column, as Safari finds it now and then, it would wrap for a frame
+  .figure
+    white-space: nowrap
 
   .meter
     position: relative
