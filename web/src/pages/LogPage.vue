@@ -482,8 +482,8 @@ async function older(_: number, done: () => void) {
   }
 }
 
-const summed = () => [log.window, log.key, log.model, log.credential],
-  picked = () => [...summed(), log.outcome, log.error, log.text]
+const summed = () => [log.window, log.key, log.model, log.credential, log.text],
+  picked = () => [...summed(), log.outcome, log.error]
 
 watch(picked, (_, was) => {
   log.isFitting = false

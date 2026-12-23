@@ -1,3 +1,4 @@
+import { fits } from '@/find'
 import { grouped } from '@/grouped'
 import { api } from '@/api/http'
 import type { Request } from '@/stores/log'
@@ -25,15 +26,16 @@ export type Sum = {
 const TOKENS = ['input', 'output', 'cacheRead', 'cacheWrite', 'reasoning'] as const
 const ADDED = ['requests', 'errors', 'fellBack', 'cost', ...TOKENS] as const
 
-// Which rows of the log to sum: one key, model or credential, or all of them.
-export type Only = { key?: string; model?: string; credential?: string }
+// Which rows of the log to sum: of one key, model or credential, with some words in them, or all.
+export type Only = { key?: string; model?: string; credential?: string; text?: string }
 
 // How the log is summed: over which time, in stretches of what size, grouped by what.
 export type Cut = { span: Span; by: ('key' | 'model' | 'credential' | 'client' | 'error')[] }
 
 function query({ from, to }: Span, only: Only, until: number) {
-  const { key, model, credential } = only
-  const all = Object.entries({ key, model, credential, from, to, until }).filter(([, v]) => v)
+  const { key, model, credential, text } = only
+  const narrowed = { key, model, credential, text, from, to, until }
+  const all = Object.entries(narrowed).filter(([, v]) => v)
 
   return new URLSearchParams(all.map(([k, v]) => [k, String(v)]))
 }
@@ -47,10 +49,14 @@ export function fetchSums({ span, by }: Cut, only: Only, until: number) {
   return api<Sum[]>(`/analytics?${q}`)
 }
 
-export function isAmong(r: Request, { key, model, credential }: Only) {
+export function isAmong(r: Request, { key, model, credential, text }: Only) {
   if (key && r.key !== key) return false
   if (credential && r.credential !== credential) return false
-  return !model || r.model === model || r.served === model
+  if (model && r.model !== model && r.served !== model) return false
+  if (!text) return true
+
+  const names = `${r.model} ${r.served} ${r.upstream} ${r.client}`
+  return fits(`${names} ${JSON.stringify(r.trace)}`, text)
 }
 
 function isWithin(r: Request, { from, to }: Span) {

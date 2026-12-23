@@ -1,5 +1,6 @@
 import { reactive, shallowRef } from 'vue'
 import { api } from '@/api/http'
+import { fits } from '@/find'
 import { added, fetchSums, isAmong, type Cut, type Sum } from '@/stores/analytics'
 import { caughtUp } from '@/stores/arrivals'
 import { state, type Running, type Step } from '@/stores/state'
@@ -149,8 +150,8 @@ async function widen(turn: number) {
 async function loadSums() {
   const turn = ++sumsTurn,
     now = cut(),
-    { key, model, credential } = log
-  const only = { key, model, credential }
+    { key, model, credential, text } = log
+  const only = { key, model, credential, text }
 
   try {
     const [got, more] = await caughtUp(until => fetchSums(now, only, until))
@@ -163,8 +164,8 @@ async function loadSums() {
   }
 }
 
-// The rows show without waiting for the sums. Those are of every outcome, error and text, and
-// stay as they are when only these change.
+// The rows show without waiting for the sums. Those are of every outcome and error, and stay
+// as they are when only these change.
 export function loadLog(isSummed = false) {
   log.failure = ''
   if (!isSummed) log.from = since()
@@ -218,37 +219,33 @@ const OUTCOMES: Record<Outcome, (r: Request) => boolean> = {
 
 // The filters as the server applies them, for a row that arrives by itself.
 function isPicked(r: Request) {
-  const names = `${r.model} ${r.served} ${r.upstream} ${r.client}`
-  const said = `${names} ${JSON.stringify(r.trace)}`.toLowerCase()
-
   if (!isAmong(r, log)) return false
   if (log.error && r.error !== log.error) return false
-  if (log.outcome && !OUTCOMES[log.outcome](r)) return false
-  return said.includes(log.text.toLowerCase())
+  return !log.outcome || OUTCOMES[log.outcome](r)
 }
 
 // The running requests the filters let through. None has an outcome yet.
 export function pickedRunning() {
   if (log.outcome || log.error) return []
 
-  const { key, model, credential } = log,
-    text = log.text.toLowerCase()
+  const { key, model, credential } = log
 
   const isPicked = (r: Running) =>
     (!key || r.key === key) &&
     (!model || r.model === model) &&
     (!credential || r.credential === credential)
 
-  return state.running.filter(r => isPicked(r) && r.model.toLowerCase().includes(text))
+  return state.running.filter(r => isPicked(r) && fits(r.model, log.text))
 }
 
 // place puts requests among the rows by when they began, as the server does. One that would
 // come after the last is among the older rows still to be fetched.
 function place(more: Request[]) {
   const last = (log.hasOlder && rows.value.at(-1)?.ts) || log.from
-  const fits = more.filter(r => r.ts >= last && isPicked(r))
+  const ours = more.filter(r => r.ts >= last && isPicked(r))
+  if (!ours.length) return
 
-  if (fits.length) rows.value = [...fits, ...rows.value].sort((a, b) => b.ts - a.ts || b.id - a.id)
+  rows.value = [...ours, ...rows.value].sort((a, b) => b.ts - a.ts || b.id - a.id)
 }
 
 // arrived keeps the log up with the requests that have just been logged.

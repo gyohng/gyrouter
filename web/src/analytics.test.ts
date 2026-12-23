@@ -45,4 +45,7 @@ test('what was not asked for is left out', () => {
 
   expect(sums).toBeEmpty()
   expect(added(sums, [request({ model: 'combo' })], cut, { model: 'm' })).toHaveLength(1)
+
+  const some = [request({ client: 'Codex 2' }), request({ client: 'curl' })]
+  expect(added([], some, cut, { text: '2 codex' })[0]?.requests).toBe(1)
 })

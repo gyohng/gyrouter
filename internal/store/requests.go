@@ -143,8 +143,8 @@ func (q Query) where() (string, []any) {
 		add("(model = ? OR served = ?)", q.Model, q.Model)
 	}
 
-	if q.Text != "" {
-		like := "%" + q.Text + "%"
+	for word := range strings.FieldsSeq(q.Text) {
+		like := "%" + word + "%"
 		add("(model LIKE ? OR served LIKE ? OR upstream LIKE ? OR trace LIKE ? OR client LIKE ?)",
 			like, like, like, like, like)
 	}
