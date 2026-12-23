@@ -359,6 +359,16 @@ export function modelHealth(m: Model): Health {
   return { state: first.state, text: said }
 }
 
+// The models that a failing target, with their others, leaves nobody to ask for.
+export function stranded({ key }: Cooling) {
+  const isMet = (t: Target) => t.credential === key || `${t.credential}/${t.model}` === key
+  const isDown = (t: Target) => ['failed', 'cooling', 'out'].includes(targetHealth(t).state)
+
+  return config.models.filter(
+    m => m.targets.some(t => !t.parked && isMet(t)) && m.targets.every(isDown)
+  )
+}
+
 export function folderHealth(models: Model[]) {
   const states = models.flatMap(m => m.targets.map(t => targetHealth(t).state))
   return NOTABLE.find(s => states.includes(s))

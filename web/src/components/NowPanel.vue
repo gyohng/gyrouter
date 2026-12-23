@@ -30,7 +30,9 @@ section.now(v-else)
     q-btn.small(label="Try all" :loading="isTryingAll" @click="tryAgain(waiting)")
   .row(v-for="c in state.cooling" :key="c.key")
     i.st(:class="cooled(c).state")
-    router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
+    .what
+      router-link(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
+      LeftWithout(:models="stranded(c)")
     span.dim {{ cooled(c).text }}
     span.hint.quoted
       SaidText(:text="c.message")
@@ -52,6 +54,7 @@ section.now(v-else)
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { symOutlinedCheck } from '@quasar/extras/material-symbols-outlined'
+import LeftWithout from '@/components/LeftWithout.vue'
 import SaidText from '@/components/SaidText.vue'
 import SparkLine from '@/components/SparkLine.vue'
 import { attempt } from '@/attempt'
@@ -63,7 +66,7 @@ import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { config } from '@/stores/config'
 import { cooled, cooledName, credentialHealth, mending } from '@/stores/state'
-import { remedy, state, troubled } from '@/stores/state'
+import { remedy, state, stranded, troubled } from '@/stores/state'
 import { spanOf, stretches } from '@/timeline'
 
 const steps = [
@@ -205,6 +208,15 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
     grid-column: -2
     justify-self: end
 
+.what
+  min-width: 0
+
+  > a
+    display: block
+    overflow: hidden
+    text-overflow: ellipsis
+    white-space: nowrap
+
 .steps
   display: grid
   gap: 8px
@@ -245,6 +257,10 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
   .row
     grid-template-columns: auto minmax(0, 1fr) auto
     padding-block: 7px
+
+    > .st
+      align-self: start
+      margin-top: 5px
 
     > b
       grid-area: 1 / 1 / span 2 / 3
