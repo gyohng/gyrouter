@@ -320,7 +320,7 @@ const isProcess = computed(() => form.method !== 'http')
 const cli = computed(() => (isProcess.value ? cliOf(props.item) : undefined))
 
 const isShown = ref(false),
-  isImporting = ref(props.isNew && !isProcess.value),
+  isImporting = ref(props.isNew && !cli.value),
   isAtTerminal = ref(props.isNew && !!cli.value),
   isSigningUp = ref(isAtTerminal.value), // the login is typed when it is what was asked for
   logins = ref(0),
