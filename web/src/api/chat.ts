@@ -1,3 +1,5 @@
+import { AWAY } from '@/api/http'
+
 // The chat page speaks to the router as any client does: a streamed Responses request, the
 // one shape in which thinking always arrives the same way.
 
@@ -20,6 +22,8 @@ type Answer = {
   error?: { message: string }
 }
 
+const LOST = { done: true, value: undefined } as const
+
 export type ChatEvent = {
   type: string
   delta?: string
@@ -31,23 +35,32 @@ export type ChatEvent = {
 
 // ask streams the answer to one request, event by event. The session keeps a conversation on
 // the account that has it cached. began is told when the request began, by which the log has it.
+// A connection lost on the way ends the events early.
 export async function* ask(
   asked: Asked,
   session: string,
   signal: AbortSignal,
   began: (at: number) => void
 ) {
-  const res = await fetch('/api/chat', {
-    method: 'POST',
-    headers: { 'x-session-id': session },
-    body: JSON.stringify(asked),
-    signal,
-  })
+  let res: Response, refusal: { error: string | { message: string } } | undefined
+
+  // While the server is away nobody answers, or a proxy in front of it does, and not in JSON.
+  try {
+    res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'x-session-id': session },
+      body: JSON.stringify(asked),
+      signal,
+    })
+    if (!res.ok) refusal = (await res.json()) as typeof refusal
+  } catch {
+    throw new Error(AWAY)
+  }
 
   began(Number(res.headers.get('x-gyrouter-began')))
 
-  if (!res.ok) {
-    const { error } = (await res.json()) as { error: string | { message: string } }
+  if (refusal) {
+    const { error } = refusal
     throw new Error(typeof error === 'string' ? error : error.message)
   }
 
@@ -55,7 +68,7 @@ export async function* ask(
   let rest = ''
 
   for (;;) {
-    const { done, value } = await reader.read()
+    const { done, value } = await reader.read().catch(() => LOST)
     if (done) return
 
     const lines = (rest + value).split('\n')

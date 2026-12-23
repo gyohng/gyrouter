@@ -376,6 +376,7 @@ async function listen(turn: Turn, events: AsyncGenerator<ChatEvent>) {
   }
 
   if (!isDone) throw new Error('The answer broke off.')
+  if (!turn.text) throw new Error(turn.error ?? 'The model finished without an answer.')
 }
 
 // time keeps the clock of an answer, and guesses its tokens until the model counts them.
@@ -384,8 +385,13 @@ function time(turn: Turn, now: number) {
   turn.stats = { first: turn.stats?.first ?? now, duration: now, output }
 }
 
+const CUTS: Record<string, string> = {
+  max_output_tokens: 'Cut short: it reached the limit on output.',
+  content_filter: 'Cut short by the content filter of the provider.',
+}
+
 function count(turn: Turn, { usage, incomplete_details: cut }: NonNullable<ChatEvent['response']>) {
-  if (cut?.reason) turn.error = `Cut short: ${cut.reason}`
+  if (cut?.reason) turn.error = CUTS[cut.reason] ?? `Cut short: ${cut.reason}`
   if (!usage?.input_tokens) return // an upstream that counts nothing leaves the guess
 
   Object.assign(turn.stats!, {
