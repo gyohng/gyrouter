@@ -3,7 +3,7 @@ q-dialog(:model-value="true" position="top" @hide="emit('done')")
   .jump
     q-input(
       v-model="find"
-      placeholder="Jump to a page, model, credential, policy, key or setting"
+      placeholder="Jump to anything"
       autofocus
       borderless
       dense
@@ -14,7 +14,7 @@ q-dialog(:model-value="true" position="top" @hide="emit('done')")
     .list(ref="list")
       a.item(
         v-for="(o, i) in shown"
-        :key="`${o.hint} ${o.label}`"
+        :key="`${o.hint} ${o.to}`"
         :class="{ on: i === at }"
         @click="go(o)"
         @mousemove="at = i"
@@ -30,6 +30,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { symOutlinedAdd, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { opened, recent } from '@/recent'
+import { chats, loadChats } from '@/stores/chat'
 import { config, credentialsByName, modelsByName } from '@/stores/config'
 
 type Page = { to: string; label: string; icon: string }
@@ -84,17 +85,20 @@ function made(label: string, to: string): Place {
 }
 
 const places = computed(() => [
+  made('New chat', '/chat'),
   made('New model', '/models?new'),
   made('Import models', '/models?import'),
   made('New credential', '/credentials?new'),
   made('New key', '/?new'),
   made('New policy', '/policies?new'),
+  made('Add tracker', '/quota?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page', words: WORDS[p.to] })),
   ...modelsByName.value.map(m => place('/models', 'Model', m.id, 'model', m.id)),
   ...credentialsByName.value.map(c => place('/credentials', 'Credential', c.name, 'id', c.id)),
   ...config.policies.map(p => place('/policies', 'Policy', p.name, 'id', p.id)),
   ...config.keys.map(k => place('/log', 'Key, its requests', k.name, 'key', k.id)),
   ...PARTS.map(part),
+  ...chats.list.map(c => place('/chat', 'Chat', c.title, 'id', c.id)),
 ])
 
 // With nothing typed, what was open lately comes first, save for what is open now.
@@ -142,6 +146,8 @@ function go(o: Place) {
   void router.push(o.to)
   emit('done')
 }
+
+void loadChats().catch(() => {}) // without them there is still the rest
 </script>
 
 <style lang="sass" scoped>

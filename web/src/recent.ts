@@ -5,6 +5,7 @@ const NAMED: Record<string, string> = {
   '/models': 'model',
   '/credentials': 'id',
   '/policies': 'id',
+  '/chat': 'id',
 }
 
 const KEPT = 'recent'

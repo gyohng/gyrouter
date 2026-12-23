@@ -31,7 +31,7 @@ main.login
           )
 
     q-btn(type="submit" color="dark" label="Sign in" :loading="isBusy")
-    p.hint One operator, one password. The first one was printed to the server log when gyrouter first started.
+    p.hint The first password was printed to the server log when gyrouter first started.
 
   footer.dim {{ host }}
 </template>

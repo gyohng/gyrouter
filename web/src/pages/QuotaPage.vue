@@ -47,6 +47,7 @@ import QuotaTile from '@/components/QuotaTile.vue'
 import TrackerDialog from '@/components/TrackerDialog.vue'
 import { attempt } from '@/attempt'
 import { vDrag } from '@/drag'
+import { useAsked } from '@/selection'
 import { follow } from '@/stores/arrivals'
 import { config, reorder, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, readQuota, untracked } from '@/stores/quota'
@@ -54,6 +55,10 @@ import { PASSING, quota, readAgain, readQuota, untracked } from '@/stores/quota'
 const editing = ref<Tracker>(),
   isReading = ref(false),
   width = ref(0)
+
+useAsked(() => {
+  if (config.credentials.length) editing.value = blank()
+})
 
 // Each tile keeps to its column, however tall the others get as they are read.
 const columns = computed(() => Math.max(Math.floor((width.value - 24) / 356), 1))
