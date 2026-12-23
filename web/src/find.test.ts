@@ -18,9 +18,11 @@ test('a version is found whichever way it is written', () => {
   finds('opus 5.6', 'claude-opus-5-6')
   finds('GPT5.4 mini', 'oai/gpt-5.4-mini')
   finds('glm_5.3', 'zai-org/GLM-5.3')
+  finds('qwen-3-235b', 'qwen/qwen3-235b')
 
   misses('5.6', 'gpt-56')
   misses('gpt54', 'gpt-5.4')
+  misses('gpt-5.4', 'gpt-54')
   misses('c++ (a', 'c-a')
   misses('héllo5', 'hello-5')
 })
