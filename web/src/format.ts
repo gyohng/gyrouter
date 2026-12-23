@@ -91,8 +91,17 @@ export function clock(time: string | number) {
 
 // The time today, and the date with it on another day.
 export function moment(time: number) {
-  const isToday = new Date(time).toDateString() === new Date().toDateString()
-  return isToday ? clock(time) : `${day(time)} ${clock(time).slice(0, 5)}`
+  return isToday(time) ? clock(time) : due(time)
+}
+
+// The same for what is to come, which nobody needs to the second.
+export function due(time: number) {
+  const at = clock(time).slice(0, 5)
+  return isToday(time) ? at : `${day(time)} ${at}`
+}
+
+function isToday(time: number) {
+  return new Date(time).toDateString() === new Date().toDateString()
 }
 
 // "6 Dec"

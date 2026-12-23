@@ -1,6 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
-import { ago, clock, span } from '@/format'
+import { ago, due, span } from '@/format'
 import { byName, config, credentialName, credentialOf, modelOf, talks } from '@/stores/config'
 import type { Meta, Model, Settings, Target } from '@/stores/config'
 
@@ -242,10 +242,12 @@ export function cooledName(key: string) {
 }
 
 export function cooled(c: Cooling): Health {
-  const left = Date.parse(c.until) - now.value
+  const tried = Date.parse(c.until),
+    lifts = Date.parse(c.reset ?? c.until)
+  const left = tried - now.value
   const next = left > 0 ? `next try in ${span(left)}` : 'the next request tries it'
-  const lifts = c.reset && Date.parse(c.reset) > now.value ? c.reset : ''
-  const until = lifts ? ` until ${clock(lifts)}` : ''
+  // unless the next try is when it lifts
+  const until = lifts > Math.max(now.value, tried + 60_000) ? ` until ${due(lifts)}` : ''
 
   return {
     state: LIMITS.includes(c.class) ? 'cooling' : 'failed',
