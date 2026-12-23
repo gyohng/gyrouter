@@ -39,6 +39,7 @@ type entry struct {
 	Name      string `json:"name"`
 	Type      string `json:"type"`
 	Canonical string `json:"canonical_model_id"` // "<maker>/<model>"
+	Released  string `json:"release_date"`       // 2026-10-07
 
 	Reasoning bool `json:"reasoning"`
 	Tools     bool `json:"tool_call"`
@@ -105,6 +106,10 @@ func (c *Catalog) Describe(ctx context.Context, cr *config.Credential, models []
 			e, isOwn = cmp.Or(c.homes[name], c.homes[undated]), false
 		}
 
+		if e == nil && cr.Driver == "claude" {
+			e = c.newest(name)
+		}
+
 		if e == nil {
 			e = &entry{}
 		}
@@ -117,6 +122,21 @@ func (c *Catalog) Describe(ctx context.Context, cr *config.Credential, models []
 	}
 
 	return nil
+}
+
+// newest is the last released of a family of Claude's, which is what Claude Code runs for the
+// family's name: opus. It goes by that name still when there is a newer one.
+func (c *Catalog) newest(family string) *entry {
+	var last entry
+	for id, e := range c.vendors["anthropic"].Models {
+		if strings.HasPrefix(id, "claude-"+family+"-") && e.Released > last.Released {
+			last = *e
+		}
+	}
+
+	last.Name = ""
+
+	return &last
 }
 
 func (c *Catalog) fetch(ctx context.Context) error {

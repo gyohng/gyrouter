@@ -22,6 +22,11 @@ const catalogue = `{
 		"limit":{"context":1000000},"cost":{"input":1.4}}}},
 	"zai-coding-plan": {"api":"https://api.z.ai/api/coding/paas/v4","models": {"glm-5.3": {
 		"id":"glm-5.3","canonical_model_id":"zai/glm-5.3","limit":{"context":200000}}}},
+	"anthropic": {"models": {
+		"claude-opus-9": {"id":"claude-opus-9","name":"Claude Opus 9","release_date":"2027-02-01",
+			"limit":{"context":1000000}},
+		"claude-opus-8-5": {"id":"claude-opus-8-5","release_date":"2026-08-01","limit":{"context":200000}},
+		"claude-haiku-9": {"id":"claude-haiku-9","release_date":"2027-03-01","limit":{"context":5000}}}},
 	"reseller": {"api":"https://sells.example/v1","models": {"gpt-6-luna": {"id":"openai/gpt-6-luna",
 		"canonical_model_id":"openai/gpt-6-luna","limit":{"context":100000},"cost":{"input":9}}}}
 }`
@@ -85,6 +90,14 @@ func TestDescribe(t *testing.T) {
 	if err := c.Describe(t.Context(), &config.Credential{Method: "cli"}, cli); err != nil ||
 		cli[0].Context != 400000 || len(cli[0].Efforts) != 0 {
 		t.Errorf("through a CLI: %+v, %v", cli[0], err)
+	}
+
+	// Claude Code runs the newest of a family for the family's name.
+	claude := []Listed{{ID: "opus"}, {ID: "nobody"}}
+	cr := &config.Credential{Method: "cli", Driver: "claude"}
+	if err := c.Describe(t.Context(), cr, claude); err != nil ||
+		claude[0].Context != 1000000 || claude[0].Name != "" || claude[1].Context != 0 {
+		t.Errorf("through Claude Code: %+v, %v", claude, err)
 	}
 
 	if fetched != 1 {
