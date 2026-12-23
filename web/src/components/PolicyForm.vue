@@ -270,6 +270,9 @@ async function drop() {
 
 // two icons fit beside the name, so it is the hint that goes beneath
 @media (max-width: 760px)
+  .cols.timing
+    grid-template-columns: minmax(0, 1fr)
+
   // so few actions leave the name room beside the way back
   .back + .q-form > .head:has(> .lane) > h3
     margin-left: 32px

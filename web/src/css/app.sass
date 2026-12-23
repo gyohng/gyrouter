@@ -927,6 +927,7 @@ div.dialog // as particular as Quasar's own corners
 // what is typed into a select: kept inside the control's height
 .q-field__input
   min-height: 20px
+  text-overflow: ellipsis
 
 .q-field--disabled .q-field__control
   background: var(--well)
@@ -1183,11 +1184,14 @@ div.dialog // as particular as Quasar's own corners
       order: 1
       flex-basis: 100%
 
-  .cols, .cols.c3, .cols.c4
+  .cols:not(.c4)
     grid-template-columns: minmax(0, 1fr)
 
-  .span2
-    grid-column: auto
+    > .span2
+      grid-column: auto
+
+  .cols.c4
+    grid-template-columns: repeat(2, minmax(0, 1fr))
 
 // a finger needs more than a pointer does
 @media (max-width: 760px), (pointer: coarse)
