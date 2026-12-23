@@ -62,7 +62,7 @@ q-page.page
             dense
             @filter="search"
           )
-      .lane
+      .lane.clients
         q-tabs.grow(v-model="client" align="left" outside-arrows :breakpoint="0" dense)
           q-tab(v-for="c in clients" :key="c.name" :name="c.name" :label="c.name")
         q-btn.small(
@@ -395,6 +395,17 @@ async function enable(k: Key, enabled: boolean) {
     flex: none
 
 @media (max-width: 760px)
+  // each client's name in sight, and Copy beneath them
+  .clients
+    flex-wrap: wrap
+
+    > .q-tabs
+      flex-basis: 100%
+
+    > .q-btn
+      flex: 1
+      min-height: var(--control)
+
   .use
     grid-template-columns: minmax(0, 1fr)
 
