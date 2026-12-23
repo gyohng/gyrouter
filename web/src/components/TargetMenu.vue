@@ -1,5 +1,5 @@
 <template lang="pug">
-q-menu(ref="menu" style="min-width: 260px" @show="field?.focus()" @hide="find = ''")
+q-menu(ref="menu" @show="field?.focus()" @hide="find = ''")
   q-input.find(
     ref="field"
     v-model="find"
