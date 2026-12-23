@@ -87,6 +87,13 @@ q-page.page
       p.dim.late(v-else-if="sums.length && isReading") Reading…
       p.dim(v-else-if="sums.length") No answer in this range wrote anything.
 
+      p.hint(v-if="metric === 'cost' && uncounted.length")
+        | Not counted, having no price:
+        template(v-for="(id, i) in uncounted.slice(0, 4)" :key="id")
+          | {{ i ? ', ' : ' ' }}
+          router-link(:to="{ path: '/models', query: { model: id, price: '' } }") {{ id }}
+        | {{ uncounted.length > 4 ? ` and ${count(uncounted.length - 4, 'other')}` : '' }}
+
     .overflow-auto(v-if="metric !== 'speed'" :class="{ stale: isReading || failure }")
       table.grid.dense(v-if="by === 'pivot'")
         thead
@@ -189,6 +196,7 @@ import {
   credentialsByName,
   folderOf,
   keyName,
+  lacksPrice,
   modelsByName,
   type Key,
 } from '@/stores/config'
@@ -384,6 +392,12 @@ const groups = computed(() => ranked(...UNDER[by.value]))
 
 // The pivot has a row for every model and a column for every key.
 const models = computed(() => ranked(...UNDER.model))
+
+// The models whose use the costs leave out, the most used first.
+const uncounted = computed(() => {
+  const list = split(sums.value, UNDER.model[0]).filter(s => tokens(s) && lacksPrice(s.group[0]!))
+  return list.sort((a, b) => tokens(b) - tokens(a)).map(s => s.group[0]!)
+})
 
 // A cell is the total of its sums: a speed does not add up.
 const cells = computed(() => {

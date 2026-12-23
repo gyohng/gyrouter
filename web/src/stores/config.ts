@@ -506,6 +506,18 @@ export function modelOf(id?: string) {
   return config.models.find(m => m.id === id)
 }
 
+// lacksPrice is whether a model is paid for by the token, at an account with a key, and what it
+// comes to is not known.
+export function lacksPrice(id: string) {
+  const m = modelOf(id)
+  if (!m || Object.values(m.meta.price).some(Boolean)) return false
+
+  return m.targets.some(t => {
+    const c = config.credentials.find(c => c.id === t.credential)
+    return c?.method === 'http' && c.auth === 'key' && !!c.key
+  })
+}
+
 export function policyOf(m: Model) {
   return config.policies.find(p => p.id === (m.policy || DEFAULT_POLICY))!
 }

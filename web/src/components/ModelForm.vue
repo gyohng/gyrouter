@@ -134,7 +134,12 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
       )
     EffortMap(v-model="form.efforts")
 
-  FoldSection(:key="`${isLookedUp}`" title="Metadata and price" :hint="reports" :open="isLookedUp")
+  FoldSection(
+    :key="`${isLookedUp || isPriced}`"
+    title="Metadata and price"
+    :hint="reports"
+    :open="isLookedUp || isPriced"
+  )
     .cols.c4
       label.field
         span.label Context, tokens
@@ -159,7 +164,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
 
       label.field
         span.label Input, $ per 1M
-        NumberInput(v-model="form.meta.price.input")
+        NumberInput(v-model="form.meta.price.input" :autofocus="isPriced")
       label.field
         span.label Output
         NumberInput(v-model="form.meta.price.output")
@@ -284,6 +289,10 @@ useAsked(() => {
   isLookedUp.value = true
   if (canAsk.value) void discover()
 }, 'window')
+
+// ?price in the address, where a cost is not known, begins with it.
+const isPriced = ref(false)
+useAsked(() => (isPriced.value = true), 'price')
 
 // The target that is to ask for another model. Once saved so, it is tried.
 let mending = ''

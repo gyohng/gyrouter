@@ -64,6 +64,8 @@ export function dollars(usd: number, places = 4) {
 // Nothing is a dash: a model with no price set comes to that too, and is not free for it.
 export function money(usd: number) {
   if (!usd) return '–'
+  if (usd < 0.0001) return '<$0.0001'
+
   return `$${usd.toFixed(usd < 0.01 ? 4 : 2)}`
 }
 

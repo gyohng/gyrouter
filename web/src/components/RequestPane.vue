@@ -52,6 +52,10 @@ section.sec(v-if="isCounted")
     .kv(v-for="[name, value] in facts" :key="name")
       dt {{ name }}
       dd {{ value }}
+    .kv(v-if="!row.cost && lacksPrice(row.served)")
+      dt Cost $
+      dd
+        router-link(:to="{ path: '/models', query: { model: row.served, price: '' } }") Set a price
 
 section.sec(v-if="isBare")
   p.hint(v-if="row.error === 'key_limit'") Turned away at the door, with nothing kept of what it carried.
@@ -105,7 +109,7 @@ import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
 import { prompt } from '@/stores/analytics'
 import { draftChat } from '@/stores/chat'
-import { config, isParked, keyName, modelOf, type Key } from '@/stores/config'
+import { config, isParked, keyName, lacksPrice, modelOf, type Key } from '@/stores/config'
 import { bodiesOf, culprit, ending, log, type Bodies, type Request } from '@/stores/log'
 import { LIMITS, reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
