@@ -229,12 +229,13 @@ import {
   symOutlinedStop,
   symOutlinedTune,
 } from '@quasar/extras/material-symbols-outlined'
-import { attempt, confirmed, copy } from '@/attempt'
+import { attempt, copy } from '@/attempt'
 import ChatTurn from '@/components/ChatTurn.vue'
 import GyroMark from '@/components/GyroMark.vue'
 import ModelMenu from '@/components/ModelMenu.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
+import { erase } from '@/erase'
 import { fits } from '@/find'
 import { ago } from '@/format'
 import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
@@ -362,10 +363,19 @@ async function look(began: number) {
 }
 
 async function drop(id: string, title: string) {
-  if (!(await confirmed(`Delete “${title}”?`, 'Delete'))) return
+  const isOpen = id === chat.value.id || id === route.query.id
 
-  if (id === chat.value.id || id === route.query.id) pick()
-  await attempt(() => dropChat(id))
+  const dropped = async () => {
+    const restore = await dropChat(id)
+    if (isOpen) pick()
+
+    return async () => {
+      await restore()
+      if (isOpen && route.path === '/chat' && !route.query.id) pick(id)
+    }
+  }
+
+  await erase(`“${title}”`, dropped, '')
 }
 
 function edit() {

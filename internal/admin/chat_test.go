@@ -58,4 +58,11 @@ func TestChat(t *testing.T) {
 	if status, _ := d.call("GET", "/api/chats/c1", "", nil); status != http.StatusNotFound {
 		t.Errorf("a deleted chat answers %d", status)
 	}
+
+	d.ok("POST", "/api/chats", `{"id":"c1","title":"hi","model":"works","updated":7,"turns":[{"text":"hi"}]}`, nil)
+	d.ok("GET", "/api/chats/c1", "", &kept)
+
+	if kept.Updated != 7 || len(kept.Turns) != 1 {
+		t.Errorf("brought back as %+v", kept)
+	}
 }

@@ -103,7 +103,12 @@ export function draftChat(text: string, model: string) {
   chats.drafts.set(chat.id, was && was !== text ? `${was}\n\n${text}` : text)
 }
 
+// dropChat deletes a chat, and answers with how to bring it back as it was.
 export async function dropChat(id: string) {
+  const chat = await openChat(id),
+    draft = chats.drafts.get(id),
+    edit = chats.edits.get(id)
+
   stopChat(id)
   chats.running.delete(id)
   chats.drafts.delete(id)
@@ -116,6 +121,14 @@ export async function dropChat(id: string) {
   try {
     await api(`/chats/${id}`, undefined, 'DELETE')
   } finally {
+    await loadChats()
+  }
+
+  return async () => {
+    await api('/chats', chat)
+    if (draft) chats.drafts.set(id, draft)
+    if (edit) chats.edits.set(id, edit)
+
     await loadChats()
   }
 }

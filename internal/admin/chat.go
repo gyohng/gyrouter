@@ -48,6 +48,21 @@ func (s *Server) saveChat(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, c)
 }
 
+// restoreChat brings back a deleted session, with the time it had.
+func (s *Server) restoreChat(w http.ResponseWriter, r *http.Request) {
+	var c store.Chat
+	if !read(w, r, &c) {
+		return
+	}
+
+	if err := s.Store.SaveChat(c); err != nil {
+		refuse(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	reply(w, http.StatusOK, struct{}{})
+}
+
 func (s *Server) dropChat(w http.ResponseWriter, r *http.Request) {
 	if err := s.Store.DropChat(r.PathValue("id")); err != nil {
 		refuse(w, http.StatusInternalServerError, err)
