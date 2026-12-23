@@ -1,6 +1,6 @@
 <template lang="pug">
 span.model
-  span(v-if="cut") {{ id.slice(0, cut) }}
+  span(v-if="cut" :class="{ long: cut > 3 }") {{ id.slice(0, cut) }}
   b {{ id.slice(cut) }}
 </template>
 
