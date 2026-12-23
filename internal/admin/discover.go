@@ -3,6 +3,7 @@ package admin
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"net/http"
 	"reflect"
 	"slices"
@@ -60,16 +61,17 @@ func (s *Server) discover(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	found := s.askAll(r.Context(), cfg, names)
+	found, refused := s.askAll(r.Context(), cfg, names)
 
 	var out struct {
 		Undo    string   `json:"undo,omitzero"`
 		Filled  []string `json:"filled"`
 		Unknown []string `json:"unknown"`
+		Refusal string   `json:"refusal,omitzero"` // of an account, which may be why
 	}
 
 	fillAll := func(c *config.Config) error {
-		out.Filled, out.Unknown = nil, nil
+		out.Filled, out.Unknown, out.Refusal = nil, nil, ""
 
 		for i := range c.Models {
 			m := &c.Models[i]
@@ -81,6 +83,7 @@ func (s *Server) discover(w http.ResponseWriter, r *http.Request) {
 
 			if isBlank(l) {
 				out.Unknown = append(out.Unknown, m.ID)
+				out.Refusal = cmp.Or(out.Refusal, refused[m.Targets[0].Credential])
 			} else if fill(m, l) {
 				out.Filled = append(out.Filled, m.ID)
 			}
@@ -103,16 +106,18 @@ func (s *Server) discover(w http.ResponseWriter, r *http.Request) {
 }
 
 // askAll asks every credential at once for what it knows of its models, by credential and name.
+// With it comes what went wrong, by credential.
 func (s *Server) askAll(
 	ctx context.Context, cfg *config.Config, names map[string][]string,
-) map[[2]string]upstream.Listed {
+) (map[[2]string]upstream.Listed, map[string]string) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
 	var (
-		wg  sync.WaitGroup
-		mu  sync.Mutex
-		all = map[[2]string]upstream.Listed{}
+		wg      sync.WaitGroup
+		mu      sync.Mutex
+		all     = map[[2]string]upstream.Listed{}
+		refused = map[string]string{}
 	)
 
 	for id, own := range names {
@@ -120,12 +125,13 @@ func (s *Server) askAll(
 			cr := cfg.Credential(id)
 
 			found, err := s.known(ctx, cr, own)
-			if err != nil {
-				s.Log.Warn("not all could be learned of models", "credential", cr.Name, "err", err)
-			}
 
 			mu.Lock()
 			defer mu.Unlock()
+
+			if err != nil {
+				refused[id] = fmt.Sprintf("%s: %v", cr.Name, err)
+			}
 
 			for _, l := range found {
 				all[[2]string{id, l.ID}] = l
@@ -135,7 +141,7 @@ func (s *Server) askAll(
 
 	wg.Wait()
 
-	return all
+	return all, refused
 }
 
 // fill gives a model what it does not say itself, and answers whether that was anything.

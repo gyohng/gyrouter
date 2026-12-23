@@ -1271,13 +1271,13 @@ func TestAlias(t *testing.T) {
 	d := newDesk(t)
 
 	targets := fmt.Sprintf(`"targets":[{"credential":%q,"model":"good"}]`, d.account("a"))
-	d.ok("POST", "/api/models", `[{"id":"smart",`+targets+`}]`, nil)
+	d.ok("POST", "/api/models", `[{"id":"smart","hidden":true,`+targets+`}]`, nil)
 	d.ok("POST", "/api/keys", `{"name":"one","enabled":true,"models":["smart"]}`, nil)
-	d.ok("PUT", "/api/models/smart", `{"id":"clever",`+targets+`}`, nil)
+	d.ok("PUT", "/api/models/smart", `{"id":"clever","hidden":true,`+targets+`}`, nil)
 	d.ok("POST", "/api/alias", `{"id":"smart","of":"clever"}`, nil)
 
 	c := d.s.Config.Snapshot()
-	if len(c.Models) != 2 || c.Models[1].Targets[0].Use != "clever" ||
+	if len(c.Models) != 2 || c.Models[1].Targets[0].Use != "clever" || !c.Models[1].Hidden ||
 		!c.Keys[0].Allows("smart") || !c.Keys[0].Allows("clever") {
 		t.Errorf("with its old name kept: %+v, %+v", c.Models, c.Keys)
 	}

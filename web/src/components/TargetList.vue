@@ -213,10 +213,16 @@ const emit = defineEmits<{
 useAsked(key => void change(key), 'target')
 
 async function change(key: string) {
-  const t = targets.value.find(t => `${t.credential}/${t.model}` === key)
+  // A request names the one of a family that it asked.
+  const isIt = (t: Target) => {
+    const [before, after] = `${t.credential}/${t.model}`.split('{effort}') as [string, string?]
+    return after === undefined ? before === key : key.startsWith(before) && key.endsWith(after)
+  }
+
+  const t = targets.value.find(isIt)
   if (!t) return
 
-  emit('mending', key)
+  emit('mending', `${t.credential}/${t.model}`)
   await list(t)
   fields.get(t)?.$el.querySelector('input').select()
 }

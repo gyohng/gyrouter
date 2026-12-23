@@ -517,11 +517,11 @@ async function follow(policy: Policy) {
 async function learn(ids: string[]) {
   isLearning.value = true
   await attempt(async () => {
-    const { filled, unknown, back } = await discover(ids)
+    const { filled, unknown, refusal, back } = await discover(ids)
 
     const gained = filled.length ? `${count(filled.length, 'model')} filled in` : 'Nothing new',
       missed = unknown.length ? `. Nothing is known of ${some(unknown)}` : '',
-      message = gained + missed
+      message = gained + missed + (refusal ? `. ${refusal}` : '')
 
     if (back) tell(message, 'It is as it was', back)
     else Notify.create({ message })

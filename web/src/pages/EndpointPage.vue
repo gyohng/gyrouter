@@ -360,7 +360,8 @@ watch([() => config.keys, quarter, lapse], reread, { immediate: true })
 
 watch([quarter, lapse], () => void readUsed().catch(() => {}), { immediate: true })
 
-onUnmounted(follow(rows => rows.some(r => r.key in spent.value) && reread()))
+const isMetered = (id: string) => config.keys.some(k => k.id === id && k.daily > 0)
+onUnmounted(follow(rows => rows.some(r => isMetered(r.key)) && reread()))
 
 // A key is made to be given to somebody. The offer goes with the page, and so at signing out.
 let withdraw = () => {}
