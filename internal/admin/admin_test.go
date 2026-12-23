@@ -1117,3 +1117,49 @@ func TestCerts(t *testing.T) {
 		t.Errorf("certs: %+v, want %+v", got, want)
 	}
 }
+
+// What was deleted comes back with all that went with it, until something else is changed.
+func TestUndo(t *testing.T) {
+	d := newDesk(t)
+	first := d.account("first")
+
+	d.ok("POST", "/api/models", fmt.Sprintf(
+		`[{"id":"one","targets":[{"credential":%q,"model":"m"}]},{"id":"both","targets":[{"use":"one"}]}]`,
+		first), nil)
+
+	count := func() (models, credentials int) {
+		c := d.s.Config.Snapshot()
+		return len(c.Models), len(c.Credentials)
+	}
+
+	d.ok("DELETE", "/api/credentials/"+first, "", nil)
+
+	if models, credentials := count(); models != 0 || credentials != 0 {
+		t.Fatalf("%d models and %d credentials after deleting the only one", models, credentials)
+	}
+
+	d.ok("POST", "/api/undo", "", nil)
+
+	if models, credentials := count(); models != 2 || credentials != 1 {
+		t.Errorf("%d models and %d credentials after undoing it", models, credentials)
+	}
+
+	if key := d.s.Config.Snapshot().Credentials[0].Key; key != "k" {
+		t.Errorf("the credential came back with the key %q", key)
+	}
+
+	if status, _ := d.call("POST", "/api/undo", "", nil); status != http.StatusBadRequest {
+		t.Errorf("undoing it twice: %d", status)
+	}
+
+	d.ok("DELETE", "/api/models", `["both"]`, nil)
+	d.account("second")
+
+	if status, _ := d.call("POST", "/api/undo", "", nil); status != http.StatusBadRequest {
+		t.Errorf("undoing it after another change: %d", status)
+	}
+
+	if _, credentials := count(); credentials != 2 {
+		t.Errorf("%d credentials, want both", credentials)
+	}
+}

@@ -75,6 +75,7 @@ import {
   symOutlinedWarning,
 } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
+import { erase } from '@/erase'
 import { clone, config, credentialOf, credentialsByName } from '@/stores/config'
 import { remove, save, some } from '@/stores/config'
 import type { Tracker } from '@/stores/config'
@@ -140,6 +141,6 @@ async function trackAll() {
 }
 
 async function drop() {
-  if (await attempt(() => remove('trackers', form.id), `${form.name} deleted`)) emit('done')
+  if (await erase(form.name, () => remove('trackers', form.id), '')) emit('done')
 }
 </script>

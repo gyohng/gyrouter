@@ -347,6 +347,12 @@ export async function remove(kind: keyof Listed, id: string) {
   await loadConfig()
 }
 
+// undo brings back what was last deleted; the server refuses it once anything else has changed.
+export async function undo() {
+  await api('/undo', {})
+  await loadConfig()
+}
+
 function pathOf(id: string) {
   return id.split('/').map(encodeURIComponent).join('/')
 }

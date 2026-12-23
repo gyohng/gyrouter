@@ -112,7 +112,8 @@ import ModelChips from '@/components/ModelChips.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import SaveBar from '@/components/SaveBar.vue'
 import StrategyPicture from '@/components/StrategyPicture.vue'
-import { attempt, confirmed } from '@/attempt'
+import { attempt } from '@/attempt'
+import { erase } from '@/erase'
 import { count } from '@/format'
 import { leave } from '@/selection'
 import { strategies } from '@/strategies'
@@ -236,10 +237,7 @@ async function drop() {
     n = config.models.filter(m => m.policy === id).length,
     toll = n ? ` ${count(n, 'model')} on it will go back to the default policy.` : ''
 
-  if (!(await confirmed(`Delete ${name}?${toll}`, 'Delete'))) return
-
-  const isGone = await attempt(() => remove('policies', id), `${name} deleted`)
-  if (isGone) await leave(router, {})
+  if (await erase(name, () => remove('policies', id), toll)) await leave(router, {})
 }
 </script>
 

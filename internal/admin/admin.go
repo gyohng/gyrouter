@@ -39,7 +39,8 @@ type Server struct {
 
 	Events *Events
 
-	wrong atomic.Int32 // passwords, since the last right one
+	wrong   atomic.Int32 // passwords, since the last right one
+	deleted atomic.Pointer[deletion]
 }
 
 // Listener is an address the process answers on, and what it serves there.
@@ -58,6 +59,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"PUT /api/settings": s.settings,
 		"GET /api/export":   s.export,
 		"POST /api/import":  s.replace,
+		"POST /api/undo":    s.undo,
 
 		"POST /api/models":           s.addModels,
 		"PUT /api/models/{id...}":    s.putModel,

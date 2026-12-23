@@ -233,7 +233,8 @@ import NumberInput from '@/components/NumberInput.vue'
 import SaveBar from '@/components/SaveBar.vue'
 import TargetList from '@/components/TargetList.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
-import { attempt, confirmed, copy } from '@/attempt'
+import { attempt, copy } from '@/attempt'
+import { erase } from '@/erase'
 import { short } from '@/format'
 import { leave } from '@/selection'
 import { strategies } from '@/strategies'
@@ -446,10 +447,7 @@ function flip(list: string[], value: string) {
 
 async function drop() {
   const { id } = props.item
-  if (!(await confirmed(`Delete ${id}?${tollOf('', [id])}`, 'Delete'))) return
-
-  const isGone = await attempt(() => removeModels([id]), `${id} deleted`)
-  if (isGone) await leave(router, {})
+  if (await erase(id, () => removeModels([id]), tollOf('', [id]))) await leave(router, {})
 }
 </script>
 

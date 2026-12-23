@@ -226,7 +226,8 @@ import ImportDialog from '@/components/ImportDialog.vue'
 import ModelForm from '@/components/ModelForm.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
-import { asked, attempt, confirmed } from '@/attempt'
+import { asked, attempt } from '@/attempt'
+import { erase } from '@/erase'
 import { fits } from '@/find'
 import { count, short } from '@/format'
 import { folder, useAsked, useSelection } from '@/selection'
@@ -398,9 +399,8 @@ function dropFolder(path: string) {
 }
 
 async function drop(ids: string[], what: string) {
-  if (!(await confirmed(`Delete ${what}: ${some(ids)}?${tollOf('', ids)}`, 'Delete'))) return
-
-  if (await attempt(() => removeModels(ids), `${what} deleted`)) ticked.value = []
+  const toll = ` That is ${some(ids)}.${tollOf('', ids)}`
+  if (await erase(what, () => removeModels(ids), toll)) ticked.value = []
 }
 
 function price(m: Model) {

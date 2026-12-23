@@ -256,7 +256,8 @@ import SaidText from '@/components/SaidText.vue'
 import SaveBar from '@/components/SaveBar.vue'
 import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
-import { attempt, confirmed, copy } from '@/attempt'
+import { attempt, copy } from '@/attempt'
+import { erase } from '@/erase'
 import { count } from '@/format'
 import { baseOf, keyOf, known, loginOf, type Preset } from '@/presets'
 import { leave, useAsked } from '@/selection'
@@ -427,13 +428,12 @@ function test() {
 const users = computed(() => usersOf(props.item.id))
 
 async function drop() {
-  const { id, name } = props.item,
+  const { id, name, key } = props.item,
+    own = key ? ' Its key goes with it.' : '',
     tile = config.trackers.some(t => t.credential === id) ? ' Its quota tile goes too.' : ''
 
-  if (!(await confirmed(`Delete ${name}?${tollOf(id)}${tile}`, 'Delete'))) return
-
-  const isGone = await attempt(() => remove('credentials', id), `${name} deleted`)
-  if (isGone) await leave(router, {})
+  if (await erase(name, () => remove('credentials', id), own + tollOf(id) + tile))
+    await leave(router, {})
 }
 </script>
 

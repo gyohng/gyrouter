@@ -66,8 +66,38 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 	}
 }
 
+// deletion is the config around the last thing deleted.
+type deletion struct{ before, after *config.Config }
+
+// erase is a change that can be undone until the next one.
+func (s *Server) erase(w http.ResponseWriter, edit func(c *config.Config) error) {
+	s.change(w, struct{}{}, func(c *config.Config) error {
+		if err := edit(c); err != nil {
+			return err
+		}
+
+		s.deleted.Store(&deletion{s.Config.Snapshot(), c})
+
+		return nil
+	})
+}
+
+func (s *Server) undo(w http.ResponseWriter, r *http.Request) {
+	s.change(w, struct{}{}, func(c *config.Config) error {
+		d := s.deleted.Load()
+		if d == nil || d.after != s.Config.Snapshot() {
+			return errLate
+		}
+
+		*c = *d.before
+
+		return nil
+	})
+}
+
 var (
 	errMissing = errors.New("there is no such thing")
+	errLate    = errors.New("something else was changed since: it can no longer be undone")
 	errOrder   = errors.New("an order names every one, once")
 )
 
@@ -161,7 +191,7 @@ func lists[T any](s *Server, mux *http.ServeMux, name string, k kind[T]) {
 	}))
 
 	mux.Handle("DELETE /api/"+name+"/{id}", s.session(func(w http.ResponseWriter, r *http.Request) {
-		s.change(w, struct{}{}, func(c *config.Config) error {
+		s.erase(w, func(c *config.Config) error {
 			i := at(c, r.PathValue("id"))
 			if i < 0 {
 				return errMissing
@@ -276,7 +306,7 @@ func (s *Server) deleteModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.change(w, struct{}{}, func(c *config.Config) error {
+	s.erase(w, func(c *config.Config) error {
 		if !hasModels(c, ids) {
 			return errMissing
 		}

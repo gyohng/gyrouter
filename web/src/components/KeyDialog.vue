@@ -83,7 +83,8 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import ModelAccess from '@/components/ModelAccess.vue'
 import NumberInput from '@/components/NumberInput.vue'
-import { attempt, confirmed, copy } from '@/attempt'
+import { attempt, copy } from '@/attempt'
+import { erase } from '@/erase'
 import { masked } from '@/format'
 import { clone, config, remove, save, type Key } from '@/stores/config'
 import { adopt } from '@/unsaved'
@@ -114,9 +115,7 @@ function offer(e: Event) {
 }
 
 async function drop() {
-  const lost = `Delete ${form.name}? Every client using it is cut off.`
-  if (!(await confirmed(lost, 'Delete'))) return
-
-  if (await attempt(() => remove('keys', form.id), `${form.name} deleted`)) emit('done')
+  const toll = ' Every client using it is cut off.'
+  if (await erase(form.name, () => remove('keys', form.id), toll)) emit('done')
 }
 </script>
