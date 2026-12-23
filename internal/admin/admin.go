@@ -39,8 +39,8 @@ type Server struct {
 
 	Events *Events
 
-	wrong   atomic.Int32 // passwords, since the last right one
-	deleted atomic.Pointer[deletion]
+	wrong atomic.Int32 // passwords, since the last right one
+	last  atomic.Pointer[step]
 }
 
 // Listener is an address the process answers on, and what it serves there.

@@ -166,7 +166,7 @@ import {
 import NumberInput from '@/components/NumberInput.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, confirmed } from '@/attempt'
-import { tell, type Back } from '@/erase'
+import { tell, undoably, type Back } from '@/erase'
 import { bytes, count, span } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
@@ -295,14 +295,9 @@ async function replace(theirs: Partial<Holding>, name: string) {
   const isEmpty = !config.credentials.length && !config.models.length && !config.keys.length
   if (!isEmpty && !(await confirmed(question, 'Replace'))) return
 
-  let back!: Back
-  const replaced = async () => {
-    back = await importConfig(theirs)
-  }
-  if (!(await attempt(replaced))) return
-
-  Object.assign(form, clone(config.settings))
-  tell('Config replaced', 'The config is as it was', back)
+  const replaced = () => importConfig(theirs)
+  if (await undoably(replaced, 'Config replaced', 'The config is as it was'))
+    Object.assign(form, clone(config.settings))
 }
 
 async function add(backup: Backup) {

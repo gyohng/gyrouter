@@ -13,20 +13,24 @@ export async function erase(what: string, action: () => Promise<Back>, toll: str
   if (Date.now() - last < 1000) return false
   if (toll && !(await confirmed(`Delete ${what}?${toll}`, 'Delete'))) return false
 
-  let back!: Back
   last = Infinity // until it is done
-  const done = await attempt(async () => {
-    back = await action()
-  })
+  const isDone = await undoably(action, `${what} deleted`, `${what} restored`)
   last = Date.now()
-  if (!done) return false
 
-  tell(`${what} deleted`, `${what} restored`, back)
-
-  return true
+  return isDone
 }
 
-// tell says what was done, with a button to take it back.
+// undoably does something and says so, with a button to take it back.
+export async function undoably(action: () => Promise<Back>, done: string, undone: string) {
+  let back!: Back
+  const isDone = await attempt(async () => {
+    back = await action()
+  })
+  if (isDone) tell(done, undone, back)
+
+  return isDone
+}
+
 export function tell(message: string, undone: string, back: Back) {
   const handler = () => void attempt(back, undone)
   const actions = [{ label: 'Undo', color: 'white', handler }]

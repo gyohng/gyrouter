@@ -316,8 +316,8 @@ export async function exportConfig() {
   return api<ConfigFile>('/export')
 }
 
-// What deletes or replaces answers with how to undo it, which the server refuses once anything
-// else has changed.
+// What deletes, replaces or changes many at once answers with how to undo it, which the server
+// refuses once anything else has changed.
 async function undoable({ undo }: { undo: string }) {
   await loadConfig()
 
@@ -374,20 +374,17 @@ export async function removeModels(ids: string[]) {
 
 // assign puts models on a policy, or on the default one for ''.
 export async function assign(models: string[], policy: string) {
-  await api('/assign', { models, policy })
-  await loadConfig()
+  return undoable(await api('/assign', { models, policy }))
 }
 
 // Models are moved to a folder, or to the top level for '', and what names them follows.
 export async function moveModels(models: string[], to: string) {
-  await api('/move', { models, to })
-  await loadConfig()
+  return undoable(await api('/move', { models, to }))
 }
 
 // A folder is renamed with all that is in it, and what names its models follows.
 export async function renameFolder(path: string, to: string) {
-  await api(`/folders/${pathOf(path)}`, { to }, 'PUT')
-  await loadConfig()
+  return undoable(await api(`/folders/${pathOf(path)}`, { to }, 'PUT'))
 }
 
 // addModels makes several models, or none where one of them is refused.

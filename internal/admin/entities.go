@@ -68,36 +68,36 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 	return err == nil
 }
 
-// deletion is the config around the last thing deleted, or the last import.
-type deletion struct {
+// step is the config around the last change that can be undone.
+type step struct {
 	id            string
 	before, after *config.Config
 }
 
-// erase is a change that can be undone until the next one, by the id it answers with.
-func (s *Server) erase(w http.ResponseWriter, edit func(c *config.Config) error) {
+// undoable is a change that can be undone until the next one, by the id it answers with.
+func (s *Server) undoable(w http.ResponseWriter, edit func(c *config.Config) error) {
 	id := config.NewID()
-	var d, was *deletion
+	var d, was *step
 
 	isSaved := s.change(w, map[string]string{"undo": id}, func(c *config.Config) error {
 		if err := edit(c); err != nil {
 			return err
 		}
 
-		d = &deletion{id, s.Config.Snapshot(), c}
-		was = s.deleted.Swap(d)
+		d = &step{id, s.Config.Snapshot(), c}
+		was = s.last.Swap(d)
 
 		return nil
 	})
 
 	if !isSaved {
-		s.deleted.CompareAndSwap(d, was)
+		s.last.CompareAndSwap(d, was)
 	}
 }
 
 func (s *Server) undo(w http.ResponseWriter, r *http.Request) {
 	s.change(w, struct{}{}, func(c *config.Config) error {
-		d := s.deleted.Load()
+		d := s.last.Load()
 		if d == nil || d.id != r.PathValue("id") || d.after != s.Config.Snapshot() {
 			return errLate
 		}
@@ -204,7 +204,7 @@ func lists[T any](s *Server, mux *http.ServeMux, name string, k kind[T]) {
 	}))
 
 	mux.Handle("DELETE /api/"+name+"/{id}", s.session(func(w http.ResponseWriter, r *http.Request) {
-		s.erase(w, func(c *config.Config) error {
+		s.undoable(w, func(c *config.Config) error {
 			i := at(c, r.PathValue("id"))
 			if i < 0 {
 				return errMissing
@@ -319,7 +319,7 @@ func (s *Server) deleteModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.erase(w, func(c *config.Config) error {
+	s.undoable(w, func(c *config.Config) error {
 		if !hasModels(c, ids) {
 			return errMissing
 		}
@@ -347,7 +347,7 @@ func (s *Server) assign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.change(w, struct{}{}, func(c *config.Config) error {
+	s.undoable(w, func(c *config.Config) error {
 		if !hasModels(c, in.Models) {
 			return errMissing
 		}
@@ -372,7 +372,7 @@ func (s *Server) move(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.change(w, struct{}{}, func(c *config.Config) error {
+	s.undoable(w, func(c *config.Config) error {
 		if in.To != "" && !isFolder(in.To) {
 			return errPath
 		}
@@ -401,7 +401,7 @@ func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
 
 	was, now := r.PathValue("path")+"/", in.To+"/"
 
-	s.change(w, struct{}{}, func(c *config.Config) error {
+	s.undoable(w, func(c *config.Config) error {
 		if !isFolder(in.To) {
 			return errPath
 		}
@@ -577,7 +577,7 @@ func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.erase(w, func(c *config.Config) error {
+	s.undoable(w, func(c *config.Config) error {
 		next.Settings.Password, next.Settings.Secret = c.Settings.Password, c.Settings.Secret
 		*c = next
 

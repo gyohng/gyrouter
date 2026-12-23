@@ -564,7 +564,7 @@ func TestExportImport(t *testing.T) {
 	d.ok("PUT", "/api/settings", `{"password":"another"}`, nil)
 	d.account("second")
 
-	var gone erased
+	var gone undoable
 	d.ok("POST", "/api/import", string(backup), &gone)
 
 	var cfg config.Config
@@ -1126,12 +1126,12 @@ func TestCerts(t *testing.T) {
 	}
 }
 
-// What was deleted comes back with all that went with it, until something else is changed.
-// erased is the answer to a deletion or an import.
-type erased struct {
+// undoable is the answer to a change that can be undone.
+type undoable struct {
 	Undo string `json:"undo"`
 }
 
+// What was deleted comes back with all that went with it, until something else is changed.
 func TestUndo(t *testing.T) {
 	d := newDesk(t)
 	first := d.account("first")
@@ -1145,7 +1145,7 @@ func TestUndo(t *testing.T) {
 		return len(c.Models), len(c.Credentials)
 	}
 
-	var gone, later erased
+	var gone, later undoable
 	undo := func(id string) int {
 		status, _ := d.call("POST", "/api/undo/"+id, "", nil)
 		return status
@@ -1175,6 +1175,17 @@ func TestUndo(t *testing.T) {
 
 	if status := undo(gone.Undo); status != http.StatusBadRequest {
 		t.Errorf("undoing it twice: %d", status)
+	}
+
+	d.ok("POST", "/api/move", `{"models":["one"],"to":"folder"}`, &gone)
+
+	if status := undo(gone.Undo); status != http.StatusOK {
+		t.Errorf("undoing a move: %d", status)
+	}
+
+	c := d.s.Config.Snapshot()
+	if c.Models[0].ID != "one" || c.Models[1].Targets[0].Use != "one" {
+		t.Errorf("after undoing a move: %+v", c.Models)
 	}
 
 	d.ok("DELETE", "/api/models", `["both"]`, &gone)

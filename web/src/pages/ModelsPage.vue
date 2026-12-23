@@ -226,8 +226,8 @@ import ImportDialog from '@/components/ImportDialog.vue'
 import ModelForm from '@/components/ModelForm.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
-import { asked, attempt } from '@/attempt'
-import { erase } from '@/erase'
+import { asked } from '@/attempt'
+import { erase, undoably, type Back } from '@/erase'
 import { fits } from '@/find'
 import { count, short } from '@/format'
 import { folder, useAsked, useSelection } from '@/selection'
@@ -344,18 +344,42 @@ function tickAll() {
   ticked.value = isAllPicked.value ? [] : shown.value.map(m => m.id)
 }
 
-// The model that is open stays open under its new name.
-async function refile(send: () => Promise<void>, done: string, renamed: (id: string) => string) {
-  const open = editing.value?.id ?? ''
-
+async function held<T>(action: () => Promise<T>) {
   isHeld.value = true
-  const isDone = await attempt(send, done)
-  isHeld.value = false
-  if (!isDone) return false
 
+  try {
+    return await action()
+  } finally {
+    isHeld.value = false
+  }
+}
+
+// The model that is open stays open under its new name, and under the old one again.
+async function refile(send: () => Promise<Back>, done: string, renamed: (id: string) => string) {
+  const open = editing.value?.id ?? '',
+    from = folder.value
+
+  const sent = async () => {
+    const back = await held(send)
+
+    return async () => {
+      const isOpen = route.path === '/models' && editing.value?.id === renamed(open)
+      if (isOpen && !(await mayLeave())) throw new Error('It was left as it is')
+
+      await held(back)
+      folder.value = from
+      if (isOpen) await reopen(open)
+    }
+  }
+
+  const isDone = await undoably(sent, done, 'It is as it was')
+  if (isDone) await reopen(renamed(open))
+  return isDone
+}
+
+async function reopen(id: string) {
   discard() // its targets may have new names
-  if (renamed(open) !== open) await select(renamed(open))
-  return true
+  if (id) await select(id)
 }
 
 async function rename(path: string) {
@@ -390,7 +414,7 @@ async function follow(policy: Policy) {
     done = `${count(ids.length, 'model')} on ${policy.name}`
 
   const id = policy.id === DEFAULT_POLICY ? '' : policy.id
-  if (await attempt(() => assign(ids, id), done)) ticked.value = []
+  if (await undoably(() => assign(ids, id), done, 'It is as it was')) ticked.value = []
 }
 
 function dropFolder(path: string) {
