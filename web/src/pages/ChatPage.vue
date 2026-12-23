@@ -618,7 +618,8 @@ function send() {
 // An answer is followed as it grows, until one scrolls up to read, and again from its end on.
 // Being short of the end says nothing: a fast answer has grown on by the time a scroll is told
 // of. Nor does a move up that no hand has made: the talk also shifts as the thinking folds away
-// and as the field below is measured.
+// and as the field below is measured. A longer one, in a talk that is as it was, is a jump to
+// what the browser's own search has found.
 let was = { top: 0, height: 0 },
   touched = 0
 
@@ -634,7 +635,9 @@ function wheel(e: WheelEvent) {
 
 function follow() {
   const { scrollTop: top, scrollHeight: height, clientHeight } = turns.value!
-  const isUp = top < was.top && height >= was.height && Date.now() - touched < 1000,
+  const isJump = height === was.height && was.top - top > field.value!.$el.offsetHeight,
+    isByHand = height >= was.height && Date.now() - touched < 1000,
+    isUp = top < was.top && (isJump || isByHand),
     left = height - top - clientHeight
 
   if (isUp) isAtEnd.value = left <= 1
