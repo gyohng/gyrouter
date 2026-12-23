@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
-import { api } from '@/api/http'
+import { api, onEnded } from '@/api/http'
 import { hangUp, listen, type Hello } from '@/api/live'
+import { askedPassword } from '@/attempt'
 import { arrive, startOver } from '@/stores/arrivals'
 import { config, loadConfig } from '@/stores/config'
 import { told } from '@/stores/quota'
@@ -53,6 +54,35 @@ export async function signIn(password: string) {
   await api('/login', { password })
   await enter()
 }
+
+// A session that ends under an open page, as when the password is changed elsewhere, is renewed
+// there and then: what is being edited would be lost on the way to the sign-in page.
+async function renew() {
+  let message = 'Your session has ended. Enter the password to go on where you are.'
+
+  for (;;) {
+    const password = await askedPassword(message)
+    if (password === undefined) return false
+
+    try {
+      await api('/login', { password })
+      return true
+    } catch (e) {
+      const said = (e as Error).message
+      message = said[0]!.toUpperCase() + said.slice(1)
+    }
+  }
+}
+
+// However much is asked for at once, the password is asked for once.
+let renewing: Promise<boolean> | undefined
+
+onEnded(async () => {
+  if (!config.loaded) return false // no page is open yet: the sign-in page asks
+
+  renewing ??= renew().finally(() => (renewing = undefined))
+  return renewing
+})
 
 export async function signOut() {
   hangUp()

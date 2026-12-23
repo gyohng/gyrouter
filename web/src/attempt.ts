@@ -27,16 +27,24 @@ export async function copy(text: string, what: string) {
 const cancel = { label: 'Cancel', color: undefined }
 
 // asked asks for a line of text, beginning from the one there is; nothing is no answer.
-export function asked(message: string, model: string, ok: string) {
+export async function asked(message: string, model: string, ok: string) {
+  return (await prompted(message, { model }, ok))?.trim()
+}
+
+export function askedPassword(message: string) {
+  return prompted(message, { model: '', type: 'password' }, 'Sign in')
+}
+
+function prompted(message: string, prompt: { model: string; type?: 'password' }, ok: string) {
   return new Promise<string | undefined>(resolve => {
     const dialog = Dialog.create({
       message,
-      prompt: { model, isValid: said => said.trim() !== '', outlined: true, dense: true },
+      prompt: { ...prompt, isValid: said => said.trim() !== '', outlined: true, dense: true },
       cancel,
       ok: { label: ok, color: 'dark' },
     })
 
-    dialog.onOk((said: string) => resolve(said.trim()))
+    dialog.onOk(resolve)
     dialog.onDismiss(() => resolve(undefined))
   })
 }
