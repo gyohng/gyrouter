@@ -376,7 +376,7 @@ function learnedBy(t: Target) {
   grid-template-columns: minmax(0, 1fr)
 
 .target
-  order: var(--at)
+  order: var(--to, var(--at))
 
   // whichever comes first has it on the box's own line
   &:not(.lifted)
@@ -395,7 +395,7 @@ function learnedBy(t: Target) {
     border-radius: 0 0 6px 6px
 
 .ord
-  counter-reset: place calc(var(--at) + 1)
+  counter-reset: place calc(var(--to, var(--at)) + 1)
   width: 14px
   font: 500 11px/1 var(--sans)
   color: var(--ink-3)

@@ -133,6 +133,6 @@ onUnmounted(() => {
 
   // across, then down
   > .tile
-    order: var(--at)
-    grid-column: calc(mod(var(--at), var(--columns)) + 1)
+    order: var(--to, var(--at))
+    grid-column: calc(mod(var(--to, var(--at)), var(--columns)) + 1)
 </style>

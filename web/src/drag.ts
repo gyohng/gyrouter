@@ -43,7 +43,8 @@ function distance(x: number, y: number, box: DOMRect) {
 
 // v-drag on a grid whose items each have a .grip, and say in --at which place is theirs. Held by
 // the grip an item goes along, and the others make way; the arrow keys move it by one. Only
-// places change until it is let go: an element that moves in the document loses the pointer.
+// places change until it is let go: an element that moves in the document loses the pointer. They
+// go by --to, as a list drawn anew meanwhile sets --at again.
 export const vDrag: Directive<HTMLElement, Move> = {
   mounted(list, { value: move }) {
     const itemsOf = () => {
@@ -104,7 +105,7 @@ export const vDrag: Directive<HTMLElement, Move> = {
       }
 
       function arrange(order: HTMLElement[]) {
-        order.forEach((item, at) => item.style.setProperty('--at', String(at)))
+        order.forEach((item, at) => item.style.setProperty('--to', String(at)))
       }
 
       function makeWay(place: number) {
@@ -140,7 +141,7 @@ export const vDrag: Directive<HTMLElement, Move> = {
 
         if (next !== near) {
           near = next
-          if (next !== held) makeWay(Number(next.style.getPropertyValue('--at')))
+          if (next !== held) makeWay(Number(next.style.getPropertyValue('--to')))
         }
 
         const box = boxes[from]!
@@ -160,9 +161,9 @@ export const vDrag: Directive<HTMLElement, Move> = {
         void glide(items, () => {
           held.classList.remove('lifted')
           held.style.transform = ''
+          for (const i of items) i.style.removeProperty('--to')
 
-          if (isGivenUp) return arrange(items)
-          if (to === from) return
+          if (isGivenUp || to === from) return
 
           move(from, to)
           return nextTick()
@@ -178,6 +179,7 @@ export const vDrag: Directive<HTMLElement, Move> = {
         if (e.key === 'Escape') letGo(true)
       }
 
+      arrange(items)
       measure()
       held.classList.add('lifted')
       grip.setPointerCapture(e.pointerId)
