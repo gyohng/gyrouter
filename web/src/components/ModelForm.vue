@@ -21,12 +21,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         :to="{ path: '/log', query: { model: item.id } }"
         aria-label="Its requests in the log"
       )
-      q-btn.icon(
-        flat
-        :icon="symOutlinedFileCopy"
-        aria-label="Duplicate"
-        @click="emit('copy', { ...clone(form), id: '' })"
-      )
+      q-btn.icon(flat :icon="symOutlinedFileCopy" aria-label="Duplicate" @click="duplicate")
       q-btn.icon(
         flat
         text-color="negative"
@@ -333,11 +328,21 @@ async function learn() {
 }
 
 // Where it is not set, the router goes by the name. That it is for chat needs saying only where
-// it was taken for something else.
+// it was taken for something else, or may yet be: a new one has no name to go by.
 const kind = computed({
   get: () => form.meta.kind || config.kinds[props.item.id] || 'chat',
-  set: k => (form.meta.kind = k === 'chat' && !config.kinds[props.item.id] ? '' : k),
+  set: k => {
+    const { id } = props.item
+    form.meta.kind = k === 'chat' && id && !config.kinds[id] ? '' : k
+  },
 })
+
+// The copy has another name to go by, or none yet, and is for the same.
+function duplicate() {
+  const copy = clone(form)
+  if (!isChat.value) copy.meta.kind = kind.value
+  emit('copy', { ...copy, id: '' })
+}
 
 // Only what writes an answer thinks about it, and does so at a speed.
 const isChat = computed(() => kind.value === 'chat')

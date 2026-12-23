@@ -29,10 +29,10 @@ func (c *Config) Described(m *Model) (Meta, map[string]string) {
 	return meta, m.Efforts
 }
 
-// isBlank reports whether there is nothing here but a name. The admin form sends empty lists
-// for what is not filled in.
+// isBlank reports whether there is nothing here but a name and a kind, which Kind sees to. The
+// admin form sends empty lists for what is not filled in.
 func (m Meta) isBlank() bool {
-	return m.Kind == "" && m.Context == 0 && m.MaxOutput == 0 && !m.Reasoning && !m.Tools &&
+	return m.Context == 0 && m.MaxOutput == 0 && !m.Reasoning && !m.Tools &&
 		len(m.Input)+len(m.Output)+len(m.Extra) == 0 && m.Price == Price{}
 }
 
