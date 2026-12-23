@@ -5,7 +5,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
       ModelName(:id="item.id")
     h3(v-else) New model
     span.chip(v-if="isCombo") combo
-    span.chip(v-else-if="form.meta.kind") {{ form.meta.kind }}
+    span.chip(v-else-if="!isChat") {{ kind }}
     span.dim(v-if="saved") {{ modelHealth(saved).text }}
 
     .lane.push(v-if="saved")
@@ -47,15 +47,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         q-input(v-model="form.meta.name" outlined dense)
       label.field
         span.label Kind
-        q-select(
-          v-model="form.meta.kind"
-          :options="KINDS"
-          emit-value
-          map-options
-          options-dense
-          outlined
-          dense
-        )
+        q-select(v-model="kind" :options="KINDS" options-dense outlined dense)
 
   section.sec
     header
@@ -264,10 +256,7 @@ import { edit, isHeld } from '@/unsaved'
 
 type Leg = { target: Target; through: string }
 
-const KINDS = [
-  { label: 'chat', value: '' },
-  ...['embedding', 'image', 'speech', 'transcription'].map(k => ({ label: k, value: k })),
-]
+const KINDS = ['chat', 'embedding', 'image', 'speech', 'transcription', 'realtime', 'moderation']
 
 const MEDIA = [
   { field: 'input', label: 'Takes', kinds: ['text', 'image', 'file', 'audio', 'video'] },
@@ -343,11 +332,15 @@ async function learn() {
   }
 }
 
-// Only what writes an answer thinks about it, and does so at a speed.
-const isChat = computed(() => {
-  const kind = form.meta.kind || config.kinds[props.item.id] || 'chat'
-  return kind === 'chat'
+// Where it is not set, the router goes by the name. That it is for chat needs saying only where
+// it was taken for something else.
+const kind = computed({
+  get: () => form.meta.kind || config.kinds[props.item.id] || 'chat',
+  set: k => (form.meta.kind = k === 'chat' && !config.kinds[props.item.id] ? '' : k),
 })
+
+// Only what writes an answer thinks about it, and does so at a speed.
+const isChat = computed(() => kind.value === 'chat')
 
 const canAsk = computed(() => {
   const target = legs.value[0]?.target
