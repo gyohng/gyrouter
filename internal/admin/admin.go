@@ -40,7 +40,7 @@ type Server struct {
 	Events *Events
 
 	wrong atomic.Int32 // passwords, since the last right one
-	last  atomic.Pointer[step]
+	steps []step       // that can be undone, the last one last; for the config's writers, one at a time
 }
 
 // Listener is an address the process answers on, and what it serves there.

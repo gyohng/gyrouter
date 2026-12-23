@@ -6,8 +6,8 @@ export type Back = () => Promise<void>
 
 let last = 0 // when something was last deleted
 
-// undoLast presses the newest Undo there is on the screen.
-export let undoLast: (() => void) | undefined
+// What presses each Undo there is on the screen, the newest last.
+export const undos: (() => void)[] = []
 
 // erase deletes, asking first only where there is more to tell of than what was clicked, and
 // offers to take it back. It answers whether it is gone.
@@ -39,14 +39,12 @@ export function tell(message: string, undone: string, back: Back) {
   const actions = [{ label: 'Undo', color: 'white', title: '⌘Z', handler }]
   const multiLine = message.length > 60
 
-  const onDismiss = () => {
-    if (undoLast === press) undoLast = undefined
-  }
+  const onDismiss = () => void undos.splice(undos.indexOf(press), 1)
   const dismiss = Notify.create({ message, timeout: 10_000, multiLine, actions, onDismiss })
 
   function press() {
     dismiss()
     handler()
   }
-  undoLast = press
+  undos.push(press)
 }

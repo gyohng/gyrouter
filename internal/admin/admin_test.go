@@ -1205,6 +1205,15 @@ func TestUndo(t *testing.T) {
 		t.Errorf("undoing the one before the last: %d", status)
 	}
 
+	if first, then := undo(later.Undo), undo(gone.Undo); first != http.StatusOK || then != http.StatusOK {
+		t.Errorf("undoing the last, then the one before it: %d, %d", first, then)
+	}
+
+	if models, _ := count(); models != 2 {
+		t.Errorf("%d models after undoing both", models)
+	}
+
+	d.ok("DELETE", "/api/models", `["one"]`, &later)
 	d.account("second")
 
 	if status := undo(later.Undo); status != http.StatusBadRequest {

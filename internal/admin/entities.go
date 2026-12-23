@@ -52,8 +52,8 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 }
 
 // change applies an edit to the config and answers with what was saved, or with the first
-// thing wrong with the result. It tells whether it was saved.
-func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Config) error) bool {
+// thing wrong with the result.
+func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Config) error) {
 	err := s.Config.Update(edit)
 
 	switch {
@@ -64,48 +64,58 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 	default:
 		reply(w, http.StatusOK, saved)
 	}
-
-	return err == nil
 }
 
-// step is the config around the last change that can be undone.
+// step is the config around a change that can be undone.
 type step struct {
 	id            string
 	before, after *config.Config
 }
 
-// undoable is a change that can be undone until the next one, by the id it answers with.
+// undoable is a change that can be undone, by the id it answers with, as long as only others
+// like it follow, which are undone before it.
 func (s *Server) undoable(w http.ResponseWriter, edit func(c *config.Config) error) {
 	id := config.NewID()
-	var d, was *step
 
-	isSaved := s.change(w, map[string]string{"undo": id}, func(c *config.Config) error {
+	s.change(w, map[string]string{"undo": id}, func(c *config.Config) error {
 		if err := edit(c); err != nil {
 			return err
 		}
 
-		d = &step{id, s.Config.Snapshot(), c}
-		was = s.last.Swap(d)
+		steps := s.standing()
+		s.steps = append(steps[max(0, len(steps)-9):], step{id, s.Config.Snapshot(), c})
 
 		return nil
 	})
-
-	if !isSaved {
-		s.last.CompareAndSwap(d, was)
-	}
 }
 
 func (s *Server) undo(w http.ResponseWriter, r *http.Request) {
 	s.change(w, struct{}{}, func(c *config.Config) error {
-		d := s.last.Load()
-		if d == nil || d.id != r.PathValue("id") || d.after != s.Config.Snapshot() {
+		steps := s.standing()
+		last := len(steps) - 1
+
+		if last < 0 || steps[last].id != r.PathValue("id") {
 			return errLate
 		}
 
-		*c = *d.before
+		*c = *steps[last].before
+
+		s.steps = steps[:last]
+		if last > 0 {
+			s.steps[last-1].after = c
+		}
 
 		return nil
 	})
+}
+
+// standing is the steps that led to the config there is now: not one that was refused in the
+// end, nor any from before a change that cannot be undone.
+func (s *Server) standing() []step {
+	now := s.Config.Snapshot()
+	last := slices.IndexFunc(s.steps, func(d step) bool { return d.after == now })
+
+	return s.steps[:last+1]
 }
 
 var (

@@ -35,7 +35,7 @@ import * as sym from '@quasar/extras/material-symbols-outlined'
 import CoolingMenu from '@/components/CoolingMenu.vue'
 import GyroMark from '@/components/GyroMark.vue'
 import JumpDialog from '@/components/JumpDialog.vue'
-import { undoLast } from '@/erase'
+import { undos } from '@/erase'
 import { shell, signOut } from '@/stores/session'
 import { now, state } from '@/stores/state'
 import { mayLeave } from '@/unsaved'
@@ -93,15 +93,17 @@ function shortcut(e: KeyboardEvent) {
     return
   }
 
-  const isTyping = e.target instanceof Element && e.target.closest('input, textarea')
+  const field = e.target instanceof Element && e.target.closest('input, textarea')
 
-  if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !isTyping && undoLast) {
+  // An empty field has no typing to undo.
+  const undo = field && (field as HTMLInputElement).value ? undefined : undos.at(-1)
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z' && undo) {
     e.preventDefault()
-    undoLast()
+    undo()
     return
   }
 
-  if (e.key !== '/' || isTyping || document.querySelector('.q-dialog')) return
+  if (e.key !== '/' || field || document.querySelector('.q-dialog')) return
 
   const search = document.querySelector<HTMLInputElement>(
     '.q-page input[placeholder^="Find"], .q-page input[placeholder="Search"]'
