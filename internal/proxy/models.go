@@ -27,7 +27,7 @@ type entry struct {
 
 	Name        string `json:"name,omitzero"`
 	DisplayName string `json:"display_name,omitzero"`
-	Kind        string `json:"kind,omitzero"` // chat, embedding, image, speech or transcription
+	Kind        string `json:"kind,omitzero"` // as config.Meta has it
 
 	ContextLength       int `json:"context_length,omitzero"`
 	ContextWindow       int `json:"context_window,omitzero"`

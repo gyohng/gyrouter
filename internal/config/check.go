@@ -15,7 +15,8 @@ var (
 	drivers    = []string{"claude", "codex", "agy", "grok"}
 	sandboxes  = []string{"", "auto", "none", "landlock", "bwrap", "docker"}
 	strategies = []string{"failover", "round-robin", "weighted", "random", "sticky", "least-busy"}
-	modelKinds = []string{"", "chat", "embedding", "image", "speech", "transcription"}
+	modelKinds = []string{"", "chat", "embedding", "image", "speech", "transcription",
+		"realtime", "moderation"}
 
 	// Vendors whose terms forbid signing in to their API through a proxy: they are reached
 	// through their own CLI instead, as claude, codex and agy.

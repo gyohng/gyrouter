@@ -155,8 +155,8 @@ type Target struct {
 	Efforts map[string]string         `json:"efforts,omitempty"`
 }
 
-// Meta is what /v1/models reports about a model. Kind is chat, embedding, image, speech or
-// transcription.
+// Meta is what /v1/models reports about a model. Kind is chat, embedding, image, speech,
+// transcription, realtime or moderation; the last two are listed, and not served.
 type Meta struct {
 	Name      string                    `json:"name,omitzero"`
 	Kind      string                    `json:"kind,omitzero"`
