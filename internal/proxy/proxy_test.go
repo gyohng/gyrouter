@@ -996,6 +996,10 @@ func TestUnreachable(t *testing.T) {
 		t.Errorf("client got %d %s after %s attempts", got.status, got.body, attempts)
 	}
 
+	if row := w.logged(1)[0]; row.Attempts != 2 {
+		t.Errorf("two targets were asked, the log says %d", row.Attempts)
+	}
+
 	if time.Since(began) < 250*time.Millisecond {
 		t.Error("the retry did not wait")
 	}

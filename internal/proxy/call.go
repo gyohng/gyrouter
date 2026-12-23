@@ -51,6 +51,8 @@ type call struct {
 	began     time.Time
 	first     time.Time // when the answer started
 	trace     []Step
+	last      string     // the target asked last
+	targets   int        // how many were asked, each once however often it was retried
 	failed    route.Leaf // the target whose failure the client is told of, if nobody answers
 	refused   bool       // that one refused the request itself
 	committed bool       // the answer has started: it belongs to this client, whatever happens next
@@ -350,6 +352,11 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	step := Step{Model: l.Model.ID, Credential: l.Credential.Name, Upstream: l.Target.Model}
 	began := time.Now()
 	c.s.asks(c.running, l.Credential.ID, l.Target.Model)
+
+	if target := l.Credential.ID + " " + l.Target.Model; target != c.last {
+		c.last = target
+		c.targets++
+	}
 
 	// What a failed attempt counted is not what the target that answers spent.
 	c.usage = dialect.Usage{}
@@ -768,7 +775,7 @@ func (c *call) record(model string, status int, f *route.Failure) {
 
 	row := store.Request{
 		TS: c.began.UnixMilli(), Key: c.key.ID, Model: model, API: c.ep.kind, Stream: c.stream,
-		Status: status, Attempts: c.attempts(), Duration: time.Since(c.began).Milliseconds(),
+		Status: status, Attempts: c.targets, Duration: time.Since(c.began).Milliseconds(),
 		Input: c.usage.Input, Output: c.usage.Output, CacheRead: c.usage.CacheRead,
 		CacheWrite: c.usage.CacheWrite, Reasoning: c.usage.Reasoning, Client: Client(c.r),
 	}

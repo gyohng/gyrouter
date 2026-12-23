@@ -398,9 +398,13 @@ const efforts = computed(() => {
 })
 
 // A level the model now chosen does not list is not offered, nor kept.
-watch(efforts, offered => {
-  if (!offered.some(o => o.value === chat.value.effort)) chat.value.effort = ''
-})
+watch(
+  efforts,
+  offered => {
+    if (!offered.some(o => o.value === chat.value.effort)) chat.value.effort = ''
+  },
+  { immediate: true }
+)
 
 // One that is no longer there is told of as on the other pages; what else went wrong is thrown on.
 function deleted(e: unknown) {

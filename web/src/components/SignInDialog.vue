@@ -79,11 +79,12 @@ function copyCode() {
 }
 
 // A phone may drop the connection while the account's page is in front, and miss the word that
-// it went through. The credential, loaded again since, has it.
+// it went through. The credential, loaded again since, has it. One that was signed in all along
+// may only have had its token renewed.
 watch(
   () => credentialOf(props.credential)?.oauth?.expires,
-  until => {
-    if (!until || !signing.device || signing.isOver) return
+  (until, was) => {
+    if (was || !until || !signing.device || signing.isOver) return
 
     signing.isOver = true
     rereadOf(props.credential)

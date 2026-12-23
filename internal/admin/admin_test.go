@@ -562,11 +562,11 @@ func TestRetarget(t *testing.T) {
 		{"id":"four","meta":{"context":100,"price":{"input":7}},"targets":[%s]}]`, of(a, "old"), of(a, "old")), nil)
 
 	d.ok("POST", "/api/retarget", fmt.Sprintf(`{"credentials":[%q],"from":"old","to":"new",
-		"was":{"meta":{"context":100,"price":{"input":1}}},"now":{"meta":{"context":200,"price":{"input":2}}}}`, a), nil)
+		"was":{"meta":{"context":100,"price":{"input":1}}},"now":{"meta":{"context":200,"tools":true,"input":["image"],"price":{"input":2}}}}`, a), nil)
 
 	for id, want := range map[string]float64{"three": 2, "four": 7} {
 		m := d.s.Config.Snapshot().Model(id)
-		if m.Meta.Context != 200 || m.Meta.Price.Input != want {
+		if m.Meta.Context != 200 || m.Meta.Price.Input != want || !m.Meta.Tools || len(m.Meta.Input) != 1 {
 			t.Errorf("%s followed to %+v", id, m.Meta)
 		}
 	}

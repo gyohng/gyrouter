@@ -31,9 +31,9 @@ type Request struct {
 	Upstream   string         `json:"upstream"`   // the model's name there
 	API        string         `json:"api"`        // chat | responses | messages | embeddings | …
 	Stream     bool           `json:"stream"`
-	Status     int            `json:"status"` // what the client got
-	Error      string         `json:"error"`  // the class of the failure, or what kept it from an upstream; "" for none
-	Attempts   int            `json:"attempts"`
+	Status     int            `json:"status"`     // what the client got
+	Error      string         `json:"error"`      // the class of the failure, or what kept it from an upstream; "" for none
+	Attempts   int            `json:"attempts"`   // the targets asked, whatever the retries
 	Trace      jsontext.Value `json:"trace"`      // every attempt, its outcome and timing
 	TTFT       int64          `json:"ttft"`       // ms to the first byte the client was sent
 	Duration   int64          `json:"duration"`   // ms
@@ -104,7 +104,7 @@ type Query struct {
 }
 
 // outcomes are the ways a request ends that the log can be narrowed to. One that fell back
-// was answered, but not at the first attempt; a client that went away is no failure.
+// was answered, but not by the first target asked; a client that went away is no failure.
 var outcomes = map[string]string{
 	"ok":       "error = ''",
 	"failed":   "error NOT IN ('', 'cancelled')",

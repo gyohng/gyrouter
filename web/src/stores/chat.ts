@@ -81,8 +81,12 @@ function picked(chat: Chat) {
 }
 
 // A new chat goes on with the model last used, and is kept from its first message. One left
-// with a draft in it is come back to.
+// with a draft or a pick in it is come back to.
 let blank: Chat | undefined
+
+function isLeft(id: string) {
+  return !!chats.drafts.get(id) || chats.picks.has(id)
+}
 
 function isBegun(chat: Chat) {
   return chat.turns.length > 0 || chats.running.has(chat.id)
@@ -100,14 +104,14 @@ watch(
 )
 
 export function newChat(first = ''): Chat {
-  if (blank && !isBegun(blank) && (blank.system || chats.drafts.get(blank.id))) return blank
+  if (blank && !isBegun(blank) && (blank.system || isLeft(blank.id))) return blank
 
   // It asks what was asked last, or, that being out, the last one that answers.
   const known = chats.list.filter(c => modelOf(c.model)),
     ready = known.find(c => isReady(modelHealth(modelOf(c.model)!))),
     { model, effort } = ready ?? known[0] ?? { model: first, effort: '' }
 
-  const left = !blank && chats.drafts.get(kept.blank) ? kept.blank : ''
+  const left = !blank && isLeft(kept.blank) ? kept.blank : ''
 
   const id = left || Date.now().toString(36)
   blank = picked(reactive({ id, title: '', model, effort, updated: 0, turns: [] }))

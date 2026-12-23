@@ -121,6 +121,11 @@
         label="Reset"
         @click="attempt(() => reset(health[i]!.cooling!.key))"
       )
+      q-btn.small.push(
+        v-else-if="!t.parked && credentialOf(t.credential)?.parked"
+        label="Unpark"
+        @click="bringBack(credentialOf(t.credential)!)"
+      )
 
     .more(v-if="open.has(t)")
       //- What shapes an HTTP request means nothing to a process.
@@ -174,6 +179,7 @@ import SaidText from '@/components/SaidText.vue'
 import { vDrag } from '@/drag'
 import { attempt } from '@/attempt'
 import { fits } from '@/find'
+import { bringBack } from '@/park'
 import { useAsked } from '@/selection'
 import {
   credentialOf,

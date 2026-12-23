@@ -47,7 +47,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
   section.sec
     header
       h2 Targets
-      span.hint Tried from the top: a credential, or another model. Drag to reorder.
+      span.hint A credential, or another model. Drag to reorder.
       q-btn.small.push(ref="adder" :icon="symOutlinedAdd" label="Add target")
         //- What is picked may go on to a field of its own; add says where the focus goes.
         TargetMenu(:self="item.id" :targets="form.targets" no-refocus @pick="add")
@@ -63,7 +63,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
   section.sec(v-if="isDeep")
     header
       h2 Resolves to
-      span.hint What a request for #[b {{ form.id }}] tries, in order.
+      span.hint The accounts a request for #[b {{ form.id }}] can go to.
     table.grid.dense.flush.legs
       thead
         tr
@@ -114,6 +114,9 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         aria-label="Open the policy"
       )
       span.hint.grow {{ strategy?.says }}{{ unmade ? ' Saving makes a policy of it.' : '' }}
+        template(v-if="isCombo && form.policy")
+          |
+          | Its member models keep their own retries, cooldowns and timeouts.
 
   section.sec(v-if="isChat")
     header
@@ -399,13 +402,32 @@ async function begin(t: Target) {
   isAsking.value = false
   if (t.credential !== credential || t.model !== model) return
 
-  // Another model's price for what is cached is not this one's.
-  if (found?.price) fresh.meta.price = newModel().meta.price
-  if (found) describe(fresh, found)
+  if (found) {
+    // Another model's price is not this one's, known or not.
+    fresh.meta.price = newModel().meta.price
+
+    // Only the catalogue says what a model takes, and it leaves out what one cannot do.
+    if (found.input) {
+      Object.assign(fresh.meta, { reasoning: false, tools: false })
+      if (!found.efforts) fresh.efforts = {}
+    }
+
+    describe(fresh, found)
+  }
+
   lay(form.meta, given.meta, fresh.meta)
   lay(form, { efforts: given.efforts }, { efforts: fresh.efforts })
   given = clone(fresh)
 }
+
+// The one that moves up where the first is taken away is begun with too.
+watch(
+  () => form.targets[0],
+  (now, was) => {
+    if (!was || !now?.credential || !now.model || now.model === was.model) return
+    if (!form.targets.includes(was)) void begin(now)
+  }
+)
 
 // lay replaces what is still as it was given.
 function lay<T extends object>(over: T, was: Partial<T>, now: Partial<T>) {
@@ -498,7 +520,7 @@ function reached(targets: Target[], through: string, seen = new Set<string>()): 
     if (t.use === undefined) return [{ target: t, through }]
 
     const used = modelOf(t.use)
-    if (!used || seen.has(used.id)) return []
+    if (!used || t.parked || seen.has(used.id)) return []
 
     return reached(used.targets, used.id, new Set(seen).add(used.id))
   })

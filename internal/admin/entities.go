@@ -501,6 +501,15 @@ func follow(m, was, now *config.Model) {
 	if m.Meta.Reasoning == was.Meta.Reasoning {
 		m.Meta.Reasoning = now.Meta.Reasoning
 	}
+	if m.Meta.Tools == was.Meta.Tools {
+		m.Meta.Tools = now.Meta.Tools
+	}
+	if slices.Equal(m.Meta.Input, was.Meta.Input) {
+		m.Meta.Input = slices.Clone(now.Meta.Input)
+	}
+	if slices.Equal(m.Meta.Output, was.Meta.Output) {
+		m.Meta.Output = slices.Clone(now.Meta.Output)
+	}
 	if maps.Equal(m.Efforts, was.Efforts) {
 		m.Efforts = maps.Clone(now.Efforts)
 	}
