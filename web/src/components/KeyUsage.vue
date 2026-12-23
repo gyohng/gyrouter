@@ -13,7 +13,7 @@ table.grid.dense.pick(:class="{ roomy: isRoomy }")
       template(v-if="isRoomy")
         th(scope="col" style="width: 22%") By model
         th(scope="col" style="width: 104px" title="Each on a scale of its own") Trend
-      SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name")
+      SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name" :title="f.note")
       th(scope="col" style="width: 56px" aria-label="Log")
 
   tbody(v-for="k in keys" :key="k.id")
@@ -92,7 +92,12 @@ import { arranged, type Order } from '@/order'
 import { split, total, type Sum } from '@/stores/analytics'
 import { credentialName, keyName } from '@/stores/config'
 
-export type Figure = { name: string; of: (s: Sum) => number; say: (s: Sum) => string }
+export type Figure = {
+  name: string
+  of: (s: Sum) => number
+  say: (s: Sum) => string
+  note?: string // on the heading
+}
 
 // What each key used, and under it the models it was used on. The bars are of the metric picked
 // above, all on one scale, in the colours the chart gives the models. The sums are grouped by
@@ -115,7 +120,7 @@ const all = computed(() => total(props.sums))
 const keys = computed(() => {
   const list = [...grouped(props.sums, s => s.group[0]!)].map(([id, of]) => ({
     id,
-    name: keyName(id) || 'no key',
+    name: keyName(id),
     sum: total(of),
     run: runOf(of),
     models: sorted(modelsOf(of)),

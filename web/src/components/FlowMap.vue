@@ -19,13 +19,13 @@ p.sec.dim(v-if="!map.nodes.length") All of it comes to nothing: there is no flow
       v-for="n in map.nodes"
       :key="`${n.side} ${n.id}`"
       type="button"
-      :class="[`side-${n.side}`, { faint: !passing(n), still: n.id === REST }]"
+      :class="[`side-${n.side}`, { faint: !passing(n), still: !isOne(n.id) }]"
       :style="{ top: `${n.y}px`, height: `${n.height}px` }"
       :title="n.name"
       @mouseenter="pointed = only(n)"
       @focus="pointed = only(n)"
       @blur="pointed = undefined"
-      @click="n.id === REST || emit('pick', n.side, n.id)"
+      @click="choose(n)"
     )
       i(:style="{ height: `${n.thick}px` }")
       span.name.ellipsis {{ n.name }}
@@ -161,6 +161,18 @@ const pointed = ref<(string | undefined)[]>()
 
 function only(n: { side: number; id: string }) {
   return SIDES.map(side => (side === n.side ? n.id : undefined))
+}
+
+// isOne is whether an id is of one thing to narrow to, not of the rest, nor of none.
+function isOne(id: string) {
+  return id !== '' && id !== REST
+}
+
+function choose({ side, id }: { side: number; id: string }) {
+  if (!isOne(id)) return
+
+  pointed.value = undefined // what is drawn next is lit as a whole
+  emit('pick', side, id)
 }
 
 function isLit(r: Ribbon) {

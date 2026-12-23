@@ -501,17 +501,20 @@ export function credentialName(id: string) {
   return credentialOf(id)?.name ?? goneName(id)
 }
 
-// What Chat and the tests of these pages ask has no key of anyone's: the log calls it admin.
-const OWN = { value: 'admin', label: 'Chat & tests' }
+// What the log has under a key that is nobody's: what Chat and the tests of these pages ask, and
+// what this machine asks without one.
+const KEYLESS = [
+  { value: 'admin', label: 'Chat & tests' },
+  { value: 'anonymous', label: 'No key' },
+]
 
 export const keyChoices = computed(() => [
   ...config.keys.map(k => ({ value: k.id, label: k.name })),
-  OWN,
+  ...KEYLESS,
 ])
 
 export function keyName(id: string) {
-  if (id === OWN.value) return OWN.label
-  return config.keys.find(k => k.id === id)?.name ?? goneName(id)
+  return keyChoices.value.find(k => k.value === id)?.label ?? goneName(id)
 }
 
 export function modelOf(id = '') {

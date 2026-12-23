@@ -4,7 +4,7 @@
     .bar-of(:style="{ width: `${(all / most) * 100}%` }")
       i(v-for="p in drawn" :key="p.colour" :class="p.colour" :style="{ flexGrow: p.n }")
       q-tooltip.tip(v-if="all" anchor="bottom left" self="top left" :offset="[0, 6]")
-        div(v-for="p in parts.slice(0, SAID)" :key="p.name")
+        div(v-for="p in said" :key="p.name")
           i.key(:class="p.colour")
           | {{ p.name }}
           b {{ say(p.n) }}
@@ -28,7 +28,8 @@ const props = defineProps<{
   say: (n: number) => string
 }>()
 
-const SAID = 8 // parts, in the tooltip
+const SAID = 8 // parts, in the tooltip: the largest
+const said = computed(() => props.parts.toSorted((a, b) => b.n - a.n).slice(0, SAID))
 
 const all = computed(() => props.parts.reduce((n, p) => n + p.n, 0))
 

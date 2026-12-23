@@ -250,16 +250,14 @@ const GROUPS = {
   client: 'Client',
 }
 
-const whose = (id: string) => keyName(id) || 'no key'
-
 // Where a sum belongs under each grouping, and how that reads. The server groups by key,
 // model, credential and client, in that order; the pivot's columns are keys, and the parts of
 // each key are models.
 const UNDER: Record<keyof typeof GROUPS, [(s: Sum) => string, (id: string) => string]> = {
-  key: [s => s.group[0]!, whose],
-  pivot: [s => s.group[0]!, whose],
+  key: [s => s.group[0]!, keyName],
+  pivot: [s => s.group[0]!, keyName],
   keys: [s => s.group[1]!, id => id],
-  flow: [s => s.group[0]!, whose],
+  flow: [s => s.group[0]!, keyName],
   model: [s => s.group[1]!, id => id],
   credential: [s => s.group[2]!, id => (id ? credentialName(id) : 'none reached')],
   folder: [s => folderOf(s.group[1]!), id => id || 'no folder'],
@@ -298,7 +296,7 @@ const FIGURES: Figure[] = [
   { name: 'First byte', of: s => s.ttft, say: s => secs(s.ttft, 2) },
   { name: 'Duration', of: s => s.duration, say: s => secs(s.duration) },
   { name: 'Tok/s', of: s => s.speed, say: s => rate(s.speed) },
-  { name: 'Last used', of: s => s.last, say: s => ago(now.value - s.last) },
+  { name: 'Last used', of: s => s.last, say: s => ago(now.value - s.last), note: 'In this range' },
 ]
 
 const USED = ['Requests', 'Errors', 'Input', 'Cached %', 'Output', 'Tokens', 'Cost $', 'Last used']
@@ -443,7 +441,7 @@ const speedBy = computed(() => {
 // The pivot has a row for every model and a column for every key.
 const models = computed(() => ranked(...UNDER.model))
 
-// The models whose use the costs leave out, the most used first. A price counts from when it is
+// The models keyName use the costs leave out, the most used first. A price counts from when it is
 // set, and is that of the model that answered.
 const uncounted = computed(() => {
   const free = sums.value.filter(s => s.uncosted && isPaid(s.group[4]!))
@@ -511,7 +509,7 @@ function byMetric(): Order {
 const pairs = computed(() =>
   ranked(
     s => `${s.group[0]}\n${s.group[1]}`,
-    id => id.replace(/(.*)\n/, (_, key: string) => `${whose(key)} / `)
+    id => id.replace(/(.*)\n/, (_, key: string) => `${keyName(key)} / `)
   )
 )
 
@@ -532,8 +530,10 @@ const lines = computed(() => {
 const SIDES = ['key', 'model', 'credential'] as const
 
 function narrow(side: number, id: string) {
-  const name = SIDES[side]!
-  only[name] = only[name] === id ? '' : id
+  const name = SIDES[side]!,
+    picked = only[name] === id ? '' : id
+
+  void router.push({ query: filled({ ...view.value, [name]: picked }) })
 }
 
 function drill(id: string) {
@@ -652,7 +652,7 @@ watch([range, custom, only], () => (was.value = undefined))
 watch(metric, now => {
   if (now === 'speed') void load(!isReading.value && !failure.value)
 })
-watch(metric, () => (order.value = byMetric()))
+watch([metric, by], () => (order.value = byMetric()))
 
 watch(view, query => void router.replace({ query }))
 watch(
