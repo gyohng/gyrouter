@@ -103,13 +103,18 @@ function used(q: Quota) {
   return Math.round((q.amount / q.limit) * 100)
 }
 
+// A script's readings can be of any unit: three capitals are a currency.
+const isMoney = (unit: string) => /^[A-Z]{3}$/.test(unit)
+
 function amount(n: number, unit: string) {
   if (unit === 'tokens' || unit === 'requests') return n < 10_000 ? whole(n) : short(n)
+  if (isMoney(unit)) return n.toLocaleString('en', { style: 'currency', currency: unit })
   return n.toFixed(2)
 }
 
 function figure(q: Quota) {
-  return q.limit ? `${used(q)}%` : `${amount(q.amount, q.unit)} ${q.unit}`
+  if (q.limit) return `${used(q)}%`
+  return isMoney(q.unit) ? amount(q.amount, q.unit) : `${amount(q.amount, q.unit)} ${q.unit}`
 }
 
 function allowed(q: Quota) {
