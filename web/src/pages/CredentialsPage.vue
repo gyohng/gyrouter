@@ -149,8 +149,9 @@ function isUnwell(c: Credential) {
   return !c.parked && !isWell(c) && credentialHealth(c.id).state !== 'untried'
 }
 
+// The column is narrow, and most begin with api: whose it is comes after.
 function hostOf(url: string) {
-  return url.replace(/^https?:\/\//, '').split('/')[0]
+  return url.replace(/^https?:\/\/(api\.(?=.+\.))?/, '').split('/')[0]
 }
 
 // It answers as far as is known, but a limit of its account is spent.
