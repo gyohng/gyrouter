@@ -301,7 +301,14 @@ import { discard, isHeld, mayLeave, store } from '@/unsaved'
 import { vWalk } from '@/walk'
 
 const route = useRoute()
-const { editing, key, select, start } = useSelection(() => modelsByName.value, 'model')
+
+// Those of the folder come first, for the first to be open beside it.
+const outward = computed(() => {
+  const isOut = (m: Model) => Number(folder.value !== null && !isIn(folder.value, m.id))
+  return modelsByName.value.toSorted((a, b) => isOut(a) - isOut(b))
+})
+
+const { editing, key, select, start } = useSelection(() => outward.value, 'model')
 
 // ?new names the credential to ask, where one that lists no models sends here.
 useAsked(credential => {

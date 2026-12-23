@@ -36,10 +36,13 @@ export function askedPassword(message: string) {
 }
 
 function prompted(message: string, prompt: { model: string; type?: 'password' }, ok: string) {
+  const isValid = (said: string) => said.trim() !== ''
+  const onFocus = (e: Event) => (e.target as HTMLInputElement).select() // to be typed over
+
   return new Promise<string | undefined>(resolve => {
     const dialog = Dialog.create({
       message,
-      prompt: { ...prompt, isValid: said => said.trim() !== '', outlined: true, dense: true },
+      prompt: { ...prompt, isValid, onFocus, outlined: true, dense: true },
       cancel,
       ok: { label: ok, color: 'dark' },
     })
