@@ -953,9 +953,10 @@ func TestProcesses(t *testing.T) {
 		shown += string(data)
 	}
 
-	// A new password ends it: what is typed next goes nowhere.
+	// A new password ends it, also for one who only watches.
+	const later = "sleep 1; echo still $((40+2)); sleep 9\n"
+	conn.Write(t.Context(), websocket.MessageBinary, []byte(later))
 	d.ok("PUT", "/api/settings", `{"password":"new words"}`, nil)
-	conn.Write(t.Context(), websocket.MessageBinary, []byte("echo still $((40+2))\n"))
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()

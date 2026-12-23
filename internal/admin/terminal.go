@@ -70,7 +70,7 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			if conn.Write(ctx, websocket.MessageBinary, shown[:n]) != nil {
+			if !s.signedIn(r) || conn.Write(ctx, websocket.MessageBinary, shown[:n]) != nil {
 				return
 			}
 		}
