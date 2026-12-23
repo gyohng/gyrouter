@@ -22,6 +22,7 @@
       q-select(
         :model-value="efforts.default ?? ''"
         :options="defaults"
+        aria-label="Default"
         hide-dropdown-icon
         emit-value
         map-options

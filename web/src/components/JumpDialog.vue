@@ -1,5 +1,5 @@
 <template lang="pug">
-q-dialog(:model-value="true" position="top" @hide="emit('done')")
+q-dialog(:model-value="true" aria-label="Jump" position="top" @hide="emit('done')")
   .jump
     q-input(
       v-model="find"

@@ -4,6 +4,7 @@ q-input.mono(
   :rules="[problem]"
   type="textarea"
   placeholder="YAML or JSON"
+  aria-label="Extra fields"
   hide-bottom-space
   autogrow
   outlined

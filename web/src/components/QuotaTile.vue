@@ -6,6 +6,7 @@ article.box.tile(:id="tracker.id" :style="{ gridRow: `span ${height + 16}` }")
       :name="symOutlinedDragIndicator"
       tabindex="0"
       role="button"
+      aria-hidden="false"
       aria-label="Move: drag it, or use the arrow keys"
     )
     h3.ellipsis {{ tracker.name }}

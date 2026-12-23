@@ -11,6 +11,7 @@
         :name="symOutlinedDragIndicator"
         tabindex="0"
         role="button"
+        aria-hidden="false"
         aria-label="Move: drag it, or use the arrow keys"
       )
       span.ord

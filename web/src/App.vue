@@ -18,12 +18,27 @@ window.addEventListener(
 // before it tells of the focus, so a field is told as it appears.
 const NEW_FIELDS = ':is(input, textarea):not([autocapitalize])'
 
+type Field = HTMLInputElement | HTMLTextAreaElement
+
 function plain() {
-  for (const field of document.querySelectorAll<HTMLElement>(NEW_FIELDS)) {
+  for (const field of document.querySelectorAll<Field>(NEW_FIELDS)) {
     field.setAttribute('autocapitalize', 'none')
     field.setAttribute('autocorrect', 'off')
     field.spellcheck = false
+    name(field)
   }
+
+  for (const dialog of document.querySelectorAll('[role=dialog]:not([aria-label])')) {
+    const said = dialog.querySelector('h1, .q-dialog__message')
+    if (said) dialog.ariaLabel = said.textContent
+  }
+}
+
+// What a screen reader calls a search by: its placeholder, which the empty label that Quasar
+// has around every field takes from it.
+function name(field: Field) {
+  const isNamed = field.ariaLabel || [...(field.labels ?? [])].some(l => l.textContent.trim())
+  if (!isNamed && field.placeholder) field.ariaLabel = field.placeholder
 }
 
 new MutationObserver(plain).observe(document.body, { childList: true, subtree: true })

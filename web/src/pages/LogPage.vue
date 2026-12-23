@@ -217,6 +217,7 @@ q-page.page
       LogBreakdown(v-else)
 
   q-dialog.routed(
+    aria-label="Request"
     :model-value="isNarrow && !!selected"
     :maximized="isPhone"
     :position="isPhone ? 'standard' : 'right'"
