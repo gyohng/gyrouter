@@ -3,6 +3,7 @@ package admin
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 )
 
@@ -51,6 +52,27 @@ func TestChat(t *testing.T) {
 
 	if kept.ID != "c1" || kept.Updated <= 5 || len(kept.Turns) != 1 || kept.Turns[0].Text != "hi" {
 		t.Errorf("kept %+v", kept)
+	}
+
+	d.ok("PUT", "/api/chats/c2", `{"title":"b","model":"works","turns":[{"text":"no"},
+		{"text":"İ said that Überraschung comes with a zebra"}]}`, nil)
+
+	for typed, want := range map[string]string{
+		"zebra über": "[{c2 1 …with a zebra}]",
+		"zebra no":   "[]",
+		" ":          "[]",
+	} {
+		var found []struct {
+			ID   string `json:"id"`
+			Turn int    `json:"turn"`
+			Text string `json:"text"`
+		}
+
+		d.ok("GET", "/api/chats/search?q="+url.QueryEscape(typed), "", &found)
+
+		if got := fmt.Sprint(found); got != want {
+			t.Errorf("%q finds %s, not %s", typed, got, want)
+		}
 	}
 
 	d.ok("DELETE", "/api/chats/c1", "", nil)

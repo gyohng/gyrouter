@@ -12,7 +12,7 @@ q-page.page
           placeholder="Find a chat"
           outlined
           dense
-          @keydown.enter="sought[0] && pick(sought[0].id)"
+          @keydown.enter="sought[0] && pick(sought[0].id, sought[0].found)"
         )
           template(#prepend)
             q-icon(:name="symOutlinedSearch")
@@ -22,12 +22,12 @@ q-page.page
           :key="c.id"
           :aria-current="c.id === draftID() || undefined"
           :title="c.title"
-          @click="pick(c.id)"
+          @click="pick(c.id, c.found)"
         )
           i.st.busy(v-if="chats.running.has(c.id)")
           span.grow
             .ellipsis {{ c.title }}
-            .hint.ellipsis {{ c.model }}
+            .hint.ellipsis {{ c.found?.text ?? c.model }}
           span.hint {{ ago(now - c.updated) }}
           q-btn.icon.small(
             flat
@@ -35,7 +35,8 @@ q-page.page
             :aria-label="`Delete ${c.title}`"
             @click.stop="drop(c.id, c.title)"
           )
-      .empty(v-if="!sought.length") {{ seek ? 'Nothing by that name.' : 'Your chats are kept here.' }}
+      .empty(v-if="!chats.list.length") Your chats are kept here.
+      .empty(v-else-if="!sought.length && found.typed === seek") No chat has that.
 
     section.pane.talk(aria-label="Chat" :class="{ fresh: !chat.turns.length }")
       .turns(
@@ -213,7 +214,7 @@ q-page.page
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { QInput, Screen } from 'quasar'
+import { debounce, QInput, Screen } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedArrowDownward,
@@ -238,8 +239,9 @@ import PageBar from '@/components/PageBar.vue'
 import { erase } from '@/erase'
 import { fits } from '@/find'
 import { ago } from '@/format'
-import { chats, dropChat, keepSystem, newChat, openChat } from '@/stores/chat'
-import { flip, isEditing, lastQuestion, retry, say, stopChat, type Chat } from '@/stores/chat'
+import { chats, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
+import { flip, isEditing, lastQuestion, retry, say, stopChat } from '@/stores/chat'
+import type { Chat, Found } from '@/stores/chat'
 import { LEVELS, modelOf, talks } from '@/stores/config'
 import { requestAt } from '@/stores/log'
 import { isReady, modelHealth, nextStep, now, targetHealth } from '@/stores/state'
@@ -259,8 +261,28 @@ const chat = ref<Chat>(newChat(models.value[0])),
 const turns = ref<HTMLElement>(),
   field = ref<QInput>()
 
+// What the chats say is searched by the server, a moment after the last key.
+const found = ref({ typed: '', places: [] as Found[] })
+
+const search = debounce(async (typed: string) => {
+  const places = typed.trim() ? await findChats(typed).catch(() => []) : []
+  if (typed === seek.value) found.value = { typed, places }
+}, 200)
+
+watch(seek, search)
+
+// By name first, then by what is said in them.
 const sought = computed(() => {
-  return chats.list.filter(c => fits(`${c.title} ${c.model}`, seek.value))
+  const isNamed = (c: { title: string; model: string }) =>
+      fits(`${c.title} ${c.model}`, seek.value),
+    named = chats.list.filter(isNamed),
+    places = new Map(found.value.places.map(p => [p.id, p])),
+    saying = chats.list.filter(c => seek.value && places.has(c.id) && !isNamed(c))
+
+  return [
+    ...named.map(c => ({ ...c, found: undefined })),
+    ...saying.map(c => ({ ...c, found: places.get(c.id) })),
+  ]
 })
 
 const isRunning = computed(() => chats.running.has(chat.value.id))
@@ -350,9 +372,30 @@ async function askOf(model: string) {
   await attempt(() => retry(chat.value))
 }
 
-function pick(id?: string) {
-  void router.push({ query: id ? { id } : {} })
+// A chat found by its words opens where they are said.
+const place = ref<Found>()
+
+async function pick(id?: string, at?: Found) {
+  await router.push({ query: id ? { id } : {} })
+  place.value = at
 }
+
+watch(
+  [place, chat],
+  () => {
+    if (place.value?.id !== chat.value.id) return
+
+    const turn = turns.value!.firstElementChild!.children[place.value.turn]!,
+      parts = [...turn.querySelectorAll('p, li, td, pre, h1, h2, h3, h4')],
+      part = parts.find(e => fits(e.textContent!, seek.value)) ?? turn
+
+    isAtEnd.value = false
+    part.scrollIntoView({ block: part === turn ? 'start' : 'center' })
+    part.animate([{ background: 'var(--accent-wash)' }, {}], { duration: 2500, easing: 'ease-in' })
+    place.value = undefined
+  },
+  { flush: 'post' }
+)
 
 async function look(began: number) {
   await attempt(async () => {
@@ -366,11 +409,11 @@ async function drop(id: string, title: string) {
     const restore = await dropChat(id)
 
     const isOpen = route.path === '/chat' && [chat.value.id, route.query.id].includes(id)
-    if (isOpen) pick()
+    if (isOpen) void pick()
 
     return async () => {
       await restore()
-      if (isOpen && route.path === '/chat' && !route.query.id) pick(id)
+      if (isOpen && route.path === '/chat' && !route.query.id) void pick(id)
     }
   }
 

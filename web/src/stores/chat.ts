@@ -48,6 +48,13 @@ export async function loadChats() {
   chats.list = await api<Listed[]>('/chats')
 }
 
+// Where in a chat the words of a search are said, and the piece of text around them.
+export type Found = { id: string; turn: number; text: string }
+
+export function findChats(typed: string) {
+  return api<Found[]>(`/chats/search?q=${encodeURIComponent(typed)}`)
+}
+
 // A chat being answered is the one in memory; any other is as the server has it.
 export async function openChat(id: string) {
   return chats.running.get(id)?.chat ?? reactive(await api<Chat>(`/chats/${id}`))

@@ -3,7 +3,12 @@ package store
 import (
 	"database/sql"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
+	"fmt"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Chat is a session of the admin's own chat page. Its turns are the page's business and are
@@ -38,6 +43,85 @@ func (s *Store) Chats() ([]Chat, error) {
 	}
 
 	return all, rows.Err()
+}
+
+// Found is where in a session the words of a search are said.
+type Found struct {
+	ID   string `json:"id"`
+	Turn int    `json:"turn"`
+	Text string `json:"text"` // the piece around the longest of the words
+}
+
+// FindChats lists the sessions with a turn that has every one of the words, the last used first.
+func (s *Store) FindChats(typed string) ([]Found, error) {
+	all := []Found{}
+
+	words := strings.Fields(strings.ToLower(typed))
+	if len(words) == 0 {
+		return all, nil
+	}
+
+	rows, err := s.r.Query(`SELECT id, turns FROM chats ORDER BY updated DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var id string
+		var kept []byte
+		if err := rows.Scan(&id, &kept); err != nil {
+			return nil, err
+		}
+
+		var turns []struct {
+			Text string `json:"text"`
+		}
+		if err := json.Unmarshal(kept, &turns); err != nil {
+			return nil, fmt.Errorf("chat %s: %w", id, err)
+		}
+
+		for i, t := range turns {
+			if text, ok := around(t.Text, words); ok {
+				all = append(all, Found{id, i, text})
+				break
+			}
+		}
+	}
+
+	return all, rows.Err()
+}
+
+// around cuts from a text that has all the words the piece where the longest stands.
+func around(text string, words []string) (string, bool) {
+	lower, longest := strings.ToLower(text), ""
+
+	for _, w := range words {
+		if !strings.Contains(lower, w) {
+			return "", false
+		}
+
+		if len(w) > len(longest) {
+			longest = w
+		}
+	}
+
+	// Lowering may change a letter's bytes, but not the count of letters.
+	before, _, _ := strings.Cut(lower, longest)
+	at := utf8.RuneCountInString(before)
+	letters := []rune(text)
+
+	from := max(0, at-12)
+	for from > 0 && from < at && !unicode.IsSpace(letters[from-1]) {
+		from++
+	}
+
+	piece := string(letters[from:min(len(letters), from+100)])
+	if from > 0 {
+		piece = "…" + piece
+	}
+
+	return piece, true
 }
 
 // Chat is one session with its turns, or nil when there is none by that id.

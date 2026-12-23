@@ -17,6 +17,16 @@ func (s *Server) chats(w http.ResponseWriter, _ *http.Request) {
 	reply(w, http.StatusOK, all)
 }
 
+func (s *Server) findChats(w http.ResponseWriter, r *http.Request) {
+	found, err := s.Store.FindChats(r.FormValue("q"))
+	if err != nil {
+		refuse(w, http.StatusInternalServerError, err)
+		return
+	}
+
+	reply(w, http.StatusOK, found)
+}
+
 func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	c, err := s.Store.Chat(r.PathValue("id"))
 
