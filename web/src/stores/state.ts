@@ -1,6 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
-import { clock, span } from '@/format'
+import { ago, clock, span } from '@/format'
 import { byName, config, credentialName, credentialOf, modelOf } from '@/stores/config'
 import type { Meta, Model, Settings, Target } from '@/stores/config'
 
@@ -320,12 +320,12 @@ export function targetHealth(t: Target): Health {
   return health.state === 'healthy' ? { state: 'untried', text: 'No answer yet' } : health
 }
 
-// A time today is its clock; an older one carries its day.
-function when(time: string | number) {
-  const d = new Date(time)
-  if (d.toDateString() === new Date().toDateString()) return `at ${clock(time)}`
+// Told by the minute: a list of models need not be gone through every second.
+const minute = computed(() => now.value - (now.value % 60_000))
 
-  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${clock(time)}`
+function when(time: string | number) {
+  const age = ago(minute.value - new Date(time).getTime())
+  return age === 'now' ? 'just now' : `${age} ago`
 }
 
 // A model answers while one of its targets does; a parked one is not counted.
