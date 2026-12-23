@@ -61,7 +61,7 @@
           :model-value="t.model"
           :options="found"
           aria-label="Upstream model"
-          placeholder="the upstream's name for it"
+          placeholder="upstream's name"
           input-debounce="0"
           use-input
           fill-input

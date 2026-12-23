@@ -127,7 +127,12 @@ q-page.page
           @click="learn(shown.map(m => m.id))"
         )
         q-btn(:icon="symOutlinedDownload" label="Import" @click="isImporting = true")
-        q-btn(:icon="symOutlinedAdd" label="New model" @click="start(newModel())")
+        q-btn(
+          :icon="symOutlinedAdd"
+          :label="Screen.width < 480 ? 'New' : 'New model'"
+          aria-label="New model"
+          @click="start(newModel())"
+        )
 
       //- Where there is no room for the tree, its folders are a menu.
       .lane.filed(v-if="folder !== null || folders.some(f => f.path)")

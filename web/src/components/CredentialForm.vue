@@ -89,7 +89,7 @@ q-form(:inert="isHeld" @submit="keep")
           v-model="form.key"
           :autofocus="isRefused || (!item.id && !!form.preset)"
           :type="isShown ? 'text' : 'password'"
-          placeholder="none, for a server that asks for none"
+          placeholder="if it needs one"
           autocomplete="off"
           outlined
           dense

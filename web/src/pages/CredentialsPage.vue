@@ -35,7 +35,12 @@ q-page.page
         )
           template(#prepend)
             q-icon(:name="symOutlinedSearch")
-        q-btn(:icon="symOutlinedAdd" label="New credential" @click="isPicking = true")
+        q-btn(
+          :icon="symOutlinedAdd"
+          :label="Screen.width < 480 ? 'New' : 'New credential'"
+          aria-label="New credential"
+          @click="isPicking = true"
+        )
 
       table.grid.pick
         thead
@@ -83,6 +88,7 @@ q-page.page
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { Screen } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedArrowBack,
