@@ -1229,6 +1229,7 @@ div.dialog // as particular as Quasar's own corners
 @media (max-width: 760px), (pointer: coarse)
   :root
     --control: 44px
+    --row: 36px
 
   // or a button would fill the bar
   .bar
@@ -1251,6 +1252,12 @@ div.dialog // as particular as Quasar's own corners
       content: ''
       position: absolute
       inset: -6px -2px
+
+  .q-btn.small:after
+    inset: -8px -2px
+
+  .q-btn.icon.small
+    width: 32px
 
   .q-field__append .q-btn.icon.small
     width: 34px

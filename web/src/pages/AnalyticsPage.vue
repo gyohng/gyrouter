@@ -121,7 +121,7 @@ q-page.page
           tr
             SortHead(v-model="order" name="" :title="GROUPS[by]" style="width: 19%")
             SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name")
-            th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
+            th(v-if="by in DRILL" scope="col" style="width: 60px" aria-label="Log")
         tbody
           tr(
             v-for="g in lines"
