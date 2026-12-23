@@ -52,12 +52,16 @@ export function rate(perSecond: number) {
   return perSecond ? whole(perSecond) : '–'
 }
 
+function fixed(n: number, places: number) {
+  return n.toLocaleString('en', { minimumFractionDigits: places, maximumFractionDigits: places })
+}
+
 // 0.0727 → "0.0727": a cost in dollars, "<0.0001" for less than shows, or a dash for none
 export function dollars(usd: number, places = 4) {
   const least = 10 ** -places
   if (usd > 0 && usd < least) return `<${least.toFixed(places)}`
 
-  return usd ? usd.toFixed(places) : '–'
+  return usd ? fixed(usd, places) : '–'
 }
 
 // 5.619 → "$5.62", and "$0.0045" for less than a cent: what a stretch of time came to.
@@ -66,7 +70,7 @@ export function money(usd: number) {
   if (!usd) return '–'
   if (usd < 0.0001) return '<$0.0001'
 
-  return `$${usd.toFixed(usd < 0.01 ? 4 : 2)}`
+  return `$${fixed(usd, usd < 0.01 ? 4 : 2)}`
 }
 
 // 17 of 1284 → "1.3%"

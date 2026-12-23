@@ -458,10 +458,10 @@ function told(r: Request) {
 }
 
 // A bar grows by the square root of the time, so that tenths of a second and minutes both
-// show; its two parts share it as they shared the time.
+// show, and fills its room at a minute; its two parts share it as they shared the time.
 function bar(r: Request, part: number) {
-  const width = Math.min(6 * Math.sqrt(r.duration / 1000), 44)
-  return `${r.duration ? (width * part) / r.duration : 0}px`
+  const width = Math.min(Math.sqrt(r.duration / 60_000), 1) * 100
+  return `${r.duration ? (width * part) / r.duration : 0}%`
 }
 
 // The filters live in the address as well, so a filtered log can be linked to and kept.
@@ -715,9 +715,11 @@ onUnmounted(() => window.removeEventListener('keydown', step))
 .dur
   display: flex
   align-items: center
-  justify-content: space-between
+  gap: 6px
 
   > span
+    flex: 1
+    min-width: 0
     display: flex
     gap: 2px
 
