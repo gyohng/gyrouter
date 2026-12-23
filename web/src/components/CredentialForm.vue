@@ -488,11 +488,15 @@ async function drop() {
 </script>
 
 <style lang="sass" scoped>
+// those that take a second line stay clear of whose they are
 .dialects
+  flex-wrap: wrap
   gap: 4px 16px
+  padding-left: 80px
 
   > .dim
     width: 64px
+    margin-left: -80px
 
 @media (min-width: 761px)
   .connection
