@@ -10,7 +10,13 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
         .cols
           label.field
             span.label Name
-            q-input(v-model="form.name" outlined dense autofocus @focus="offer")
+            q-input(
+              v-model="form.name"
+              :autofocus="!at"
+              outlined
+              dense
+              @focus="!form.id && form.name === item.name && typeOver($event)"
+            )
           label.field
             span.label Note
             q-input(v-model="form.note" outlined dense)
@@ -52,10 +58,20 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
         .cols
           label.field
             span.label Requests a minute
-            NumberInput(v-model="form.rate" placeholder="no limit")
+            NumberInput(
+              v-model="form.rate"
+              placeholder="no limit"
+              :autofocus="at === 'rate'"
+              @focus="at === 'rate' && typeOver($event)"
+            )
           label.field
             span.label Tokens a day
-            NumberInput(v-model="form.daily" placeholder="no limit")
+            NumberInput(
+              v-model="form.daily"
+              placeholder="no limit"
+              :autofocus="at === 'daily'"
+              @focus="at === 'daily' && typeOver($event)"
+            )
             span.hint(v-if="form.daily && spent >= form.daily")
               b {{ short(spent) }} are used today:
               |
@@ -98,12 +114,14 @@ import NumberInput from '@/components/NumberInput.vue'
 import { attempt, copy } from '@/attempt'
 import { erase } from '@/erase'
 import { clock, due, masked, short } from '@/format'
+import { typeOver } from '@/selection'
 import { fetchSpent, lastAsked } from '@/stores/analytics'
 import { clone, config, remove, save, type Key } from '@/stores/config'
 import { adopt } from '@/unsaved'
 
 // The key to edit; one without an id is made. `made` tells of a new key, or a new value of one.
-const props = defineProps<{ item: Key }>()
+// at: the limit it is opened for
+const props = defineProps<{ item: Key; at?: 'rate' | 'daily' }>()
 const emit = defineEmits<{ done: []; made: [id: string] }>()
 
 const form = reactive(clone(props.item))
@@ -136,11 +154,6 @@ async function store() {
 
 function keepKey() {
   form.key = config.keys.find(k => k.id === form.id)!.key
-}
-
-// The name a new key is given is there to be typed over.
-function offer(e: Event) {
-  if (!form.id && form.name === props.item.name) (e.target as HTMLInputElement).select()
 }
 
 async function drop() {

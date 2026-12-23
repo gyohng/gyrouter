@@ -37,9 +37,10 @@ section.sec(v-if="row.trace?.length")
         @click="editing = key"
       )
       q-btn.small(
-        v-if="key && row.error === 'model_denied'"
-        label="Change the key"
-        @click="editing = key"
+        v-if="key && isDenied"
+        :label="allowed ? 'Allow this model' : 'Change the key'"
+        :title="allowed && `Lets ${key.name} use ${row.model}`"
+        @click="allowed ? allow(key, allowed) : (editing = key)"
       )
       q-btn.small(
         v-if="row.error === 'model_not_found' && !modelOf(row.model)"
@@ -53,7 +54,7 @@ section.sec(v-if="row.trace?.length")
       )
   TraceSteps(:steps="row.trace")
 
-KeyDialog(v-if="editing" :item="editing" @done="editing = undefined")
+KeyDialog(v-if="editing" :item="editing" :at="limit" @done="editing = undefined")
 
 section.sec(v-if="isCounted")
   h2 Tokens and cost
@@ -116,11 +117,13 @@ import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/materia
 import KeyDialog from '@/components/KeyDialog.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { attempt, copy } from '@/attempt'
+import { undoably } from '@/erase'
 import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
 import { prompt } from '@/stores/analytics'
 import { draftChat } from '@/stores/chat'
-import { config, hasPrice, isPaid, isParked, keyName, modelOf, type Key } from '@/stores/config'
+import { allowing, allows, config, hasPrice, isPaid, isParked } from '@/stores/config'
+import { keyName, modelOf, save, type Key } from '@/stores/config'
 import { bodiesOf, culprit, ending, log, type Bodies, type Request } from '@/stores/log'
 import { LIMITS, reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
@@ -164,6 +167,29 @@ const isCounted = computed(() => {
 // The admin's own requests, and those of a key that is gone, have none to change.
 const key = computed(() => config.keys.find(k => k.id === props.row.key))
 const editing = ref<Key>()
+
+// The limit of its key that it ran into.
+const limit = computed(() => {
+  if (props.row.error !== 'key_limit') return
+  return props.row.trace?.[0]?.note?.endsWith('a minute') ? 'rate' : 'daily'
+})
+
+// Its key may not use the model to this day.
+const isDenied = computed(() => {
+  const { error, model } = props.row
+  return error === 'model_denied' && !!modelOf(model) && !allows(key.value!, model)
+})
+const allowed = computed(() => key.value && allowing(key.value, props.row.model))
+
+function allow(was: Key, now: Key) {
+  const swap = async () => {
+    await save('keys', now)
+    return async () => void (await save('keys', was))
+  }
+
+  const { model } = props.row
+  void undoably(swap, `${was.name} may use ${model}`, `${was.name} may not use ${model}`)
+}
 
 // It failed for want of another target, which it still has not got.
 const isAlone = computed(() => {

@@ -134,6 +134,17 @@ export function allows(k: Key, model: string) {
   return !named.length || named.some(fits)
 }
 
+// allowing is a key that may use a model as well, unless a pattern for more than it is in the way.
+export function allowing(k: Key, model: string): Key | undefined {
+  const models = k.models.filter(p => p !== `!${model}`)
+  const all = [
+    { ...k, models },
+    { ...k, models: [...models, model] },
+  ]
+
+  return all.find(k => allows(k, model))
+}
+
 // One tile on the Quota page: what a credential's account says of its own limits.
 export type Tracker = {
   id: string

@@ -115,6 +115,11 @@ export function useSelection<T extends { id: string }>(
   return { editing, key, select, start }
 }
 
+// A name that was given is there to be typed over.
+export function typeOver(e: Event) {
+  ;(e.target as HTMLInputElement).select()
+}
+
 // gone tells of an address that names what was deleted, or goes by another name now.
 export function gone() {
   Notify.create({ message: 'That is not here any more' })

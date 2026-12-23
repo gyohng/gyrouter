@@ -9,7 +9,13 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
       .body
         label.field
           span.label Name
-          q-input(v-model="form.name" outlined dense autofocus)
+          q-input(
+            v-model="form.name"
+            outlined
+            dense
+            autofocus
+            @focus="!form.id && form.name === suggested && typeOver($event)"
+          )
 
         .cols
           label.field
@@ -76,6 +82,7 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
 import { erase } from '@/erase'
+import { typeOver } from '@/selection'
 import { clone, config, credentialOf, credentialsByName } from '@/stores/config'
 import { remove, save, some } from '@/stores/config'
 import type { Tracker } from '@/stores/config'

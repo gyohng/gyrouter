@@ -28,7 +28,13 @@ q-form(:inert="isHeld" @submit="keep")
       span.hint Which target a request tries first. If it fails, the next ones in the list follow, skipping any that are cooling down.
     label.field.name
       span.label Name
-      q-input(v-model="form.name" :autofocus="!item.id" outlined dense)
+      q-input(
+        v-model="form.name"
+        :autofocus="!item.id"
+        outlined
+        dense
+        @focus="!item.id && form.name === item.name && typeOver($event)"
+      )
     .cols.c3
       label.box.tile.pick(
         v-for="s in strategies"
@@ -115,7 +121,7 @@ import StrategyPicture from '@/components/StrategyPicture.vue'
 import { attempt } from '@/attempt'
 import { erase } from '@/erase'
 import { count } from '@/format'
-import { leave } from '@/selection'
+import { leave, typeOver } from '@/selection'
 import { strategies } from '@/strategies'
 import {
   assign,
