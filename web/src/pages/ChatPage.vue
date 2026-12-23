@@ -215,6 +215,7 @@ q-page.page(@dragover="over" @drop="dropped")
               options-dense
               borderless
               dense
+              @update:model-value="field?.focus()"
             )
             q-space
             //- mousedown.prevent: the cursor stays in the message
