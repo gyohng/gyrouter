@@ -86,10 +86,11 @@ func TestDescribe(t *testing.T) {
 	}
 
 	// A CLI takes the levels it names itself.
-	cli := []Listed{{ID: "gpt-6-luna"}}
+	cli := []Listed{{ID: "gpt-6-luna"}, {ID: "gpt-6-luna-low"}}
 	if err := c.Describe(t.Context(), &config.Credential{Method: "cli"}, cli); err != nil ||
-		cli[0].Context != 400000 || len(cli[0].Efforts) != 0 {
-		t.Errorf("through a CLI: %+v, %v", cli[0], err)
+		cli[0].Context != 400000 || len(cli[0].Efforts) != 0 ||
+		cli[1].Context != 400000 || cli[1].Name != "" {
+		t.Errorf("through a CLI: %+v, %v", cli, err)
 	}
 
 	// Claude Code runs the newest of a family for the family's name.

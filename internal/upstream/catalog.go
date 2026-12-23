@@ -110,6 +110,10 @@ func (c *Catalog) Describe(ctx context.Context, cr *config.Credential, models []
 			e = c.newest(name)
 		}
 
+		if e == nil && cr.Method != "http" {
+			e = c.leveled(name)
+		}
+
 		if e == nil {
 			e = &entry{}
 		}
@@ -137,6 +141,23 @@ func (c *Catalog) newest(family string) *entry {
 	last.Name = ""
 
 	return &last
+}
+
+// leveled is the model behind one that an agent has for each effort: gemini-3-pro-low. It keeps
+// a name of its own, to be told from the others.
+func (c *Catalog) leveled(name string) *entry {
+	for _, l := range effort.Levels {
+		base, isLeveled := strings.CutSuffix(name, "-"+l)
+
+		if e := c.homes[base]; isLeveled && e != nil {
+			own := *e
+			own.Name = ""
+
+			return &own
+		}
+	}
+
+	return nil
 }
 
 func (c *Catalog) fetch(ctx context.Context) error {
