@@ -27,13 +27,13 @@ section.now(v-else)
     )
 
   .row(v-if="waiting.length > 1")
-    b.grow {{ state.cooling.length }} cooling down
+    b {{ state.cooling.length }} cooling down
     q-btn.small(label="Try all" :loading="isTryingAll" @click="tryAgain(waiting)")
   .row(v-for="c in state.cooling" :key="c.key")
     i.st(:class="cooled(c).state")
     router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
     span.dim {{ cooled(c).text }}
-    span.hint.quoted.grow
+    span.hint.quoted
       SaidText(:text="c.message")
     q-btn.small(v-if="remedy(c)" v-bind="remedy(c)")
     q-btn.small(
@@ -45,7 +45,8 @@ section.now(v-else)
 
   .row(v-for="c in signedOut" :key="c.id")
     i.st.out
-    span.grow {{ c.name }} #[span.dim is signed out]
+    router-link.ellipsis(:to="credential(c.id)") {{ c.name }}
+    span.dim Signed out
     q-btn.small(v-bind="mending(c.id)")
 </template>
 
@@ -188,17 +189,22 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
   display: grid
   grid-template-columns: repeat(4, minmax(0, 1fr))
 
+// The same columns in every row: what, how it is, what the upstream said, what to do.
 .row
-  display: flex
-  flex-wrap: nowrap // Quasar's own .row wraps
+  display: grid
+  grid-template-columns: 14px minmax(0, 3fr) 250px minmax(0, 5fr) 118px
   align-items: center
-  gap: 10px
+  gap: 0 10px
   min-height: 40px
-  padding: 0 20px
+  padding: 4px 20px
   border-top: 1px solid var(--line)
 
-  > .dim
-    white-space: nowrap
+  > b
+    grid-column: 1 / 4
+
+  > .q-btn
+    grid-column: -2
+    justify-self: end
 
 .steps
   display: grid
@@ -238,14 +244,14 @@ onUnmounted(follow(rows => (sums.value = added(sums.value, rows, day.value, {}))
 // what is wrong, under what it is wrong with
 @media (max-width: 1100px)
   .row
-    display: grid
     grid-template-columns: auto minmax(0, 1fr) auto
-    gap: 0 10px
     padding-block: 7px
+
+    > b
+      grid-area: 1 / 1 / span 2 / 3
 
     > .dim
       grid-area: 2 / 2
-      white-space: normal
 
     > .hint
       grid-area: 3 / 2 / auto / span 2
