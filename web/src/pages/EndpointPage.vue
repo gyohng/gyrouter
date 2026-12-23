@@ -216,6 +216,7 @@ import {
   config,
   modelOf,
   newKey,
+  newModel,
   save,
   told,
   unused,
@@ -313,15 +314,12 @@ const keyless = computed(() => {
 })
 
 const chosen = computed(() => clients.find(c => c.name === client.value)!),
-  limits = computed(() => {
-    const m = modelOf(model.value)
-    return m ? told(m) : { context: 0, maxOutput: 0 }
-  })
+  meta = computed(() => told(modelOf(model.value) ?? newModel()))
 
-const isGuessed = computed(() => !!model.value && chosen.value.minds && !limits.value.context)
+const isGuessed = computed(() => !!model.value && chosen.value.minds && !meta.value.context)
 
 function snippet(key: string) {
-  return chosen.value.snippet(base.value, key, model.value || 'MODEL', limits.value)
+  return chosen.value.snippet(base.value, key, model.value || 'MODEL', meta.value)
 }
 
 function access(k: Key) {

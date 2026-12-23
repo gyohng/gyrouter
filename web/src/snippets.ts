@@ -1,9 +1,8 @@
-// What to paste into each client to point it at this router.
+import type { Meta } from '@/stores/config'
 
-// What the model takes and gives at most, in tokens; 0 where its metadata does not know.
-type Limits = { context: number; maxOutput: number }
-
-type Snippet = (base: string, key: string, model: string, limits: Limits) => string
+// What to paste into each client to point it at this router. What the metadata of the model does
+// not know is left out.
+type Snippet = (base: string, key: string, model: string, meta: Meta) => string
 
 // pairs is the numbers that are known, as fields of JSON.
 function pairs(numbers: Record<string, number>) {
@@ -18,8 +17,12 @@ function limited(context: number, output: number) {
   return known ? `{ "limit": { ${known} } }` : '{}'
 }
 
-function listed(model: string, contextWindow: number, maxTokens: number) {
-  const known = pairs({ contextWindow, maxTokens })
+// Without being told, pi offers no thinking and sends no pictures.
+function listed(model: string, { context, maxOutput, reasoning, input }: Meta) {
+  const known = pairs({ contextWindow: context, maxTokens: maxOutput })
+  if (reasoning) known.push('"reasoning": true')
+  if (input.includes('image')) known.push('"input": ["text", "image"]')
+
   return [`"id": "${model}"`, `"name": "${model}"`, ...known].join(', ')
 }
 
@@ -68,7 +71,7 @@ export GYROUTER_API_KEY=${key}`,
   {
     name: 'pi',
     minds: true,
-    snippet: (base, key, model, { context, maxOutput }) => `// ~/.pi/agent/models.json
+    snippet: (base, key, model, meta) => `// ~/.pi/agent/models.json
 {
   "providers": {
     "gyrouter": {
@@ -76,7 +79,7 @@ export GYROUTER_API_KEY=${key}`,
       "baseUrl": "${base}/v1",
       "api": "openai-completions",
       "apiKey": "${key}",
-      "models": [{ ${listed(model, context, maxOutput)} }]
+      "models": [{ ${listed(model, meta)} }]
     }
   }
 }`,
