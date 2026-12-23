@@ -253,7 +253,7 @@ void load()
   flex: none
   align-items: flex-start
   height: auto
-  padding-block: 6px
+  padding-block: 10px
 
 .facts
   display: grid

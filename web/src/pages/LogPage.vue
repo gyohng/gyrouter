@@ -207,6 +207,9 @@ q-page.page
   q-dialog.routed(
     :model-value="isNarrow && !!selected"
     :maximized="isPhone"
+    :position="isPhone ? 'standard' : 'right'"
+    :seamless="!isPhone"
+    full-height
     no-route-dismiss
     @hide="comeBack"
   )
