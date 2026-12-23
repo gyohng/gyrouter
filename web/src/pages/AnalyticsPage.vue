@@ -39,7 +39,13 @@ q-page.page
         span.dim to
         q-input(v-model="custom.to" type="date" aria-label="To" outlined dense)
       .lane.push
-        FilterChip(v-model="only.key" label="Any key" :options="choices.key" :name-of="keyName")
+        FilterChip(
+          v-model="only.key"
+          label="Any key"
+          :options="choices.key"
+          :seen="sums.map(s => s.group[0]!)"
+          :name-of="keyName"
+        )
         q-btn.icon.small(
           v-if="key"
           flat
@@ -48,11 +54,17 @@ q-page.page
           aria-label="Edit the key"
           @click="editing = key"
         )
-        FilterChip(v-model="only.model" label="Any model" :options="choices.model")
+        FilterChip(
+          v-model="only.model"
+          label="Any model"
+          :options="choices.model"
+          :seen="sums.map(s => s.group[1]!)"
+        )
         FilterChip(
           v-model="only.credential"
           label="Any credential"
           :options="choices.credential"
+          :seen="sums.map(s => s.group[2]!)"
           :name-of="credentialName"
         )
         q-btn.icon.gt-xs(

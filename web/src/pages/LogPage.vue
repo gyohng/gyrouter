@@ -47,12 +47,24 @@ q-page.page
           button.chip.big.on(v-if="span" type="button" title="Back to now" @click="log.span = ''")
             | {{ spanName(span) }}
             q-icon(:name="symOutlinedClose" size="14px")
-          FilterChip(v-model="log.key" label="Key" :options="keys" :name-of="keyName")
-          FilterChip(v-model="log.model" label="Model" :options="models")
+          FilterChip(
+            v-model="log.key"
+            label="Key"
+            :options="keys"
+            :seen="sums.map(s => s.group[0]!)"
+            :name-of="keyName"
+          )
+          FilterChip(
+            v-model="log.model"
+            label="Model"
+            :options="models"
+            :seen="sums.map(s => s.group[1]!)"
+          )
           FilterChip(
             v-model="log.credential"
             label="Credential"
             :options="credentials"
+            :seen="rows.map(r => r.credential)"
             :name-of="credentialName"
           )
           FilterChip(v-model="log.error" label="Error" :options="errors" :name-of="reason")
