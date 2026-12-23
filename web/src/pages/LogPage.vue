@@ -440,13 +440,14 @@ function readAddress() {
 
 readAddress()
 
+const isAsAddressed = () => FILTERS.every(f => log[f] === (route.query[f] ?? ''))
+
 // The page's own addresses say what it filters for: one that differs was gone to from the menu,
 // jumped to, or come back to.
 watch(
   () => route.query,
   q => {
-    const isOther =
-      (q.window && q.window !== log.window) || FILTERS.some(f => log[f] !== (q[f] ?? ''))
+    const isOther = (q.window && q.window !== log.window) || !isAsAddressed()
     if (route.path === '/log' && isOther) readAddress()
   }
 )
@@ -528,6 +529,7 @@ watch(picked, (_, was) => {
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 
   logs.loadLog(isSummed)
+  if (route.query.window === log.window && isAsAddressed()) return // gone to, with what it opens
   if (isOwn) return void select(Number(route.query.id) || undefined)
   void select(isNarrow.value ? undefined : selected.value?.id) // there it hides the list
 })

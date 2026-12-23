@@ -41,7 +41,7 @@ import { LEVELS, type Efforts } from '@/stores/config'
 // client that says nothing gets.
 const efforts = defineModel<Efforts>({ required: true })
 
-const isPicked = computed(() => LEVELS.some(l => l in efforts.value))
+const isPicked = computed(() => Object.keys(efforts.value).length > 0)
 const listed = computed(() => LEVELS.slice(1).filter(l => l in efforts.value))
 
 const defaults = computed(() => [
