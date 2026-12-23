@@ -952,6 +952,28 @@ func TestProcesses(t *testing.T) {
 
 		shown += string(data)
 	}
+
+	// A new password ends it: what is typed next goes nowhere.
+	d.ok("PUT", "/api/settings", `{"password":"new words"}`, nil)
+	conn.Write(t.Context(), websocket.MessageBinary, []byte("echo still $((40+2))\n"))
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	for {
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			break
+		}
+
+		if strings.Contains(string(data), "still 42") {
+			t.Fatal("the terminal went on after the password changed")
+		}
+	}
+
+	if ctx.Err() != nil {
+		t.Error("the terminal stayed open after the password changed")
+	}
 }
 
 // A credential signs in with a code taken to a browser; the tokens it gets stay the
