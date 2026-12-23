@@ -12,7 +12,7 @@ q-page.page
           placeholder="Find a chat"
           outlined
           dense
-          @keydown.enter="sought[0] && pick(sought[0].id, sought[0].found)"
+          @keydown.enter="pickFirst"
         )
           template(#prepend)
             q-icon(:name="symOutlinedSearch")
@@ -36,7 +36,7 @@ q-page.page
             @click.stop="drop(c.id, c.title)"
           )
       .empty(v-if="!chats.list.length") Your chats are kept here.
-      .empty(v-else-if="!sought.length && found.typed === seek") No chat has that.
+      .empty(v-else-if="!sought.length && found.typed === seek") {{ found.error || 'No chat has that.' }}
 
     section.pane.talk(aria-label="Chat" :class="{ fresh: !chat.turns.length }")
       .turns(
@@ -262,11 +262,19 @@ const turns = ref<HTMLElement>(),
   field = ref<QInput>()
 
 // What the chats say is searched by the server, a moment after the last key.
-const found = ref({ typed: '', places: [] as Found[] })
+const found = ref({ typed: '', places: [] as Found[], error: '' })
 
 const search = debounce(async (typed: string) => {
-  const places = typed.trim() ? await findChats(typed).catch(() => []) : []
-  if (typed === seek.value) found.value = { typed, places }
+  let places: Found[] = [],
+    error = ''
+
+  try {
+    if (typed.trim()) places = await findChats(typed)
+  } catch (e) {
+    error = (e as Error).message
+  }
+
+  if (typed === seek.value) found.value = { typed, places, error }
 }, 200)
 
 watch(seek, search)
@@ -377,7 +385,28 @@ const place = ref<Found>()
 
 async function pick(id?: string, at?: Found) {
   await router.push({ query: id ? { id } : {} })
+
+  // The chat open here may have gone on elsewhere, to where the words are.
+  const isBehind = at && id === chat.value.id && !chat.value.turns[at.turn]
+  if (isBehind) await attempt(async () => (chat.value = await openChat(at.id)))
+
   place.value = at
+}
+
+// Until the answer to what is typed has come, the places are those of the search before.
+function pickFirst() {
+  const [first] = sought.value
+  if (first && (!first.found || found.value.typed === seek.value)) void pick(first.id, first.found)
+}
+
+// The passage with all the words, or with the longest, which is the one the list shows.
+function passage(turn: Element) {
+  const { typed } = found.value,
+    [longest] = typed.split(/\s+/).toSorted((a, b) => b.length - a.length),
+    parts = [...turn.querySelectorAll('p, li, td, pre, h1, h2, h3, h4')]
+
+  const having = (words: string) => parts.find(e => fits(e.textContent!, words))
+  return having(typed) ?? having(longest!)
 }
 
 watch(
@@ -385,14 +414,17 @@ watch(
   () => {
     if (place.value?.id !== chat.value.id) return
 
-    const turn = turns.value!.firstElementChild!.children[place.value.turn]!,
-      parts = [...turn.querySelectorAll('p, li, td, pre, h1, h2, h3, h4')],
-      part = parts.find(e => fits(e.textContent!, seek.value)) ?? turn
+    const { turn: at } = place.value
+    place.value = undefined
+    if (!chat.value.turns[at]) return
+
+    const turn = turns.value!.firstElementChild!.children[at]!,
+      part = passage(turn) ?? turn
 
     isAtEnd.value = false
     part.scrollIntoView({ block: part === turn ? 'start' : 'center' })
     part.animate([{ background: 'var(--accent-wash)' }, {}], { duration: 2500, easing: 'ease-in' })
-    place.value = undefined
+    keepUp()
   },
   { flush: 'post' }
 )
