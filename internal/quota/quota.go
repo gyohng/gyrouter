@@ -3,6 +3,7 @@
 package quota
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/upstream"
 )
@@ -315,7 +317,8 @@ func ask(ctx context.Context, name string, cr *config.Credential) (Reading, erro
 	}
 
 	if res.StatusCode/100 != 2 {
-		said := fmt.Sprintf("%s answered %d: %.200s", base.Host, res.StatusCode, body)
+		message := dialect.ParseError(body).Message
+		said := fmt.Sprintf("%s answered %d: %s", base.Host, res.StatusCode, message)
 
 		return Reading{}, errors.New(strings.TrimRight(said, ": \n"))
 	}
@@ -351,9 +354,14 @@ func refuses(ctx context.Context, cr *config.Credential) string {
 
 // parse reads an answer into v, and says so when the answer is some other kind's.
 func parse(body []byte, v any) error {
-	if err := json.Unmarshal(body, v); err != nil {
-		return fmt.Errorf("the answer is not what this kind reads: %w", err)
+	if json.Unmarshal(body, v) == nil {
+		return nil
 	}
 
-	return nil
+	said := bytes.TrimSpace(body)
+	if len(said) == 0 {
+		return errors.New("the answer is empty")
+	}
+
+	return fmt.Errorf("the answer is not what this kind reads: %.200s", said)
 }

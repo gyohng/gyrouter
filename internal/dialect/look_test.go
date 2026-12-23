@@ -152,6 +152,8 @@ func TestParseError(t *testing.T) {
 		{"a string", `{"error":"model is loading"}`, Error{"", "", "model is loading"}},
 		{"fastapi", `{"detail":"Not authenticated"}`, Error{"", "", "Not authenticated"}},
 		{"not json", "upstream connect error", Error{"", "", "upstream connect error"}},
+		{"a web page", "<html><head>\n<title>\n 502 Bad Gateway &amp; so on</title></head><h1>x</h1></html>",
+			Error{"", "", "502 Bad Gateway & so on"}},
 		{"cut", strings.Repeat("忙", 200), Error{"", "", strings.Repeat("忙", 166)}},
 	}
 

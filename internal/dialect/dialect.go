@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"html"
+	"regexp"
 	"strings"
 
 	"github.com/gyohng/gyrouter/internal/shallow"
@@ -47,6 +49,9 @@ type Error struct {
 // Text is everything the error says, for matching against.
 func (e *Error) Text() string { return e.Type + " " + e.Code + " " + e.Message }
 
+// title is all there is to say of a web page that came in place of an answer.
+var title = regexp.MustCompile(`(?is)<title[^>]*>\s*(.+?)\s*</title>`)
+
 // ParseError reads an error out of whatever an upstream sent: OpenAI's and Anthropic's
 // envelopes, Google's, a bare message, or text that is not JSON at all.
 func ParseError(body []byte) *Error {
@@ -61,6 +66,10 @@ func ParseError(body []byte) *Error {
 
 	o, err := shallow.Parse(body)
 	if err != nil {
+		if page := title.FindSubmatch(body); page != nil {
+			return &Error{Message: clip(html.UnescapeString(string(page[1])))}
+		}
+
 		return &Error{Message: clip(string(body))}
 	}
 

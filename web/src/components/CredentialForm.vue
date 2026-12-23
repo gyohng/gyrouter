@@ -381,6 +381,8 @@ function offerKey() {
 
 onMounted(offerKey)
 
+useAsked(() => void nextTick(() => keyField.value?.select()), 'key')
+
 // ?address in the address, where nothing was found at the one it has.
 const urlField = useTemplateRef<QInput>('urlField'),
   isAstrayed = ref(false)

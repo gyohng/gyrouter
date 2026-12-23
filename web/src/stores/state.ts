@@ -330,7 +330,8 @@ export function mending(id: string) {
   const c = credentialOf(id),
     to = `/credentials?id=${id}`
 
-  if (c?.method === 'http' && c.auth !== 'oauth') return { label: 'Change the key', to }
+  if (c?.method === 'http' && c.auth !== 'oauth')
+    return { label: 'Change the key', to: `${to}&key` }
   return { label: 'Sign in', to: `${to}&signin` }
 }
 
@@ -338,6 +339,17 @@ export function mending(id: string) {
 export function isMissing(id: string, message: string) {
   const c = credentialOf(id)
   return !!c && !!cliOf(c) && message.startsWith(`${c.command.split(' ')[0]} is not installed`)
+}
+
+export function readdressing(id: string) {
+  return { label: 'Change the address', to: `/credentials?id=${id}&address` }
+}
+
+// amends is what puts right a credential that said this.
+export function amends(id: string, said: string) {
+  if (isKeyRefused(said)) return mending(id)
+  if (isMissing(id, said)) return installing(id)
+  return isAstray(said) ? readdressing(id) : undefined
 }
 
 export function installing(id: string) {

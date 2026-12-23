@@ -1,10 +1,18 @@
 <template lang="pug">
-p(v-if="reading?.error")
-  SaidText(:text="reading.error")
-.lane(v-if="reading?.error && PASSING.includes(tracker.kind)")
-  q-btn.small(label="Send it a request" @click="isAsking = true")
-.lane(v-else-if="isMissing(tracker.credential, reading?.error ?? '')")
-  q-btn.small(v-bind="installing(tracker.credential)")
+template(v-if="reading?.error && PASSING.includes(tracker.kind)")
+  p
+    SaidText(:text="reading.error")
+  .lane
+    q-btn.small(label="Send it a request" @click="isAsking = true")
+
+template(v-else-if="reading?.error")
+  .note
+    q-icon(:name="symOutlinedBlock")
+    span
+      b No reading
+      | : #[SaidText(:text="reading.error")]
+  .lane(v-if="remedy")
+    q-btn.small(v-bind="remedy")
 
 .note.refused(v-if="refused")
   q-icon(:name="symOutlinedBlock")
@@ -49,7 +57,7 @@ import { short, span, whole } from '@/format'
 import { isPast, paceOf } from '@/pace'
 import { usedAt, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, type Quota } from '@/stores/quota'
-import { cooled, installing, isMissing, now, state } from '@/stores/state'
+import { amends, cooled, now, state } from '@/stores/state'
 
 // The figures one tracker last read of its account, or why there are none.
 const props = defineProps<{ tracker: Tracker }>()
@@ -57,6 +65,8 @@ const props = defineProps<{ tracker: Tracker }>()
 const isAsking = ref(false)
 
 const reading = computed(() => quota.readings[props.tracker.id])
+
+const remedy = computed(() => amends(props.tracker.credential, reading.value?.error ?? ''))
 
 const quotas = computed(() => {
   const { quotas = [], at = 0 } = reading.value ?? {}

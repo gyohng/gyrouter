@@ -112,12 +112,7 @@ q-dialog(
           label="Try again"
           @click="list"
         )
-        q-btn(
-          v-if="isAstray(refusal) && !better"
-          v-close-popup
-          label="Change the address"
-          :to="`/credentials?id=${credential}&address`"
-        )
+        q-btn(v-if="isAstray(refusal) && !better" v-close-popup v-bind="readdressing(credential)")
         q-btn(v-if="better" color="dark" :label="better.label" @click="move(better.url)")
         q-btn(v-if="isKeyRefused(refusal)" v-close-popup color="dark" v-bind="mending(credential)")
         q-btn(
@@ -169,6 +164,7 @@ import {
   isKeyRefused,
   isMissing,
   mending,
+  readdressing,
   upstreamModels,
   type Listed,
 } from '@/stores/state'
