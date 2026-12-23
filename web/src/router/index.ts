@@ -48,6 +48,15 @@ let heading = '/' // the page last asked for
 // away, as there would be nothing to load.
 window.addEventListener('vite:preloadError', () => void renew())
 
+// Vite asks for a stylesheet once, and a page would stay without one that failed: a copy of its
+// link asks again, until it is there.
+function restyle({ target }: Event) {
+  if (!(target instanceof HTMLLinkElement) || target.rel !== 'stylesheet') return
+  setTimeout(() => target.replaceWith(target.cloneNode()), 2000)
+}
+
+window.addEventListener('error', restyle, true)
+
 async function renew() {
   const isTried = Date.now() - Number(sessionStorage.getItem('reloaded')) < 10_000
   const isUp = await fetch('/').then(

@@ -591,7 +591,7 @@ watch(picked, (_, was) => {
 })
 
 watch(now, logs.moveOn)
-watch(lapse, () => log.isPaused || logs.loadLog())
+watch(lapse, () => (log.isPaused && !log.failure) || logs.loadLog())
 
 onUnmounted(follow(logs.arrived))
 
