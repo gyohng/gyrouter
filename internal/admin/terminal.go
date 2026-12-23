@@ -83,6 +83,10 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if !s.signedIn(r) {
+			return
+		}
+
 		if kind == websocket.MessageBinary {
 			tty.Write(data)
 			continue

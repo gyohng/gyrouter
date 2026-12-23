@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 import { api, onEnded } from '@/api/http'
-import { hangUp, listen, type Hello } from '@/api/live'
+import { check, hangUp, listen, type Hello } from '@/api/live'
 import { askedPassword } from '@/attempt'
 import { arrive, startOver } from '@/stores/arrivals'
 import { config, loadConfig } from '@/stores/config'
@@ -24,18 +24,26 @@ export async function enter() {
   const changed = (now: Partial<typeof state>) => void Object.assign(state, now)
   const on = { hello: greeted, requests: arrive, running: moved, state: changed }
   const saved = () => void loadConfig()
-  const last = () => state.logged,
-    lost = () => (state.live = false)
+  const last = () => state.logged
 
   listen({ on: { ...on, quota: told, config: saved, signin: signInEnded }, last, lost })
 }
 
-let isBack = false // the connection was lost, and made again
+let isBack = false, // the connection was lost, and made again
+  isDeclined = false // the password was asked for, and not given
+
+// lost is told of each failed connection, but not why it failed. After the first, any call
+// tells whether the session has ended, and then asks for the password.
+function lost() {
+  if (!state.live && !renewing && !isDeclined) void api('/state').catch(() => {})
+  state.live = false
+}
 
 function greeted({ state: now, missed, isStale }: Hello) {
   if (now.started !== state.started) void compare()
   if (isBack) void loadConfig()
   isBack = true
+  isDeclined = false
 
   const { logged = 0, ...rest } = now
   Object.assign(state, rest, { live: true })
@@ -62,10 +70,14 @@ async function renew() {
 
   for (;;) {
     const password = await askedPassword(message)
-    if (password === undefined) return false
+    if (password === undefined) {
+      isDeclined = true
+      return false
+    }
 
     try {
       await api('/login', { password })
+      check()
       return true
     } catch (e) {
       const said = (e as Error).message

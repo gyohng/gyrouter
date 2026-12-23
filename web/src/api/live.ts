@@ -76,7 +76,7 @@ function connect() {
 }
 
 // A machine that slept, or changed networks, may never hear that its connection is gone.
-function check() {
+export function check() {
   if (!line || (socket && Date.now() - heard < QUIET)) return
   if (socket) line.lost()
   connect()

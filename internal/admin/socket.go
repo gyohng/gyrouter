@@ -207,7 +207,8 @@ func (s *Server) socket(w http.ResponseWriter, r *http.Request) {
 			m = told
 		}
 
-		if tell(m) != nil {
+		// A new password ends the sessions there were, and what they listened to.
+		if !s.signedIn(r) || tell(m) != nil {
 			return
 		}
 	}

@@ -267,6 +267,16 @@ func TestSession(t *testing.T) {
 	elsewhere := &http.Client{Jar: other}
 	elsewhere.Post(d.url+"/api/login", "application/json", strings.NewReader(`{"password":"open sesame"}`))
 
+	at := d.url + "/api/live"
+
+	conn, _, err := websocket.Dial(t.Context(), at, &websocket.DialOptions{HTTPClient: elsewhere})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+
+	conn.Read(t.Context()) // its hello
+
 	var cfg config.Config
 	d.ok("GET", "/api/config", "", &cfg)
 
@@ -279,6 +289,12 @@ func TestSession(t *testing.T) {
 
 	if res, _ := elsewhere.Get(d.url + "/api/config"); res.StatusCode != http.StatusUnauthorized {
 		t.Errorf("the other session after the password changed: %d", res.StatusCode)
+	}
+
+	d.s.Events.Config()
+
+	if _, said, err := conn.Read(t.Context()); err == nil {
+		t.Errorf("the other session was still told %s", said)
 	}
 
 	if cfg.Settings.Log.Days != 7 || !cfg.Settings.RequireKey {
