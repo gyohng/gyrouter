@@ -31,7 +31,11 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	kinds, combos := map[string]string{}, map[string]config.Meta{}
+	type told struct {
+		config.Meta
+		Efforts map[string]string `json:"efforts"`
+	}
+	kinds, combos := map[string]string{}, map[string]told{}
 
 	for i := range c.Models {
 		m := &c.Models[i]
@@ -41,14 +45,15 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if m.Targets[0].Use != "" {
-			combos[m.ID], _ = c.Described(m)
+			meta, efforts := c.Described(m)
+			combos[m.ID] = told{meta, efforts}
 		}
 	}
 
 	reply(w, http.StatusOK, struct {
 		*config.Config
-		Kinds  map[string]string      `json:"kinds"`  // what each model is for; none is chat
-		Combos map[string]config.Meta `json:"combos"` // what /v1/models tells of them
+		Kinds  map[string]string `json:"kinds"`  // what each model is for; none is chat
+		Combos map[string]told   `json:"combos"` // what /v1/models tells of them
 	}{&c, kinds, combos})
 }
 

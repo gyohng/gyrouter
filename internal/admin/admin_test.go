@@ -679,22 +679,29 @@ func TestLive(t *testing.T) {
 	d.ok("POST", "/api/models", `[{"id":"works","targets":[`+target("good")+`]}]`, nil)
 	d.ok("POST", "/api/models", `[{"id":"limited","targets":[`+target("bad")+`]}]`, nil)
 	d.ok("POST", "/api/models", `[{"id":"voice","meta":{"kind":"speech"},"targets":[`+target("bad")+`]}]`, nil)
-	d.ok("POST", "/api/models", `[{"id":"unsaid","meta":{"context":448},"targets":[`+target("whisper-1")+`]}]`, nil)
+	d.ok("POST", "/api/models", `[{"id":"unsaid","meta":{"context":448},"efforts":{"max":"max"},`+
+		`"targets":[`+target("whisper-1")+`]}]`, nil)
 	d.ok("POST", "/api/models", `[{"id":"through","targets":[{"use":"unsaid"}]}]`, nil)
+	d.ok("POST", "/api/models", `[{"id":"ruled","meta":{"kind":"chat"},"targets":[{"use":"unsaid"}]}]`, nil)
 
 	var known struct {
-		Kinds  map[string]string      `json:"kinds"`
-		Combos map[string]config.Meta `json:"combos"`
+		Kinds  map[string]string `json:"kinds"`
+		Combos map[string]struct {
+			Context int               `json:"context"`
+			Efforts map[string]string `json:"efforts"`
+		} `json:"combos"`
 	}
 
 	d.ok("GET", "/api/config", "", &known)
 
-	if len(known.Kinds) != 3 || known.Kinds["through"] != "transcription" {
+	if len(known.Kinds) != 4 || known.Kinds["through"] != "transcription" || known.Kinds["ruled"] != "chat" {
 		t.Errorf("the kinds told: %v", known.Kinds)
 	}
 
-	if len(known.Combos) != 1 || known.Combos["through"].Context != 448 {
-		t.Errorf("a combo is not told as its member: %+v", known.Combos)
+	for _, id := range []string{"through", "ruled"} {
+		if c := known.Combos[id]; c.Context != 448 || c.Efforts["max"] != "max" {
+			t.Errorf("the combo %s is not told as its member: %+v", id, c)
+		}
 	}
 
 	// What happens is told as it happens.

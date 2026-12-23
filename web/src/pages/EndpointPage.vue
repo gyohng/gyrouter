@@ -316,8 +316,8 @@ const keyless = computed(() => {
 
 const chosen = computed(() => clients.find(c => c.name === client.value)!),
   about = computed(() => {
-    const m = modelOf(model.value) ?? newModel()
-    return { ...told(m), levels: LEVELS.filter(l => l in m.efforts) }
+    const said = told(modelOf(model.value) ?? newModel())
+    return { ...said, levels: LEVELS.filter(l => l in said.efforts) }
   })
 
 const isGuessed = computed(() => !!model.value && chosen.value.minds && !about.value.context)

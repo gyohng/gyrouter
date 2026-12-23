@@ -151,6 +151,8 @@ export type Settings = {
   log: { bodies: boolean; days: number; bodyRows: number }
 }
 
+type Told = Meta & { efforts: Efforts }
+
 export const DEFAULT_POLICY = 'default'
 
 export const config = reactive({
@@ -163,7 +165,7 @@ export const config = reactive({
   trackers: [] as Tracker[],
   gone: {} as Record<string, string>, // the names of deleted keys and credentials
   kinds: {} as Record<string, string>, // what each model is for, worked out where not set
-  combos: {} as Record<string, Meta>, // what clients are told of them: often a member's
+  combos: {} as Record<string, Told>, // what clients are told of them: often a member's
 })
 
 // The server leaves out whatever is zero. These are the zeros, and what a new one starts as.
@@ -256,7 +258,7 @@ type Sent = {
   models: (Partial<Model> & { targets: Partial<Target>[] })[]
   keys: Partial<Key>[]
   kinds: Record<string, string>
-  combos: Record<string, Partial<Meta>>
+  combos: Record<string, Partial<Told>>
   gone: Record<string, string>
 }
 
@@ -284,7 +286,7 @@ export async function loadConfig() {
     models,
     kinds: byID(Object.entries(sent.kinds)),
     gone: byID(Object.entries(sent.gone)),
-    combos: byID(Object.entries(sent.combos).map(([id, m]) => [id, metaOf(m)])),
+    combos: byID(Object.entries(sent.combos).map(([id, m]) => [id, toldOf(m)])),
     loaded: true,
   })
 }
@@ -299,9 +301,11 @@ function metaOf(sent?: Partial<Meta>): Meta {
   return { ...meta, ...sent, price: { ...meta.price, ...sent?.price } }
 }
 
+const toldOf = (sent: Partial<Told>): Told => ({ ...metaOf(sent), efforts: sent.efforts ?? {} })
+
 // told is what clients are told of a model.
-export function told(m: Model) {
-  return config.combos[m.id] ?? m.meta
+export function told(m: Model): Told {
+  return config.combos[m.id] ?? { ...m.meta, efforts: m.efforts }
 }
 
 // finals counts the changes that offer no Undo. One that was offered before them works no more.
