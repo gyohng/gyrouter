@@ -47,10 +47,12 @@ export async function undoably(
   return isDone
 }
 
-export function tell(message: string, undone: string, back: Back) {
+export function tell(message: string, undone: string, back: Back, timeout = 10_000) {
   const handler = () => void attempt(back, undone)
-  const actions = [{ label: 'Undo', color: 'white', title: '⌘Z', handler }]
-  const look = { timeout: 10_000, multiLine: message.length > 60, group: false } // two alike are two
+  const undo = { label: 'Undo', color: 'white', title: '⌘Z', handler },
+    keep = { label: 'Keep', color: 'white' } // puts away one that would stay for long
+  const actions = timeout > 10_000 ? [undo, keep] : [undo]
+  const look = { timeout, multiLine: message.length > 60, group: false } // two alike are two
 
   const onDismiss = () => void undos.splice(undos.indexOf(press), 1)
   const dismiss = Notify.create({ message, ...look, actions, onDismiss })

@@ -523,7 +523,8 @@ async function learn(ids: string[]) {
       missed = unknown.length ? `. Nothing is known of ${some(unknown)}` : '',
       message = gained + missed + (refusal ? `. ${refusal}` : '')
 
-    if (back) tell(message, 'It is as it was', back)
+    // It takes a while to look them over.
+    if (back) tell(message, 'It is as it was', back, 60_000)
     else Notify.create({ message })
     ticked.value = []
   })
