@@ -234,6 +234,7 @@ import {
   symOutlinedStop,
   symOutlinedTune,
 } from '@quasar/extras/material-symbols-outlined'
+import { Refused } from '@/api/http'
 import { attempt, copy } from '@/attempt'
 import ChatTurn from '@/components/ChatTurn.vue'
 import GyroMark from '@/components/GyroMark.vue'
@@ -243,6 +244,7 @@ import PageBar from '@/components/PageBar.vue'
 import { erase } from '@/erase'
 import { fits } from '@/find'
 import { ago } from '@/format'
+import { gone } from '@/selection'
 import { chats, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
 import { flip, isEditing, lastQuestion, retry, say, stopChat } from '@/stores/chat'
 import type { Chat, Found } from '@/stores/chat'
@@ -352,12 +354,19 @@ watch(efforts, offered => {
   if (!offered.some(o => o.value === chat.value.effort)) chat.value.effort = ''
 })
 
+// One that is no longer there is told of as on the other pages; what else went wrong is thrown on.
+function deleted(e: unknown) {
+  if (!(e instanceof Refused) || e.status !== 404) throw e
+  gone()
+}
+
 // The chat the address names, or a new one.
 async function show(id?: string) {
   if (route.path !== '/chat' || id === chat.value.id) return
 
-  const next = id ? await openChat(id) : newChat(models.value[0])
+  const next = id ? await openChat(id).catch(deleted) : newChat(models.value[0])
   if (route.query.id !== id) return
+  if (!next) return void router.replace({ query: {} })
 
   chat.value = next
   isAtEnd.value = true
