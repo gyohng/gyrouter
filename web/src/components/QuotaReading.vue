@@ -18,8 +18,7 @@ template(v-else-if="reading?.error")
   q-icon(:name="symOutlinedBlock")
   span
     b {{ refused.text }}.
-    |
-    | The upstream said: “#[SaidText(:text="refused.message")]”
+    | &nbsp;#[SaidText(:text="refused.message")]
   q-btn.small.push(
     v-if="cooling.length"
     :label="cooling.some(c => canAsk(c.key)) ? 'Try now' : 'Reset'"
@@ -39,9 +38,17 @@ template(v-else-if="reading?.error")
       :style="{ left: `${pace.passed * 100}%` }"
       :title="`${Math.round(pace.passed * 100)}% of the time has passed`"
     )
-  span.hint(v-if="pace?.spentAt") At this pace it is spent in {{ span(pace.spentAt - now) }}.
+  span.hint(v-if="pace?.spentAt") At this pace it is spent {{ until(pace.spentAt) }}.
 
 p.hint(v-if="over") Reset since: {{ over }}
+.lane(v-if="over && tracker.kind === 'claude'")
+  q-btn.small(
+    label="Send it a request"
+    title="Its answer states them anew"
+    @click="isAsking = true"
+  )
+
+p.hint(v-if="isSilent") The account states no limits.
 
 p.hint(v-if="reading?.note") {{ reading.note }}
 
@@ -59,11 +66,11 @@ import { symOutlinedBlock } from '@quasar/extras/material-symbols-outlined'
 import SaidText from '@/components/SaidText.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
-import { short, span, whole } from '@/format'
+import { short, whole } from '@/format'
 import { isPast, paceOf } from '@/pace'
 import { canAsk, retrying, tryAgain } from '@/retry'
 import { usedAt, type Tracker } from '@/stores/config'
-import { PASSING, quota, readAgain, resets, type Quota } from '@/stores/quota'
+import { PASSING, quota, readAgain, resets, until, type Quota } from '@/stores/quota'
 import { amends, cooled, coolingOf, lastAnswer, now } from '@/stores/state'
 
 // The figures one tracker last read of its account, or why there are none.
@@ -102,12 +109,19 @@ const refused = computed(() => {
   return isStill ? { text: 'Out of quota', message: said } : undefined
 })
 
+const isSilent = computed(() => {
+  const { quotas, note, error } = reading.value ?? {}
+  return !!reading.value && !quotas?.length && !note && !error && !refused.value
+})
+
 function reread() {
   void attempt(() => readAgain(props.tracker.id))
 }
 
+// What is not quite spent is not rounded up to it.
 function used(q: Quota) {
-  return Math.round((q.amount / q.limit) * 100)
+  const percent = Math.round((q.amount / q.limit) * 100)
+  return q.amount < q.limit ? Math.min(percent, 99) : percent
 }
 
 // A script's readings can be of any unit: three capitals are a currency.
@@ -159,8 +173,8 @@ function level(q: Quota) {
     align-self: center
 
 .quota
-  display: grid
-  grid-template-columns: minmax(0, 1fr) auto
+  display: flex
+  flex-wrap: wrap // a long figure goes under the name
   gap: 6px 12px
   font-size: 12px
   line-height: 16px
@@ -170,13 +184,15 @@ function level(q: Quota) {
 
   // a hair too wide for its column, as Safari finds it now and then, it would wrap for a frame
   .figure
+    margin-left: auto
     white-space: nowrap
 
   .meter
     position: relative
 
+  .meter,
   .hint
-    grid-column: 1 / -1
+    flex-basis: 100%
 
 // how far the period has run: use beyond it is faster than the limit lasts
 .passed

@@ -42,18 +42,18 @@ test('a month is held against the whole one before it', () => {
 test('a new month has room for its name', () => {
   const ticks = (from: string, to: string) => stretches(days(from, to)).map(s => s.tick)
 
-  expect(ticks('2026-11-30', '2026-12-29').slice(0, 6)).toEqual(['', 'Dec 1', '', '', '', '5'])
-  expect(ticks('2026-11-28', '2026-12-27').slice(0, 6)).toEqual(['', '', '', 'Dec 1', '', ''])
+  expect(ticks('2026-11-30', '2026-12-29').slice(0, 6)).toEqual(['', '1 Dec', '', '', '', '5'])
+  expect(ticks('2026-11-28', '2026-12-27').slice(0, 6)).toEqual(['', '', '', '1 Dec', '', ''])
 })
 
 test('a stretch is called by its hour, its day or its ends', () => {
   const at = (time: string) => new Date(`2026-12-${time}`).getTime()
   const name = (from: string, to: string) => spanName({ from: at(from), to: at(to) })
 
-  expect(name('15T14:00', '15T15:00')).toBe('Tue, Dec 15, 14:00')
-  expect(name('15T06:00', '15T12:00')).toBe('Tue, Dec 15, 06:00 – 12:00')
-  expect(name('15T00:00', '16T00:00')).toBe('Tue, Dec 15')
-  expect(name('15T00:00', '18T00:00')).toBe('Dec 15 – Dec 17')
+  expect(name('15T14:00', '15T15:00')).toBe('Tue 15 Dec, 14:00')
+  expect(name('15T06:00', '15T12:00')).toBe('Tue 15 Dec, 06:00 – 12:00')
+  expect(name('15T00:00', '16T00:00')).toBe('Tue 15 Dec')
+  expect(name('15T00:00', '18T00:00')).toBe('15 Dec – 17 Dec')
 })
 
 test('a bar belongs to its day after the clocks change', () => {

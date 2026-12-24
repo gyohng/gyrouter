@@ -50,7 +50,7 @@ const FIGURES = {
   '10%': 'p10',
   Median: 'p50',
   '90%': 'p90',
-  'First byte': 'ttft',
+  'Median first byte': 'ttft',
 } as const
 
 // Speeds over time above, and below how each group's are spread, in tokens a second. A group

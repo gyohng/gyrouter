@@ -11,7 +11,7 @@ import { computed } from 'vue'
 import FindMenu from '@/components/FindMenu.vue'
 import { credentialOf, credentialsByName, isPeer, modelsByName } from '@/stores/config'
 import type { Credential, Target } from '@/stores/config'
-import { accountHealth, spentOf } from '@/stores/quota'
+import { accountHealth, spentNote } from '@/stores/quota'
 import { modelHealth } from '@/stores/state'
 
 // What a model can be given as a target: a credential, or a model other than itself. The other
@@ -30,7 +30,7 @@ const choices = computed(() => {
     kind: near.includes(c) ? 'Same provider' : 'Credentials',
     name: c.name,
     state: accountHealth(c.id).state,
-    note: spentOf(c.id) && 'limit spent',
+    note: spentNote(c.id),
     target: { credential: c.id, model: '' } as Partial<Target>,
   }))
 

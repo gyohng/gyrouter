@@ -14,7 +14,7 @@ import (
 )
 
 // show writes a reading on one line: its plan, each figure as "name used/limit unit @reset",
-// and its note.
+// its note, and why it refuses.
 func show(r Reading) string {
 	var parts []string
 
@@ -31,6 +31,10 @@ func show(r Reading) string {
 		parts = append(parts, r.Note)
 	}
 
+	if r.Refused != "" {
+		parts = append(parts, "refused: "+r.Refused)
+	}
+
 	return strings.Join(parts, "; ")
 }
 
@@ -41,8 +45,10 @@ func TestKinds(t *testing.T) {
 		{
 			"a key with a limit", "openrouter",
 			`{"data":{"label":"sk-or-…","limit":50,"limit_remaining":12.5,"limit_reset":"monthly",
-			"usage":37.5,"usage_daily":1.25,"usage_weekly":9,"usage_monthly":37.5,"is_free_tier":false}}`,
-			"Key limit 37.5/50 USD @0; Today, UTC 1.25/0 USD @0; This week 9/0 USD @0; " +
+			"usage":37.5,"usage_daily":1.25,"usage_weekly":9,"usage_monthly":37.5,"is_free_tier":false,
+			"budgets":[{"scope":"workspace","reset_interval":"daily","resets_at":"2026-12-24T00:00:00Z"},
+			{"scope":"key_limit","reset_interval":"monthly","resets_at":"2027-01-01T00:00:00.000Z"}]}}`,
+			"Key limit, 1 month 37.5/50 USD @1798761600000; Today, UTC 1.25/0 USD @0; This week 9/0 USD @0; " +
 				"This month 37.5/0 USD @0",
 		},
 		{
@@ -65,7 +71,7 @@ func TestKinds(t *testing.T) {
 			"a balance in strings", "deepseek",
 			`{"is_available":false,"balance_infos":[{"currency":"USD","total_balance":"0.02",
 			"granted_balance":"0.00","topped_up_balance":"0.02"}]}`,
-			"Balance 0.02/0 USD @0; Not enough to make a call",
+			"Balance 0.02/0 USD @0; refused: The balance is not enough to make a call",
 		},
 		{
 			"a balance", "moonshot",
@@ -104,12 +110,23 @@ func TestKinds(t *testing.T) {
 		{
 			"an account that says nothing", "grok",
 			`{"config":{"onDemandCap":{"val":0},"onDemandUsed":{}}}`,
-			"The account says nothing of what it has used",
+			"",
 		},
 		{
 			"a prepaid balance spent", "grok",
 			`{"config":{"prepaidBalance":{"val":0}}}`,
 			"Prepaid 0/0 USD @0",
+		},
+		{
+			"a balance spent", "moonshot",
+			`{"code":0,"data":{"available_balance":0}}`,
+			"Balance 0/0 USD @0; refused: The balance is not enough to make a call",
+		},
+		{
+			"a key whose limit never resets", "openrouter",
+			`{"data":{"limit":5,"limit_remaining":5,"limit_reset":null,
+			"budgets":[{"scope":"key_limit","reset_interval":null,"resets_at":null}]}}`,
+			"Key limit 0/5 USD @0; Today, UTC 0/0 USD @0; This week 0/0 USD @0; This month 0/0 USD @0",
 		},
 		{"no balance stated", "moonshot", `{"code":0,"data":{}}`, ""},
 		{

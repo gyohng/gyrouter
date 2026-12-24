@@ -54,8 +54,8 @@
                 span.state
                   i.st(:class="accountHealth(opt.id).state")
                   | {{ opt.name }}
-              q-item-section(v-if="spentOf(opt.id)" side)
-                span.hint limit spent
+              q-item-section(v-if="spentNote(opt.id)" side)
+                span.hint {{ spentNote(opt.id) }}
         q-select.grow(
           :ref="el => fields.set(t, el as QSelect)"
           :model-value="t.model"
@@ -200,7 +200,7 @@ import {
   type Efforts,
   type Target,
 } from '@/stores/config'
-import { accountHealth, spentOf } from '@/stores/quota'
+import { accountHealth, spentNote, spentOf } from '@/stores/quota'
 import {
   cooledName,
   forget,

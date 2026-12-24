@@ -18,8 +18,7 @@ q-menu(ref="menu" @show="field ? field.focus() : enter()" @hide="find = ''")
         span.state
           i.st(v-if="c.state" :class="c.state")
           | {{ c.name }}
-        q-item-section.push(v-if="c.note" side)
-          span.hint {{ c.note }}
+        span.hint.beside.ellipsis(v-if="c.note" :title="c.note") {{ c.note }}
   .empty(v-if="!found.length") Nothing by that name.
 </template>
 
@@ -87,3 +86,11 @@ function resume(e: KeyboardEvent) {
   if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) field.value?.focus()
 }
 </script>
+
+<style lang="sass" scoped>
+.beside
+  flex: 0 99 auto // the name keeps its room
+  align-self: center
+  margin-left: auto
+  padding-left: 16px
+</style>

@@ -6,9 +6,14 @@ section.sec(ref="pane")
       | Press Enter to {{ aim }}. This closes once that is done. The shell is not sandboxed.
     span.hint(v-else)
       | A shell with this credential's home and environment. It is not sandboxed.
-      template(v-if="cli") &nbsp;#[span.mono {{ cli.login }}] signs in.
       | &nbsp;Shift+Tab leaves it.
     .lane.push
+      q-btn.small(
+        v-if="cli && !isTyping"
+        label="Sign in"
+        title="Starts afresh, with the command that signs in typed"
+        @click="emit('login')"
+      )
       q-btn.small(
         v-if="cli?.install && !isTyping"
         label="Update"
@@ -43,7 +48,7 @@ const props = defineProps<{
   typing?: boolean
   hasToken?: boolean
 }>()
-const emit = defineEmits<{ done: []; signed: [byLogin: boolean] }>()
+const emit = defineEmits<{ done: []; login: []; signed: [byLogin: boolean] }>()
 
 const pane = useTemplateRef<HTMLElement>('pane'),
   screen = useTemplateRef<HTMLElement>('screen'),

@@ -318,33 +318,7 @@ func (s *Store) Cool(all []route.Cooling) error {
 
 // Stated is what the upstreams' answers had said of their limits when gyrouter stopped.
 func (s *Store) Stated() (map[string]quota.Reading, error) {
-	rows, err := s.r.Query(`SELECT source, reading FROM stated`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	all := map[string]quota.Reading{}
-
-	for rows.Next() {
-		var (
-			source string
-			said   []byte
-			r      quota.Reading
-		)
-
-		if err := rows.Scan(&source, &said); err != nil {
-			return nil, err
-		}
-
-		if err := json.Unmarshal(said, &r); err != nil {
-			return nil, fmt.Errorf("limits stated by %s: %w", source, err)
-		}
-
-		all[source] = r
-	}
-
-	return all, rows.Err()
+	return kept[quota.Reading](s.r, `SELECT source, reading FROM stated`)
 }
 
 func (s *Store) State(all map[string]quota.Reading) error {

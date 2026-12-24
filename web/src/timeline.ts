@@ -22,8 +22,8 @@ export type Span = { from: number; to: number; size: number }
 // One stretch of a span: where it starts, what it is called, and its label on an axis.
 export type Stretch = { t: number; title: string; tick: string }
 
-const day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }),
-  weekday = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' }),
+const day = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric' }),
+  weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short', month: 'short', day: 'numeric' }),
   clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 // The quarter of an hour it is: in any time zone, hours and days begin with one.

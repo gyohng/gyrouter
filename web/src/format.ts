@@ -44,6 +44,9 @@ export function whole(n: number) {
 
 // 480 → "0.5s": a length of time in seconds, or a dash for none
 export function secs(ms: number, places = 1) {
+  const least = 10 ** -places
+  if (ms > 0 && ms / 1000 < least / 2) return `<${least.toFixed(places)}s`
+
   return ms ? `${(ms / 1000).toFixed(places)}s` : '–'
 }
 

@@ -232,6 +232,7 @@ q-form(:inert="isHeld" @submit="keep")
     :typing="isSigningUp"
     :has-token="hasToken"
     @done="isAtTerminal = false"
+    @login="signIn"
     @signed="loggedIn"
   )
 

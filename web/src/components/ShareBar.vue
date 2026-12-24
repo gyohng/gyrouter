@@ -10,7 +10,7 @@
           b {{ say(p.n) }}
         div(v-if="parts.length > SAID")
           span.dim {{ parts.length - SAID }} more
-  span.of {{ all ? `${Math.round((all / whole) * 100)}%` : '' }}
+  span.of {{ portion }}
 </template>
 
 <script setup lang="ts">
@@ -32,6 +32,11 @@ const SAID = 8 // parts, in the tooltip: the largest
 const said = computed(() => props.parts.toSorted((a, b) => b.n - a.n).slice(0, SAID))
 
 const all = computed(() => props.parts.reduce((n, p) => n + p.n, 0))
+
+const portion = computed(() => {
+  const percent = Math.round((all.value / props.whole) * 100)
+  return all.value ? `${percent || '<1'}%` : ''
+})
 
 // The colours go in one order on every bar, with those that have none of their own as one piece.
 // Slivers make stripes: the smallest are in the tooltip alone, unless they are all there is.

@@ -115,25 +115,44 @@ export function readWhen({ id, kind }: Tracker) {
   return last.error ? 'nothing read' : `from an answer ${when(last.at)}`
 }
 
-// resets says when a limit starts over: more than a day away, by its date.
-export function resets(at: number) {
+// until says when something comes: more than a day away, by its date.
+export function until(at: number) {
   const left = at - now.value
-  return left > DAY ? `resets ${due(at)}` : `resets in ${span(left)}`
+  return left > DAY ? due(at) : `in ${span(left)}`
+}
+
+// resets says when a limit starts over.
+export function resets(at: number) {
+  return `resets ${until(at)}`
 }
 
 // spentOf names the limits of a credential that are used up, and when they start over.
 export function spentOf(credential = '') {
   const said = ({ name, resetAt }: Quota) => (resetAt ? `${name} (${resets(resetAt)})` : name)
 
-  const read = config.trackers
-    .filter(t => t.credential === credential)
-    .flatMap(t => quota.readings[t.id] ?? [])
-
-  const spent = read.flatMap(r => r.quotas?.filter(q => isSpent(q, r.at, credential)) ?? [])
+  const spent = spentIn(credential)
   if (spent.length) return `Spent: ${spent.map(said).join(' · ')}`
 
-  const isRefused = read.some(r => r.refused && lastAnswer(credential) < r.at)
+  const isRefused = readingsOf(credential).some(r => r.refused && lastAnswer(credential) < r.at)
   return isRefused ? 'Out of quota when last read' : ''
+}
+
+// The same in a few words, for a menu: other limits of the account may not be spent.
+export function spentNote(credential: string) {
+  const [first, ...rest] = spentIn(credential)
+  if (first) return rest.length ? `${rest.length + 1} limits spent` : `spent: ${first.name}`
+
+  return spentOf(credential) && 'out of quota'
+}
+
+function readingsOf(credential: string) {
+  const trackers = config.trackers.filter(t => t.credential === credential)
+  return trackers.flatMap(t => quota.readings[t.id] ?? [])
+}
+
+function spentIn(credential: string) {
+  const read = readingsOf(credential)
+  return read.flatMap(r => r.quotas?.filter(q => isSpent(q, r.at, credential)) ?? [])
 }
 
 // accountHealth is how a credential is, where one that answers as far as is known, with a limit

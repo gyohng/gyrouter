@@ -508,7 +508,8 @@ function pick(s: Sum) {
 // A cost is in cents, or finer on a chart that ends below a dollar.
 function say(n: number, top = 1) {
   if (!n) return '–'
-  if (metric.value === 'requests' || metric.value === 'speed') return whole(n)
+  if (metric.value === 'requests') return n % 1 ? '' : whole(n) // of a scale, between two
+  if (metric.value === 'speed') return whole(n)
   if (metric.value === 'tokens') return short(n)
 
   return dollars(n, 2 - Math.min(Math.floor(Math.log10(top)), 0))

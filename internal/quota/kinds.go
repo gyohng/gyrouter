@@ -29,6 +29,8 @@ func (n *number) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+var openrouterUnits = map[string]string{"daily": "day", "weekly": "week", "monthly": "month"}
+
 func openrouter(body []byte) (Reading, error) {
 	var got struct {
 		Data struct {
@@ -38,6 +40,12 @@ func openrouter(body []byte) (Reading, error) {
 			Weekly    float64  `json:"usage_weekly"`
 			Monthly   float64  `json:"usage_monthly"`
 			Free      bool     `json:"is_free_tier"`
+
+			Budgets []struct {
+				Scope string    `json:"scope"`
+				Every string    `json:"reset_interval"`
+				Reset time.Time `json:"resets_at"`
+			} `json:"budgets"`
 		} `json:"data"`
 	}
 
@@ -52,7 +60,15 @@ func openrouter(body []byte) (Reading, error) {
 	}
 
 	if d.Limit != nil {
-		r.Quotas = append(r.Quotas, Quota{"Key limit", *d.Limit - d.Remaining, *d.Limit, "USD", 0})
+		q := Quota{Name: "Key limit", Amount: *d.Limit - d.Remaining, Limit: *d.Limit, Unit: "USD"}
+
+		for _, b := range d.Budgets {
+			if unit := openrouterUnits[b.Every]; b.Scope == "key_limit" && unit != "" {
+				q.Name, q.ResetAt = "Key limit, "+span(1, unit), stamp(b.Reset)
+			}
+		}
+
+		r.Quotas = append(r.Quotas, q)
 	}
 
 	r.Quotas = append(r.Quotas,
@@ -106,6 +122,8 @@ func zai(body []byte) (Reading, error) {
 	return r, nil
 }
 
+const tooLittle = "The balance is not enough to make a call"
+
 func deepseek(body []byte) (Reading, error) {
 	var got struct {
 		Available bool `json:"is_available"`
@@ -122,7 +140,7 @@ func deepseek(body []byte) (Reading, error) {
 	var r Reading
 
 	if !got.Available {
-		r.Note = "Not enough to make a call"
+		r.Refused = tooLittle
 	}
 
 	for _, b := range got.Balances {
@@ -145,8 +163,12 @@ func moonshot(body []byte) (Reading, error) {
 
 	var r Reading
 
-	if got.Data.Available != nil {
-		r.Quotas = []Quota{{Name: "Balance", Amount: *got.Data.Available, Unit: "USD"}}
+	if left := got.Data.Available; left != nil {
+		r.Quotas = []Quota{{Name: "Balance", Amount: *left, Unit: "USD"}}
+
+		if *left <= 0 {
+			r.Refused = tooLittle
+		}
 	}
 
 	return r, nil
@@ -290,26 +312,17 @@ func grok(body []byte) (Reading, error) {
 
 	c, r := got.Config, Reading{Plan: got.Tier}
 
-	// A time the answer leaves out is no time, not the year 1.
-	at := func(t time.Time) int64 {
-		if t.IsZero() {
-			return 0
-		}
-
-		return t.UnixMilli()
-	}
-
 	if c.Used != nil {
 		name := "1 month"
 		if strings.HasSuffix(c.Period.Type, "WEEKLY") {
 			name = "1 week"
 		}
 
-		r.Quotas = append(r.Quotas, Quota{name, *c.Used, 100, "%", at(c.Period.End)})
+		r.Quotas = append(r.Quotas, Quota{name, *c.Used, 100, "%", stamp(c.Period.End)})
 	}
 
 	if c.Cap.Val > 0 {
-		spent := Quota{"On demand", c.Spent.dollars(), c.Cap.dollars(), "USD", at(c.Ends)}
+		spent := Quota{"On demand", c.Spent.dollars(), c.Cap.dollars(), "USD", stamp(c.Ends)}
 		r.Quotas = append(r.Quotas, spent)
 	}
 
@@ -317,11 +330,16 @@ func grok(body []byte) (Reading, error) {
 		r.Quotas = append(r.Quotas, Quota{Name: "Prepaid", Amount: c.Prepaid.dollars(), Unit: "USD"})
 	}
 
-	if len(r.Quotas) == 0 {
-		r.Note = "The account says nothing of what it has used"
+	return r, nil
+}
+
+// stamp is a time in unix ms. One the answer leaves out is no time, not the year 1.
+func stamp(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
 	}
 
-	return r, nil
+	return t.UnixMilli()
 }
 
 // millis is a unix time that some answers give in seconds and others in milliseconds.

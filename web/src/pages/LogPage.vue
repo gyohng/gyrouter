@@ -448,7 +448,8 @@ const when = computed(() => {
   if (pointed.value === undefined) return ''
 
   const t = log.from + pointed.value * log.size
-  return isLong.value ? day(t) : clock(t).slice(0, 5)
+  // By its middle: after the clocks change, a day may begin the evening before.
+  return isLong.value ? day(t + log.size / 2) : clock(t).slice(0, 5)
 })
 
 // By mouse alone: a finger points where it happens to press. Half a minute is as close as it gets.
@@ -483,7 +484,10 @@ function unitOf(n: number): Unit {
 
 function pace(n: number, unit: Unit) {
   const units = (begun.value * log.size) / UNITS[unit]
-  return short(Math.round(n / units)).replace('–', '0')
+  const each = n / units
+  if (each > 0 && each < 0.5) return '<1'
+
+  return short(Math.round(each)).replace('–', '0')
 }
 
 // Where a request ended: the credential that answered, the last one tried, or the one that
