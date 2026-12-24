@@ -92,7 +92,7 @@ q-page.page
             :is="isPickable(k) ? 'button' : 'span'"
             :type="isPickable(k) ? 'button' : undefined"
             :title="name"
-            @click="isPickable(k) && single(groups[k]!.id)"
+            @click="$event.detail < 2 && isPickable(k) && single(groups[k]!.id)"
           )
             i.key(:class="`s${k + 1}`")
             | {{ name }}

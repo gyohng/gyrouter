@@ -10,7 +10,7 @@ export type Back = () => Promise<void>
 let last = 0 // when something was last deleted
 
 // What presses each Undo there is on the screen, the newest last.
-export const undos: (() => void)[] = []
+export const undos: (() => unknown)[] = []
 
 // erase deletes, asking first only where there is more to tell of than what was clicked, and
 // offers to take it back. It answers whether it is gone.
@@ -51,8 +51,14 @@ export async function undoably(
 }
 
 export function tell(message: string, undone: string, back: Back, timeout = 10_000) {
-  const handler = () => void attempt(back, undone)
-  const undo = { label: 'Undo', color: 'white', title: chord('Z'), handler },
+  // It stays until it is undone: what is refused now can go through once a later one is.
+  const undo = {
+      label: 'Undo',
+      color: 'white',
+      title: chord('Z'),
+      noDismiss: true,
+      handler: press,
+    },
     keep = { label: 'Keep', color: 'white' } // puts away one that would stay for long
   const actions = timeout > 10_000 ? [undo, keep] : [undo]
   const look = { timeout, multiLine: message.length > 60, group: false } // two alike are two
@@ -65,9 +71,14 @@ export function tell(message: string, undone: string, back: Back, timeout = 10_0
     undos.splice(undos.indexOf(press), 1)
   }
 
-  function press() {
-    dismiss()
-    handler()
+  let isGoing = false
+
+  async function press() {
+    if (isGoing) return
+    isGoing = true
+
+    if (await attempt(back, undone)) dismiss()
+    isGoing = false
   }
   undos.push(press)
 }

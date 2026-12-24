@@ -212,7 +212,7 @@ q-page.page
           q-btn(label="Try again" @click="logs.loadLog()")
         .empty(v-else-if="!rows.length && !busy.length")
           span {{ isFiltered ? `No request ${during} is like that.` : `No requests ${during}.` }}
-          .lane.wrap.justify-center(v-if="meant.length")
+          .lane.wrap.justify-center(v-if="meant.length || meantKeys.length")
             | Did you mean
             q-btn.meant(
               v-for="id in meant"
@@ -222,6 +222,13 @@ q-page.page
               @click="log.text = id"
             )
               ModelName(:id="id")
+            q-btn.meant(
+              v-for="k in meantKeys"
+              :key="k.value"
+              no-wrap
+              :label="k.label"
+              @click="Object.assign(log, { key: k.value, text: '' })"
+            )
           .lane
             q-btn(v-if="!state.logged" color="dark" v-bind="nextStep")
             q-btn(v-else-if="last !== '30d'" label="Look back 30d" @click="last = '30d'")
@@ -583,6 +590,12 @@ const meant = computed(() => {
   const ids = modelsByName.value.map(m => m.id)
 
   return log.text ? ids.filter(isMeant).slice(0, 3) : []
+})
+
+// Nor does it look at the names of keys: the filter does.
+const meantKeys = computed(() => {
+  const isMeant = (k: { label: string }) => log.text && !log.key && fits(k.label, log.text)
+  return keys.value.filter(isMeant).slice(0, 3)
 })
 
 function clear() {

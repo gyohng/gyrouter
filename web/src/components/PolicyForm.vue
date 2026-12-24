@@ -114,7 +114,7 @@ q-form(:inert="isHeld" @submit="keep")
               clickable
               role="menuitemcheckbox"
               :aria-checked="isUser(m)"
-              :disable="isDefault && isUser(m)"
+              :disable="isDefault && isUser(m) && !had[m.id]"
               @click="turn(m)"
             )
               q-item-section(side)
@@ -239,7 +239,9 @@ function turnFirst() {
   find.value = ''
 }
 
-// turn puts a model on this policy, or back on the default one.
+// turn puts a model on this policy, or back on the one it was taken from: the default, if from none.
+const had: Record<string, string> = {}
+
 function turn(m: Model) {
   if (form.models) {
     const others = form.models.filter(id => id !== m.id)
@@ -247,7 +249,10 @@ function turn(m: Model) {
     return
   }
 
-  const policy = isUser(m) || isDefault.value ? '' : props.item.id
+  let policy = isDefault.value ? '' : props.item.id
+  if (isUser(m)) policy = had[m.id] ?? ''
+  else had[m.id] = m.policy
+
   void attempt(() => assign([m.id], policy))
 }
 

@@ -312,8 +312,9 @@ import { asked, attempt } from '@/attempt'
 import { erase, tell, undoably, type Back } from '@/erase'
 import { fits } from '@/find'
 import { count, price, short } from '@/format'
-import { arranged, type Order } from '@/order'
-import { folder, useAsked, useSelection } from '@/selection'
+import { arranged } from '@/order'
+import { folder, modelFind as find, modelOrder as order } from '@/selection'
+import { useAsked, useSelection } from '@/selection'
 import { lastAsked } from '@/stores/analytics'
 import {
   alias,
@@ -366,8 +367,7 @@ useAsked(credential => {
 // ?named, as a request for a model that is not here has it, starts one by that name.
 useAsked(id => void (modelOf(id) ? select(id) : start({ ...newModel(), id })), 'named')
 
-const find = ref(''),
-  isImporting = ref(false),
+const isImporting = ref(false),
   isLearning = ref(false)
 
 const LEARN = 'fill in what is missing: context, prices, efforts and the rest'
@@ -388,7 +388,9 @@ const named = computed(() => {
   return modelsByName.value.filter(m => fits(`${m.id} ${aliases(m)}`, find.value))
 })
 
-const order = ref<Order>({ by: '', isUp: true })
+// A model that is come to is not to be hidden by an earlier search.
+const come = modelOf(editing.value?.id)
+if (route.query.model && come && !named.value.includes(come)) find.value = ''
 
 function figure(m: Model, column: string) {
   const { context, price } = told(m)
@@ -507,9 +509,11 @@ async function keep(form: Model, isTried: boolean) {
 
 // Clients that ask for a renamed model by the name it had are refused.
 let offered = { was: '', id: '' } // follows the model through a further rename
+let withdraw = () => {}
 
 async function offerName(was: string, id: string) {
   if (offered.id === was) offered.id = id
+  if (offered.id === offered.was) withdraw()
 
   const asked = await lastAsked('models', [was])
   if (!asked) return
@@ -520,12 +524,12 @@ async function offerName(was: string, id: string) {
     void undoably(() => alias(was, offer.id), done, `${was} is gone again`)
   }
 
-  Notify.create({
+  withdraw = Notify.create({
     message: `Clients that ask for ${was} are refused now.${asked}`,
     timeout: 15_000,
     multiLine: true,
     actions: [{ label: `Keep ${was} too`, color: 'white', handler }],
-  })
+  }) as () => void
 }
 
 // Enter opens the first found; while some are ticked it ticks it, and makes way for the next search.

@@ -36,6 +36,10 @@ func (s *Server) begin(r Running, stop context.CancelFunc) int64 {
 	s.running[r.ID] = &r
 	s.moved(r)
 
+	if s.closing {
+		stop()
+	}
+
 	return r.ID
 }
 
@@ -82,7 +86,7 @@ func (s *Server) Running() []Running {
 	return all
 }
 
-// Close cancels all that is running, for gyrouter to go down.
+// Close cancels all that is running or still begins, for gyrouter to go down.
 func (s *Server) Close() {
 	s.runs.Lock()
 	defer s.runs.Unlock()

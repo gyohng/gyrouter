@@ -79,11 +79,26 @@ function sent(l: string) {
   return efforts.value[level] ?? level
 }
 
-function toggle(l: string) {
-  if (l in efforts.value) delete efforts.value[l]
-  else efforts.value[l] = l
+const had: Efforts = {} // what a press took off, for the next one to put back
 
-  if (efforts.value.default === l) delete efforts.value.default
+function toggle(l: string) {
+  const e = efforts.value
+
+  if (l in e) {
+    had[l] = e[l]!
+    delete e[l]
+    if (e.default !== l) return
+
+    had.default = l
+    delete e.default
+    return
+  }
+
+  e[l] = had[l] || l
+  if (had.default !== l) return
+
+  e.default ??= l
+  delete had.default
 }
 
 function setDefault(l: string) {

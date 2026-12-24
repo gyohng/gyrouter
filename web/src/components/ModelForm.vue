@@ -203,6 +203,12 @@ q-form(
   )
     JsonField(v-model="form.meta.extra")
 
+  section.sec(v-if="users.length")
+    header
+      h2 Used by
+      span.hint {{ count(users.length, 'model') }}
+    ModelChips(:models="users")
+
   ModelKeys(v-if="saved" :id="item.id")
 
   ModelSpeed(v-if="saved && isChat" :id="item.id")
@@ -228,6 +234,7 @@ import {
 import EffortMap from '@/components/EffortMap.vue'
 import FoldSection from '@/components/FoldSection.vue'
 import JsonField from '@/components/JsonField.vue'
+import ModelChips from '@/components/ModelChips.vue'
 import ModelSpeed from '@/components/ModelSpeed.vue'
 import ModelKeys from '@/components/ModelKeys.vue'
 import ModelName from '@/components/ModelName.vue'
@@ -239,7 +246,7 @@ import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, copy } from '@/attempt'
 import { chord } from '@/chord'
 import { erase } from '@/erase'
-import { price, short } from '@/format'
+import { count, price, short } from '@/format'
 import { leave, returning } from '@/selection'
 import { strategies, type Strategy } from '@/strategies'
 import { lastAsked } from '@/stores/analytics'
@@ -253,6 +260,7 @@ import {
   folderFor,
   isPeer,
   modelOf,
+  modelsByName,
   newModel,
   newTarget,
   policyOf,
@@ -515,6 +523,10 @@ async function test() {
 }
 
 const saved = computed(() => modelOf(props.item.id))
+const users = computed(() => {
+  const isUser = (m: Model) => saved.value && m.targets.some(t => t.use === props.item.id)
+  return modelsByName.value.filter(isUser)
+})
 // A copy has it all but a name.
 const isCopy = isNew && props.item.targets.some(t => t.model || t.use)
 

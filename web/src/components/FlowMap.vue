@@ -25,7 +25,7 @@ p.sec.dim(v-if="!map.nodes.length") All of it comes to nothing: there is no flow
       @mouseenter="pointed = only(n)"
       @focus="pointed = only(n)"
       @blur="pointed = undefined"
-      @click="choose(n)"
+      @click="$event.detail > 1 || choose(n)"
     )
       i(:style="{ height: `${n.thick}px` }")
       .said

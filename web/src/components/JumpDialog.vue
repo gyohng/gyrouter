@@ -140,11 +140,14 @@ const places = computed(() => [
     place('/policies', 'Policy', p.name, 'id', p.id, strategyName(p.strategy))
   ),
   ...config.trackers.map(t => part(['/quota', t.name, t.id, ''])),
-  ...config.keys.flatMap(k => [
-    place('/', 'Key', k.name, 'key', k.id, 'limits models access'),
-    place('/log', 'Key, its requests', k.name, 'key', k.id),
-    place('/analytics', 'Key, its usage', k.name, 'key', k.id, 'tokens cost'),
-  ]),
+  ...config.keys.flatMap(({ id, name, note }) => {
+    const about = note.toLowerCase()
+    return [
+      place('/', 'Key', name, 'key', id, `limits models access ${about}`),
+      place('/log', 'Key, its requests', name, 'key', id, about),
+      place('/analytics', 'Key, its usage', name, 'key', id, `tokens cost ${about}`),
+    ]
+  }),
   ...(config.models.length ? clients : []).map(({ name }) =>
     place('/', 'Snippet', name, 'client', name, 'setup config')
   ),

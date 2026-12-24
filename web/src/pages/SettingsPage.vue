@@ -334,7 +334,8 @@ async function bring(e: Event) {
     theirs = (readable(text) ?? {}) as typeof theirs
     const { credentials, models, keys, policies, providerConnections } = theirs
 
-    if (!credentials && !models && !keys && !policies && !providerConnections)
+    const isEither = credentials || models || keys || policies || providerConnections
+    if (Array.isArray(theirs) || !isEither)
       throw new Error(
         `${chosen.name} is damaged, or neither a config of gyrouter's nor a 9router backup`
       )

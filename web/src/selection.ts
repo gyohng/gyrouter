@@ -2,11 +2,14 @@ import { computed, nextTick, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw, type Router } from 'vue-router'
 import { Notify, Screen } from 'quasar'
 import type { Back } from '@/erase'
+import type { Order } from '@/order'
 import { changes, discards, mayLeave, unsaved } from '@/unsaved'
 
 // The folder open on the Models page, kept for coming back to: null is every folder, '' the
-// top level.
+// top level. So are its search and the order of its list.
 export const folder = ref<string | null>(null)
+export const modelFind = ref('')
+export const modelOrder = ref<Order>({ by: '', isUp: true })
 
 // The one of a page's things that is open in its editor: the one the URL names, or one that
 // is being made and has not been saved yet.
@@ -35,7 +38,7 @@ export function useSelection<T extends { id: string }>(
 
   // On a phone the list and the form take turns on one page: a form begins at its top, and the
   // list is come back to where it was left.
-  let left = 0
+  let left: number | undefined // not known where a form was here first
 
   watch(
     () => editing.value?.id,
@@ -44,10 +47,13 @@ export function useSelection<T extends { id: string }>(
       if (was === undefined) left = scrollY
 
       await nextTick()
-      scrollTo(0, id === undefined ? left : 0)
+      if (id !== undefined) return scrollTo(0, 0)
 
       const row = document.querySelector<HTMLElement>('tr[tabindex="0"]')
-      if (id === undefined) row?.focus({ preventScroll: true })
+      if (left === undefined) row?.scrollIntoView({ block: 'center' })
+      else scrollTo(0, left)
+
+      row?.focus({ preventScroll: true })
     }
   )
 

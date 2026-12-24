@@ -20,11 +20,16 @@
         q-select.grow(
           :ref="el => sources.set(t, el as QSelect)"
           v-model="t.use"
-          :options="others"
+          :options="members"
           aria-label="Model"
+          input-debounce="0"
+          use-input
+          fill-input
+          hide-selected
           options-dense
           outlined
           dense
+          @filter="(typed, done) => done(() => (sought = typed === t.use ? '' : typed))"
         )
         q-btn.icon.small(
           flat
@@ -74,7 +79,7 @@
           @input-value="pick(t, $event)"
           @update:model-value="pick(t, $event)"
           @keydown.enter="complete(t)"
-          @focus="opened = t.model ?? ''"
+          @focus="enter(t)"
           @popup-hide="settle(t)"
         )
         q-btn.icon.small(
@@ -245,6 +250,8 @@ const open = reactive(new Set<Target>()),
 const found = ref<string[]>([])
 
 const others = computed(() => modelsByName.value.map(m => m.id).filter(id => id !== props.self))
+const sought = ref(''),
+  members = computed(() => others.value.filter(id => fits(id, sought.value)))
 
 // What each credential's upstream says it has, asked once for as long as this list lives.
 const lists = new Map<string, Listed[]>()
@@ -254,6 +261,13 @@ const early = new Set<Target>() // named before their list came
 const offered = new Set<Target>() // given a credential, and not yet asked for a model
 
 const opened = ref('') // the name in the field when it was entered: no search, the list is whole
+
+// A list that did not come is asked for again.
+function enter(t: Target) {
+  const id = t.credential ?? ''
+  opened.value = t.model ?? ''
+  if (refusals.delete(id)) lists.delete(id)
+}
 
 type Done = (apply: () => void, then?: (field: QSelect) => void) => void
 

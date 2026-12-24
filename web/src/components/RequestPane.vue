@@ -29,7 +29,7 @@ section.sec(v-if="row.trace?.length")
         v-if="row.error && !isAmongLike"
         label="Others like it"
         :title="`${reason(row.error)} for ${row.model}`"
-        @click="Object.assign(log, like)"
+        @click="narrow"
       )
       q-btn.small(
         v-if="key && row.error === 'key_limit'"
@@ -128,7 +128,8 @@ section.bodies(v-else)
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
 import KeyDialog from '@/components/KeyDialog.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
@@ -171,7 +172,8 @@ const PATHS: Record<string, string> = {
 const props = defineProps<{ row: Request }>()
 const emit = defineEmits<{ close: [] }>()
 
-const router = useRouter()
+const route = useRoute(),
+  router = useRouter()
 
 const tab = ref<keyof Bodies | 'words'>('request'),
   bodies = ref<Partial<Bodies>>()
@@ -215,6 +217,13 @@ const isAlone = computed(() => {
 
 // The filters that leave the log with the same failure of the same model.
 const like = computed(() => ({ model: props.row.model, error: props.row.error }))
+
+// A step, so that Back returns from it. Over the list, the request closes.
+function narrow() {
+  const id = Screen.width > 1200 ? props.row.id : undefined
+  void router.push({ query: { ...route.query, window: log.window, ...like.value, id } })
+}
+
 const isAmongLike = computed(() => log.model === like.value.model && log.error === like.value.error)
 
 // What it came to, two to a line, without what there was none of.
