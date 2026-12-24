@@ -11,6 +11,22 @@ import (
 	"tailscale.com/ipn"
 )
 
+func TestKept(t *testing.T) {
+	dir := t.TempDir()
+
+	for _, tt := range []struct {
+		dir  string
+		want Status
+	}{
+		{dir, Status{State: "off", Kept: true}},
+		{dir + "/none", Status{State: "off"}},
+	} {
+		if got := (&Node{Dir: tt.dir}).Status(); got != tt.want {
+			t.Errorf("%s: %+v, want %+v", tt.dir, got, tt.want)
+		}
+	}
+}
+
 func TestIsPeer(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

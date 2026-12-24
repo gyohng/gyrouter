@@ -607,6 +607,7 @@ func TestFolders(t *testing.T) {
 		{"POST", "/api/assign", `{"models":["fast","nobody"]}`, 404, "not here any more"},
 		{"POST", "/api/assign", `{"models":["fast"],"policy":"none"}`, 400, "policy"},
 		{"POST", "/api/assign", `{"models":["fast"],"policy":"default"}`, 200, ""},
+		{"POST", "/api/assign", `{"models":["fast"],"hidden":true}`, 200, ""},
 		{"PUT", "/api/folders/old", `{"to":""}`, 400, "a model id is a path"},
 		{"PUT", "/api/folders/old", `{"to":"a//b"}`, 400, "a model id is a path"},
 		{"PUT", "/api/folders/ol", `{"to":"new"}`, 404, "not here any more"},
@@ -619,6 +620,10 @@ func TestFolders(t *testing.T) {
 		if status != tt.status || !strings.Contains(said, tt.says) {
 			t.Errorf("%s %s %s: %d %q", tt.method, tt.path, tt.body, status, said)
 		}
+	}
+
+	if m := d.s.Config.Snapshot().Model("fast"); !m.Hidden || m.Policy != "default" {
+		t.Errorf("hidden, fast is on %q: %+v", m.Policy, m)
 	}
 
 	// into itself, and out again

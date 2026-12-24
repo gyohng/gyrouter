@@ -151,7 +151,12 @@ q-page.page
               td.gt-xs
                 .chips
                   | {{ access(k) }}
-                  span.chip(v-for="p in k.models.slice(0, 3)" :key="p") {{ p }}
+                  span.chip(
+                    v-for="p in k.models.slice(0, 3)"
+                    :key="p"
+                    :class="{ gone: isGone(p) }"
+                    :title="isGone(p) ? 'Not here any more' : undefined"
+                  ) {{ p }}
                   span.chip.off(v-if="k.rate") {{ whole(k.rate) }}/min
                   span.chip.off(
                     v-if="k.daily"
@@ -383,10 +388,15 @@ function snippet(key: string) {
   return chosen.value.snippet(base.value, key, [about.value, ...rest.value])
 }
 
+// A key keeps the name of a model that was deleted: with none it could use them all.
+function isGone(pattern: string) {
+  return !/[!*]/.test(pattern) && config.models.length > 0 && !modelOf(pattern)
+}
+
 function access(k: Key) {
   if (config.models.length && !config.models.some(m => allows(k, m.id))) return 'No model left of'
 
-  const allowed = k.models.filter(p => !p.startsWith('!'))
+  const allowed = k.models.filter(p => !p.startsWith('!') && !isGone(p))
   if (!allowed.length) return k.models.length ? 'All models, but' : 'All models'
 
   const folders = allowed.filter(p => p.endsWith('/*')).length
@@ -522,6 +532,9 @@ async function enable(k: Key, enabled: boolean) {
 </script>
 
 <style lang="sass" scoped>
+.gone
+  text-decoration: line-through
+
 // a key to a whole folder names every model in it
 .code
   max-height: 360px

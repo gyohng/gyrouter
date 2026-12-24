@@ -186,8 +186,8 @@ function within(text: string) {
 }
 
 // Every word typed is somewhere in the name, in what it is or in what else it is looked for by.
-// A name that starts with the first word comes first, and one that has none of it last, save for
-// the pages. A plural is looked for as the one.
+// The very name typed comes first, then one that starts with the first word, and one that has none
+// of it last, save for the pages. A plural is looked for as the one.
 const shown = computed(() => {
   const typed = find.value.toLowerCase().split(/\s+/).filter(Boolean),
     words = typed.map(w => (w.length > 3 ? w.replace(/s$/, '') : w))
@@ -196,9 +196,12 @@ const shown = computed(() => {
   function rank({ label, hint, words: more = '' }: Place) {
     const said = `${label} ${hint}`.toLowerCase()
     if (!words.every(w => has(`${said} ${more}`, w))) return -1
-    if (label.toLowerCase().startsWith(words[0]!)) return 0
 
-    return hint === 'Page' || has(said, words[0]!) ? 1 : 2
+    const name = label.toLowerCase()
+    if (name === typed.join(' ')) return 0
+    if (name.startsWith(words[0]!)) return 1
+
+    return hint === 'Page' || has(said, words[0]!) ? 2 : 3
   }
 
   const found = places.value.filter(o => rank(o) >= 0)

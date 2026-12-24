@@ -3,7 +3,6 @@
 package tailnet
 
 import (
-	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -35,6 +34,7 @@ type Status struct {
 	HTTPS  bool   `json:"https,omitzero"`  // the tailnet issues it certificates
 	Funnel bool   `json:"funnel,omitzero"` // it answers on the public internet too
 	Error  string `json:"error,omitzero"`  // why it is not running, or why HTTPS is not
+	Kept   bool   `json:"kept,omitzero"`   // off, it has an identity to come back with
 }
 
 // Node is the one node. The zero value, with its fields set, is off.
@@ -64,7 +64,16 @@ func (n *Node) Status() Status {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
-	return cmp.Or(n.status, Status{State: "off"})
+	if n.status == (Status{}) {
+		return n.off()
+	}
+
+	return n.status
+}
+
+func (n *Node) off() Status {
+	_, err := os.Stat(n.Dir)
+	return Status{State: "off", Kept: err == nil}
 }
 
 // Cert is the certificate the tailnet issued the node, in PEM; nil while it serves no HTTPS.
@@ -147,12 +156,12 @@ func (n *Node) stop() {
 		<-done
 	}
 
-	n.set(Status{State: "off"})
+	n.set(n.off())
 }
 
 // Forget logs the node out of its tailnet and deletes its identity: the next start pairs
-// anew.
-func (n *Node) Forget(ctx context.Context) error {
+// anew. It answers whether the tailnet heard of it; where it did not, the node is still listed there.
+func (n *Node) Forget(ctx context.Context) (heard bool, err error) {
 	n.turning.Lock()
 	defer n.turning.Unlock()
 
@@ -165,19 +174,22 @@ func (n *Node) Forget(ctx context.Context) error {
 		srv = &tsnet.Server{Dir: n.Dir, UserLogf: logger.Discard}
 	}
 
-	lc, err := srv.LocalClient()
-	if err == nil {
-		err = lc.Logout(ctx)
+	lc, lost := srv.LocalClient()
+	if lost == nil {
+		lost = lc.Logout(ctx)
 	}
 
-	if err != nil {
-		n.Log.Warn("the tailnet did not hear the logout", "err", err)
+	if lost != nil {
+		n.Log.Warn("the tailnet did not hear the logout", "err", lost)
 	}
 
 	n.stop()
 	srv.Close() // where it was up only for this; it may write its state until then
 
-	return os.RemoveAll(n.Dir)
+	err = os.RemoveAll(n.Dir)
+	n.set(n.off())
+
+	return lost == nil, err
 }
 
 // Login asks for a fresh link to approve the node with, as the last one runs out.

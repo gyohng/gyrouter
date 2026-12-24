@@ -286,9 +286,11 @@ import { bringBack, park } from '@/park'
 import { cliOf } from '@/clis'
 import { baseOf, hostOf, keyOf, known, TOKEN, type Preset } from '@/presets'
 import { leave, returning, useAsked } from '@/selection'
+import { lastAsked } from '@/stores/analytics'
 import {
   clone,
   config,
+  goneWith,
   kindsOf,
   quirks,
   remove,
@@ -581,8 +583,12 @@ async function drop() {
     own = key ? ' Its key goes with it.' : '',
     tile = config.trackers.some(t => t.credential === id) ? ' Its quota tile goes too.' : ''
 
+  const lost = [...goneWith(id)]
+  const toll = async () =>
+    (lost.length ? await lastAsked('models', lost) : '') + own + tollOf(id) + tile
+
   const gone = returning(router, { id }, () => remove('credentials', id))
-  if (await erase(name, gone, own + tollOf(id) + tile)) await leave(router, {})
+  if (await erase(name, gone, toll)) await leave(router, {})
 }
 </script>
 

@@ -423,11 +423,12 @@ func hasModels(c *config.Config, ids []string) bool {
 	})
 }
 
-// assign puts models on a policy, leaving the rest of them as it is.
+// assign puts models on a policy, or hides them or shows them again, leaving the rest as it is.
 func (s *Server) assign(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Models []string `json:"models"`
-		Policy string   `json:"policy"` // empty for the default one
+		Policy *string  `json:"policy"` // empty for the default one
+		Hidden *bool    `json:"hidden"`
 	}
 	if !read(w, r, &in) {
 		return
@@ -439,8 +440,17 @@ func (s *Server) assign(w http.ResponseWriter, r *http.Request) {
 		}
 
 		for i := range c.Models {
-			if slices.Contains(in.Models, c.Models[i].ID) {
-				c.Models[i].Policy = in.Policy
+			m := &c.Models[i]
+			if !slices.Contains(in.Models, m.ID) {
+				continue
+			}
+
+			if in.Policy != nil {
+				m.Policy = *in.Policy
+			}
+
+			if in.Hidden != nil {
+				m.Hidden = *in.Hidden
 			}
 		}
 

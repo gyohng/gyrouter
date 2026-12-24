@@ -9,9 +9,14 @@
 
   template(v-if="state.tailscale.state === 'off'")
     p.hint Puts gyrouter on your tailnet as a node of its own, approved once from a link.
+    p.hint(v-if="config.settings.tailscale.funnel")
+      | Funnel comes back with it: the internet will reach it too.
     .lane
       q-input.grow(v-model="hostname" aria-label="Hostname" outlined dense @keydown.enter="turnOn")
       q-btn(label="Turn on" color="dark" @click="turnOn")
+    .lane(v-if="state.tailscale.kept")
+      span.hint.grow It comes back as the node it was.
+      q-btn.small(text-color="negative" label="Forget" @click="forget")
 
   .lane.dim(v-else-if="isWaiting")
     q-spinner(size="14px")
@@ -62,6 +67,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { Notify } from 'quasar'
 import {
   symOutlinedContentCopy,
   symOutlinedOpenInNew,
@@ -82,6 +88,9 @@ const SAID: Record<string, string> = {
   running: 'Connected',
   error: 'Failed',
 }
+
+const UNHEARD =
+  'Forgotten here, but the tailnet could not be told: remove the node in the Tailscale admin panel.'
 
 const GLYPHS: Record<string, string> = { running: 'healthy', error: 'failed', off: 'out' }
 
@@ -148,7 +157,10 @@ function funnel(on: boolean) {
 async function forget() {
   if (!(await confirmed(`Remove this node from your tailnet?${toll()}`, 'Forget'))) return
 
-  await act(forgetTailscale)
+  await act(async () => {
+    const { heard } = await forgetTailscale()
+    if (!heard) Notify.create({ message: UNHEARD, timeout: 15_000, multiLine: true })
+  })
 }
 
 function copyLink() {

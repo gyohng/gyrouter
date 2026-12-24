@@ -56,10 +56,17 @@ q-page.page
       @keydown.esc="isFinding ? showChosen() : (ticked = [])"
     )
       header.head(v-if="picked.length && !isFinding")
-        b.grow.text-no-wrap
-          | {{ picked.length }}
-          |
-          span.said selected
+        .grow
+          q-btn(
+            v-if="chosen.length > picked.length"
+            :label="`${picked.length} of ${chosen.length}`"
+            :title="`${chosen.length} are selected. Show them all`"
+            @click="showChosen"
+          )
+          b.text-no-wrap(v-else)
+            | {{ picked.length }}
+            |
+            span.said selected
         q-btn(label="Targets")
           q-menu
             q-list(dense)
@@ -85,6 +92,13 @@ q-page.page
                   q-list(dense)
                     q-item(v-for="p in config.policies" :key="p.id" clickable @click="follow(p)")
                       q-item-section {{ p.name }}
+              q-item(
+                v-close-popup
+                clickable
+                title="Clients can ask for a hidden model, but are not told of it"
+                @click="hide(!areHidden)"
+              )
+                q-item-section {{ areHidden ? 'Show again' : 'Hide' }}
         q-btn(label="Move")
           q-menu(auto-close)
             q-list(dense)
@@ -246,6 +260,7 @@ q-page.page
                 ModelName(:id="m.id" :title="m.id")
                 span.chip(v-if="m.targets.some(t => t.use)") combo
                 span.chip(v-else-if="(config.kinds[m.id] ?? 'chat') !== 'chat'") {{ config.kinds[m.id] }}
+                span.chip(v-if="m.hidden") hidden
             td
               span.dots
                 i.st(
@@ -282,7 +297,7 @@ q-page.page
 
   ImportDialog(
     v-if="isImporting"
-    :from="source"
+    :from="isBrought && hasUnused ? undefined : source"
     :near="folder"
     @done="isImporting = false"
     @imported="showFolder"
@@ -342,6 +357,7 @@ import {
   some,
   told,
   tollOf,
+  usersOf,
   type Model,
   type Policy,
   type Target,
@@ -493,6 +509,10 @@ const source = computed(() => {
   return (from.size === 1 && [...from][0]) || undefined
 })
 
+// After an import the page opened its folder by itself: the next is from an account not used yet.
+const isBrought = ref(false),
+  hasUnused = computed(() => config.credentials.some(c => !usersOf(c.id).length))
+
 // A folder holds what is filed under it, however deep; the top level, only what has no folder.
 function isIn(path: string, id: string) {
   return folderOf(id) === path || (path !== '' && id.startsWith(`${path}/`))
@@ -501,6 +521,7 @@ function isIn(path: string, id: string) {
 // A model from elsewhere makes way for the folder's first, unless it is being edited.
 function openFolder(path: string) {
   folder.value = path
+  isBrought.value = false
 
   const open = modelOf(editing.value?.id)
   if (open && !isIn(path, open.id) && !unsaved.value) void select()
@@ -510,8 +531,10 @@ function openFolder(path: string) {
 // with folders of its own.
 function showFolder(path: string) {
   find.value = ''
-  if (path && folders.value.some(f => f.path === path)) openFolder(path)
-  else {
+  if (path && folders.value.some(f => f.path === path)) {
+    openFolder(path)
+    isBrought.value = true
+  } else {
     folder.value = null
     find.value = path && `${path}/` // it holds only folders, and is not among them
   }
@@ -594,11 +617,16 @@ function tickAll() {
   ticked.value = isAllPicked.value ? others : [...others, ...ids]
 }
 
+// What was acted on is let go of; what is ticked elsewhere stays so.
+function untick(ids: string[]) {
+  ticked.value = ticked.value.filter(id => !ids.includes(id))
+}
+
 async function combine() {
   const ids = ticked.value.filter(id => picked.value.includes(id)),
     targets = ids.map(use => ({ ...newTarget(), use }))
 
-  if (await start({ ...newModel(), targets })) ticked.value = []
+  if (await start({ ...newModel(), targets })) untick(ids)
 }
 
 const others = computed(() =>
@@ -610,13 +638,14 @@ const others = computed(() =>
 // addTarget gives the ticked models one more, after their own.
 async function addTarget(use: string) {
   const lacks = (id: string) => !modelOf(id)!.targets.some(t => t.use === use),
-    ids = picked.value.filter(lacks)
+    asked = picked.value,
+    ids = asked.filter(lacks)
   if (!ids.length) return Notify.create({ message: `They have ${use} already` })
   if (ids.includes(editing.value?.id ?? '') && !(await mayLeave())) return
 
   const models = ids.map(id => ({ ...newModel(), id, targets: [{ ...newTarget(), use }] })),
     done = `${use} added to ${count(ids.length, 'model')}`
-  if (await undoably(() => joinModels(models), done, 'It is as it was')) ticked.value = []
+  if (await undoably(() => joinModels(models), done, 'It is as it was')) untick(asked)
 }
 
 async function held<T>(action: () => Promise<T>) {
@@ -700,7 +729,7 @@ async function move(to: string) {
   const renamed = (id: string) => (ids.includes(id) ? filed(id) : id)
   if (!(await refile(() => moveModels(ids, to), done, renamed))) return false
 
-  ticked.value = []
+  untick(ids)
   return true
 }
 
@@ -717,7 +746,16 @@ async function follow(policy: Policy) {
     done = `${count(ids.length, 'model')} on ${policy.name}`
 
   const id = policy.id === DEFAULT_POLICY ? '' : policy.id
-  if (await undoably(() => assign(ids, id), done, 'It is as it was')) ticked.value = []
+  if (await undoably(() => assign(ids, { policy: id }), done, 'It is as it was')) untick(ids)
+}
+
+const areHidden = computed(() => picked.value.every(id => modelOf(id)!.hidden))
+
+async function hide(hidden: boolean) {
+  const ids = picked.value,
+    done = `${count(ids.length, 'model')} ${hidden ? 'hidden' : 'shown again'}`
+
+  if (await undoably(() => assign(ids, { hidden }), done, 'It is as it was')) untick(ids)
 }
 
 async function learn(ids: string[]) {
@@ -732,7 +770,7 @@ async function learn(ids: string[]) {
     // It takes a while to look them over.
     if (back) tell(message, 'It is as it was', back, 60_000)
     else Notify.create({ message, timeout: 10_000 })
-    ticked.value = []
+    untick(ids)
   })
   isLearning.value = false
 }
@@ -746,7 +784,7 @@ async function drop(ids: string[], what: string) {
   const toll = async () =>
     ` That is ${some(ids)}.${await lastAsked('models', ids)}${tollOf('', ids)}`
 
-  if (await erase(what, () => removeModels(ids), toll)) ticked.value = []
+  if (await erase(what, () => removeModels(ids), toll)) untick(ids)
 }
 
 function priced(m: Model) {

@@ -419,9 +419,9 @@ export async function removeModels(ids: string[]) {
   return undoable(await api('/models', ids, 'DELETE'))
 }
 
-// assign puts models on a policy, or on the default one for ''.
-export async function assign(models: string[], policy: string) {
-  return undoable(await api('/assign', { models, policy }))
+// assign puts models on a policy, or on the default one for '', or hides them or shows them again.
+export async function assign(models: string[], to: { policy: string } | { hidden: boolean }) {
+  return undoable(await api('/assign', { models, ...to }))
 }
 
 type Discovered = { undo?: string; filled: string[]; unknown: string[]; refusal?: string }
@@ -439,9 +439,9 @@ export async function alias(id: string, of: string) {
 }
 
 // A model goes by what it is shown as, what its targets are and how it is marked, too.
-export function aliases({ id, meta, targets }: Model) {
+export function aliases({ id, hidden, meta, targets }: Model) {
   const mark = targets.some(t => t.use) ? 'combo' : config.kinds[id]
-  return [meta.name, mark, ...targets.map(t => t.use ?? t.model)].join(' ')
+  return [meta.name, mark, hidden ? 'hidden' : '', ...targets.map(t => t.use ?? t.model)].join(' ')
 }
 
 // asks finds a model's target for an upstream's model by a credential.
@@ -626,9 +626,9 @@ export function peersOf(id: string) {
   return config.credentials.filter(c => isPeer(c, own) && usersOf(c.id).length)
 }
 
-// tollOf says what else goes with a credential or with models: the models with no other target,
-// and in turn those that use nothing else; others lose a target, and keys their last model.
-export function tollOf(credential: string, models: string[] = []) {
+// goneWith is the models that go with a credential or with models: those with no other target, and
+// in turn those that use nothing else.
+export function goneWith(credential: string, models: string[] = []) {
   const gone = new Set(models)
   const isGone = (t: Target) => t.credential === credential || gone.has(t.use ?? '')
 
@@ -637,12 +637,28 @@ export function tollOf(credential: string, models: string[] = []) {
     for (const m of config.models) if (m.targets.every(isGone)) gone.add(m.id)
   }
 
+  return gone
+}
+
+// tollOf says what else goes with a credential or with models, which others lose a target, and
+// which keys their last model.
+export function tollOf(credential: string, models: string[] = []) {
+  const gone = goneWith(credential, models)
+  const isGone = (t: Target) => t.credential === credential || gone.has(t.use ?? '')
+  const isOut = (t: Target): boolean =>
+    isGone(t) || isParked(t) || (!!t.use && modelOf(t.use)!.targets.every(isOut))
+
   const others = config.models.filter(m => !gone.has(m.id) && m.targets.some(isGone))
   const lost = [...gone].filter(id => !models.includes(id)),
     said = []
 
   if (lost.length) said.push(` With no other target, these go too: ${some(lost)}.`)
-  if (others.length) said.push(` These lose a target: ${some(others.map(m => m.id))}.`)
+
+  const isSilent = (m: Model) => m.targets.every(isOut),
+    silent = others.filter(isSilent).map(m => m.id),
+    poorer = others.filter(m => !isSilent(m)).map(m => m.id)
+  if (silent.length) said.push(` Only parked targets are left for these: ${some(silent)}.`)
+  if (poorer.length) said.push(` These lose a target: ${some(poorer)}.`)
 
   const left = config.models.filter(m => !gone.has(m.id))
   const isStranded = (k: Key) =>

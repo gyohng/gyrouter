@@ -253,7 +253,7 @@ function turn(m: Model) {
   if (isUser(m)) policy = had[m.id] ?? ''
   else had[m.id] = m.policy
 
-  void attempt(() => assign([m.id], policy))
+  void attempt(() => assign([m.id], { policy }))
 }
 
 // A policy goes by its strategy until it is given a name of its own.
@@ -282,7 +282,7 @@ async function keep() {
 
   if (chosen.length) {
     isHeld.value = true // or it could be saved a second time
-    await attempt(() => assign(chosen, id))
+    await attempt(() => assign(chosen, { policy: id }))
     isHeld.value = false
   }
 

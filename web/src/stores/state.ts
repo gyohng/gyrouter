@@ -78,6 +78,7 @@ export type Tailnet = {
   https?: boolean
   funnel?: boolean
   error?: string
+  kept?: boolean // off, it has an identity to come back with
 }
 
 export type Health = {
@@ -151,7 +152,7 @@ export function approveAgain() {
 }
 
 export function forgetTailscale() {
-  return api('/tailscale', undefined, 'DELETE')
+  return api<{ heard: boolean }>('/tailscale', undefined, 'DELETE')
 }
 
 // Where the instance runs and what it keeps, sizes in bytes.
@@ -503,17 +504,19 @@ export function leaves(m: Model): Health[] {
   return asked.flatMap(t => (t.use ? leaves(modelOf(t.use)!) : [targetHealth(t)]))
 }
 
-// The models that a failing target, with their others, leaves nobody to ask for. A hidden one is
-// there for the models that use it, and they are named themselves.
+// The models that a failing target, with their others, leaves nobody to ask for. A hidden one that
+// others use is left out: they are named themselves.
 export function stranded({ key }: Cooling) {
   function isMet(t: Target): boolean {
     if (isParked(t)) return false
     if (t.use) return modelOf(t.use)!.targets.some(isMet)
     return t.credential === key || `${t.credential}/${t.model}` === key
   }
+  const isPart = (m: Model) =>
+    m.hidden && config.models.some(o => o.targets.some(t => t.use === m.id))
   const isDown = (t: Target) => ['failed', 'cooling', 'out'].includes(targetHealth(t).state)
 
-  return config.models.filter(m => !m.hidden && m.targets.some(isMet) && m.targets.every(isDown))
+  return config.models.filter(m => m.targets.some(isMet) && m.targets.every(isDown) && !isPart(m))
 }
 
 export function folderHealth(models: Model[]) {

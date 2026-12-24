@@ -135,12 +135,15 @@ func (s *Server) forgetTailscale(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 
-	if err := s.Tailnet.Forget(ctx); err != nil {
+	heard, err := s.Tailnet.Forget(ctx)
+	if err != nil {
 		refuse(w, http.StatusInternalServerError, err)
 		return
 	}
 
-	reply(w, http.StatusOK, struct{}{})
+	reply(w, http.StatusOK, struct {
+		Heard bool `json:"heard"` // by the tailnet
+	}{heard})
 }
 
 // instance is what runs here and how much it has kept: Settings reads it when it opens.

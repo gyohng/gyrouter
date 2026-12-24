@@ -1,7 +1,8 @@
 import { copyToClipboard, Dialog, Notify } from 'quasar'
 
 // attempt runs what the user asked for and says how it went: the server's refusal in its
-// own words, or the given word that it is done. It answers whether it went through.
+// own words, or the given word that it is done. It answers whether it went through. A refusal
+// comes at the top, where no keyboard is over it, and the rest below, clear of the buttons.
 export async function attempt(action: () => Promise<unknown>, done?: string) {
   try {
     await action()
