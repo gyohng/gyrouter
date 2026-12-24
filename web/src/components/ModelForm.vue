@@ -135,7 +135,7 @@ q-form(
       q-btn.small.push(
         :icon="symOutlinedTravelExplore"
         label="Discover"
-        title="Fill in effort and metadata from the upstream's own list and models.dev"
+        title="Replace effort and metadata with what the upstream's own list and models.dev say"
         :disable="!canAsk"
         :loading="isAsking"
         @click="discover"
@@ -190,7 +190,7 @@ q-form(
       q-btn.small(
         :icon="symOutlinedTravelExplore"
         label="Discover"
-        title="Fill in from the upstream's own list and models.dev"
+        title="Replace these with what the upstream's own list and models.dev say"
         :disable="!canAsk"
         :loading="isAsking"
         @click.stop="discover"
@@ -562,11 +562,13 @@ const isUnlike = computed(() => {
   return new Set(named).size > 1
 })
 
+const REFUSED = 'Media it does not take is refused; with none ticked, all is let through.'
+
 const reports = computed(() => {
   const isLent = form.targets[0]?.use !== undefined
   if (!isLent && isUnlike.value)
-    return 'What /v1/models reports. All targets are counted at this one price: add them as models to have each at its own.'
-  if (!isLent) return 'What /v1/models reports, and costs are counted by.'
+    return `What /v1/models reports. All targets are counted at this one price: add them as models to have each at its own. ${REFUSED}`
+  if (!isLent) return `What /v1/models reports, and costs are counted by. ${REFUSED}`
 
   return "What /v1/models reports: its first member's, while there is no more here than a context or an output limit. Costs go by the member that answers."
 })

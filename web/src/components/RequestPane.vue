@@ -90,7 +90,7 @@ section.sec(v-if="isBare")
     router-link(to="/settings#keep-bodies") The settings
     |
     | {{ keeping }}.
-section.bodies(v-else)
+section.bodies(v-else-if="bodies || failure")
   q-tabs(v-model="tab" align="left" :breakpoint="0" dense)
     q-tab(v-if="words" name="words" label="In words")
     q-tab(v-for="(label, name) in BODIES" :key="name" :name="name" :label="label")

@@ -1,5 +1,5 @@
 <template lang="pug">
-q-form(ref="editor" :inert="isHeld" @submit="keep")
+q-form(ref="editor" :inert="isHeld" @submit="keep()")
   header.head
     h3 {{ item.name || 'New credential' }}
     template(v-if="item.id")
@@ -401,11 +401,11 @@ function addModels() {
 async function signInSaved() {
   const isNew = !props.item.id
 
-  if (isNew || props.item.auth !== 'oauth') {
+  if (isNew || changes.value.length) {
     if (!(await editor.value!.validate())) return
 
-    await keep()
-    if (isNew || changes.value.length || trial.value) return
+    await keep(true)
+    if (isNew || changes.value.length) return
   }
 
   isSigningIn.value = true
@@ -494,7 +494,7 @@ watch(isAtTerminal, isOpen => {
   if (!isOpen) isSigningUp.value = false
 })
 
-async function keep() {
+async function keep(isSignInNext = false) {
   let id = ''
   if (!isProcess.value) {
     Object.assign(form, { key: keyOf(form.key), baseURL: baseOf(form.baseURL) })
@@ -514,6 +514,7 @@ async function keep() {
   if (isNewKey || isMoved) rereadOf(id)
   if (isMended && !(await attempt(() => reset(id)))) return
 
+  if (isSignInNext) return
   if (isMending) isImporting.value = true
   else if (isMended) test()
 }

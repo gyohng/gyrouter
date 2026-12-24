@@ -276,7 +276,7 @@ export function cooled(c: Cooling): Health {
   const tried = Date.parse(c.until),
     lifts = Date.parse(c.reset ?? c.until)
   const left = tried - now.value
-  const next = left > 0 ? `next try in ${span(left)}` : 'the next request tries it'
+  const next = left > 0 ? `next try in ${span(left)}` : 'tried again when its turn comes'
   // unless the next try is when it lifts
   const until = lifts > Math.max(now.value, tried + 60_000) ? ` until ${due(lifts)}` : ''
 

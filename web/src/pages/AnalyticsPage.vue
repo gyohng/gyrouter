@@ -28,7 +28,7 @@ q-page.page
     .tools
       span.hint.gt-xs By
       q-btn-toggle.seg(
-        :model-value="metric === 'speed' ? speedBy : by"
+        :model-value="shownBy"
         :options="groupings"
         aria-label="Group by"
         v-bind="SEG"
@@ -103,14 +103,14 @@ q-page.page
         :bars="bars"
         :series="series"
         :say="say"
-        :opens="span.size === DAY ? 'Click for its hours' : 'Click for its requests'"
+        :opens="drawn.size === DAY ? 'Click for its hours' : 'Click for its requests'"
         @open="open"
       )
       div(v-else-if="speeds.points.length" :class="{ stale: isReading || failure }")
         SpeedPanel(
           v-bind="speeds"
-          :stretches="stretches(span)"
-          :size="span.size"
+          :stretches="stretches(drawn)"
+          :size="drawn.size"
           :title="GROUPS[speedBy]"
           :group="SPEED_UNDER[speedBy]"
           :label="UNDER[speedBy][1]"
@@ -488,11 +488,14 @@ const since = computed(() => {
   return `Against ${moment(from)} to ${moment(to)}: ${amounts(was.value!)}`
 })
 
+// The sums on show are of the span before until those of a new one have come.
+const drawn = computed<Span>(was => (isReading.value && was ? was : span.value))
+
 const per = computed(() => {
   if (metric.value === 'speed')
     return 'Tokens a second, while each answer was being written. Pick a row to see its own.'
 
-  return span.value.size < DAY ? 'per\xa0hour' : 'per\xa0day'
+  return drawn.value.size < DAY ? 'per\xa0hour' : 'per\xa0day'
 })
 
 function options(labels: Record<string, string>) {
@@ -549,6 +552,7 @@ const speedBy = computed(() => {
   if (by.value === 'keys') return 'model'
   return by.value === 'pivot' || by.value === 'flow' ? 'key' : by.value
 })
+const shownBy = computed(() => (metric.value === 'speed' ? speedBy.value : by.value))
 
 // The pivot has a row for every model and a column for every key.
 const models = computed(() => ranked(...UNDER.model))
@@ -621,7 +625,7 @@ const bars = computed(() => {
   const byStart = grouped(sums.value, s => s.t)
   const top = groups.value.slice(0, 5).map(g => g.id)
 
-  return stretches(span.value).map(stretch => {
+  return stretches(drawn.value).map(stretch => {
     const values = series.value.map(() => 0)
 
     for (const s of byStart.get(stretch.t) ?? []) {
@@ -655,7 +659,7 @@ const pairs = computed(() =>
 )
 
 const lines = computed(() => {
-  if (['keys', 'pivot', 'flow'].includes(by.value)) return pairs.value
+  if (['keys', 'pivot', 'flow'].includes(shownBy.value)) return pairs.value
 
   const figure = FIGURES.find(f => f.name === order.value.by)
   return arranged(
@@ -699,8 +703,8 @@ function drill(id: string) {
 
 // A day on the chart opens as the range, hour by hour, and an hour in the log.
 function open(t: number) {
-  const { size } = span.value,
-    date = dated(middle(t, span.value)),
+  const { size } = drawn.value,
+    date = dated(middle(t, drawn.value)),
     days = { from: date, to: date }
 
   if (size === DAY) void router.push({ query: { ...view.value, range: 'custom', ...days } })
@@ -743,7 +747,7 @@ function download() {
   })
 
   const csv = [`group,${COLUMNS.join(',')}`, ...rows].join('\n')
-  exportFile(`gyrouter-${by.value}-${range.value}.csv`, csv, 'text/csv')
+  exportFile(`gyrouter-${shownBy.value}-${range.value}.csv`, csv, 'text/csv')
 }
 
 // An answer to what was asked before is not shown.

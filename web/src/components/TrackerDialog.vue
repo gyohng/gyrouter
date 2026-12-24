@@ -54,7 +54,7 @@ q-dialog(
         label.field(v-if="form.kind === 'script'")
           span.label Command
           q-input.mono(v-model="form.command" outlined dense)
-          span.hint Run by sh in the credential's home, with its environment. It has to print a reading: #[span.mono {{ READING }}]
+          span.hint Run by sh with the credential's environment; its home is ~, as in ~/quota.sh. It has to print a reading: #[span.mono {{ READING }}]
 
         .note(v-if="PASSING.includes(form.kind)")
           q-icon(:name="symOutlinedInfo")

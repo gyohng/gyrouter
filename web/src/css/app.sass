@@ -818,6 +818,14 @@ div.q-dialog-plugin
 .q-dialog__inner--right
   padding-block: 0
 
+// hung from the top, so that what is in hand stays put as an answer makes it longer
+.q-dialog__inner--minimized.q-dialog__inner--standard:has(> .dialog)
+  align-items: flex-start
+  padding-top: 10vh
+
+  > .dialog
+    max-height: calc(var(--q-dialog-viewport-height, 100dvh) - 10vh - 24px)
+
 div.dialog // as particular as Quasar's own corners
   width: 560px
   max-width: 100%

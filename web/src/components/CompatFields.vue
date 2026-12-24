@@ -58,7 +58,7 @@ const CHOICES = [
   {
     key: 'cacheTTL',
     label: 'Cache lifetime',
-    hint: 'Asked of a messages endpoint with each breakpoint.',
+    hint: 'For the breakpoints gyrouter adds when it translates to messages. Those a client sets keep their own.',
     options: [
       { label: '5m', value: '' },
       { label: '1h', value: '1h' },

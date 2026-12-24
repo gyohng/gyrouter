@@ -92,9 +92,12 @@ const isWaiting = computed(() => {
   return at === 'starting' || (at === 'login' && !url)
 })
 
-const reach = computed(() =>
-  state.tailscale.funnel ? 'On: the internet reaches it, with a key' : 'Off: the tailnet only'
-)
+const reach = computed(() => {
+  if (!state.tailscale.funnel) return 'Off: the tailnet only'
+  if (config.settings.privateAdmin) return 'On: the internet reaches it, with a key'
+
+  return 'On: the internet reaches it with a key, and this page with the password'
+})
 
 const hostname = ref(config.settings.tailscale.hostname || 'gyrouter')
 

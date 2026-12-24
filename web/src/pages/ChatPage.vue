@@ -42,7 +42,7 @@ q-page.page(@dragover="over" @drop="dropped")
       .empty(v-else-if="!chats.list.length") Your chats are kept here.
       .empty(v-else-if="!sought.length && found.typed === seek") {{ found.error || 'No chat has that.' }}
 
-    section.pane.talk(aria-label="Chat" :class="{ fresh: !chat.turns.length }")
+    section.pane.talk(aria-label="Chat" :class="{ fresh: isFresh }")
       .unseen(role="status") {{ progress }}
       .turns(
         ref="turns"
@@ -130,7 +130,7 @@ q-page.page(@dragover="over" @drop="dropped")
           )
 
       .composer.column(v-if="models.length")
-        GyroMark.gyro-lead(v-if="!chat.turns.length" :size="36")
+        GyroMark.gyro-lead(v-if="isFresh" :size="36")
         q-input(
           v-if="isDirecting"
           v-model="chat.system"
@@ -373,6 +373,8 @@ const isOpening = computed(() => {
   const { id } = route.query
   return id ? id !== chat.value.id : chat.value.turns.length > 0
 })
+
+const isFresh = computed(() => !chat.value.turns.length && !isOpening.value)
 
 // The last answer can be asked for anew.
 function isLast(turn: number) {

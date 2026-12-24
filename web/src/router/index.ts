@@ -16,9 +16,11 @@ import { config } from '@/stores/config'
 import { asked, enter, hasDrawer, shell } from '@/stores/session'
 import { mayLeave } from '@/unsaved'
 
-// Without its list the page opens all the same, and says why.
+// A new chat takes its model from the list, so the first visit waits for it. Without it the page
+// opens all the same, and says why.
 async function listChats() {
-  await attempt(loadChats)
+  const listed = attempt(loadChats)
+  if (!chats.list.length) await listed
 }
 
 const routes: RouteRecordRaw[] = [

@@ -410,7 +410,12 @@ function perStretch(n: number, unit: Unit) {
   return pace(n * begun.value, unit)
 }
 
-const trends = computed(() => {
+// Until the sums of another window have come, those of the last one keep their pace.
+const trends = computed<ReturnType<typeof trendsNow>>(was =>
+  log.isSumming && was ? was : trendsNow()
+)
+
+function trendsNow() {
   const of = (figure: (s: Sum) => number) => stretches.value.map(figure)
   const a = all.value,
     asked = unitOf(a.requests),
@@ -447,7 +452,7 @@ const trends = computed(() => {
       format: rate,
     },
   ]
-})
+}
 
 // The stretch pointed at in any trend, and when it began.
 const pointed = ref<number>()

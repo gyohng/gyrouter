@@ -377,7 +377,7 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
     chat.turns.push(turn)
     if (!before.length) {
       await saveSoFar(chat, before)
-      await loadChats().catch(() => {})
+      void loadChats().catch(() => {})
     }
 
     const done = () => (saved = undefined)
