@@ -7,7 +7,7 @@ article.box.tile(:id="tracker.id" :style="{ gridRow: `span ${height + 16}` }")
       tabindex="0"
       role="button"
       aria-hidden="false"
-      aria-label="Move: drag it, or use the arrow keys"
+      :aria-label="`Move ${tracker.name}: drag it, or use the arrow keys`"
     )
     h3.ellipsis {{ tracker.name }}
     span.chip(v-if="reading?.plan") {{ reading.plan }}

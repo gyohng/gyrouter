@@ -12,7 +12,7 @@
         tabindex="0"
         role="button"
         aria-hidden="false"
-        aria-label="Move: drag it, or use the arrow keys"
+        :aria-label="`Move ${t.use ?? credentialName(t.credential ?? '')}, ${i + 1} of ${targets.length}: drag it, or use the arrow keys`"
       )
       span.ord
 
@@ -190,6 +190,7 @@ import { bringBack } from '@/park'
 import { canAsk, retrying, tryAgain } from '@/retry'
 import { useAsked } from '@/selection'
 import {
+  credentialName,
   credentialOf,
   credentialsByName,
   isParked,

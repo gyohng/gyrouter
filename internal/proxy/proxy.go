@@ -187,6 +187,8 @@ func refuse(w http.ResponseWriter, ep endpoint, status int, kind, code, message 
 	dialect.WriteError(w, ep.dialect, status, e)
 }
 
+const keyOff = "this API key is turned off"
+
 // unauthorized tells apart what is mended in the client and what in the admin.
 func unauthorized(w http.ResponseWriter, r *http.Request, ep endpoint, cfg *config.Config) {
 	message := "there is no such API key here"
@@ -195,7 +197,7 @@ func unauthorized(w http.ResponseWriter, r *http.Request, ep endpoint, cfg *conf
 	case sent == "":
 		message = "no API key was sent: it goes in Authorization: Bearer, or in x-api-key"
 	case cfg.Key(sent) != nil:
-		message = "this API key is turned off"
+		message = keyOff
 	}
 
 	// Without it Claude Code tries again for minutes, and says nothing meanwhile.

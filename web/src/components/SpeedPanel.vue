@@ -15,7 +15,7 @@ p.hint(v-if="each > 1") Drawn from one answer in {{ each }}.
         SortHead(v-model="order" name="" :title="title" style="width: 28%")
         SortHead(v-for="(_, name) in FIGURES" :key="name" v-model="order" :name="name")
         th(scope="col" style="width: 14%") Spread
-    tbody
+    tbody(v-walk)
       tr(
         v-for="g in lines"
         :key="g.id"
@@ -38,6 +38,7 @@ import { computed, ref } from 'vue'
 import SortHead from '@/components/SortHead.vue'
 import SpeedMap from '@/components/SpeedMap.vue'
 import { rate, secs, whole } from '@/format'
+import { vWalk } from '@/walk'
 import { grouped } from '@/grouped'
 import { arranged, type Order } from '@/order'
 import { bandsOf, percentile, spread } from '@/speed'

@@ -130,9 +130,6 @@ const places = computed(() => [
   made('Add tracker', '/quota?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page', words: WORDS[p.to] })),
   place('/log', 'Log', 'Failed requests', 'outcome', 'failed', 'errors failing failures'),
-  ...(config.models.length ? clients : []).map(({ name }) =>
-    place('/', 'Snippet', name, 'client', name, 'setup config')
-  ),
   ...modelsByName.value.map(m =>
     place('/models', 'Model', m.id, 'model', m.id, aliases(m).toLowerCase())
   ),
@@ -148,6 +145,9 @@ const places = computed(() => [
     place('/log', 'Key, its requests', k.name, 'key', k.id),
     place('/analytics', 'Key, its usage', k.name, 'key', k.id, 'tokens cost'),
   ]),
+  ...(config.models.length ? clients : []).map(({ name }) =>
+    place('/', 'Snippet', name, 'client', name, 'setup config')
+  ),
   ...PARTS.map(part),
   ...chats.list.map(c => place('/chat', 'Chat', c.title, 'id', c.id)),
 ])

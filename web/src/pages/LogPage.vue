@@ -94,7 +94,7 @@ q-page.page
           :scroll-target="isPhone ? 'body' : undefined"
           @load="older"
         )
-          template(v-if="isCompact")
+          div(v-if="isCompact" v-walk)
             .card(v-for="r in busy" :key="`running ${r.id}`")
               .lane
                 i.st.busy.turning
@@ -232,7 +232,7 @@ q-page.page
       :class="{ stale: isOld && !selected }"
       aria-label="Selected request"
     )
-      RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
+      RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="close")
       LogBreakdown(v-else)
 
   q-dialog.routed(
@@ -349,8 +349,12 @@ watch(
   }
 )
 
+// With none open, on from the one last open.
 function near(by: number) {
-  return rows.value[Math.min(Math.max(at.value + by, 0), rows.value.length - 1)]!
+  const isLast = (r: Request) => String(r.id) === seen.value
+  const from = at.value < 0 ? rows.value.findIndex(isLast) : at.value
+
+  return rows.value[Math.min(Math.max(from + by, 0), rows.value.length - 1)]!
 }
 
 watch(
@@ -447,12 +451,16 @@ const when = computed(() => {
   return isLong.value ? day(t) : clock(t).slice(0, 5)
 })
 
-// A stretch of half a minute is as close as it gets.
-const canOpen = computed(() => pointed.value !== undefined && log.size >= 60_000)
+// By mouse alone: a finger points where it happens to press. Half a minute is as close as it gets.
+const canOpen = computed(() => {
+  const isClose = log.size < 60_000
+  return pointed.value !== undefined && !isClose && matchMedia('(hover: hover)').matches
+})
 
 function open() {
   const from = log.from + pointed.value! * log.size
-  log.span = `${from}-${from + log.size}`
+  const span = `${from}-${from + log.size}`
+  void router.push({ query: { ...route.query, window: log.window, span } })
 }
 
 const keys = keyChoices,
@@ -575,6 +583,12 @@ function clear() {
   for (const f of FILTERS) Object.assign(log, { [f]: '' })
 }
 
+// Closed, a request leaves the keyboard on its row.
+function close() {
+  document.querySelector<HTMLElement>('.log .sel')?.focus()
+  void select()
+}
+
 // j and k, or the arrows once a request is open, step through the log; Esc closes it.
 const STEPS: Record<string, number> = { j: 1, k: -1, ArrowDown: 1, ArrowUp: -1 }
 
@@ -583,7 +597,7 @@ function step(e: KeyboardEvent) {
   if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return
   if (document.querySelector('.q-dialog:not(.routed), .q-menu')) return // the keys are its own
 
-  if (e.key === 'Escape' && selected.value) return void select()
+  if (e.key === 'Escape' && selected.value) return close()
 
   const by = STEPS[e.key]
   if (!by || !rows.value.length || (at.value < 0 && e.key.startsWith('Arrow'))) return

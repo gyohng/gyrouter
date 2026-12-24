@@ -243,6 +243,7 @@ const REASONS: Record<string, string> = {
   network: 'Unreachable',
   request: 'Request refused',
   key_limit: 'Key limit reached',
+  key_off: 'Key switched off',
   model_not_found: 'No such model',
   model_denied: 'Not for this key', // whose client is told there is no such model
   unasked: 'No account free', // every target cooling or busy

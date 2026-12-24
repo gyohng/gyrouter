@@ -7,6 +7,7 @@ section.sec(ref="pane")
     span.hint(v-else)
       | A shell with this credential's home and environment. It is not sandboxed.
       template(v-if="cli") &nbsp;#[span.mono {{ cli.login }}] signs in.
+      | &nbsp;Shift+Tab leaves it.
     .lane.push
       q-btn.small(
         v-if="cli && !isTyping"
@@ -67,6 +68,8 @@ const term = new Terminal({
     selectionBackground: token('--accent-line'),
   },
 })
+
+term.attachCustomKeyEventHandler(e => !(e.key === 'Tab' && e.shiftKey)) // the way out by keyboard
 
 const fit = new FitAddon(),
   typed = new TextEncoder(),

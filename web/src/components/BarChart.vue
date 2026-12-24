@@ -3,8 +3,15 @@
   .yaxis
     span 0
     span(v-for="n in 4" :key="n") {{ say((top * n) / 4, top) }}
-  .plot
-    div(v-for="(b, i) in bars" :key="b.t" @pointerdown="press" @click="open($event, b.t)")
+  .plot(v-walk.across)
+    div(
+      v-for="(b, i) in bars"
+      :key="b.t"
+      role="button"
+      :aria-label="`${b.title}: ${say(sum(b.values), top)}`"
+      @pointerdown="press"
+      @click="open($event, b.t)"
+    )
       template(v-for="(v, k) in b.values" :key="k")
         i(v-if="v" :class="`s${k + 1}`" :style="{ height: `${(v / top) * 220}px` }")
       q-tooltip.tip(v-bind="beside(i)" :offset="[6, 0]")
@@ -24,6 +31,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { vWalk } from '@/walk'
 
 export type Bar = { t: number; title: string; tick: string; values: number[] }
 

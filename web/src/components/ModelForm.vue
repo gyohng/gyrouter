@@ -196,6 +196,8 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
   )
     JsonField(v-model="form.meta.extra")
 
+  ModelKeys(v-if="saved" :id="item.id")
+
   ModelSpeed(v-if="saved && isChat" :id="item.id")
 
   SaveBar(:is-new="isNew" :is-busy="isAsking")
@@ -220,6 +222,7 @@ import EffortMap from '@/components/EffortMap.vue'
 import FoldSection from '@/components/FoldSection.vue'
 import JsonField from '@/components/JsonField.vue'
 import ModelSpeed from '@/components/ModelSpeed.vue'
+import ModelKeys from '@/components/ModelKeys.vue'
 import ModelName from '@/components/ModelName.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import SaveBar from '@/components/SaveBar.vue'

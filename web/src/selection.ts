@@ -45,6 +45,9 @@ export function useSelection<T extends { id: string }>(
 
       await nextTick()
       scrollTo(0, id === undefined ? left : 0)
+
+      const row = document.querySelector<HTMLElement>('tr[tabindex="0"]')
+      if (id === undefined) row?.focus({ preventScroll: true })
     }
   )
 

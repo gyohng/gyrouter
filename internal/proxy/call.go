@@ -114,11 +114,29 @@ func (s *Server) serve(ep endpoint) http.HandlerFunc {
 		k := key(r, cfg)
 		if k == nil {
 			unauthorized(w, r, ep, cfg)
+			if off := cfg.Key(secret(r)); off != nil {
+				s.turnedOff(ep, w, r, off)
+			}
+
 			return
 		}
 
 		s.answer(ep, w, r, k)
 	}
+}
+
+// turnedOff logs a request refused for its key, whose holder may come to ask about it.
+func (s *Server) turnedOff(ep endpoint, w http.ResponseWriter, r *http.Request, k *config.Key) {
+	c := &call{s: s, ep: ep, w: w, r: r, cfg: s.Config.Snapshot(), key: k, began: time.Now()}
+
+	name, err := c.read()
+	if err != nil {
+		return
+	}
+
+	c.record(cut(name), http.StatusUnauthorized, &route.Failure{
+		Class: route.Auth, Error: dialect.Error{Code: "key_off", Message: keyOff},
+	})
 }
 
 // Chat answers the admin's own chat page: a Responses request that needs no API key.
@@ -162,9 +180,7 @@ func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *
 // missing refuses a request for a model that is not there, or for m, which its key may not use.
 // Which of the two is for the log alone: the client hears of the name just as it asked for it.
 func (c *call) missing(name string, m *config.Model) {
-	if len(name) > 200 {
-		name = strings.ToValidUTF8(name[:200], "") + "…"
-	}
+	name = cut(name)
 
 	f := noModel(c.cfg, c.key, name)
 	status := c.fail(f)
@@ -175,6 +191,15 @@ func (c *call) missing(name string, m *config.Model) {
 	}
 
 	c.record(name, status, f)
+}
+
+// cut is a name as much of it as is worth logging: it can be anything a client sent.
+func cut(name string) string {
+	if len(name) <= 200 {
+		return name
+	}
+
+	return strings.ToValidUTF8(name[:200], "") + "…"
 }
 
 // run walks the model's targets with the request, and logs how it went.
@@ -819,10 +844,11 @@ func (c *call) record(model string, status int, f *route.Failure) {
 	if f != nil {
 		row.Error = string(f.Class)
 
-		// Its key's own limit, no such model, or no target free: no upstream said any of it.
+		// Its key's limit or being off, no such model, or no target free: no upstream said any of it.
 		if row.Attempts == 0 && f.Class != route.Cancelled {
 			row.Error = "unasked"
-			if slices.Contains([]string{"key_limit", "model_not_found", "model_denied"}, f.Code) {
+			own := []string{"key_limit", "key_off", "model_not_found", "model_denied"}
+			if slices.Contains(own, f.Code) {
 				row.Error = f.Code
 			}
 

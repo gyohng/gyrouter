@@ -103,6 +103,20 @@ func TestTooLong(t *testing.T) {
 	}
 }
 
+// A key that is switched off leaves a trace, for whoever is asked why; an unknown one none.
+func TestKeyOffLogged(t *testing.T) {
+	w := newWorld(t, nil)
+
+	for _, key := range []string{"gy-wrong", "gy-off"} {
+		w.post("/v1/chat/completions", ask, "Authorization", "Bearer "+key)
+	}
+
+	row := w.logged(1)[0]
+	if row.Status != 401 || row.Error != "key_off" || row.Model != "one" || row.Key == "" {
+		t.Errorf("logged as %+v", row)
+	}
+}
+
 // A model that is not there and one its key may not use are answered alike, and logged apart.
 func TestNoModelLogged(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) {

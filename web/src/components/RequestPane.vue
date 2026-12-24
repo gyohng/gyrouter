@@ -40,7 +40,7 @@ section.sec(v-if="row.trace?.length")
         v-if="key && isDenied"
         :label="allowed ? 'Allow this model' : 'Change the key'"
         :title="allowed && `Lets ${key.name} use ${row.model}`"
-        @click="allowed ? allow(key, allowed) : (editing = key)"
+        @click="allowed ? allow(key, row.model) : (editing = key)"
       )
       q-btn.small(
         v-if="row.error === 'model_not_found' && !modelOf(row.model)"
@@ -78,7 +78,7 @@ section.sec(v-if="isCounted")
 
 section.sec(v-if="isBare")
   p.hint(v-if="row.error === 'key_limit'") Refused for the key's limit. Its content was not kept.
-  p.hint(v-else-if="row.error.startsWith('model_')") It went no further, and its content was not kept.
+  p.hint(v-else-if="/^(key_off$|model_)/.test(row.error)") It went no further, and its content was not kept.
   p.hint(v-else)
     | The content of this request is not kept.
     |
@@ -127,15 +127,15 @@ import { useRouter } from 'vue-router'
 import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
 import KeyDialog from '@/components/KeyDialog.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
+import { allow } from '@/allow'
 import { copy } from '@/attempt'
-import { undoably } from '@/erase'
 import { useOffer } from '@/offer'
 import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
 import { prompt } from '@/stores/analytics'
 import { draftChat } from '@/stores/chat'
 import { allowing, allows, config, hasPrice, isPaid, isParked } from '@/stores/config'
-import { keyName, modelOf, save, type Key } from '@/stores/config'
+import { keyName, modelOf, type Key } from '@/stores/config'
 import { bodiesOf, culprit, ending, log, type Bodies, type Request } from '@/stores/log'
 import { LIMITS, reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
@@ -192,16 +192,6 @@ const isDenied = computed(() => {
   return error === 'model_denied' && !!modelOf(model) && !allows(key.value!, model)
 })
 const allowed = computed(() => key.value && allowing(key.value, props.row.model))
-
-function allow(was: Key, now: Key) {
-  const swap = async () => {
-    await save('keys', now)
-    return async () => void (await save('keys', was))
-  }
-
-  const { model } = props.row
-  void undoably(swap, `${was.name} may use ${model}`, `${was.name} may not use ${model}`)
-}
 
 // It failed for want of another target, which it still has not got.
 const isAlone = computed(() => {

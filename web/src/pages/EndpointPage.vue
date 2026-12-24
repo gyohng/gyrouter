@@ -356,15 +356,23 @@ const keyless = computed(() => {
 })
 
 const chosen = computed(() => clients.find(c => c.name === client.value)!),
-  about = computed(() => {
-    const said = told(modelOf(model.value) ?? newModel())
-    return { ...said, levels: LEVELS.filter(l => l in said.efforts) }
-  })
+  about = computed(() => aboutOf(model.value))
+
+function aboutOf(id: string) {
+  const said = told(modelOf(id) ?? newModel())
+  return { ...said, id: id || 'MODEL', levels: LEVELS.filter(l => l in said.efforts) }
+}
+
+// A client that lists its models is given all that a key names; one for everything has too many.
+const rest = computed(() => {
+  const isNaming = key.value?.models.some(p => !p.startsWith('!'))
+  return isNaming ? models.value.filter(id => id !== model.value).map(aboutOf) : []
+})
 
 const isGuessed = computed(() => !!model.value && chosen.value.minds && !about.value.context)
 
 function snippet(key: string) {
-  return chosen.value.snippet(base.value, key, model.value || 'MODEL', about.value)
+  return chosen.value.snippet(base.value, key, [about.value, ...rest.value])
 }
 
 function access(k: Key) {

@@ -3,6 +3,7 @@ package proxy
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
@@ -21,8 +22,11 @@ func (s *Server) over(k *config.Key, now time.Time) *route.Failure {
 		}
 
 		if spent >= k.Daily {
-			return limited(route.Quota, Resets(now).Sub(now),
-				"this key has used its %d tokens for today", k.Daily)
+			wait := Resets(now).Sub(now)
+			left := strings.TrimSuffix((wait.Truncate(time.Minute) + time.Minute).String(), "0s")
+
+			return limited(route.Quota, wait,
+				"this key has used its %d tokens for today; its next day begins in %s", k.Daily, left)
 		}
 	}
 
