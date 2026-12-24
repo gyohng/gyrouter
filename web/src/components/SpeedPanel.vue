@@ -44,7 +44,13 @@ import { bandsOf, percentile, spread } from '@/speed'
 import type { Point } from '@/stores/analytics'
 import type { Stretch } from '@/timeline'
 
-const FIGURES = { Answers: 'n', '10%': 'p10', Median: 'p50', '90%': 'p90', TTFB: 'ttft' } as const
+const FIGURES = {
+  Answers: 'n',
+  '10%': 'p10',
+  Median: 'p50',
+  '90%': 'p90',
+  'First byte': 'ttft',
+} as const
 
 // Speeds over time above, and below how each group's are spread, in tokens a second. A group
 // picked from the table narrows the map to its own.

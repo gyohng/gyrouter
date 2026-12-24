@@ -227,7 +227,7 @@ const facts = computed(() => {
 const verdict = computed(() => {
   const { status, error, attempts } = props.row
 
-  if (error === 'cancelled') return 'The client left'
+  if (error === 'cancelled') return 'The client left, or it was stopped here'
   if (error) return `${reason(error)} · ${status}`
   return attempts > 1 ? `${status} after falling back` : `${status} answered`
 })

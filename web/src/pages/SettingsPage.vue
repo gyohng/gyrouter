@@ -66,7 +66,7 @@ q-page.page
             dense
             @update:model-value="store"
           )
-          span.hint The four payloads of a request, as the Log shows them. Authorization headers never reach them.
+          span.hint What was asked and answered, in full, to read in the Log. Authorization headers are never kept.
         #bodies-kept.set
           span.name Bodies kept
           NumberInput.short(
@@ -182,6 +182,7 @@ import { attempt, confirmed } from '@/attempt'
 import { tell, type Back } from '@/erase'
 import { bytes, count, span } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
+import { baseOf } from '@/presets'
 import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
 import type { Settings } from '@/stores/config'
 import { instance, now, state, type Cert, type Instance } from '@/stores/state'
@@ -233,10 +234,7 @@ function forget() {
 
 // The snippets put their own path after it, and want it whole.
 function completed(address: string) {
-  const said = address.trim()
-  const whole = !said || /^https?:/.test(said) ? said : `https://${said}`
-
-  return whole.replace(/(\/v1)?\/*$/, '')
+  return baseOf(address).replace(/(\/v1)?\/*$/, '')
 }
 
 async function keep(settings: Settings) {

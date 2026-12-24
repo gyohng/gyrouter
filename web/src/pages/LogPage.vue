@@ -131,7 +131,7 @@ q-page.page
                 th.r.spare(scope="col" style="width: 5.9%") Cached
                 th.r(scope="col" style="width: 5.1%") Out
                 th.r(scope="col" style="width: 5%") Tok/s
-                th.r.spare(scope="col" style="width: 5.2%") TTFB
+                th.r.spare(scope="col" style="width: 5.2%" title="Time to first byte") TTFB
                 th(scope="col" style="width: 6.6%") Duration
                 th.r(scope="col" style="width: 6.8%") Cost $
             tbody(v-walk)

@@ -160,6 +160,8 @@ q-page.page(@dragover="over" @drop="dropped")
             dense
             @paste="paste"
             @keydown.enter.exact="enter"
+            @keydown.meta.enter.prevent="send"
+            @keydown.ctrl.enter.prevent="send"
             @keydown.up.exact="recall"
             @keydown.esc="isRunning || unedit()"
           )

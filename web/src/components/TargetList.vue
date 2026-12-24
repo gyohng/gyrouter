@@ -118,8 +118,9 @@
       q-btn.small.push(v-if="isRefused(t, health[i])" v-bind="cure(t, health[i])")
       q-btn.small.push(
         v-else-if="health[i].cooling"
-        label="Reset"
-        @click="attempt(() => reset(health[i]!.cooling!.key))"
+        :label="canAsk(health[i]!.cooling!.key) ? 'Try now' : 'Reset'"
+        :loading="retrying.has(health[i]!.cooling!.key)"
+        @click="tryAgain([health[i]!.cooling!.key])"
       )
       q-btn.small.push(
         v-else-if="!t.parked && credentialOf(t.credential)?.parked"
@@ -180,6 +181,7 @@ import { vDrag } from '@/drag'
 import { attempt } from '@/attempt'
 import { fits } from '@/find'
 import { bringBack } from '@/park'
+import { canAsk, retrying, tryAgain } from '@/retry'
 import { useAsked } from '@/selection'
 import {
   credentialOf,
@@ -196,7 +198,6 @@ import {
   cooledName,
   forget,
   isRefused,
-  reset,
   state,
   targetHealth,
   cure,

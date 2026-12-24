@@ -76,11 +76,6 @@ q-page.page
       pre.code {{ snippet(masked(secret)) }}
       p.hint(v-if="!copied")
         | Copy fills in the whole key.
-        |
-        template(v-if="isLocal(base)")
-          | The address works on this machine only.
-          |
-          router-link(to="/settings#public-url") Set a public one
       p.hint.lane(v-else role="status")
         i.st(:class="heard ? ending(heard) : 'busy'")
         span {{ heard ? outcome(heard) : 'Copied. Waiting for a request with this key…' }}
@@ -92,6 +87,10 @@ q-page.page
           title="This request in the log"
           :to="`/log?id=${heard.id}`"
         )
+      p.hint(v-if="bound && !(copied && heard)")
+        | The address works {{ bound }}.
+        |
+        router-link(to="/settings#public-url") Set a public one
       p.hint(v-if="isGuessed")
         | The context window of {{ model }} is not known here, so {{ client }} guesses it and may
         | let a conversation grow too long.
@@ -295,6 +294,14 @@ function search(typed: string, done: (change: () => void) => void) {
 
 // The snippet is for another machine: any URL but this page's, where there is one.
 const base = computed(() => (urls.value[1] ?? urls.value[0]!).url)
+// where alone that URL is of use, if it is not everywhere
+const bound = computed(() => {
+  if (isLocal(base.value)) return 'on this machine only'
+
+  const { name, https, funnel } = state.tailscale
+  const isTailnet = base.value === `${https ? 'https' : 'http'}://${name}`
+  return isTailnet && !funnel ? 'on your tailnet only' : ''
+})
 const secret = computed(() => key.value?.key ?? 'YOUR_KEY')
 
 // the snippet is written for a key and a model that exist: the first, until one is picked

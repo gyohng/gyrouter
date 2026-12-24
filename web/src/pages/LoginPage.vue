@@ -31,7 +31,7 @@ main.login
           )
 
     q-btn(type="submit" color="dark" label="Sign in" :loading="isBusy")
-    p.hint First time here? The password was set in GYROUTER_PASSWORD, or printed to the server log.
+    p.hint First time here? The password is what GYROUTER_PASSWORD was at the very first start, or was printed to the server log then.
 
   footer.dim {{ host }}
 </template>

@@ -206,7 +206,7 @@ const missing = computed(() => {
   const theirs = config.models.flatMap(m => m.targets).filter(isTheirs)
   const names = new Set(theirs.map(t => t.model!))
 
-  return [...names].filter(name => !listed.value!.some(l => l.id === name))
+  return [...names].filter(name => !listed.value!.some(l => bare(l.id) === bare(name)))
 })
 
 // Google lists its names after models/, and Ollama with the :latest that nobody types.
@@ -324,7 +324,7 @@ function shared(upstream: string) {
   if (!isStandIn.value) return []
 
   return config.models.flatMap(m => {
-    const target = m.targets.find(t => t.model === upstream && isTheirs(t))
+    const target = m.targets.find(t => bare(t.model ?? '') === bare(upstream) && isTheirs(t))
     return target && !reaches(m, upstream) ? [{ id: m.id, target }] : []
   })
 }

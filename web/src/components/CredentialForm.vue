@@ -235,12 +235,7 @@ q-form(:inert="isHeld" @submit="keep")
   SaveBar(:is-new="!item.id")
 
   TrialDialog(v-if="trial" :what="trial" @done="tried")
-  SignInDialog(
-    v-if="isSigningIn"
-    :credential="item.id"
-    :name="item.name"
-    @done="isSigningIn = false"
-  )
+  SignInDialog(v-if="isSigningIn" :credential="item.id" :name="item.name" @done="signInClosed")
   ImportDialog(v-if="isImporting" :from="item.id" @done="listed")
 </template>
 
@@ -302,6 +297,7 @@ import {
   type Credential,
 } from '@/stores/config'
 import { accountHealth, rereadOf } from '@/stores/quota'
+import { signing } from '@/stores/signin'
 import { isKeyRefused, reset } from '@/stores/state'
 import { changes, discard, edit, isHeld, store } from '@/unsaved'
 
@@ -324,7 +320,7 @@ const HEADERS = 'One Name: value per line, sent on every request. {key} and {mod
   SIGN_IN = 'Where the account is signed in to, by a code taken to a browser. A preset fills these.'
 
 // The credential to edit; one without an id is made. The form is its own copy from then on.
-// isNew: it was just made. What comes next is its models, or, for a CLI, signing it in.
+// isNew: it was just made. What comes next is its models, once it is signed in where it has to be.
 const props = defineProps<{ item: Credential; isNew?: boolean }>()
 const emit = defineEmits<{ saved: [id: string]; copy: [Credential] }>()
 const router = useRouter()
@@ -334,12 +330,14 @@ const form = edit(() => props.item)
 const isProcess = computed(() => form.method !== 'http')
 const cli = computed(() => (isProcess.value ? cliOf(props.item) : undefined))
 
+const isSignedOut = props.item.auth === 'oauth' && !props.item.oauth?.expires
+
 const isShown = ref(false),
-  isImporting = ref(props.isNew && !cli.value),
+  isImporting = ref(props.isNew && !cli.value && !isSignedOut),
   isAtTerminal = ref(props.isNew && !!cli.value),
   isSigningUp = ref(isAtTerminal.value), // the login is typed when it is what was asked for
   logins = ref(0),
-  isSigningIn = ref(false),
+  isSigningIn = ref(props.isNew && isSignedOut),
   trial = ref<{ credential: string; upstream: string } | null>(null)
 
 const isSignedIn = computed(() => !!props.item.oauth?.expires)
@@ -417,6 +415,11 @@ async function signedIn() {
 
   if (isMending || !users.value.length) isImporting.value = true
   else test()
+}
+
+function signInClosed() {
+  isSigningIn.value = false
+  if (signing.isOver && !signing.failure) void signedIn()
 }
 
 function listed(refusal: string) {

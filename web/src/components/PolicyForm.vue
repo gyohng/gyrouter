@@ -50,7 +50,7 @@ q-form(:inert="isHeld" @submit="keep")
   section.sec
     header
       h2 When a target fails
-      span.hint Durations as you would say them: 250ms, 2s, 5m.
+      span.hint Durations are written like 250ms, 30s, 5m or 24h.
     .cols.c4.timing
       label.field
         span.label Retries
@@ -62,7 +62,13 @@ q-form(:inert="isHeld" @submit="keep")
         span.hint How many one request tries before it gives up.
       label.field(v-for="t in COOLING" :key="t.field")
         span.label {{ t.label }}
-        q-input.num.short(v-model="form[t.field]" outlined dense)
+        q-input.num.short(
+          v-model="form[t.field]"
+          :rules="[v => checked(t.field, v)]"
+          hide-bottom-space
+          outlined
+          dense
+        )
         span.hint {{ t.hint }}
     CooldownLine(:policy="form")
     label.aside
@@ -77,7 +83,13 @@ q-form(:inert="isHeld" @submit="keep")
     .cols.c3.timing
       label.field(v-for="t in PATIENCE" :key="t.field")
         span.label {{ t.label }}
-        q-input.num.short(v-model="form[t.field]" outlined dense)
+        q-input.num.short(
+          v-model="form[t.field]"
+          :rules="[v => checked(t.field, v)]"
+          hide-bottom-space
+          outlined
+          dense
+        )
         span.hint {{ t.hint }}
 
   section.sec(v-if="item.id || config.models.length")
@@ -119,6 +131,7 @@ import NumberInput from '@/components/NumberInput.vue'
 import SaveBar from '@/components/SaveBar.vue'
 import StrategyPicture from '@/components/StrategyPicture.vue'
 import { attempt } from '@/attempt'
+import { millis } from '@/cooldown'
 import { erase } from '@/erase'
 import { count } from '@/format'
 import { leave, typeOver } from '@/selection'
@@ -178,6 +191,14 @@ const router = useRouter()
 const form = edit<Policy & { models?: string[] }>(() => {
   return props.item.id ? props.item : { ...props.item, models: [] }
 })
+
+// No backoff and no wait are choices; the rest cannot be nothing.
+function checked(field: string, text: string) {
+  const ms = millis(text)
+  if (Number.isNaN(ms)) return 'Like 30s or 5m'
+
+  return ms > 0 || field === 'backoff' || field === 'wait' || 'Above zero'
+}
 
 const isDefault = computed(() => props.item.id === DEFAULT_POLICY)
 
