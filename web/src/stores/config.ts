@@ -261,18 +261,10 @@ export function newModel(): Model {
   }
 }
 
+// A new policy has the waits and retries of the default one.
 export function newPolicy(): Policy {
-  return {
-    id: '',
-    name: unused('New policy', config.policies),
-    strategy: 'failover',
-    retries: 1,
-    backoff: '2s',
-    probe: '5m',
-    wait: '0s',
-    firstByte: '2m',
-    idle: '5m',
-  }
+  const name = unused('Failover', config.policies)
+  return { ...clone(policyOf(newModel())), id: '', name, strategy: 'failover' }
 }
 
 export function newKey(): Key {

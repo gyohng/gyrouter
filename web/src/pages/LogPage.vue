@@ -29,11 +29,11 @@ q-page.page
           v-for="t in trends"
           :key="t.title"
           v-bind="t"
-          :at="pointed"
+          :at="log.isSumming ? undefined : pointed"
           :when="when"
           :class="{ opens: canOpen }"
           @hover="pointed = $event"
-          @click="canOpen && open()"
+          @click="$event.detail < 2 && canOpen && open()"
         )
 
       .tools
@@ -466,8 +466,8 @@ const when = computed(() => {
 
 // By mouse alone: a finger points where it happens to press. Half a minute is as close as it gets.
 const canOpen = computed(() => {
-  const isClose = log.size < 60_000
-  return pointed.value !== undefined && !isClose && matchMedia('(hover: hover)').matches
+  const isFixed = log.size < 60_000 || log.isSumming
+  return pointed.value !== undefined && !isFixed && matchMedia('(hover: hover)').matches
 })
 
 function open() {

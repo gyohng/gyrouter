@@ -1,7 +1,7 @@
 <template lang="pug">
 q-form(:inert="isHeld" @submit="keep")
   header.head
-    h3 {{ item.name }}
+    h3 {{ item.id ? item.name : 'New policy' }}
     template(v-if="isDefault")
       span.chip default
       span.hint Used when a model names no policy. It can be edited, not deleted.

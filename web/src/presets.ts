@@ -387,7 +387,7 @@ export const TOKEN = 'CLAUDE_CODE_OAUTH_TOKEN'
 export function fresh(p: Preset): Credential {
   return {
     ...newCredential(),
-    name: unused(p.name, config.credentials),
+    name: p.baseURL === '' ? '' : unused(p.name, config.credentials), // one of any address goes by it
     preset: p.name,
     method: p.method ?? 'http',
     apis: [...(p.apis ?? [])],

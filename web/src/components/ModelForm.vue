@@ -288,7 +288,7 @@ const MEDIA = [
 // leaves the saving to the page: a renamed model is another thing in the list, and its form
 // is gone before it could say what it became.
 // folder: the one on show, where a new model is filed to begin with
-const props = defineProps<{ item: Model; folder?: string }>()
+const props = defineProps<{ item: Model; folder?: string; credential?: string }>()
 const emit = defineEmits<{ save: [form: Model, isTried: boolean]; copy: [Model] }>()
 const router = useRouter()
 
@@ -334,8 +334,9 @@ function begun(m: Model) {
   if (!m.id && props.folder) m.id = `${props.folder}/`
   if (!m.targets.length) m.targets.push(newTarget())
 
-  const only = config.credentials.length === 1 ? config.credentials[0]!.id : ''
-  if (m.targets[0]!.use === undefined) m.targets[0]!.credential ||= only
+  const [one, another] = config.credentials,
+    likely = another ? props.credential : one?.id
+  if (m.targets[0]!.use === undefined) m.targets[0]!.credential ||= likely ?? ''
   return m
 }
 

@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { now } from '@/stores/state'
+import { now, state } from '@/stores/state'
 
 // Where the clocks change, a day is an hour shorter or longer than DAY.
 export const HOUR = 3_600_000,
@@ -26,9 +26,12 @@ const day = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric' })
   weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short', month: 'short', day: 'numeric' }),
   clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-// The quarter of an hour it is: in any time zone, hours and days begin with one.
+// The quarter of an hour it is: in any time zone, hours and days begin with one. It stands still
+// while the server is away, when nothing on show could be read anew.
 const QUARTER = HOUR / 4
-export const quarter = computed(() => now.value - (now.value % QUARTER))
+export const quarter = computed<number>(was =>
+  state.live || !was ? now.value - (now.value % QUARTER) : was
+)
 
 // A day begins at this browser's midnight; custom dates are both taken whole. The others end
 // with the stretch it is now, and move on with the time.

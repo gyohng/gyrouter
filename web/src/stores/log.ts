@@ -349,15 +349,15 @@ export function arrived(more: Request[]) {
 // moveOn has the window start later by as many stretches as have passed. One of whole hours or days
 // is summed anew: what was being read may be of the one before.
 export function moveOn() {
-  if (log.isPaused) return
+  if (log.isPaused || !state.live) return
 
   log.at = now.value
   const passed = Math.ceil((Date.now() - log.to) / log.size)
   if (passed <= 0 || fixed()) return
 
   if (log.window in RANGES) {
-    // The clock here is about to tick, or the server is away.
-    if (now.value < log.to || !state.live) return
+    // The clock here is about to tick.
+    if (now.value < log.to) return
 
     Object.assign(log, open(log.window))
     void loadSums()

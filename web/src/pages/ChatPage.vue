@@ -306,7 +306,10 @@ const route = useRoute(),
 
 const models = computed(() => talks.value.map(m => m.id))
 
-const chat = ref<Chat>(newChat(models.value[0])),
+// The first chat asks the model picked on Endpoint.
+const first = () => models.value.find(id => id === localStorage.getItem('model')) ?? models.value[0]
+
+const chat = ref<Chat>(newChat(first())),
   seek = ref(''),
   isDirecting = ref(false), // writing the system prompt
   isListing = ref(false), // on a phone, where the list and the chat take turns
@@ -441,7 +444,7 @@ onBeforeUnmount(leave)
 async function show(id?: string) {
   if (route.path !== '/chat' || id === chat.value.id) return
 
-  const next = id ? await openChat(id).catch(deleted) : newChat(models.value[0])
+  const next = id ? await openChat(id).catch(deleted) : newChat(first())
   if (route.query.id !== id) return
   if (!next) return void router.replace({ query: {} })
 

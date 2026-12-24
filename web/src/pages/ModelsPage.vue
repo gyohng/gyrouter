@@ -275,11 +275,17 @@ q-page.page
         :key="key"
         :item="editing"
         :folder="folder ?? ''"
+        :credential="source"
         @save="keep"
         @copy="start"
       )
 
-  ImportDialog(v-if="isImporting" @done="isImporting = false" @imported="showFolder")
+  ImportDialog(
+    v-if="isImporting"
+    :from="source"
+    @done="isImporting = false"
+    @imported="showFolder"
+  )
 </template>
 
 <script setup lang="ts">
@@ -468,6 +474,16 @@ const summary = computed(() => {
   const said = [count(config.models.length, 'model'), combos && count(combos, 'combo')]
 
   return [...said, count(config.credentials.length, 'credential')].filter(Boolean).join(' · ')
+})
+
+// The one account all models of the open folder are from, where there is one.
+const source = computed(() => {
+  const path = folder.value
+  if (path === null) return
+
+  const inside = config.models.filter(m => isIn(path, m.id)),
+    from = new Set(inside.flatMap(m => m.targets.map(t => t.credential)))
+  return (from.size === 1 && [...from][0]) || undefined
 })
 
 // A folder holds what is filed under it, however deep; the top level, only what has no folder.

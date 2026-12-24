@@ -63,7 +63,13 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
     .cols.connection
       label.field
         span.label Name
-        q-input(v-model="form.name" :autofocus="!item.id && !form.preset" outlined dense)
+        q-input(
+          v-model="form.name"
+          :autofocus="!item.id && !form.preset"
+          :placeholder="hostOf(form.baseURL)"
+          outlined
+          dense
+        )
       //- Only what a preset has a sign-in for can do without a key.
       .field(v-if="form.oauth")
         span.label Signs in with
@@ -86,7 +92,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
         q-input.mono(
           ref="keyField"
           v-model="form.key"
-          :autofocus="isRefused || (!item.id && !!form.preset)"
+          :autofocus="isRefused || (!item.id && !!form.preset && !!item.baseURL)"
           :type="isShown ? 'text' : 'password'"
           placeholder="if it needs one"
           autocomplete="off"
@@ -117,6 +123,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
           q-input(
             ref="urlField"
             v-model="form.baseURL"
+            :autofocus="!item.id && !!form.preset && !item.baseURL"
             inputmode="url"
             placeholder="https://"
             outlined
@@ -387,7 +394,8 @@ const keyField = useTemplateRef<QInput>('keyField')
 const isRefused = computed(() => health.value.cooling?.class === 'auth')
 
 function offerKey() {
-  if (isRefused.value || (!props.item.id && form.preset && form.key)) keyField.value?.select()
+  const { id, baseURL } = props.item
+  if (isRefused.value || (!id && baseURL && form.preset && form.key)) keyField.value?.select()
 }
 
 onMounted(offerKey)

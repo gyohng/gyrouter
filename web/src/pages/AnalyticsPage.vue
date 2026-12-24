@@ -488,8 +488,12 @@ const since = computed(() => {
   return `Against ${moment(from)} to ${moment(to)}: ${amounts(was.value!)}`
 })
 
-// The sums on show are of the span before until those of a new one have come.
-const drawn = computed<Span>(was => (isReading.value && was ? was : span.value))
+// The sums on show are of the span before until those of a new one have come, and while a date is
+// being typed.
+const drawn = computed<Span>(was => {
+  const isHeld = isReading.value || Number.isNaN(span.value.from)
+  return was && isHeld ? was : span.value
+})
 
 const per = computed(() => {
   if (metric.value === 'speed')
@@ -763,7 +767,7 @@ async function load(isSummed = false) {
 
   isReading.value = true
   failure.value = ''
-  if (!isSummed) void compare(asked)
+  const past = isSummed ? undefined : compare()
 
   try {
     const [[got, fast], more] = await caughtUp(until =>
@@ -775,6 +779,9 @@ async function load(isSummed = false) {
     if (asked !== turn) return
 
     if (got) sums.value = added(got, more, cut.value, only)
+    void past?.then(sum => {
+      if (asked === turn) was.value = sum
+    })
     speeds.value = addedSpeeds(fast, more, span.value, only)
   } catch (e) {
     if (asked !== turn) return
@@ -787,15 +794,13 @@ async function load(isSummed = false) {
   }
 }
 
-async function compare(asked: number) {
+async function compare() {
   const past = earlier(),
     week = { from: past.from - 7 * DAY, to: past.from, size: 7 * DAY }
 
   const sumOf = (s: Span, whose: Only) => fetchSums({ span: s, by: [] }, whose, 0).catch(() => [])
   const [got, older] = await Promise.all([sumOf(past, only), sumOf(week, {})])
-  if (asked !== turn) return
-
-  was.value = got.length && older.length ? total(got) : undefined
+  return got.length && older.length ? total(got) : undefined
 }
 
 // What is on show is counted on, request by request, and read again as the hour or day turns.
