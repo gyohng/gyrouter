@@ -11,7 +11,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
         p New in what was pasted: {{ count(several.length, 'account') }}.
         .keys.box
           .lane(v-for="(s, i) in several" :key="i")
-            b.grow(v-if="s.preset && !s.isAsked") {{ s.preset.name }}
+            b.grow(v-if="s.preset && !s.isAsked") {{ s.baseURL ? hostOf(s.baseURL) : s.preset.name }}
             .grow(v-else)
               q-select(
                 v-model="s.preset"
@@ -82,10 +82,12 @@ import {
   fresh,
   fromURL,
   groups,
+  hostOf,
   isHost,
   isKey,
   keyOf,
   keysIn,
+  madeOf,
   modelIn,
   ownerOf,
   TOKEN,
@@ -207,7 +209,7 @@ async function addAll() {
 
   const isDone = await attempt(async () => {
     for (const s of ours.value) {
-      waiting.value.push(await save('credentials', { ...fresh(s.preset!), key: s.key }))
+      waiting.value.push(await save('credentials', madeOf(s)))
       several.value = several.value.filter(other => other !== s)
     }
   })

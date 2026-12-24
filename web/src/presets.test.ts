@@ -123,6 +123,11 @@ test('an example starts its credential, with the key that is in it', () => {
 
   const env = `OPENAI_API_KEY=${key}\nOPENAI_BASE_URL=https://a.example/v1`
   expect(start(env)).toEqual(['a.example', 'chat', key])
+  expect(start(`APP_URL=https://a.example\nDEEPSEEK_API_KEY=${key}`)).toEqual([
+    'DeepSeek',
+    'chat',
+    key,
+  ])
   expect(start(`https://a.example/v1\n${key}`)).toEqual(['a.example', 'chat', key])
 
   expect([curl, python].map(modelIn)).toEqual(['deepseek-chat', ''])
@@ -188,6 +193,19 @@ DATABASE_URL=postgres://x
 XAI_API_KEY=your-key`
 
   expect(keysIn(env).map(k => k.preset?.name)).toEqual(['Groq', 'DeepSeek', 'Kimi', 'OpenRouter'])
+
+  const elsewhere = `GROQ_API_KEY=gsk_${plain}
+OPENAI_API_KEY=sk-${plain}
+OPENAI_BASE_URL=https://api.deepseek.com
+LITELLM_KEY=${plain}
+LITELLM_URL="https://llm.example/v1"
+AI_API_KEY=sk-${plain}9`
+  expect(keysIn(elsewhere).map(k => [k.preset?.name, k.baseURL])).toEqual([
+    ['Groq', undefined],
+    ['DeepSeek', 'https://api.deepseek.com/v1'],
+    ['Custom HTTP', 'https://llm.example/v1'],
+    [undefined, undefined],
+  ])
 
   const several = `GROQ_API_KEY_1=gsk_${plain}1 # the first
 GROQ_API_KEY_2='gsk_${plain}2'

@@ -299,26 +299,43 @@ export function ownerOf(key: string) {
   return groups.flatMap(g => g.presets).find(p => p.keys?.test(key))
 }
 
+// A key that was found in a text, with whose it is, if known, and where, if it is told to go
+// elsewhere than its vendor.
+export type Found = { key: string; preset: Preset | undefined; baseURL?: string }
+
 // keysIn finds the vendors' keys in an .env, or in a list of keys: whose each is, by its looks or
 // else by the name of its variable. Many vendors' begin with sk- alone: one of those may be left
 // without its preset, to be asked about.
-export type Found = { key: string; preset?: Preset }
-
 export function keysIn(text: string): Found[] {
-  const line =
-      /^(?:([a-z]+)_(?:\w+_)?(?:KEY|TOKEN)(?:_?\d+)?=)?["']?([\w.-]+)["';,]*(?:\s+#.*)?$/gim,
-    found = new Map([...envOf(text).matchAll(line)].map(([, vendor, key]) => [key!, vendor]))
+  const env = envOf(text),
+    line = /^(?:([a-z]+)_(?:\w+_)?(?:KEY|TOKEN)(?:_?\d+)?=)?["']?([\w.-]+)["';,]*(?:\s+#.*)?$/gim,
+    found = new Map([...env.matchAll(line)].map(([, vendor, key]) => [key!, vendor])),
+    all = groups.flatMap(g => g.presets)
 
-  return [...found].flatMap(([key, vendor = '']) => {
+  return [...found].flatMap(([key, vendor = '']): Found[] => {
+    const owner = ownerOf(key)
+    if (!isKey(key) || (owner && !owner.apis)) return []
+
+    const url =
+        vendor && new RegExp(`^${vendor}_(?:\\w+_)?(?:URL|BASE|HOST)=(\\S+)`, 'im').exec(env),
+      there = url ? fromURL(url[1]!) : undefined
+    if (there) {
+      return [{ key, preset: all.find(p => p.name === there.preset), baseURL: there.baseURL }]
+    }
+
+    // AI_API_KEY is anyone's, not that of "google ai studio".
     const isNamed = (p: Preset) =>
+      vendor.length > 2 &&
       `${p.name} ${p.also}`.toLowerCase().split(' ').includes(vendor.toLowerCase())
-    const preset = ownerOf(key) ?? groups[0]!.presets.find(isNamed)
+    const preset = owner ?? groups[0]!.presets.find(p => isNamed(p) && !p.oauth)
 
-    if (!isKey(key)) return []
-    if (!preset) return /^sk-/.test(key) ? [{ key }] : []
-
-    return preset.apis && !preset.oauth ? [{ key, preset }] : []
+    return preset || /^sk-/.test(key) ? [{ key, preset }] : []
   })
+}
+
+// madeOf is the credential that a key of a known vendor or address starts.
+export function madeOf({ key, preset, baseURL }: Found): Credential {
+  return { ...(baseURL ? fromURL(baseURL)! : fresh(preset!)), key }
 }
 
 // What a request adds to a base URL, by dialect.
@@ -400,7 +417,11 @@ const CALLED = /https?:\/\/[^\s"'`\\]+\/(completions|responses|messages)\b(\?[^\
     /(?:bearer\s+|(?:key|token)["']?\s*[:=]\s*["']?|^\s*(?=[\w.-]+\s*$))(?=[\w.-]*\d)(?!sk-ant-oat)([\w.-]{20,})/im
 
 // fromExample is the credential of a curl command, a few lines of code or an .env.
-function fromExample(text: string) {
+function fromExample(text: string): Credential | undefined {
+  // In an .env the names tell what belongs together: an APP_URL is not where a key goes.
+  const [own] = /^(export\s+)?\w+=/m.test(text) ? keysIn(text) : []
+  if (own?.preset) return madeOf(own)
+
   const key = KEY.exec(text)?.[1] ?? '',
     [address] = CALLED.exec(text) ?? NAMED.exec(text) ?? ((key && ANY.exec(text)) || []),
     c = address ? fromURL(address) : undefined
