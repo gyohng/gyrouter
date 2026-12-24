@@ -124,6 +124,8 @@ q-page.page
           | {{ i ? ', ' : ' ' }}
           router-link(:to="{ path: '/models', query: { model: id, price: '' } }") {{ id }}
         | {{ uncounted.length > 4 ? ` and ${count(uncounted.length - 4, 'other')}` : '' }}
+      p.hint(v-if="metric === 'cost' && covered")
+        | {{ money(covered) }} of this was answered by subscriptions, at list prices.
 
     .overflow-auto(v-if="metric !== 'speed'" :class="{ stale: isReading || failure }")
       KeyUsage(
@@ -269,6 +271,7 @@ import { caughtUp, follow, lapse } from '@/stores/arrivals'
 import {
   config,
   credentialName,
+  credentialOf,
   credentialsByName,
   folderOf,
   isPaid,
@@ -531,10 +534,18 @@ const breadth = computed(() => {
 // The models keyName use the costs leave out, the most used first. A price counts from when it is
 // set, and is that of the model that answered.
 const uncounted = computed(() => {
-  const free = sums.value.filter(s => s.uncosted && isPaid(s.group[4]!))
+  const free = sums.value.filter(s => s.uncosted && isPaid(s.group[2]!, s.group[4]!))
   const list = split(free, s => s.group[4]!)
 
   return list.sort((a, b) => tokens(b) - tokens(a)).map(s => s.group[0]!)
+})
+
+// What the plans have answered, which no bill will show.
+const covered = computed(() => {
+  const isPlan = ([, , account, , served]: string[]) =>
+    !!credentialOf(account) && !isPaid(account!, served!)
+  const plans = sums.value.filter(s => isPlan(s.group))
+  return total(plans).cost
 })
 
 // A cell is the total of its sums: a speed does not add up.

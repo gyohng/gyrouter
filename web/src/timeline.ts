@@ -5,7 +5,14 @@ import { now } from '@/stores/state'
 export const HOUR = 3_600_000,
   DAY = 24 * HOUR
 
-export const RANGES = { today: 'Today', '24h': '24h', '7d': '7d', '30d': '30d', custom: 'Custom' }
+export const RANGES = {
+  today: 'Today',
+  '24h': '24h',
+  '7d': '7d',
+  '30d': '30d',
+  month: 'Month',
+  custom: 'Custom',
+}
 
 export type Range = keyof typeof RANGES
 
@@ -25,6 +32,8 @@ export const quarter = computed(() => now.value - (now.value % QUARTER))
 // A day begins at this browser's midnight; custom dates are both taken whole. The others end
 // with the stretch it is now, and move on with the time.
 export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
+  const at = quarter.value // read for custom dates too: what today is compared with moves on
+
   if (range === 'custom') {
     const from = new Date(`${custom.from}T00:00`).getTime(),
       last = new Date(`${custom.to}T00:00`),
@@ -33,15 +42,16 @@ export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
     return { from, to, size: to - from > 2 * DAY + HOUR ? DAY : HOUR }
   }
 
-  const midnight = new Date(quarter.value).setHours(0, 0, 0, 0),
-    next = new Date(quarter.value).setHours(24, 0, 0, 0),
-    hour = quarter.value - new Date(quarter.value).getMinutes() * 60_000 // where the reader is
+  const midnight = new Date(at).setHours(0, 0, 0, 0),
+    next = new Date(at).setHours(24, 0, 0, 0),
+    hour = at - new Date(at).getMinutes() * 60_000 // where the reader is
 
   if (range === '24h') return { from: hour - 23 * HOUR, to: hour + HOUR, size: HOUR }
   if (range === '7d') return { from: midnight - 6 * DAY, to: next, size: DAY }
   if (range === '30d') return { from: midnight - 29 * DAY, to: next, size: DAY }
+  if (range === 'month') return { from: new Date(midnight).setDate(1), to: next, size: DAY }
 
-  const hours = Math.floor((quarter.value - midnight) / HOUR) + 1
+  const hours = Math.floor((at - midnight) / HOUR) + 1
   return { from: midnight, to: midnight + hours * HOUR, size: HOUR }
 }
 

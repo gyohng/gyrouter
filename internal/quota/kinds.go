@@ -56,7 +56,7 @@ func openrouter(body []byte) (Reading, error) {
 	}
 
 	r.Quotas = append(r.Quotas,
-		Quota{Name: "Today", Amount: d.Daily, Unit: "USD"},
+		Quota{Name: "Today, UTC", Amount: d.Daily, Unit: "USD"},
 		Quota{Name: "This week", Amount: d.Weekly, Unit: "USD"},
 		Quota{Name: "This month", Amount: d.Monthly, Unit: "USD"})
 

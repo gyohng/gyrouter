@@ -70,7 +70,7 @@ section.sec(v-if="isCounted")
     .kv(v-for="[name, value] in facts" :key="name")
       dt {{ name }}
       dd {{ value }}
-    .kv(v-if="!row.cost && isPaid(row.served)")
+    .kv(v-if="!row.cost && isPaid(row.credential, row.served)")
       dt Cost $
       dd(v-if="hasPrice(row.served)") No price then
       dd(v-else)

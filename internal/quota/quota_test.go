@@ -42,14 +42,14 @@ func TestKinds(t *testing.T) {
 			"a key with a limit", "openrouter",
 			`{"data":{"label":"sk-or-…","limit":50,"limit_remaining":12.5,"limit_reset":"monthly",
 			"usage":37.5,"usage_daily":1.25,"usage_weekly":9,"usage_monthly":37.5,"is_free_tier":false}}`,
-			"Key limit 37.5/50 USD @0; Today 1.25/0 USD @0; This week 9/0 USD @0; " +
+			"Key limit 37.5/50 USD @0; Today, UTC 1.25/0 USD @0; This week 9/0 USD @0; " +
 				"This month 37.5/0 USD @0",
 		},
 		{
 			"a key without one", "openrouter",
 			`{"data":{"limit":null,"limit_remaining":null,"limit_reset":null,"usage":3,
 			"usage_daily":0,"usage_weekly":1,"usage_monthly":3,"is_free_tier":true}}`,
-			"Free tier; Today 0/0 USD @0; This week 1/0 USD @0; This month 3/0 USD @0",
+			"Free tier; Today, UTC 0/0 USD @0; This week 1/0 USD @0; This month 3/0 USD @0",
 		},
 		{
 			"a coding plan", "zai",

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
 	"github.com/gyohng/gyrouter/internal/store"
 )
 
@@ -86,7 +87,7 @@ func TestLogged(t *testing.T) {
 		}
 	}
 
-	if !streamed.Stream || streamed.Attempts != 1 || streamed.Credential != "b" {
+	if !streamed.Stream || streamed.Attempts != 2 || streamed.Credential != "b" {
 		t.Errorf("the stream was logged as %+v", streamed)
 	}
 
@@ -113,6 +114,42 @@ func TestLogged(t *testing.T) {
 
 	if kept, _ := w.store.Bodies(3); !strings.Contains(string(kept.Response), "Rate limit reached") {
 		t.Errorf("of the failure the client's answer was kept as %s", kept.Response)
+	}
+}
+
+// A model's one account that is waited for has not fallen back.
+func TestLoggedAfterWait(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Models[0].Targets = c.Models[0].Targets[:1]
+		c.Policies[0].Wait = config.Duration(5 * time.Second)
+	})
+
+	limited := reply(429, `{"error":{"message":"Rate limit reached"}}`, "Retry-After", "1")
+	w.plays["a/m"] = []http.HandlerFunc{limited}
+	w.post("/v1/chat/completions", ask)
+
+	delete(w.plays, "a/m")
+	w.post("/v1/chat/completions", ask)
+
+	if row := w.logged(2)[0]; row.Status != 200 || row.Attempts != 1 {
+		t.Errorf("logged as %+v", row)
+	}
+}
+
+func TestCost(t *testing.T) {
+	used := dialect.Usage{Input: 1e6, CacheRead: 1e6, CacheWrite: 1e6}
+
+	for _, c := range []struct {
+		price config.Price
+		want  float64
+	}{
+		{config.Price{Input: 2, CacheRead: 0.5, CacheWrite: 3}, 5.5},
+		{config.Price{Input: 2}, 6},
+		{config.Price{}, 0},
+	} {
+		if got := cost(used, c.price); got != c.want {
+			t.Errorf("at %+v it cost %v, not %v", c.price, got, c.want)
+		}
 	}
 }
 

@@ -127,6 +127,12 @@
         label="Unpark"
         @click="bringBack(credentialOf(t.credential)!)"
       )
+      q-btn.small.push(
+        v-else-if="!t.use && health[i].state === 'untried' && canAsk(keyOf(t))"
+        label="Test"
+        :loading="retrying.has(keyOf(t))"
+        @click="tryAgain([keyOf(t)])"
+      )
 
     .more(v-if="open.has(t)")
       //- What shapes an HTTP request means nothing to a process.
@@ -229,7 +235,7 @@ async function change(key: string) {
   const t = targets.value.find(isIt)
   if (!t) return
 
-  emit('mending', `${t.credential}/${t.model}`)
+  emit('mending', keyOf(t))
   await list(t)
   fields.get(t)?.$el.querySelector('input').select()
 }
@@ -319,7 +325,7 @@ const settled = new WeakMap<Target, string>()
 
 function settle(t: Target) {
   const isListed = lists.get(t.credential ?? '')?.some(l => l.id === t.model)
-  const name = `${t.credential}/${t.model}`
+  const name = keyOf(t)
   if (!isListed || settled.get(t) === name) return
 
   settled.set(t, name)
@@ -338,7 +344,11 @@ async function begin(t?: Target) {
   sources.get(t)?.showPopup()
 }
 
-watch(() => targets.value.at(-1), begin, { immediate: true })
+watch(
+  () => [...targets.value],
+  (now, was = []) => void begin(now.findLast(t => !was.includes(t))),
+  { immediate: true }
+)
 
 // and with that picked, its models are what comes next.
 
@@ -383,10 +393,15 @@ function part(t: Target) {
 
 // "<credential>/<upstream model>" of a model's one account, if it has no more
 function sole(t: Target): string | undefined {
-  if (!t.use) return `${t.credential}/${t.model}`
+  if (!t.use) return keyOf(t)
 
   const { targets } = modelOf(t.use)!
   if (targets.length === 1) return sole(targets[0]!)
+}
+
+// as a cooldown names it
+function keyOf(t: Target) {
+  return `${t.credential}/${t.model}`
 }
 
 function toggle(t: Target) {

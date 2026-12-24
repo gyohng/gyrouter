@@ -323,7 +323,7 @@ export function hold(isHeld: boolean) {
 
   const more = held
   held = []
-  if (more.length) take(more)
+  if (more.length && !log.isAway) take(more)
 }
 
 // Far down the list nothing is put in: it is read anew on the way back.

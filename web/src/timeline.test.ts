@@ -21,6 +21,15 @@ test('a week lasts to midnight on the night the clocks go back', () => {
   now.value = was
 })
 
+test('a month begins on its first', () => {
+  const was = now.value
+  now.value = new Date('2026-10-31T23:30').getTime()
+
+  expect(stretches(spanOf('month'))).toHaveLength(31 + 1) // the hour the clocks went back
+  expect(spanOf('month').from).toBe(new Date('2026-10-01T00:00').getTime())
+  now.value = was
+})
+
 test('a bar belongs to its day after the clocks change', () => {
   const dates = (span: ReturnType<typeof days>) =>
     stretches(span).map(s => new Date(middle(s.t, span)).getDate())

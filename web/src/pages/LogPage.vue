@@ -645,9 +645,9 @@ function measure(list: Element) {
   logs.goAway(list.scrollTop > list.clientHeight)
 }
 
-// On a phone it is the page that scrolls.
+// On a phone it is the page that scrolls, and iOS takes it to its top under an open request.
 function scrolled() {
-  if (isPhone.value) measure(document.documentElement)
+  if (isPhone.value && !selected.value) measure(document.documentElement)
 }
 
 onMounted(() => {

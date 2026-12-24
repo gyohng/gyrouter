@@ -565,12 +565,16 @@ export function hasPrice(id: string) {
   return Object.values(modelOf(id)?.meta.price ?? {}).some(Boolean)
 }
 
-// isPaid is whether a model is paid for by the token, at an account with a key.
-export function isPaid(id: string) {
-  return !!modelOf(id)?.targets.some(t => {
-    const c = config.credentials.find(c => c.id === t.credential)
-    return c?.method === 'http' && c.auth === 'key' && !!c.key
-  })
+// isPaid is whether a model is paid for by the token at an account: one with a key, that is not
+// a coding plan's.
+export function isPaid(credential: string, model: string) {
+  const c = credentialOf(credential),
+    isKeyed = c?.method === 'http' && c.auth === 'key' && !!c.key
+
+  if (!isKeyed || /\/coding\b/.test(c.baseURL)) return false
+
+  const targets = modelOf(model)?.targets ?? []
+  return !targets.some(t => t.credential === credential && t.model?.endsWith(':free'))
 }
 
 export function policyOf(m: Model) {

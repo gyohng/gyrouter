@@ -26,7 +26,7 @@ export const strategies: Strategy[] = [
   {
     id: 'weighted',
     name: 'Weighted',
-    says: 'Takes turns by weight: a target of weight 3 gets three requests for every one that weight 1 gets. For accounts of different sizes.',
+    says: 'Takes turns by weight: a target of weight 3 gets three requests for every one that weight 1 gets. For accounts of different sizes. Weights are set beside the targets.',
     lands: '12131121',
   },
   {

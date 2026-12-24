@@ -47,7 +47,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
   section.sec
     header
       h2 Targets
-      span.hint A credential, or another model. Drag to reorder.
+      span.hint An account that has this model, or another model here. Drag to reorder.
       q-btn.small.push(ref="adder" :icon="symOutlinedAdd" label="Add target")
         //- What is picked may go on to a field of its own; add says where the focus goes.
         TargetMenu(:self="item.id" :targets="form.targets" no-refocus @pick="add")
@@ -117,6 +117,9 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         template(v-if="isCombo && form.policy")
           |
           | Its member models keep their own retries, cooldowns and timeouts.
+        template(v-if="isMixed")
+          |
+          | To keep one for last, put the others in a model of their own and use it here first, on Failover.
 
   section.sec(v-if="isChat")
     header
@@ -168,10 +171,10 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
         NumberInput(v-model="form.meta.price.output")
       label.field
         span.label Cache read
-        NumberInput(v-model="form.meta.price.cacheRead")
+        NumberInput(v-model="form.meta.price.cacheRead" placeholder="as input")
       label.field
         span.label Cache write
-        NumberInput(v-model="form.meta.price.cacheWrite")
+        NumberInput(v-model="form.meta.price.cacheWrite" placeholder="as input")
 
     q-checkbox(v-model="form.hidden" label="Hidden: routable, but absent from /v1/models" dense)
     template(#said)
@@ -237,6 +240,7 @@ import {
   DEFAULT_POLICY,
   filed,
   folderFor,
+  isPeer,
   modelOf,
   newModel,
   newTarget,
@@ -536,8 +540,21 @@ function reached(targets: Target[], through: string, seen = new Set<string>()): 
   })
 }
 
+// A policy other than failover that has unlike accounts to go round.
+const isMixed = computed(() => {
+  if (strategy.value?.id === 'failover' || form.targets.length < 3) return false
+
+  const [first, ...rest] = form.targets.map(t => credentialOf(t.credential))
+  return rest.some(c => !c || (c !== first && !isPeer(c, first)))
+})
+
+// A target goes after those of its own provider: a second subscription before the paid key.
 function add(target: Partial<Target>) {
-  form.targets.push({ ...newTarget(), ...target })
+  const own = credentialOf(target.credential),
+    isNear = (t: Target) => !!own && isPeer(own, credentialOf(t.credential))
+
+  const at = form.targets.findLastIndex(isNear) + 1 || form.targets.length
+  form.targets.splice(at, 0, { ...newTarget(), ...target })
   if (target.use) setTimeout(toLast) // once the menu lets go of the focus
 }
 

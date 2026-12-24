@@ -75,10 +75,10 @@ var itself = regexp.MustCompile(
 		`|not allowed to sample from this model`)
 
 // tooLong is how upstreams say that a conversation is more than the model takes: OpenAI,
-// Anthropic, Z.ai, Gemini, xAI and llama.cpp.
+// Anthropic, Z.ai, Gemini, xAI, Kimi and llama.cpp.
 var tooLong = regexp.MustCompile(`(?i)context.length.exceeded|maximum (context|prompt) length` +
 	`|prompt is too long|prompt exceeds max length|input token count.*exceeds` +
-	`|exceeds the (context window|available context size)`)
+	`|exceeds the (context window|available context size)|exceeded model token limit`)
 
 // IsTooLong tells a request refused for its length.
 func (f *Failure) IsTooLong() bool { return f.Class == Request && tooLong.MatchString(f.Text()) }

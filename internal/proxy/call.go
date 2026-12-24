@@ -838,6 +838,7 @@ func (c *call) record(model string, status int, f *route.Failure) {
 		row.Upstream = c.served.Target.Model
 		row.TTFT = c.first.Sub(c.began).Milliseconds()
 		row.Cost = cost(c.usage, c.served.Model.Meta.Price)
+		row.Attempts += c.passedOver()
 	} else if f != nil && c.failed.Credential != nil {
 		row.Credential, row.Upstream = c.failed.Credential.ID, c.failed.Target.Model
 	}
@@ -855,10 +856,26 @@ func (c *call) record(model string, status int, f *route.Failure) {
 	c.s.Store.Add(row)
 }
 
-// cost is what an answer came to in USD: the four counts at the model's four prices.
+// passedOver counts the targets that were cooling down when their turn came, but for the one
+// that was waited for and answered after all.
+func (c *call) passedOver() int {
+	n := 0
+	for _, s := range c.trace {
+		isServed := s.Credential == c.served.Credential.Name && s.Upstream == c.served.Target.Model
+		if s.Skipped && s.Class != "" && !isServed {
+			n++
+		}
+	}
+
+	return n
+}
+
+// cost is what an answer came to in USD: the four counts at the model's four prices. What a
+// cache holds costs as much as any input where it has no price of its own.
 func cost(u dialect.Usage, p config.Price) float64 {
 	return (float64(u.Input)*p.Input + float64(u.Output)*p.Output +
-		float64(u.CacheRead)*p.CacheRead + float64(u.CacheWrite)*p.CacheWrite) / 1e6
+		float64(u.CacheRead)*cmp.Or(p.CacheRead, p.Input) +
+		float64(u.CacheWrite)*cmp.Or(p.CacheWrite, p.Input)) / 1e6
 }
 
 // intent is what the client asked of thinking: in its body, else in the model's name.
