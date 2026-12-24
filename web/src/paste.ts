@@ -4,6 +4,9 @@ import { fromURL, isHost, isKey, keyOf } from '@/presets'
 // A key or a URL pasted onto a page, for the new credential it begins.
 export const pasted = ref('')
 
+// The model a pasted example asks for, which the first import begins with.
+export const wanted = ref('')
+
 // usePaste listens for one while the page is open and has a use for it. What is pasted into a
 // field or a dialog is for that alone.
 export function usePaste(begin: () => void, isWanted = () => true) {

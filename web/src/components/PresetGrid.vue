@@ -41,7 +41,7 @@ import { computed, onMounted, ref } from 'vue'
 import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { fits } from '@/find'
-import { pasted } from '@/paste'
+import { pasted, wanted } from '@/paste'
 import {
   fresh,
   fromURL,
@@ -49,6 +49,7 @@ import {
   isHost,
   isKey,
   keyOf,
+  modelIn,
   ownerOf,
   TOKEN,
   type Preset,
@@ -128,6 +129,7 @@ function paste(e: ClipboardEvent) {
 function take(text: string) {
   const pointed = pointedAt(text)
   if (pointed) {
+    wanted.value = modelIn(text)
     emit('pick', { ...pointed, key: pointed.key || key.value })
     return true
   }

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { baseOf, envOf, fromURL, headersOf, isKey, keyOf, known, ownerOf } from '@/presets'
+import { baseOf, envOf, fromURL, headersOf, isKey, keyOf, known, modelIn, ownerOf } from '@/presets'
 import { state } from '@/stores/state'
 import { newCredential, unused } from '@/stores/config'
 
@@ -113,6 +113,9 @@ test('an example starts its credential, with the key that is in it', () => {
   const env = `OPENAI_API_KEY=${key}\nOPENAI_BASE_URL=https://a.example/v1`
   expect(start(env)).toEqual(['a.example', 'chat', key])
   expect(start(`https://a.example/v1\n${key}`)).toEqual(['a.example', 'chat', key])
+
+  expect([curl, python].map(modelIn)).toEqual(['deepseek-chat', ''])
+  expect(modelIn('model="a/b:free", max_tokens=4')).toBe('a/b:free')
 
   expect(start('Read https://a.example/docs/v1 first')).toBeUndefined()
   expect(start('two words')).toBeUndefined()

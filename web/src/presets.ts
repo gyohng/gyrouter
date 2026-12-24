@@ -384,6 +384,11 @@ function fromExample(text: string) {
   return c ? { ...c, key } : undefined
 }
 
+// modelIn is the model an example asks for.
+export function modelIn(text: string) {
+  return /\bmodel["']?\s*[:=]\s*["']([^"'\s]+)["']/.exec(text)?.[1] ?? ''
+}
+
 // bared is an address without what came along when it was copied: the variable it was in, quotes,
 // and a comma.
 function bared(text: string) {

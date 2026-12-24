@@ -144,6 +144,7 @@ import { attempt } from '@/attempt'
 import { undoably } from '@/erase'
 import { exactFirst, fits } from '@/find'
 import { count, short } from '@/format'
+import { wanted } from '@/paste'
 import {
   addModels,
   bare,
@@ -274,8 +275,15 @@ async function list() {
     if (!models.length) throw new Error('It answered, but has no models yet.')
 
     listed.value = models
+    const first = wanted.value
+    wanted.value = ''
+
     if (standsIn()) return
-    if (fresh.value.length === 1 || models.length <= HANDFUL) tick()
+    if (fresh.value.length === 1 || models.length <= HANDFUL) return tick()
+    if (!fresh.value.includes(first)) return
+
+    ticked.value = [first]
+    lookOver()
   } catch (e) {
     if (mine === asked) refusal.value = (e as Error).message
   }
