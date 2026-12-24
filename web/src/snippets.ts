@@ -90,6 +90,7 @@ codex --profile gyrouter`,
   {
     name: 'opencode',
     minds: true,
+    note: 'If the file is there already, add only the gyrouter part to its provider section, to keep the rest.',
     snippet: (base, key, models) => `// ~/.config/opencode/opencode.json
 {
   "$schema": "https://opencode.ai/config.json",
@@ -109,6 +110,7 @@ codex --profile gyrouter`,
   {
     name: 'pi',
     minds: true,
+    note: 'If the file is there already, add only the gyrouter part to its providers, to keep the rest. Then pick the model in pi with /model.',
     snippet: (base, key, models) => `// ~/.pi/agent/models.json
 {
   "providers": {
