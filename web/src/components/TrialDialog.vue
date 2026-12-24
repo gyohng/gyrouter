@@ -208,6 +208,7 @@ if ('model' in props.what || upstream.value) void run()
 
 <style lang="sass" scoped>
 .model
+  padding-block: 6px
   line-height: 16px
   overflow-wrap: anywhere
 

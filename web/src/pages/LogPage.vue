@@ -898,5 +898,6 @@ onUnmounted(() => {
     max-width: none
 
   .chips
+    min-width: 0
     margin-left: 0
 </style>

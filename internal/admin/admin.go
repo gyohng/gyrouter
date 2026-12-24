@@ -93,7 +93,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"GET /api/chats":         s.chats,
 		"POST /api/chats":        s.restoreChat,
 		"GET /api/chats/search":  s.findChats,
-		"GET /api/chats/{id}":    s.chat,
+		"GET /api/chats/{id}":    zipped(s.chat),
 		"PUT /api/chats/{id}":    s.saveChat,
 		"DELETE /api/chats/{id}": s.dropChat,
 

@@ -187,7 +187,7 @@ import {
 } from '@/stores/state'
 
 // The credential to list first; otherwise the newest that no model uses yet.
-const props = defineProps<{ from?: string }>()
+const props = defineProps<{ from?: string; near?: string | null }>()
 const emit = defineEmits<{ done: [refusal: string]; imported: [folder: string] }>()
 
 const HANDFUL = 6 // models, most often all wanted
@@ -284,7 +284,7 @@ async function list() {
 
   // An answer that comes after another credential was picked is not for this list.
   const mine = ++asked
-  folder.value = folderFor(credential.value)
+  folder.value = folderFor(credential.value, props.near)
 
   try {
     const models = await upstreamModels(credential.value)

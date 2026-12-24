@@ -37,8 +37,8 @@ main.login
 </template>
 
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { onMounted, ref, useTemplateRef } from 'vue'
+import { loadRouteLocation, useRouter } from 'vue-router'
 import type { QInput } from 'quasar'
 import {
   symOutlinedVisibility,
@@ -71,6 +71,9 @@ async function enter() {
     isBusy.value = false
   }
 }
+
+// The page asked for is fetched while the password is typed.
+onMounted(() => void loadRouteLocation(router.resolve(asked.page)).catch(() => {}))
 
 document.title = 'Sign in · gyrouter'
 </script>

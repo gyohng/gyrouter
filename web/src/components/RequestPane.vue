@@ -343,6 +343,7 @@ void load()
 
 button.to
   padding: 0
+  text-align: left
   border: 0
   background: none
   font: inherit

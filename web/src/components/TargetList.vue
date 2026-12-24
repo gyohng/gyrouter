@@ -53,6 +53,8 @@
           dense
           @update:model-value="offer(t)"
         )
+          template(#selected-item="{ opt }")
+            span.ellipsis(:title="opt.name") {{ opt.name }}
           template(#option="{ itemProps, opt }")
             q-item(v-bind="itemProps")
               q-item-section(style="flex: 1 1 auto")
@@ -65,6 +67,7 @@
           :ref="el => fields.set(t, el as QSelect)"
           :model-value="t.model"
           :options="found"
+          :title="t.model"
           aria-label="Upstream model"
           placeholder="upstream's name"
           input-debounce="0"

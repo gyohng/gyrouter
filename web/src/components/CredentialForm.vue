@@ -527,13 +527,15 @@ async function keep(isSignInNext = false) {
   else if (isMended) test()
 }
 
-// One that is called by its address goes on to be.
+// One without a name is called by its address, and one that is goes on to be.
 function follow() {
-  const { name, baseURL } = props.item,
-    now = hostOf(form.baseURL)
-  if (!now || now === hostOf(baseURL)) return
+  const { id, name, baseURL } = props.item,
+    now = hostOf(form.baseURL),
+    isCalledByIt = form.name === name && name === hostOf(baseURL) && now !== name
+  if (!now || (form.name.trim() && !isCalledByIt)) return
 
-  if (form.name === name && name === hostOf(baseURL)) form.name = unused(now, config.credentials)
+  const others = config.credentials.filter(c => c.id !== id)
+  form.name = unused(now, others)
 }
 
 // The copy of a signed-in account is for another one, not signed in yet. A CLI's login is in its

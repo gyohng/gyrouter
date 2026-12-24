@@ -283,6 +283,7 @@ q-page.page
   ImportDialog(
     v-if="isImporting"
     :from="source"
+    :near="folder"
     @done="isImporting = false"
     @imported="showFolder"
   )

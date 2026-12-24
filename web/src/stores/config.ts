@@ -211,13 +211,17 @@ export function newTarget(): Target {
 }
 
 // Where the models of a credential are filed unless said otherwise: with the last of them that
-// goes by its upstream's name and is in a folder, or in one by the credential's.
-export function folderFor(credential: string) {
+// goes by its upstream's name and is in a folder, one near the open folder first, or in one by the
+// credential's.
+export function folderFor(credential: string, near?: string | null) {
   const ownOf = ({ targets: [first] }: Model) =>
     first?.credential === credential && first.model ? filed('', first.model) : ''
 
   const own = config.models.filter(m => ownOf(m) && `/${m.id}`.endsWith(`/${ownOf(m)}`)),
-    last = own.findLast(m => m.id !== ownOf(m)) ?? own.at(-1)
+    last =
+      own.findLast(m => near && m.id.startsWith(`${near}/`)) ??
+      own.findLast(m => m.id !== ownOf(m)) ??
+      own.at(-1)
   if (last) return last.id.slice(0, -ownOf(last).length - 1)
 
   const name = credentialOf(credential)?.name ?? ''

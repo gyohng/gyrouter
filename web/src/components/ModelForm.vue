@@ -169,6 +169,7 @@ q-form(
             :aria-pressed="form.meta[m.field].includes(kind)"
             @click="flip(form.meta[m.field], kind)"
           ) {{ kind }}
+        span.hint(v-if="m.field === 'input' && !isLent") What is not ticked is refused. With none ticked, all is let through.
 
       label.field
         span.label Input, $ per 1M
@@ -563,13 +564,12 @@ const isUnlike = computed(() => {
   return new Set(named).size > 1
 })
 
-const REFUSED = 'Media it does not take is refused; with none ticked, all is let through.'
+const isLent = computed(() => form.targets[0]?.use !== undefined)
 
 const reports = computed(() => {
-  const isLent = form.targets[0]?.use !== undefined
-  if (!isLent && isUnlike.value)
-    return `What /v1/models reports. All targets are counted at this one price: add them as models to have each at its own. ${REFUSED}`
-  if (!isLent) return `What /v1/models reports, and costs are counted by. ${REFUSED}`
+  if (!isLent.value && isUnlike.value)
+    return 'What /v1/models reports. All targets are counted at this one price: add them as models to have each at its own.'
+  if (!isLent.value) return 'What /v1/models reports, and costs are counted by.'
 
   return "What /v1/models reports: its first member's, while there is no more here than a context or an output limit. Costs go by the member that answers."
 })

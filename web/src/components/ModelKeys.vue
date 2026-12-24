@@ -4,7 +4,8 @@ section.sec(v-if="barred.length")
     h2 Not for
     span.hint These keys may not use it. Click one to let it.
   .chips
-    button.chip.big(v-for="k in barred" :key="k.id" type="button" @click="open(k)") {{ k.name }}
+    button.chip.big(v-for="k in barred" :key="k.id" type="button" @click="open(k)")
+      span.ellipsis(:title="k.name") {{ k.name }}
 
 KeyDialog(
   v-if="editing"
@@ -37,3 +38,8 @@ function open(k: Key) {
   else editing.value = k
 }
 </script>
+
+<style lang="sass" scoped>
+.chip
+  max-width: 100%
+</style>

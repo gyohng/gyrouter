@@ -901,7 +901,7 @@ watch(
 
 // beside the ranges there is no room for all of them
 @media (max-width: 1199px)
-  .figs em
+  .figs em, .figs .gt-sm
     display: none
 
 // nor for any beside them on a small tablet: they get a line of their own, as on a phone

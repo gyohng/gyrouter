@@ -281,13 +281,20 @@ func (n *Node) serve(srv *tsnet.Server, funnel bool) *Status {
 
 	go n.answer(plain)
 
+	lc, err := srv.LocalClient()
+	if err != nil {
+		return &Status{Error: err.Error()}
+	}
+
+	conf := secured(lc.GetCertificate)
+
 	var (
 		s      Status
 		secure net.Listener
 	)
 
 	if funnel {
-		secure, err = srv.ListenFunnel("tcp", ":443")
+		secure, err = srv.ListenFunnel("tcp", ":443", tsnet.FunnelTLSConfig(conf))
 		if err != nil {
 			s.Error = "Funnel: " + err.Error()
 		}
@@ -296,7 +303,7 @@ func (n *Node) serve(srv *tsnet.Server, funnel bool) *Status {
 	}
 
 	if secure == nil {
-		secure, err = srv.ListenTLS("tcp", ":443")
+		secure, err = listenTLS(srv, conf)
 		if err != nil {
 			s.Error = "HTTPS: " + err.Error() // most often why there is no Funnel either
 		}
@@ -308,6 +315,26 @@ func (n *Node) serve(srv *tsnet.Server, funnel bool) *Status {
 	}
 
 	return &s
+}
+
+// secured is what HTTPS is offered with. Left to itself, tsnet offers no HTTP/2, and a browser
+// would fetch the page six files at a time.
+func secured(certificate func(*tls.ClientHelloInfo) (*tls.Certificate, error)) *tls.Config {
+	return &tls.Config{GetCertificate: certificate, NextProtos: []string{"h2", "http/1.1"}}
+}
+
+func listenTLS(srv *tsnet.Server, conf *tls.Config) (net.Listener, error) {
+	if len(srv.CertDomains()) == 0 {
+		return nil, errors.New("MagicDNS and HTTPS have to be enabled in the Tailscale admin panel. " +
+			"See https://tailscale.com/s/https")
+	}
+
+	ln, err := srv.Listen("tcp", ":443")
+	if err != nil {
+		return nil, err
+	}
+
+	return tls.NewListener(ln, conf), nil
 }
 
 // answer serves the handler on a listener until the node closes it. A request that came by
