@@ -62,10 +62,16 @@ function dated(from: number, to: number): Span {
 }
 
 // As much of the time before a span as has passed of the span itself, starting as many whole
-// days earlier.
-export function before({ from, to }: Span): Span {
-  const back = Math.max(Math.ceil((to - from - HOUR) / DAY), 1) * DAY,
-    passed = Math.max(Math.min(Date.now(), to) - from, 0)
+// days earlier. A month is held against the one before it, from its first.
+export function before({ from, to }: Span, isMonth = false): Span {
+  const passed = Math.max(Math.min(Date.now(), to) - from, 0)
+
+  if (isMonth) {
+    const first = new Date(from).setMonth(new Date(from).getMonth() - 1)
+    return { from: first, to: Math.min(first + passed, from), size: from - first }
+  }
+
+  const back = Math.max(Math.ceil((to - from - HOUR) / DAY), 1) * DAY
   return { from: from - back, to: from - back + passed, size: back }
 }
 

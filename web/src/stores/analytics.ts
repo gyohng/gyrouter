@@ -199,7 +199,7 @@ export function total(list: Sum[], group: string[] = []) {
 
     for (const k of ADDED) all[k] += s[k]
     all.last = Math.max(all.last, s.last)
-    all.duration += s.duration * s.requests
+    all.duration += s.duration * (s.requests - s.errors)
     all.ttft += s.ttft * firsts
     answered += firsts
 
@@ -208,7 +208,7 @@ export function total(list: Sum[], group: string[] = []) {
     took += s.output / s.speed
   }
 
-  all.duration /= all.requests || 1
+  all.duration /= all.requests - all.errors || 1
   all.ttft /= answered || 1
   all.speed = took && timed / took
   return all

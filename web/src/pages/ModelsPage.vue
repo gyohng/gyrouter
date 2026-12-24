@@ -53,7 +53,7 @@ q-page.page
     section.pane.list(
       :class="{ ruled: hasPolicies, picking: picked.length }"
       aria-label="Models"
-      @keydown.esc="ticked = []"
+      @keydown.esc="isFinding ? showChosen() : (ticked = [])"
     )
       header.head(v-if="picked.length && !isFinding")
         b.grow.text-no-wrap
@@ -72,12 +72,12 @@ q-page.page
               )
                 q-item-section Combine into one model
               q-item(clickable)
-                q-item-section Add a fallback…
+                q-item-section Add a target…
                 FindMenu(
-                  :choices="fallbacks"
+                  :choices="others"
                   placeholder="Find a model"
                   anchor="top start"
-                  @pick="fallBack($event.name)"
+                  @pick="addTarget($event.name)"
                 )
               q-item(v-if="config.policies.length > 1" clickable)
                 q-item-section Policy…
@@ -136,7 +136,7 @@ q-page.page
           outlined
           dense
           @focus="isFinding = chosen.length > 0"
-          @keydown.enter="shown[0] && select(shown[0].id)"
+          @keydown.enter="pickFirst"
           @keydown.esc="stopFinding"
         )
           template(#prepend)
@@ -484,7 +484,10 @@ function openFolder(path: string) {
 function showFolder(path: string) {
   find.value = ''
   if (folders.value.some(f => f.path === path)) openFolder(path)
-  else folder.value = null
+  else {
+    folder.value = null
+    find.value = path && `${path}/` // it holds only folders, and is not among them
+  }
 }
 
 async function keep(form: Model) {
@@ -513,6 +516,17 @@ async function offerName(was: string, id: string) {
     multiLine: true,
     actions: [{ label: `Keep ${was} too`, color: 'white', handler }],
   })
+}
+
+// Enter opens the first found; while some are ticked it ticks it, and makes way for the next search.
+function pickFirst() {
+  const [first] = shown.value
+  if (!first) return
+  if (!chosen.value.length) return void select(first.id)
+  if (!find.value) return
+
+  if (!ticked.value.includes(first.id)) tick(first.id)
+  find.value = ''
 }
 
 // With Shift, all from the one ticked last to this one.
@@ -550,17 +564,18 @@ async function combine() {
   if (await start({ ...newModel(), targets })) ticked.value = []
 }
 
-const fallbacks = computed(() =>
+const others = computed(() =>
   modelsByName.value
     .filter(m => !picked.value.includes(m.id))
     .map(m => ({ name: m.id, state: modelHealth(m).state }))
 )
 
-// fallBack gives the ticked models one more target, after their own.
-async function fallBack(use: string) {
+// addTarget gives the ticked models one more, after their own.
+async function addTarget(use: string) {
   const lacks = (id: string) => !modelOf(id)!.targets.some(t => t.use === use),
     ids = picked.value.filter(lacks)
   if (!ids.length) return Notify.create({ message: `They have ${use} already` })
+  if (ids.includes(editing.value?.id ?? '') && !(await mayLeave())) return
 
   const models = ids.map(id => ({ ...newModel(), id, targets: [{ ...newTarget(), use }] })),
     done = `${use} added to ${count(ids.length, 'model')}`

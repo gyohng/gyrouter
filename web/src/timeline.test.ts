@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { now } from '@/stores/state'
-import { middle, spanName, spanOf, stretches } from '@/timeline'
+import { before, middle, spanName, spanOf, stretches } from '@/timeline'
 
 const zone = process.env.TZ ?? ''
 beforeAll(() => void (process.env.TZ = 'Europe/London'))
@@ -31,6 +31,12 @@ test('a month begins on its first', () => {
   now.value = new Date('2026-11-01T09:00').getTime()
   expect(stretches(spanOf('month'))).toHaveLength(24)
   now.value = was
+})
+
+test('a month is held against the whole one before it', () => {
+  const { from, to } = before(days('2026-10-01', '2026-10-31'), true)
+  expect(from).toBe(new Date('2026-09-01T00:00').getTime())
+  expect(to).toBe(new Date('2026-10-01T00:00').getTime())
 })
 
 test('a new month has room for its name', () => {

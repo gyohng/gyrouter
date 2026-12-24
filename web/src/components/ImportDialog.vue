@@ -52,11 +52,12 @@ q-dialog(
         template(v-else)
           p.hint(v-if="unlisted.length") 
             | Not in its list, though models here ask for it:
-            template(v-for="([name, model], i) in unlisted" :key="name")
+            template(v-for="([name, model], i) in unlisted.slice(0, 5)" :key="name")
               | {{ i ? ', ' : ' ' }}
               router-link(
                 :to="{ path: '/models', query: { model, target: `${credential}/${name}` } }"
               ) {{ name }}
+            | {{ unlisted.length > 5 ? ` and ${unlisted.length - 5} more` : '' }}
           .lane
             q-input.grow(
               v-model="find"

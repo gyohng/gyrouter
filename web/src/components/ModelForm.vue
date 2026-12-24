@@ -513,7 +513,7 @@ const reports = computed(() => {
   const isLent = form.targets[0]?.use !== undefined
   if (!isLent) return 'What /v1/models reports, and costs are counted by.'
 
-  return "What /v1/models reports: its first member's, while this is empty. Costs go by the member that answers."
+  return "What /v1/models reports: its first member's, while there is no more here than a context or an output limit. Costs go by the member that answers."
 })
 
 // What the closed metadata says.

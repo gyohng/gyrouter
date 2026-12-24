@@ -252,11 +252,13 @@ const REASONS: Record<string, string> = {
 export const CLASSES = Object.keys(REASONS)
 
 const ABSENT = / is not installed: /,
-  SILENT = / went silent$/
+  SILENT = / went silent$/,
+  CUT = / stopped short$/
 
 // said: what it said of itself, where that is known
 export function reason(kind: string, said = '') {
   if (ABSENT.test(said)) return 'Not installed'
+  if (CUT.test(said)) return 'Answer broke off'
   return SILENT.test(said) ? 'Timed out' : (REASONS[kind] ?? kind)
 }
 

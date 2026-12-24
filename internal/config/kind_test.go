@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestKindNamed(t *testing.T) {
 	for id, want := range map[string]string{
@@ -15,5 +18,21 @@ func TestKindNamed(t *testing.T) {
 		if got := KindNamed(id); got != want {
 			t.Errorf("%s is for %q, want %q", id, got, want)
 		}
+	}
+}
+
+func TestDescribed(t *testing.T) {
+	c := &Config{models: map[string]*Model{
+		"small": {Targets: []Target{{Model: "s"}}, Efforts: map[string]string{"high": "high"},
+			Meta: Meta{Name: "Small", Context: 100, MaxOutput: 10, Tools: true}},
+		"combo": {Targets: []Target{{Use: "small"}}},
+	}}
+	long := &Model{Targets: []Target{{Use: "combo"}}, Meta: Meta{Name: "Long", Context: 1000}}
+
+	got, efforts := c.Described(long)
+	want := Meta{Name: "Long", Context: 1000, MaxOutput: 10, Tools: true}
+
+	if !reflect.DeepEqual(got, want) || efforts["high"] == "" {
+		t.Errorf("a combo with a context of its own is %+v with %v", got, efforts)
 	}
 }

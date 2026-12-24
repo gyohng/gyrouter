@@ -286,7 +286,7 @@ type Sum struct {
 	Cost       float64 `json:"cost"`
 	Uncosted   int     `json:"uncosted"` // used tokens, but had no price
 	TTFT       float64 `json:"ttft"`     // mean ms, over the requests that were answered
-	Duration   float64 `json:"duration"` // mean ms
+	Duration   float64 `json:"duration"` // mean ms, over those that did not fail
 	Speed      float64 `json:"speed"`    // output tokens a second, over the time spent on them
 	Last       int64   `json:"last"`     // when the last of them came, unix ms
 }
@@ -317,7 +317,8 @@ func (s *Store) Analytics(q Query, by []string, bucket time.Duration) ([]Sum, er
 			SUM(`+outcomes["fellback"]+`), SUM(input), SUM(output), SUM(cache_read),
 			SUM(cache_write), SUM(reasoning), SUM(cost),
 			SUM(cost = 0 AND input + output + cache_read + cache_write > 0),
-			COALESCE(AVG(NULLIF(ttft, 0)), 0), AVG(duration),
+			COALESCE(AVG(NULLIF(ttft, 0)), 0), 
+			COALESCE(AVG(CASE WHEN NOT (`+outcomes["failed"]+`) THEN duration END), 0),
 			COALESCE(SUM(output) * 1000.0 / SUM(CASE WHEN output > 0 THEN `+took+` END), 0), MAX(ts)
 		FROM requests WHERE `+where+`
 		GROUP BY `+cols+` ORDER BY `+cols, args...)

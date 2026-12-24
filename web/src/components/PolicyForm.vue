@@ -34,7 +34,7 @@ q-form(:inert="isHeld" @submit="keep")
       )
     header
       h2 Strategy
-      span.hint Which target a request tries first. If it fails, the next ones in the list follow, skipping any that are cooling down.
+      span.hint Which target a request tries first. If it fails, or the request is too long for it, the next ones in the list follow, skipping any that are cooling down.
     .cols.c3
       label.box.tile.pick(
         v-for="s in strategies"
@@ -59,7 +59,7 @@ q-form(:inert="isHeld" @submit="keep")
       label.field
         span.label Targets at most
         NumberInput.short(v-model="form.attempts" placeholder="all")
-        span.hint How many one request tries before it gives up.
+        span.hint How many one request tries before it gives up. In a combo, the accounts of all its members count.
       label.field(v-for="t in COOLING" :key="t.field")
         span.label {{ t.label }}
         q-input.num.short(
@@ -173,7 +173,7 @@ const PATIENCE = [
   {
     field: 'firstByte',
     label: 'For the first byte',
-    hint: 'Gives up on a target that has sent nothing, and moves to the next.',
+    hint: 'Moves on from a target whose stream has not even opened. Thinking in silence after that falls under the next field.',
   },
   {
     field: 'idle',

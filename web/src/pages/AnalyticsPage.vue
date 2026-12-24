@@ -126,6 +126,13 @@ q-page.page
         | {{ uncounted.length > 4 ? ` and ${count(uncounted.length - 4, 'other')}` : '' }}
       p.hint(v-if="metric === 'cost' && covered")
         | {{ money(covered) }} of this was answered by subscriptions, at list prices.
+      p.hint(v-if="metric !== 'speed' && members.length > 1")
+        | Answered by {{ members.map(m => `${m.name} ${say(pick(m.sum))}`).join(', ') }}.
+      p.hint(v-if="isCut")
+        | Requests are kept for
+        |
+        router-link(to="/settings#keep-requests") {{ count(config.settings.log.days, 'day') }}
+        | : what came before that is not counted here.
 
     .overflow-auto(v-if="metric !== 'speed'" :class="{ stale: isReading || failure }")
       KeyUsage(
@@ -472,9 +479,13 @@ const all = computed(() => total(sums.value))
 // start: that would make any traffic look like growth.
 const was = shallowRef<Sum>()
 
+function earlier() {
+  return before(span.value, range.value === 'month')
+}
+
 const since = computed(() => {
-  const { from, to } = before(span.value)
-  return `Against ${moment(from)} to ${moment(to)}`
+  const { from, to } = earlier()
+  return `Against ${moment(from)} to ${moment(to)}: ${amounts(was.value!)}`
 })
 
 const per = computed(() => {
@@ -511,6 +522,18 @@ function ranked(under: (s: Sum) => string, name: (id: string) => string) {
 }
 
 const groups = computed(() => ranked(...UNDER[by.value]))
+
+// Which models answered for the one shown, as those of a combo do.
+const members = computed(() => {
+  const own = only.model ? sums.value.filter(s => s.group[4]) : []
+  const list = split(own, s => s.group[4]!).sort((a, b) => pick(b) - pick(a))
+  return list.map(sum => ({ name: sum.group[0]!, sum }))
+})
+
+const isCut = computed(() => {
+  const { days } = config.settings.log
+  return sums.value.length > 0 && days > 0 && span.value.from < now.value - days * DAY
+})
 
 // A speed is not of a key and a model at once.
 const speedBy = computed(() => {
@@ -752,11 +775,11 @@ async function load(isSummed = false) {
 }
 
 async function compare(asked: number) {
-  const earlier = before(span.value),
-    week = { from: earlier.from - 7 * DAY, to: earlier.from, size: 7 * DAY }
+  const past = earlier(),
+    week = { from: past.from - 7 * DAY, to: past.from, size: 7 * DAY }
 
   const sumOf = (s: Span, whose: Only) => fetchSums({ span: s, by: [] }, whose, 0).catch(() => [])
-  const [got, older] = await Promise.all([sumOf(earlier, only), sumOf(week, {})])
+  const [got, older] = await Promise.all([sumOf(past, only), sumOf(week, {})])
   if (asked !== turn) return
 
   was.value = got.length && older.length ? total(got) : undefined

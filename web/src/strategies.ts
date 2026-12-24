@@ -45,7 +45,7 @@ export const strategies: Strategy[] = [
   {
     id: 'least-busy',
     name: 'Least busy',
-    says: 'Starts at the target whose account has the fewest requests in flight. Spreads load over accounts with concurrency limits.',
+    says: 'Starts at the target whose account has the fewest requests in flight, the first in the list among equals. For accounts with concurrency limits.',
     lands: '12323312',
     lasts: '62131321',
   },
