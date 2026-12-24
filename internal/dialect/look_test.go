@@ -151,6 +151,8 @@ func TestParseError(t *testing.T) {
 			Error{"RESOURCE_EXHAUSTED", "429", "Quota exceeded"}},
 		{"a string", `{"error":"model is loading"}`, Error{"", "", "model is loading"}},
 		{"fastapi", `{"detail":"Not authenticated"}`, Error{"", "", "Not authenticated"}},
+		{"minimax", `{"choices":null,"base_resp":{"status_code":1008,"status_msg":"insufficient balance"}}`,
+			Error{"", "1008", "insufficient balance"}},
 		{"not json", "upstream connect error", Error{"", "", "upstream connect error"}},
 		{"a web page", "<html><head>\n<title>\n 502 Bad Gateway &amp; so on</title></head><h1>x</h1></html>",
 			Error{"", "", "502 Bad Gateway & so on"}},

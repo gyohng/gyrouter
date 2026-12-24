@@ -145,7 +145,12 @@ func (p *Local) tmux(
 
 	// The answer may call a tool the way the prompt told it to, as any CLI's may.
 	found := callsIn(a.Request)
-	answer := found.text(gained(before, after, f.prompt, ready))
+	said := gained(before, after, f.prompt, ready)
+	if said == "" {
+		return fmt.Errorf("%s showed no answer", cr.Name)
+	}
+
+	answer := found.text(said)
 	for _, e := range append(answer, found.end("end")...) {
 		emit(e)
 	}

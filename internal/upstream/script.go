@@ -3,6 +3,7 @@ package upstream
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -117,8 +118,8 @@ func (p *Local) script(
 	}
 
 	// A pipe ends as its last command does, whatever became of the first.
-	if !begun && !said.isEmpty() {
-		return errors.New(strings.TrimSpace(string(said.kept)))
+	if !begun {
+		return errors.New(cmp.Or(strings.TrimSpace(string(said.kept)), cr.Name+" printed nothing"))
 	}
 
 	if isJSON {

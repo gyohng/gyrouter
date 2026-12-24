@@ -584,6 +584,7 @@ func TestScript(t *testing.T) {
 		{"a failure is told in its own words", `echo "quota exceeded" >&2; exit 2`, "", "quota exceeded"},
 		{"a stream cut short is a failure", `printf 'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n'`,
 			"", "stream stopped short"},
+		{"silence is no answer", `true`, "", "printed nothing"},
 		{"a pipe fails with its first command", `nosuchprogram | cat`, "", "not found"},
 		{"a failure may be told as an answer is", `echo the server is down; exit 1`,
 			"", "the server is down"},

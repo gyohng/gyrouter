@@ -84,6 +84,10 @@ func ParseError(body []byte) *Error {
 		}
 	}
 
+	if base, err := shallow.Parse(o.Get("base_resp")); err == nil && e.Message == "" { // MiniMax's
+		e.Message, e.Code = base.Text("status_msg"), scalar(base.Get("status_code"))
+	}
+
 	inner := o.Get("error")
 	if inner == nil && o.Has("response") { // response.failed carries it one level down
 		if response, err := shallow.Parse(o.Get("response")); err == nil {
