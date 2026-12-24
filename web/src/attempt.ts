@@ -1,19 +1,27 @@
 import { copyToClipboard, Dialog, Notify } from 'quasar'
 
+let refusals: (() => void)[] = [] // each takes one off the screen
+
 // attempt runs what the user asked for and says how it went: the server's refusal in its
 // own words, or the given word that it is done. It answers whether it went through. A refusal
-// comes at the top, where no keyboard is over it, and the rest below, clear of the buttons.
+// comes at the top, where no keyboard is over it, and the rest below, clear of the buttons. What
+// is done takes the refusals before it away.
 export async function attempt(action: () => Promise<unknown>, done?: string) {
   try {
     await action()
   } catch (e) {
     const { message } = e as Error
     const timeout = Math.max(3000, message.length * 60) // to be read
-    Notify.create({ type: 'negative', position: 'top', message, timeout })
+    refusals.push(Notify.create({ type: 'negative', position: 'top', message, timeout }))
     return false
   }
 
-  if (done) Notify.create({ message: done })
+  if (done) {
+    for (const dismiss of refusals) dismiss()
+    refusals = []
+    Notify.create({ message: done })
+  }
+
   return true
 }
 
