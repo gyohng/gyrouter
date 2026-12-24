@@ -300,8 +300,11 @@ export function ownerOf(key: string) {
 }
 
 // keysIn finds the vendors' keys in an .env, or in a list of keys: whose each is, by its looks or
-// else by the name of its variable.
-export function keysIn(text: string) {
+// else by the name of its variable. Many vendors' begin with sk- alone: one of those may be left
+// without its preset, to be asked about.
+export type Found = { key: string; preset?: Preset }
+
+export function keysIn(text: string): Found[] {
   const line =
       /^(?:([a-z]+)_(?:\w+_)?(?:KEY|TOKEN)(?:_?\d+)?=)?["']?([\w.-]+)["';,]*(?:\s+#.*)?$/gim,
     found = new Map([...envOf(text).matchAll(line)].map(([, vendor, key]) => [key!, vendor]))
@@ -311,7 +314,10 @@ export function keysIn(text: string) {
       `${p.name} ${p.also}`.toLowerCase().split(' ').includes(vendor.toLowerCase())
     const preset = ownerOf(key) ?? groups[0]!.presets.find(isNamed)
 
-    return isKey(key) && preset?.apis && !preset.oauth ? [{ preset, key }] : []
+    if (!isKey(key)) return []
+    if (!preset) return /^sk-/.test(key) ? [{ key }] : []
+
+    return preset.apis && !preset.oauth ? [{ key, preset }] : []
   })
 }
 

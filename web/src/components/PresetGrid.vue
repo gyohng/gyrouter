@@ -11,8 +11,21 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
         p New in what was pasted: {{ count(several.length, 'account') }}.
         .keys.box
           .lane(v-for="(s, i) in several" :key="i")
-            b.grow {{ s.preset.name }}
+            b.grow(v-if="s.preset && !s.isAsked") {{ s.preset.name }}
+            .grow(v-else)
+              q-select(
+                v-model="s.preset"
+                :options="KEYED"
+                option-label="name"
+                :display-value="s.preset?.name ?? 'Whose is it?'"
+                aria-label="Whose key it is"
+                options-dense
+                outlined
+                dense
+              )
             span.mono.dim {{ masked(s.key) }}
+
+        p.hint(v-if="ours.length < several.length") Several vendors' keys begin like that. One left unanswered is not added.
 
       footer
         q-space
@@ -20,7 +33,8 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
         q-btn(
           color="dark"
           autofocus
-          :label="several.length > 1 ? `Add all ${several.length}` : 'Add it'"
+          :label="`Add ${ours.length || ''}`"
+          :disable="!ours.length"
           :loading="isBusy"
           @click="addAll"
         )
@@ -75,6 +89,7 @@ import {
   modelIn,
   ownerOf,
   TOKEN,
+  type Found,
   type Preset,
 } from '@/presets'
 import { config, save, type Credential } from '@/stores/config'
@@ -90,7 +105,7 @@ function leave() {
 
 const find = ref(''),
   key = ref(''), // pasted, and not known by its looks
-  several = ref<ReturnType<typeof keysIn>>([]), // pasted together, and not here yet
+  several = ref<(Found & { isAsked: boolean })[]>([]), // pasted together, and not here yet
   isBusy = ref(false)
 
 const router = useRouter()
@@ -156,7 +171,8 @@ function paste(e: ClipboardEvent) {
 function take(text: string) {
   const keys = keysIn(text)
   if (keys.length > 1) {
-    several.value = keys.filter(k => !config.credentials.some(c => c.key === k.key))
+    const news = keys.filter(k => !config.credentials.some(c => c.key === k.key))
+    several.value = news.map(k => ({ ...k, isAsked: !k.preset }))
     if (!several.value.length) Notify.create('Each of these keys is here already')
     return true
   }
@@ -181,14 +197,18 @@ function take(text: string) {
   return true
 }
 
+const KEYED = groups[0]!.presets.filter(takesKey)
+
+const ours = computed(() => several.value.filter(s => s.preset))
+
 // Each goes on to have its models imported, one account after another.
 async function addAll() {
   isBusy.value = true
 
   const isDone = await attempt(async () => {
-    for (const { preset, key } of [...several.value]) {
-      waiting.value.push(await save('credentials', { ...fresh(preset), key }))
-      several.value.shift()
+    for (const s of ours.value) {
+      waiting.value.push(await save('credentials', { ...fresh(s.preset!), key: s.key }))
+      several.value = several.value.filter(other => other !== s)
     }
   })
 

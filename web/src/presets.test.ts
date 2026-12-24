@@ -187,17 +187,18 @@ GITHUB_TOKEN=ghp_${plain}
 DATABASE_URL=postgres://x
 XAI_API_KEY=your-key`
 
-  expect(keysIn(env).map(k => k.preset.name)).toEqual(['Groq', 'DeepSeek', 'Kimi', 'OpenRouter'])
+  expect(keysIn(env).map(k => k.preset?.name)).toEqual(['Groq', 'DeepSeek', 'Kimi', 'OpenRouter'])
 
   const several = `GROQ_API_KEY_1=gsk_${plain}1 # the first
 GROQ_API_KEY_2='gsk_${plain}2'
 gsk_${plain}2
 xai-${plain}
 sk-${plain}`
-  expect(keysIn(several).map(k => k.key)).toEqual([
-    `gsk_${plain}1`,
-    `gsk_${plain}2`,
-    `xai-${plain}`,
+  expect(keysIn(several).map(k => [k.preset?.name, k.key])).toEqual([
+    ['Groq', `gsk_${plain}1`],
+    ['Groq', `gsk_${plain}2`],
+    ['xAI', `xai-${plain}`],
+    [undefined, `sk-${plain}`],
   ])
 })
 
