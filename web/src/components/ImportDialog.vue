@@ -169,6 +169,7 @@ import {
   describe,
   isAstray,
   isUnproxied,
+  test,
   upstreamModels,
   type Listed,
 } from '@/stores/state'
@@ -414,6 +415,16 @@ async function add(models: Model[]) {
   return (own.length < ticked.value.length ? joinModels : addModels)(models)
 }
 
+// Many a vendor lists its models to anyone. A hello tells at once whether the key is any good, and
+// its health says so wherever the account is shown.
+function greet(models: Model[]) {
+  const { id, key } = credentialOf(credential.value)!,
+    talker = models.find(m => ['', 'chat'].includes(m.meta.kind ?? ''))
+  if (!key || !talker) return
+
+  test({ credential: id, upstream: talker.targets[0]!.model! }).catch(() => {})
+}
+
 // Whoever closed the dialog and went on is not called back.
 const isGone = ref(false)
 onUnmounted(() => (isGone.value = true))
@@ -425,12 +436,14 @@ async function store() {
     ? `${count(models.length, 'model')} can use ${credentialName(credential.value)}`
     : `${count(models.length, 'model')} imported${into && ` into ${into}`}`
 
-  const isFirst = !config.models.length
+  const isFirst = !config.models.length,
+    isNew = !usersOf(credential.value).length
 
   isBusy.value = true
   const isStored = await undoably(() => add(models), said, 'The models are as they were')
   isBusy.value = false
   if (!isStored) return
+  if (isNew) greet(models)
 
   if (!isStandIn.value) emit('imported', into)
   const setup = { path: '/', query: { client: null } } // with the snippet to paste

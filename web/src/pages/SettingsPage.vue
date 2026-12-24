@@ -380,8 +380,14 @@ async function replace(theirs: Theirs, name: string) {
   }
   if (!(await attempt(replaced))) return
 
-  tell('Config replaced', 'The config is as it was', back, 30_000)
   Object.assign(form, clone(config.settings))
+  tell(
+    isEmpty ? `Added ${holding(theirs)}` : 'Config replaced',
+    'The config is as it was',
+    back,
+    30_000
+  )
+  if (isEmpty) await router.push('/')
 }
 
 async function add(backup: Backup) {
