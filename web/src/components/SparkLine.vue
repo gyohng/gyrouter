@@ -20,10 +20,10 @@ figure.trend(:class="{ leads: to }" @mousemove="point" @mouseleave="emit('hover'
       linearGradient(:id="id" x2="0" y2="1")
         stop(offset="0" stop-color="var(--series-1)" stop-opacity="0.22")
         stop(offset="1" stop-color="var(--series-1)" stop-opacity="0")
-    polygon(:points="`0,32 ${lineOf(points)} 150,32`" :fill="`url(#${id})`")
+    polygon(:points="`${x(0)},32 ${lineOf(points)} 150,32`" :fill="`url(#${id})`")
     polyline.bad(v-if="bad" :points="lineOf(bad)")
     polyline(:points="lineOf(points)")
-    polygon.bad(v-if="bad" :points="`0,28 ${lineOf(bad)} 150,28`")
+    polygon.bad(v-if="bad" :points="`${x(0)},28 ${lineOf(bad)} 150,28`")
     path(:d="`M150 ${y(points.at(-1) ?? 0)}h0`")
     line(v-if="at !== undefined" :x1="x(at)" :x2="x(at)" y1="0" y2="32")
   .when(v-if="at !== undefined") {{ when }}

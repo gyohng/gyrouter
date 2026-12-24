@@ -610,9 +610,12 @@ async function enable(k: Key, enabled: boolean) {
 
     td:first-child
       max-width: 22vw
+      padding-block: 4px
       overflow: hidden
       text-overflow: ellipsis
 
       .spent
+        font-size: 12px
+        line-height: 16px
         white-space: normal
 </style>

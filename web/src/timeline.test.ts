@@ -8,6 +8,10 @@ afterAll(() => void (process.env.TZ = zone))
 
 const days = (from: string, to: string) => spanOf('custom', { from, to })
 
+test('a year being typed is no date yet', () => {
+  expect(stretches(days('0002-12-20', '2026-12-20'))).toEqual([])
+})
+
 test('a range that ends before it starts is its first day', () => {
   expect(days('2026-12-22', '2026-12-20')).toEqual(days('2026-12-22', '2026-12-22'))
 })

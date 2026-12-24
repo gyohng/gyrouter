@@ -283,6 +283,9 @@ tbody > tr:not(.under) td
     padding-left: 36px
 
 @media (max-width: 760px)
-  .grid.pick th:first-child
-    width: 21%
+  .grid.pick
+    min-width: 780px // three figures in sight, and room for an arrow between them
+
+    th:first-child
+      width: 18%
 </style>

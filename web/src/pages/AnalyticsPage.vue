@@ -28,11 +28,11 @@ q-page.page
     .tools
       span.hint.gt-xs By
       q-btn-toggle.seg(
-        v-model="by"
-        :options="options(GROUPS)"
+        :model-value="metric === 'speed' ? speedBy : by"
+        :options="groupings"
         aria-label="Group by"
         v-bind="SEG"
-        @update:model-value="keep('by', $event)"
+        @update:model-value="keep('by', (by = $event))"
       )
       .lane(v-if="range === 'custom'")
         q-input(v-model="custom.from" type="date" aria-label="From" outlined dense)
@@ -542,6 +542,9 @@ const isCut = computed(() => {
 })
 
 // A speed is not of a key and a model at once.
+const groupings = computed(() =>
+  options(GROUPS).filter(o => metric.value !== 'speed' || o.value in SPEED_UNDER)
+)
 const speedBy = computed(() => {
   if (by.value === 'keys') return 'model'
   return by.value === 'pivot' || by.value === 'flow' ? 'key' : by.value
@@ -880,9 +883,12 @@ watch(
     white-space: normal
     overflow-wrap: anywhere
 
-    .model
+    .model, .key + span
       display: inline-block
       vertical-align: middle
+
+    .key + span
+      max-width: calc(100% - 20px)
 
 // beside the ranges there is no room for all of them
 @media (max-width: 1199px)

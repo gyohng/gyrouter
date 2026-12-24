@@ -34,7 +34,7 @@ q-form(:inert="isHeld" @submit="keep")
       )
     header
       h2 Strategy
-      span.hint Which target a request tries first. If it fails, or the request is too long for it, the next ones in the list follow, skipping any that are cooling down.
+      span.hint Which target a request tries first. If it fails, or the request is too long for it, the next ones follow, skipping any that cool down.
     .cols.c3
       label.box.tile.pick(
         v-for="s in strategies"

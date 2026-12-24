@@ -1,7 +1,6 @@
 <template lang="pug">
 header.head
   h3 Breakdown
-  span.dim {{ span ? spanName(span) : `the last ${log.window}` }} · nothing selected
 
 template(v-for="p in parts" :key="p.title")
   .share.cap
@@ -27,14 +26,11 @@ import ModelName from '@/components/ModelName.vue'
 import { dollars, share, whole } from '@/format'
 import { split, type Sum } from '@/stores/analytics'
 import { keyName } from '@/stores/config'
-import { fixed, log, sums } from '@/stores/log'
+import { log, sums } from '@/stores/log'
 import { reason } from '@/stores/state'
-import { spanName } from '@/timeline'
 
 const route = useRoute(),
   router = useRouter()
-
-const span = computed(fixed)
 
 // A step, so that Back returns from it.
 function narrow(filter: 'model' | 'key' | 'error', id: string) {

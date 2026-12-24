@@ -207,7 +207,7 @@ func fromHeaders(h http.Header, now time.Time) time.Duration {
 		v := h.Get(name)
 		d, err := time.ParseDuration(v)
 		if err != nil {
-			d = seconds(v)
+			d = lapse(v, now)
 		}
 
 		switch {
@@ -274,6 +274,15 @@ func seconds(v string) time.Duration {
 	n, _ := strconv.ParseFloat(v, 64)
 
 	return time.Duration(n * float64(time.Second))
+}
+
+// lapse reads a wait given in seconds, or by the moment it ends.
+func lapse(v string, now time.Time) time.Duration {
+	if n, err := strconv.ParseFloat(v, 64); err == nil && n <= 1e9 {
+		return seconds(v)
+	}
+
+	return max(until(v, now), 0)
 }
 
 // until reads a moment given as a date or as a Unix time in seconds or milliseconds.

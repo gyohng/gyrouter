@@ -22,7 +22,9 @@ p.hint(v-if="each > 1") Drawn from one answer in {{ each }}.
         :class="{ sel: g.id === picked }"
         @click="picked = picked === g.id ? '' : g.id"
       )
-        td.ellipsis(:title="label(g.id)") {{ label(g.id) }}
+        td.ellipsis(:title="label(g.id)")
+          ModelName(v-if="title === 'Model'" :id="g.id")
+          template(v-else) {{ label(g.id) }}
         td.r {{ whole(g.n) }}
         td.r {{ rate(g.p10) }}
         td.r #[b {{ rate(g.p50) }}]
@@ -35,6 +37,7 @@ p.hint(v-if="each > 1") Drawn from one answer in {{ each }}.
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import ModelName from '@/components/ModelName.vue'
 import SortHead from '@/components/SortHead.vue'
 import SpeedMap from '@/components/SpeedMap.vue'
 import { rate, secs, whole } from '@/format'
@@ -113,7 +116,7 @@ const lines = computed(() =>
 
 <style lang="sass" scoped>
 .grid
-  min-width: 540px
+  min-width: 580px
   table-layout: auto // no heading is cut, sorted by or not
   margin-top: 12px
 

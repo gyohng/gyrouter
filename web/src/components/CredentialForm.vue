@@ -60,7 +60,6 @@ q-form(ref="editor" :inert="isHeld" @submit="keep")
   section.sec(v-if="!isProcess")
     header
       h2 Connection
-      span.hint(v-if="form.preset && !item.id") Started from the {{ form.preset }} preset. Everything it filled stays editable.
     .cols.connection
       label.field
         span.label Name
@@ -81,13 +80,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep")
           span.state
             i.st(:class="isSignedIn ? 'healthy' : 'out'")
             | {{ isSignedIn ? 'Signed in' : 'Signed out' }}
-          q-btn.push(
-            :icon="symOutlinedLogin"
-            label="Sign in"
-            :disable="!item.id || item.auth !== 'oauth'"
-            @click="isSigningIn = true"
-          )
-        span.hint(v-if="!item.id || item.auth !== 'oauth'") Save it first, then sign in.
+          q-btn.push(:icon="symOutlinedLogin" label="Sign in" @click="signInSaved")
       label.field(v-else :class="{ span2: form.oauth }")
         span.label Key
         q-input.mono(
@@ -402,6 +395,20 @@ onMounted(offerKey)
 function addModels() {
   if (isListless) void router.push(`/models?new=${props.item.id}`)
   else isImporting.value = true
+}
+
+// Only what is saved can sign in. A new one begins to by itself, in the form it gets once saved.
+async function signInSaved() {
+  const isNew = !props.item.id
+
+  if (isNew || props.item.auth !== 'oauth') {
+    if (!(await editor.value!.validate())) return
+
+    await keep()
+    if (isNew || changes.value.length || trial.value) return
+  }
+
+  isSigningIn.value = true
 }
 
 // What is in the form is what is to be asked for its models, so it is saved first.

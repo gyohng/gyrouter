@@ -130,6 +130,13 @@ func TestClassify(t *testing.T) {
 			wait:   90 * time.Second,
 		},
 		{
+			name:   "a reset header that is a Unix time",
+			status: 429,
+			header: map[string]string{"x-ratelimit-reset-tokens": "1797768090"},
+			class:  RateLimit,
+			wait:   90 * time.Second,
+		},
+		{
 			name:   "the reset of the limit that ran out",
 			status: 429,
 			header: map[string]string{

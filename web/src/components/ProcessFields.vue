@@ -2,7 +2,7 @@
 section.sec
   header
     h2 Process
-    span.hint {{ started }}{{ RUNS[form.method] }}
+    span.hint {{ RUNS[form.method] }}
   .cols
     label.field
       span.label Name
@@ -116,11 +116,6 @@ const SANDBOXES: Record<string, string> = {
 
 // The process half of a credential: a CLI, an agent, a terminal program or a script.
 const form = defineModel<Credential>({ required: true })
-
-const started = computed(() => {
-  const preset = form.value.preset
-  return preset ? `Started from the ${preset} preset. ` : ''
-})
 
 // What the closed section says.
 const set = computed(() => {

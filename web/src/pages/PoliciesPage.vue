@@ -69,4 +69,9 @@ function used(policy: string) {
 
 .single
   grid-template-columns: minmax(0, 1fr)
+
+// level with the editor's head beside it
+@media (min-width: 1001px)
+  .grid th
+    height: 45px
 </style>

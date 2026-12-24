@@ -36,9 +36,10 @@ export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
   const at = quarter.value // read for custom dates too: what today is compared with moves on
 
   if (range === 'custom') {
-    // The end comes to be before the start while both are being changed.
+    // The end comes to be before the start while both are being changed, and a year that is
+    // being typed is 0002 at first: no date yet.
     const end = custom.to < custom.from ? custom.from : custom.to
-    const from = new Date(`${custom.from}T00:00`).getTime(),
+    const from = custom.from < '2000' ? NaN : new Date(`${custom.from}T00:00`).getTime(),
       last = new Date(`${end}T00:00`),
       to = last.setDate(last.getDate() + 1)
 

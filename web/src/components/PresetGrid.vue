@@ -34,10 +34,6 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
             button.preset(v-for="p in g.presets" :key="p.name" type="button" @click="pick(p)")
               b {{ p.name }}
               span {{ p.says }}
-
-    footer
-      span.hint.grow A preset only fills the form. Everything it fills stays editable.
-      q-btn(v-close-popup label="Cancel")
 </template>
 
 <script setup lang="ts">
