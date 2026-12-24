@@ -113,7 +113,7 @@ q-dialog(
           :to="`/models?new=${credential}`"
         )
         q-btn(
-          v-else-if="refusal && (!cure || isAstray(refusal))"
+          v-else-if="refusal && (!cure || isAstray(refusal) || isUnproxied(refusal))"
           :color="better || cure ? undefined : 'dark'"
           label="Try again"
           @click="list"
@@ -163,7 +163,14 @@ import {
   usersOf,
 } from '@/stores/config'
 import { type Model, type Target } from '@/stores/config'
-import { amends, describe, isAstray, upstreamModels, type Listed } from '@/stores/state'
+import {
+  amends,
+  describe,
+  isAstray,
+  isUnproxied,
+  upstreamModels,
+  type Listed,
+} from '@/stores/state'
 
 // The credential to list first; otherwise the newest that no model uses yet.
 const props = defineProps<{ from?: string; near?: string | null }>()
@@ -289,7 +296,10 @@ const better = computed(() => {
   const url = credentialOf(credential.value)?.baseURL ?? ''
   if (isRootless.value) return { label: 'Add /v1', url: `${url.replace(/\/$/, '')}/v1` }
 
-  const isPlain = refusal.value.endsWith('does not speak https')
+  const [, there] = / sends on to (https?:\S+)\/models: /.exec(refusal.value) ?? []
+  if (there) return { label: 'Use that address', url: there }
+
+  const isPlain = refusal.value.endsWith('does not speak https') && !isUnproxied(refusal.value)
   return isPlain ? { label: 'Use http', url: url.replace(/^https/, 'http') } : undefined
 })
 

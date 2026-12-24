@@ -1077,6 +1077,39 @@ func TestUnreachable(t *testing.T) {
 	}
 }
 
+// A page is no answer, in the client's dialect or another; JSON that goes by its name is one.
+func TestWebPage(t *testing.T) {
+	const page = "\n<!doctype html><title>Sign in</title>"
+	const answer = `{"choices":[{"message":{"content":"mislabelled"},"finish_reason":"stop"}]}`
+
+	for _, tt := range []struct{ path, sent, attempts string }{
+		{"/v1/chat/completions", page, "2"},
+		{"/v1/messages", page, "2"},
+		{"/v1/chat/completions", answer, "1"},
+	} {
+		site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			io.WriteString(w, tt.sent)
+		}))
+		defer site.Close()
+
+		w := newWorld(t, func(c *config.Config) {
+			c.Credentials[0].BaseURL = site.URL
+			c.Policies[0].Retries = 0
+		})
+
+		got := w.post(tt.path, ask)
+		if got.status != 200 || got.header.Get("X-Gyrouter-Attempts") != tt.attempts {
+			t.Errorf("%s: client got %d %s", tt.path, got.status, got.body)
+		}
+
+		trace := string(w.logged(1)[0].Trace)
+		if tt.sent == page && !strings.Contains(trace, "a web page came in place of an answer: Sign in") {
+			t.Errorf("the log says %s", trace)
+		}
+	}
+}
+
 func TestClientLeaves(t *testing.T) {
 	w := newWorld(t, nil)
 

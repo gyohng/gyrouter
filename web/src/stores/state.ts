@@ -207,11 +207,14 @@ export function isKeyRefused(refusal: string) {
   return /answered 40[13]\b/.test(refusal)
 }
 
+// What comes from an address that leads to something else.
+const ELSEWHERE = / sends on to http|a web page came in place of|is not a list of models$/
+
 // Whether it did not come because the address leads nowhere, or a request so failed.
 export function isAstray(refusal: string) {
-  return /(^|: )(nothing is listening at|there is no host named|\S+ does not (answer|speak https)$)/.test(
-    refusal
-  )
+  const NOWHERE =
+    /(^|: )(nothing is listening at|there is no host named|\S+ does not (answer|speak https)$)/
+  return NOWHERE.test(refusal) || ELSEWHERE.test(refusal)
 }
 
 export function upstreamModel(credential: string, name: string) {
@@ -424,10 +427,15 @@ export function readdressing(id: string) {
   return { label: 'Change the address', to: `/credentials?id=${id}&address` }
 }
 
+export function isUnproxied(said: string) {
+  return said.includes('the proxy does not work, ')
+}
+
 // amends is what puts right a credential that said this.
 export function amends(id: string, said: string) {
   if (isKeyRefused(said)) return mending(id)
   if (isMissing(id, said)) return installing(id)
+  if (isUnproxied(said)) return { label: 'Change the proxy', to: `/credentials?id=${id}&proxy` }
   return isAstray(said) ? readdressing(id) : undefined
 }
 

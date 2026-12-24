@@ -110,7 +110,7 @@ func send(req *http.Request, cr *config.Credential, model string) (*http.Respons
 	}
 
 	res, err := t.RoundTrip(req)
-	if err != nil && cr.Proxy == "" {
+	if err != nil {
 		err = plainly(err, req.URL.Host)
 	}
 	if err != nil {
@@ -128,8 +128,8 @@ func send(req *http.Request, cr *config.Credential, model string) (*http.Respons
 	return res, nil
 }
 
-// plainly says in words what is wrong with the address of a host that could not be asked. It is
-// not for what goes through a proxy, which may be the one at fault.
+// plainly says in words what is wrong with the address of a host that could not be asked, or of
+// the proxy on the way there.
 func plainly(err error, host string) error {
 	var (
 		op     *net.OpError
@@ -139,8 +139,8 @@ func plainly(err error, host string) error {
 	isDialed := errors.As(err, &op) && op.Op == "dial"
 
 	switch {
-	case op != nil && op.Op == "proxyconnect": // the environment's
-		return err
+	case op != nil && op.Op == "proxyconnect":
+		return fmt.Errorf("the proxy does not work, %w", plainly(op.Err, "its address"))
 	case isDialed && errors.Is(err, syscall.ECONNREFUSED):
 		return fmt.Errorf("nothing is listening at %s", host)
 	case isDialed && errors.As(err, &lookup) && lookup.IsNotFound:

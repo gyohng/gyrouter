@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bufio"
 	"bytes"
 	"cmp"
 	"context"
@@ -685,6 +686,12 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 
 	media, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 
+	if media == "text/html" {
+		if f := webPage(res); f != nil {
+			return f
+		}
+	}
+
 	switch {
 	case out.request != nil:
 		return c.relay(l, res, quiet, out, media == "text/event-stream")
@@ -697,6 +704,30 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 	}
 
 	return c.pipeBytes(l, res, quiet)
+}
+
+// webPage is the failure of an upstream that sent a page where a model's answer belongs: its
+// address leads to a site, or something in between has stepped in. Some send JSON by that name.
+func webPage(res *http.Response) *route.Failure {
+	body := bufio.NewReader(res.Body)
+	res.Body = struct {
+		io.Reader
+		io.Closer
+	}{body, res.Body}
+
+	_, _ = body.Peek(1) // waits for the first of it
+	head, _ := body.Peek(body.Buffered())
+	if !bytes.HasPrefix(bytes.TrimSpace(head), []byte("<")) {
+		return nil
+	}
+
+	said, _ := io.ReadAll(io.LimitReader(body, 64<<10))
+	message := "a web page came in place of an answer: " + dialect.ParseError(said).Message
+
+	return &route.Failure{
+		Class: route.Server, Status: res.StatusCode,
+		Error: dialect.Error{Type: "api_error", Message: message},
+	}
 }
 
 // spoken is the dialect a credential is asked in when the client's bytes will not do: the

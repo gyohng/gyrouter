@@ -172,16 +172,17 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
         span.chip {{ form.oauth.deviceURL.split('/')[2] }}
 
     FoldSection(
-      :key="`${isAtLimit}`"
+      :key="`${isAtLimit} ${isAtProxy}`"
       title="Limits and proxy"
       :hint="bounds.length ? '' : 'None set.'"
-      :open="isAtLimit"
+      :open="isAtLimit || isAtProxy"
     )
       .cols
         label.field
           span.label Outbound proxy
           q-input(
             v-model="form.proxy"
+            :autofocus="isAtProxy"
             :rules="[v => isProxy(v) || 'Like http://host:8080 or socks5://host:1080']"
             inputmode="url"
             placeholder="none"
@@ -320,7 +321,7 @@ import {
 } from '@/stores/config'
 import { accountHealth, rereadOf } from '@/stores/quota'
 import { signing } from '@/stores/signin'
-import { coolingOf, isAstray, isKeyRefused, reset } from '@/stores/state'
+import { coolingOf, isAstray, isKeyRefused, isUnproxied, reset } from '@/stores/state'
 import { changes, discard, edit, isHeld, store } from '@/unsaved'
 
 // The terminal brings its emulator along, so it is fetched when first opened.
@@ -482,6 +483,10 @@ let isMending = false
 // ?limit in the address, as a request turned away for it has it, begins there.
 const isAtLimit = ref(false)
 useAsked(() => (isAtLimit.value = true), 'limit')
+
+// ?proxy in the address, where the proxy is at fault.
+const isAtProxy = ref(cooling.value.some(c => isUnproxied(c.message)))
+useAsked(() => (isAtProxy.value = true), 'proxy')
 
 // ?signin in the address, as a refused credential's button has it, starts with the login.
 useAsked(signIn, 'signin')
