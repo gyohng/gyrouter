@@ -106,7 +106,7 @@ func (c *call) relay(
 	if !streamed {
 		body, err := io.ReadAll(res.Body)
 		if err != nil {
-			return quiet.lost(err)
+			return quiet.lost(cutShort)
 		}
 
 		if g := dialect.LookBody(out.via, body); g.Err != nil {
@@ -138,7 +138,7 @@ func (c *call) relay(
 		}
 
 		if err != nil {
-			return c.cutOff(err, false, quiet)
+			return c.cutOff(false, quiet)
 		}
 
 		quiet.timer.Reset(time.Duration(l.Policy.Idle))

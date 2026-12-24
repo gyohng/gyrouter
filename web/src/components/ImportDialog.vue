@@ -50,7 +50,13 @@ q-dialog(
           span.dim Asking the upstream what it has.
 
         template(v-else)
-          p.hint(v-if="unlisted.length") Not in its list, though models here ask for it: {{ some(unlisted) }}.
+          p.hint(v-if="unlisted.length") 
+            | Not in its list, though models here ask for it:
+            template(v-for="([name, model], i) in unlisted" :key="name")
+              | {{ i ? ', ' : ' ' }}
+              router-link(
+                :to="{ path: '/models', query: { model, target: `${credential}/${name}` } }"
+              ) {{ name }}
           .lane
             q-input.grow(
               v-model="find"
@@ -181,7 +187,7 @@ import {
 
 // The credential to list first; otherwise the newest that no model uses yet.
 const props = defineProps<{ from?: string }>()
-const emit = defineEmits<{ done: [refusal: string] }>()
+const emit = defineEmits<{ done: [refusal: string]; imported: [folder: string] }>()
 
 const HANDFUL = 6 // models, most often all wanted
 const ROW = Screen.width > 760 ? 28 : 36 // px, room for a thumb
@@ -225,14 +231,21 @@ function bare(name: string) {
 }
 
 // What models here ask this one for, and it does not list: it may be gone, or go by another name.
+// Each comes with the first model that asks for it.
 const unlisted = computed(() => {
   const levels = (l: Listed) => (l.efforts ?? []).map(e => l.id.replace('{effort}', e)),
     known = new Set(listed.value!.flatMap(l => [l.id, ...levels(l)]).map(bare))
 
   const isOwn = (t: Target) => t.credential === credential.value && !!t.model && !t.parked,
-    names = new Set(config.models.flatMap(m => m.targets.filter(isOwn)).map(t => t.model!))
+    asked = new Map<string, string>()
 
-  return [...names].filter(name => !known.has(bare(name)))
+  for (const m of config.models) {
+    for (const { model } of m.targets.filter(isOwn)) {
+      if (!known.has(bare(model!)) && !asked.has(model!)) asked.set(model!, m.id)
+    }
+  }
+
+  return [...asked]
 })
 
 // What is shared with the account to stand in for comes first, and what is here already last.
@@ -416,6 +429,7 @@ async function store() {
   isBusy.value = false
   if (!isStored) return
 
+  if (!isStandIn.value) emit('imported', folder.value)
   if (isFirst && !isGone.value) void router.push('/') // where the snippet to paste is
   emit('done', '')
 }

@@ -423,11 +423,12 @@ function deleted(e: unknown) {
 // There the keyboard would cover half of a chat that is opened to be read.
 const isTouch = matchMedia('(pointer: coarse)').matches
 
-// leave remembers how far the open chat was read, for when it is come back to.
+// leave remembers how far the open chat was read, for when it is come back to. Behind the list of
+// a phone the talk itself would say 0.
 function leave() {
   const { id } = chat.value
   if (isAtEnd.value || !turns.value) chats.left.delete(id)
-  else chats.left.set(id, turns.value.scrollTop)
+  else chats.left.set(id, was.top)
 }
 
 onBeforeUnmount(leave)
@@ -729,6 +730,8 @@ function follow() {
 
 function keepUp() {
   const el = turns.value!
+  if (!el.offsetHeight) return // behind the list
+
   if (el.scrollHeight - el.scrollTop - el.clientHeight <= 1) isAtEnd.value = true
   if (isAtEnd.value) toEnd()
 }

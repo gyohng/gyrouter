@@ -55,17 +55,36 @@ q-page.page
       aria-label="Models"
       @keydown.esc="ticked = []"
     )
-      header.head(v-if="picked.length")
+      header.head(v-if="picked.length && !isFinding")
         b.grow.text-no-wrap
           | {{ picked.length }}
           |
           span.said selected
-        q-btn(
-          v-if="picked.length > 1"
-          label="Combine"
-          title="One new model that tries these in turn, in the order they were ticked"
-          @click="combine"
-        )
+        q-btn(label="Targets")
+          q-menu
+            q-list(dense)
+              q-item(
+                v-if="picked.length > 1"
+                v-close-popup
+                clickable
+                title="One new model that tries these in turn, in the order they were ticked"
+                @click="combine"
+              )
+                q-item-section Combine into one model
+              q-item(clickable)
+                q-item-section Add a fallback…
+                FindMenu(
+                  :choices="fallbacks"
+                  placeholder="Find a model"
+                  anchor="top start"
+                  @pick="fallBack($event.name)"
+                )
+              q-item(v-if="config.policies.length > 1" clickable)
+                q-item-section Policy…
+                q-menu(anchor="top start" auto-close)
+                  q-list(dense)
+                    q-item(v-for="p in config.policies" :key="p.id" clickable @click="follow(p)")
+                      q-item-section {{ p.name }}
         q-btn(label="Move")
           q-menu(auto-close)
             q-list(dense)
@@ -78,11 +97,6 @@ q-page.page
                 q-item-section {{ f.path || 'Top level' }}
               q-item(clickable @click="moveToNew")
                 q-item-section New folder…
-        q-btn(v-if="config.policies.length > 1" label="Policy")
-          q-menu(auto-close)
-            q-list(dense)
-              q-item(v-for="p in config.policies" :key="p.id" clickable @click="follow(p)")
-                q-item-section {{ p.name }}
         q-btn.icon(
           flat
           :icon="symOutlinedTravelExplore"
@@ -90,6 +104,13 @@ q-page.page
           :title="`Discover: ${LEARN}`"
           aria-label="Discover"
           @click="learn(picked)"
+        )
+        q-btn.icon(
+          flat
+          :icon="symOutlinedSearch"
+          title="Find more to select"
+          aria-label="Find more to select"
+          @click="findMore"
         )
         q-btn.icon(
           flat
@@ -108,17 +129,26 @@ q-page.page
         )
       header.head(v-else)
         q-input.grow(
+          ref="field"
           v-model="find"
           :placeholder="Screen.width < 480 ? 'Find' : 'Find a model'"
           aria-label="Find a model"
           outlined
           dense
+          @focus="isFinding = chosen.length > 0"
           @keydown.enter="shown[0] && select(shown[0].id)"
+          @keydown.esc="stopFinding"
         )
           template(#prepend)
             q-icon(:name="symOutlinedSearch")
+        q-btn(
+          v-if="chosen.length"
+          :label="`${chosen.length} selected`"
+          title="Show them"
+          @click="showChosen"
+        )
         q-btn.all(
-          v-if="shown.length"
+          v-if="shown.length && !chosen.length"
           :icon="symOutlinedTravelExplore"
           label="Discover all"
           :loading="isLearning"
@@ -126,8 +156,14 @@ q-page.page
           aria-label="Discover all"
           @click="learn(shown.map(m => m.id))"
         )
-        q-btn(:icon="symOutlinedDownload" label="Import" @click="isImporting = true")
         q-btn(
+          v-if="!chosen.length"
+          :icon="symOutlinedDownload"
+          label="Import"
+          @click="isImporting = true"
+        )
+        q-btn(
+          v-if="!chosen.length"
           :icon="symOutlinedAdd"
           :label="Screen.width < 480 ? 'New' : 'New model'"
           aria-label="New model"
@@ -248,13 +284,13 @@ q-page.page
         @copy="start"
       )
 
-  ImportDialog(v-if="isImporting" @done="isImporting = false")
+  ImportDialog(v-if="isImporting" @done="isImporting = false" @imported="showFolder")
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Notify, Screen } from 'quasar'
+import { Notify, Screen, type QInput } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedArrowBack,
@@ -266,6 +302,7 @@ import {
   symOutlinedSearch,
   symOutlinedTravelExplore,
 } from '@quasar/extras/material-symbols-outlined'
+import FindMenu from '@/components/FindMenu.vue'
 import ImportDialog from '@/components/ImportDialog.vue'
 import ModelForm from '@/components/ModelForm.vue'
 import ModelName from '@/components/ModelName.vue'
@@ -288,6 +325,7 @@ import {
   DEFAULT_POLICY,
   discover,
   folderOf,
+  joinModels,
   modelOf,
   modelsByName,
   moveModels,
@@ -303,7 +341,7 @@ import {
   type Model,
   type Policy,
 } from '@/stores/config'
-import { folderHealth, targetHealth } from '@/stores/state'
+import { folderHealth, modelHealth, targetHealth } from '@/stores/state'
 import { offerSwap } from '@/swap'
 import { discard, isHeld, mayLeave, store, unsaved } from '@/unsaved'
 import { vWalk } from '@/walk'
@@ -371,6 +409,34 @@ const ticked = ref<string[]>([])
 const picked = computed(() => shown.value.map(m => m.id).filter(id => ticked.value.includes(id)))
 const isAllPicked = computed(() => picked.value.length === shown.value.length)
 
+// All that are ticked, in sight or not. With some, a search is for more of them.
+const chosen = computed(() => ticked.value.filter(id => modelOf(id))),
+  isFinding = ref(false),
+  field = useTemplateRef<QInput>('field')
+
+watch(chosen, ids => {
+  if (!ids.length) isFinding.value = false
+})
+
+async function findMore() {
+  isFinding.value = true
+  await nextTick()
+  field.value!.focus()
+}
+
+function showChosen() {
+  find.value = ''
+  isFinding.value = false
+  if (picked.value.length < chosen.value.length) folder.value = null
+}
+
+function stopFinding(e: KeyboardEvent) {
+  if (!chosen.value.length) return
+
+  e.stopPropagation() // or the list would untick them
+  showChosen()
+}
+
 let last = '' // the one ticked before this, where a stretch begins
 
 // The last of a folder's models takes it along.
@@ -412,6 +478,13 @@ function openFolder(path: string) {
 
   const open = modelOf(editing.value?.id)
   if (open && !isIn(path, open.id) && !unsaved.value) void select()
+}
+
+// What was imported is shown, whatever the list was cut to.
+function showFolder(path: string) {
+  find.value = ''
+  if (folders.value.some(f => f.path === path)) openFolder(path)
+  else folder.value = null
 }
 
 async function keep(form: Model) {
@@ -458,13 +531,16 @@ function tick(id: string, isStretch = false) {
 // first of the list opens by itself, and is not picked by that.
 function gather(id: string, isStretch: boolean) {
   const open = shown.value.find(m => m.id === route.query.model)?.id
-  if (open && open !== id && !picked.value.length) ticked.value = [(last = open)]
+  if (open && open !== id && !chosen.value.length) ticked.value = [(last = open)]
 
   tick(id, isStretch)
 }
 
+// All that the list shows, or none of it; what a search hides stays as it was.
 function tickAll() {
-  ticked.value = isAllPicked.value ? [] : shown.value.map(m => m.id)
+  const ids = shown.value.map(m => m.id),
+    others = ticked.value.filter(id => !ids.includes(id))
+  ticked.value = isAllPicked.value ? others : [...others, ...ids]
 }
 
 async function combine() {
@@ -472,6 +548,23 @@ async function combine() {
     targets = ids.map(use => ({ ...newTarget(), use }))
 
   if (await start({ ...newModel(), targets })) ticked.value = []
+}
+
+const fallbacks = computed(() =>
+  modelsByName.value
+    .filter(m => !picked.value.includes(m.id))
+    .map(m => ({ name: m.id, state: modelHealth(m).state }))
+)
+
+// fallBack gives the ticked models one more target, after their own.
+async function fallBack(use: string) {
+  const lacks = (id: string) => !modelOf(id)!.targets.some(t => t.use === use),
+    ids = picked.value.filter(lacks)
+  if (!ids.length) return Notify.create({ message: `They have ${use} already` })
+
+  const models = ids.map(id => ({ ...newModel(), id, targets: [{ ...newTarget(), use }] })),
+    done = `${use} added to ${count(ids.length, 'model')}`
+  if (await undoably(() => joinModels(models), done, 'It is as it was')) ticked.value = []
 }
 
 async function held<T>(action: () => Promise<T>) {
@@ -569,7 +662,7 @@ async function learn(ids: string[]) {
 
     // It takes a while to look them over.
     if (back) tell(message, 'It is as it was', back, 60_000)
-    else Notify.create({ message })
+    else Notify.create({ message, timeout: 10_000 })
     ticked.value = []
   })
   isLearning.value = false

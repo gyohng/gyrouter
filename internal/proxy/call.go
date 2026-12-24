@@ -151,6 +151,13 @@ func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *
 	c := &call{s: s, ep: ep, w: w, r: r, cfg: s.Config.Snapshot(), key: k, began: time.Now()}
 
 	name, err := c.read()
+
+	if _, isLarge := errors.AsType[*http.MaxBytesError](err); isLarge {
+		message := fmt.Sprintf("the request is larger than the %d MB gyrouter takes", maxBody>>20)
+		refuse(w, ep, http.StatusRequestEntityTooLarge, "request_too_large", "", message)
+		return
+	}
+
 	if err != nil {
 		refuse(w, ep, http.StatusBadRequest, "invalid_request_error", "", err.Error())
 		return
@@ -583,7 +590,7 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 	}
 
 	if err != nil {
-		return quiet.lost(err)
+		return quiet.lost("could not reach the upstream: " + err.Error())
 	}
 	defer res.Body.Close()
 

@@ -431,6 +431,27 @@ func TestWalk(t *testing.T) {
 			}},
 		},
 		{
+			name: "a stream whose connection breaks after it began",
+			plays: map[string][]http.HandlerFunc{
+				"a/m": {func(w http.ResponseWriter, r *http.Request) {
+					events(chatStream[0], chatStream[1])(w, r)
+					panic(http.ErrAbortHandler)
+				}},
+			},
+			steps: []step{{
+				body: `{"model":"one","stream":true}`, status: 200, hits: "a/m",
+				says: chatStream[0] + chatStream[1] + sse("", `{"error":{"message":`+
+					`"the upstream's answer stopped short","type":"api_error"}}`),
+			}},
+		},
+		{
+			name: "a request larger than is taken",
+			steps: []step{{
+				body: strings.Repeat(" ", maxBody+1), status: 413,
+				says: "the request is larger than the 64 MB gyrouter takes",
+			}},
+		},
+		{
 			name: "a failure a stream reports once it began cools the target",
 			plays: map[string][]http.HandlerFunc{
 				"a/m": {events(responsesStream[0], responsesStream[1], sse("response.failed",

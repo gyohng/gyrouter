@@ -284,13 +284,12 @@ func (n *Node) serve(srv *tsnet.Server, funnel bool) *Status {
 	var (
 		s      Status
 		secure net.Listener
-		failed []string
 	)
 
 	if funnel {
 		secure, err = srv.ListenFunnel("tcp", ":443")
 		if err != nil {
-			failed = append(failed, "Funnel: "+err.Error())
+			s.Error = "Funnel: " + err.Error()
 		}
 
 		s.Funnel = err == nil
@@ -299,7 +298,7 @@ func (n *Node) serve(srv *tsnet.Server, funnel bool) *Status {
 	if secure == nil {
 		secure, err = srv.ListenTLS("tcp", ":443")
 		if err != nil {
-			failed = append(failed, "HTTPS: "+err.Error())
+			s.Error = "HTTPS: " + err.Error() // most often why there is no Funnel either
 		}
 	}
 
@@ -307,8 +306,6 @@ func (n *Node) serve(srv *tsnet.Server, funnel bool) *Status {
 		s.HTTPS = true
 		go n.answer(secure)
 	}
-
-	s.Error = strings.Join(failed, "; ")
 
 	return &s
 }

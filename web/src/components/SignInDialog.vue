@@ -47,6 +47,7 @@ q-dialog(:model-value="true" @hide="emit('done')")
         span.dim {{ signing.failure || 'The token renews itself from here on.' }}
 
     footer
+      q-btn(v-if="refusal || signing.failure" color="dark" label="Try again" @click="begin")
       q-btn(v-close-popup :label="signing.isOver ? 'Done' : 'Close'")
 </template>
 
@@ -92,6 +93,7 @@ watch(
 )
 
 async function begin() {
+  refusal.value = ''
   try {
     await beginSignIn(props.credential)
   } catch (e) {

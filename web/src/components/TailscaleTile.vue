@@ -49,7 +49,10 @@
       )
       span.hint.push {{ reach }}
 
-  p.hint(v-if="state.tailscale.error") {{ state.tailscale.error }}
+  .lane(v-if="state.tailscale.error")
+    span.hint.grow
+      SaidText(:text="state.tailscale.error")
+    q-btn.small(label="Try again" @click="startAnew")
 
   .lane(v-if="state.tailscale.state !== 'off'")
     span.hint.grow Forgetting removes this node from your tailnet.
@@ -65,6 +68,7 @@ import {
   symOutlinedVpnLock,
 } from '@quasar/extras/material-symbols-outlined'
 import QrCode from '@/components/QrCode.vue'
+import SaidText from '@/components/SaidText.vue'
 import { attempt, confirmed, copy } from '@/attempt'
 import { config, finish } from '@/stores/config'
 import { approveAgain, forgetTailscale, setTailscale, state } from '@/stores/state'
@@ -105,6 +109,11 @@ async function act(change: () => Promise<unknown>) {
 function turnOn() {
   const set = { ...config.settings.tailscale, enabled: true, hostname: hostname.value }
   void act(() => setTailscale(set))
+}
+
+// What was refused may be allowed by now, which only a new start finds out.
+function startAnew() {
+  void act(() => setTailscale({ ...config.settings.tailscale }))
 }
 
 // Whether this page itself is open through the node.

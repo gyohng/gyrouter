@@ -28,9 +28,11 @@ func newWatch(patience config.Duration, cancel func()) *watch {
 	return w
 }
 
+// cutShort says that an answer broke off, however the connection ended.
+const cutShort = "the upstream's answer stopped short"
+
 // lost is the failure of an attempt whose connection gave out.
-func (w *watch) lost(err error) *route.Failure {
-	message := "could not reach the upstream: " + err.Error()
+func (w *watch) lost(message string) *route.Failure {
 	if w.silent.Load() {
 		message = "the upstream went silent"
 	}
@@ -63,7 +65,7 @@ func (c *call) pipeEvents(l route.Leaf, res *http.Response, quiet *watch) *route
 		}
 
 		if err != nil {
-			return c.cutOff(err, ended, quiet)
+			return c.cutOff(ended, quiet)
 		}
 
 		quiet.timer.Reset(time.Duration(l.Policy.Idle))
@@ -111,16 +113,12 @@ func (c *call) pipeEvents(l route.Leaf, res *http.Response, quiet *watch) *route
 
 // cutOff ends a stream that has no more events. One that stopped before its closing event
 // is an error and the client is told so: a tool call cut short must not look complete.
-func (c *call) cutOff(err error, ended bool, quiet *watch) *route.Failure {
+func (c *call) cutOff(ended bool, quiet *watch) *route.Failure {
 	if ended {
 		return nil
 	}
 
-	f := quiet.lost(err)
-	if err == io.EOF {
-		f.Message = "the upstream's answer stopped short"
-	}
-
+	f := quiet.lost(cutShort)
 	if c.committed {
 		f.Final = true
 		c.w.Write(dialect.StreamError(c.ep.dialect, f.Error))
@@ -133,7 +131,7 @@ func (c *call) cutOff(err error, ended bool, quiet *watch) *route.Failure {
 func (c *call) pipeWhole(l route.Leaf, res *http.Response, quiet *watch) *route.Failure {
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
-		return quiet.lost(err)
+		return quiet.lost(cutShort)
 	}
 
 	if !jsontext.Value(body).IsValid() {
@@ -175,7 +173,7 @@ func (c *call) pipeForwarded(l route.Leaf, res *http.Response, quiet *watch) *ro
 		}
 
 		if err != nil {
-			f := quiet.lost(err)
+			f := quiet.lost(cutShort)
 			f.Final = true
 
 			return f
@@ -211,7 +209,7 @@ func (c *call) pipeBytes(l route.Leaf, res *http.Response, quiet *watch) *route.
 		}
 
 		if err != nil {
-			f := quiet.lost(err)
+			f := quiet.lost(cutShort)
 			f.Final = true
 
 			return f
