@@ -1,13 +1,13 @@
 <template lang="pug">
 .stack.extra
   q-tabs(v-model="kind" align="left" :breakpoint="0" dense)
-    q-tab(v-for="k in kinds" :key="k" :name="k")
+    q-tab(v-for="k in tabs" :key="k" :name="k")
       | {{ k }}
       span.count(v-if="extra[k]") {{ Object.keys(extra[k]).length }}
 
   //- one editor per kind, so that each keeps what was typed into it
   JsonField(
-    v-for="k in kinds"
+    v-for="k in tabs"
     v-show="k === kind"
     :key="k"
     :model-value="extra[k]"
@@ -16,7 +16,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import JsonField from '@/components/JsonField.vue'
 
 type Extra = Record<string, Record<string, unknown>>
@@ -26,6 +26,13 @@ const props = defineProps<{ kinds: string[] }>()
 const extra = defineModel<Extra>({ required: true })
 
 const kind = ref(props.kinds.find(k => extra.value[k]) ?? props.kinds[0])
+
+// What was written for a kind that is spoken no longer is still there, to be seen and removed.
+const tabs = computed(() => [...new Set([...props.kinds, ...Object.keys(extra.value)])])
+
+watch(tabs, now => {
+  if (!now.includes(kind.value!)) kind.value = now[0]
+})
 
 function set(k: string, v?: Record<string, unknown>) {
   if (v) extra.value[k] = v

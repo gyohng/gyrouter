@@ -172,16 +172,16 @@ q-form(
 
       label.field
         span.label Input, $ per 1M
-        NumberInput(v-model="form.meta.price.input" :autofocus="isPriced")
+        NumberInput(v-model="form.meta.price.input" fraction :autofocus="isPriced")
       label.field
         span.label Output
-        NumberInput(v-model="form.meta.price.output")
+        NumberInput(v-model="form.meta.price.output" fraction)
       label.field
         span.label Cache read
-        NumberInput(v-model="form.meta.price.cacheRead" placeholder="as input")
+        NumberInput(v-model="form.meta.price.cacheRead" fraction placeholder="as input")
       label.field
         span.label Cache write
-        NumberInput(v-model="form.meta.price.cacheWrite" placeholder="as input")
+        NumberInput(v-model="form.meta.price.cacheWrite" fraction placeholder="as input")
 
     q-checkbox(v-model="form.hidden" label="Hidden: routable, but absent from /v1/models" dense)
     template(#said)
@@ -207,13 +207,13 @@ q-form(
 
   ModelSpeed(v-if="saved && isChat" :id="item.id")
 
-  SaveBar(:is-new="isNew" :is-busy="isAsking")
+  SaveBar(:is-new="isNew" :is-busy="isDue")
 
   TrialDialog(v-if="isTesting" :what="{ model: item.id }" @done="isTesting = false")
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch, toRaw } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Notify, type QBtn, type QForm } from 'quasar'
 import {
@@ -464,8 +464,19 @@ function lay<T extends object>(over: T, was: Partial<T>, now: Partial<T>) {
   }
 }
 
+// Save was pressed while the first target is still being looked up.
+const isDue = ref(false)
+
 async function keep(isTried = false) {
-  if (isAsking.value || isHeld.value) return
+  if (isHeld.value || isDue.value) return
+
+  // What is being looked up is saved too, unless the form is gone by then.
+  if (isAsking.value) {
+    isDue.value = true
+    await new Promise<void>(done => watch(isAsking, () => done(), { once: true }))
+    isDue.value = false
+    if (!editor.value) return
+  }
 
   if (unmade.value) {
     isHeld.value = true
@@ -587,7 +598,7 @@ const isMixed = computed(() => {
 // A target goes after those of its own provider: a second subscription before the paid key.
 function add(target: Partial<Target>) {
   // The row a new model starts with is not wanted where it stands on other models.
-  if (target.use) form.targets = toRaw(form.targets).filter(t => t.use || t.model)
+  if (target.use) form.targets = form.targets.filter(t => t.use || t.model)
 
   const own = credentialOf(target.credential),
     isNear = (t: Target) => !!own && isPeer(own, credentialOf(t.credential))

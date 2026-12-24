@@ -906,6 +906,14 @@ nav .head
   :deep(.q-field__native)
     font-size: 13px
 
+// the name needs the room, and the menu has the folder
+@media (max-width: 480px)
+  .pick
+    padding-inline: 6px
+
+    :deep(.long)
+      display: none
+
 @media (max-width: 760px)
   .lists
     display: inline-flex

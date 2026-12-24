@@ -42,7 +42,11 @@
         span.count(v-if="node.children") {{ node.count }}
         span.chip(v-if="node.isCombo") combo
 
-    label.field
+    label.field(
+      @focusout.capture="enter"
+      @keydown.meta.s.capture="enter"
+      @keydown.ctrl.s.capture="enter"
+    )
       span.label As patterns
       q-select(
         v-model="named"
@@ -96,6 +100,12 @@ const named = computed({
     patterns.value = list.map(p => (access.value === 'but' ? `!${p.replace(/^!/, '')}` : p))
   },
 })
+
+// What was typed counts without Enter too: the field drops it when it is left.
+function enter(e: Event) {
+  const typed = (e.target as HTMLInputElement).value?.trim()
+  if (typed && !named.value.includes(typed)) named.value = [...named.value, typed]
+}
 
 const find = ref('')
 

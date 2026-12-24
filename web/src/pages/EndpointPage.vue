@@ -586,6 +586,9 @@ async function enable(k: Key, enabled: boolean) {
   .keys
     table-layout: auto
 
+    th, td
+      padding-inline: 4px
+
     .secret
       width: auto
 

@@ -506,12 +506,19 @@ async function keep(form: Model, isTried: boolean) {
 }
 
 // Clients that ask for a renamed model by the name it had are refused.
+let offered = { was: '', id: '' } // follows the model through a further rename
+
 async function offerName(was: string, id: string) {
+  if (offered.id === was) offered.id = id
+
   const asked = await lastAsked('models', [was])
   if (!asked) return
 
-  const handler = () =>
-    void undoably(() => alias(was, id), `${was} is ${id} by another name`, `${was} is gone again`)
+  const offer = (offered = { was, id })
+  const handler = () => {
+    const done = `${was} is ${offer.id} by another name`
+    void undoably(() => alias(was, offer.id), done, `${was} is gone again`)
+  }
 
   Notify.create({
     message: `Clients that ask for ${was} are refused now.${asked}`,

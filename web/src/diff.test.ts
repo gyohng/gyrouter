@@ -36,3 +36,15 @@ test('but in extra JSON a zero is a zero', () => {
   )
   expect(change).toEqual({ path: 'extra chat seed', was: undefined, now: 0 })
 })
+
+test('nor is an effort level sent as nothing the same as none', () => {
+  const [change] = diff({ efforts: { low: '', high: 'high' } }, { efforts: { high: 'high' } })
+  expect(change).toEqual({ path: 'efforts low', was: '', now: undefined })
+})
+
+test('things moved are one change', () => {
+  const [a, b, c] = [{ model: 'a' }, { model: 'b' }, { model: 'c' }]
+  expect(diff({ targets: [a, b, c] }, { targets: [c, a, b] })).toEqual([
+    { path: 'targets order', was: [1, 2, 3], now: [3, 1, 2] },
+  ])
+})

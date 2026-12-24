@@ -1,4 +1,4 @@
-import { computed, reactive, ref, toRaw } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
 
 // The quirks of an endpoint. Every one left out is the ordinary behaviour.
@@ -489,9 +489,10 @@ export function unused(name: string, others: { name: string }[]) {
   return name
 }
 
-// clone copies something out of the config, to be edited and saved or thrown away.
+// clone copies something out of the config, to be edited and saved or thrown away. It is all JSON,
+// and structuredClone throws at the proxies a form may have got into itself.
 export function clone<T>(v: T): T {
-  return structuredClone(toRaw(v))
+  return JSON.parse(JSON.stringify(v)) as T
 }
 
 // glm/glm-5.4 lives in glm; a model without a slash lives at the top, in ''.

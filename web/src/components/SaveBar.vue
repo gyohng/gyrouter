@@ -32,11 +32,12 @@ import {
 import { chord } from '@/chord'
 import type { Change } from '@/diff'
 import { count, masked } from '@/format'
+import { config, credentialName } from '@/stores/config'
 import { changes, discard, isStoring } from '@/unsaved'
 import { written } from '@/yaml'
 
 // The foot of an editor's form: there while something is not saved, and what that is.
-// isBusy: more is about to be filled in.
+// isBusy: it is to be saved once more is filled in. A button that spins takes no press.
 defineProps<{ isNew: boolean; isBusy?: boolean }>()
 
 const isOpen = ref(false)
@@ -44,6 +45,10 @@ const isOpen = ref(false)
 function told({ path }: Change, v: unknown) {
   if (v === undefined || ['""', '[]', '{}'].includes(JSON.stringify(v))) return 'unset'
   if (path === 'key') return masked(v as string)
+
+  // the form shows these by name
+  if (path.endsWith('credential')) return credentialName(v as string)
+  if (path === 'policy') return config.policies.find(p => p.id === v)?.name ?? (v as string)
 
   if (typeof v === 'string') return v
   if (Array.isArray(v) && typeof v[0] !== 'object') return v.join(', ')

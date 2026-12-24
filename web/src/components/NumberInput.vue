@@ -18,6 +18,7 @@ import { ref, watch } from 'vue'
 // A number typed as text. An empty field is zero, which everywhere here means "not set".
 // The text is the field's own while it says the number: "1." is on its way to 1.5. One that
 // says none leaves the number as it was.
+const props = defineProps<{ fraction?: boolean }>() // a price may have one, a count has not
 const model = defineModel<number>()
 const text = ref(model.value ? String(model.value) : '')
 
@@ -32,11 +33,13 @@ function said(s: string) {
 }
 
 function isNumber(s: string) {
-  return said(s) >= 0 && said(s) < Infinity
+  const n = said(s)
+  return n >= 0 && n < Infinity && (props.fraction || Number.isInteger(n))
 }
 
 function check(s: string) {
-  return isNumber(s) || 'A number: 1000, 0.5, 200k'
+  if (isNumber(s)) return true
+  return props.fraction ? 'A number: 1000, 0.5, 200k' : 'A whole number: 1000, 200k'
 }
 
 watch(model, n => {

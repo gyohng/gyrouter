@@ -58,14 +58,14 @@ q-dialog(
                 :to="{ path: '/models', query: { model, target: `${credential}/${name}` } }"
               ) {{ name }}
             | {{ unlisted.length > 5 ? ` and ${unlisted.length - 5} more` : '' }}
-          .lane
+          .lane.search(ref="search")
             q-input.grow(
               v-model="find"
               :placeholder="`Find among ${listed.length}`"
               :autofocus="Screen.width > 760"
               outlined
               dense
-              @update:model-value="chosen = undefined"
+              @update:model-value="narrow"
               @keydown.enter="tickFirst"
               @keydown.esc="clearFind"
             )
@@ -143,7 +143,7 @@ q-dialog(
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import {
@@ -191,6 +191,14 @@ const props = defineProps<{ from?: string }>()
 const emit = defineEmits<{ done: [refusal: string]; imported: [folder: string] }>()
 
 const HANDFUL = 6 // models, most often all wanted
+const lane = useTemplateRef<HTMLElement>('search')
+
+// The keyboard of a phone leaves room for little: what is found comes right under the head.
+function narrow() {
+  chosen.value = undefined
+  if (Screen.width <= 760) lane.value!.scrollIntoView()
+}
+
 const ROW = Screen.width > 760 ? 28 : 36 // px, room for a thumb
 
 const router = useRouter()
@@ -461,4 +469,7 @@ void list()
 
   .found
     flex: 1 0 308px
+
+  .search
+    scroll-margin-top: 68px // clear of the head
 </style>
