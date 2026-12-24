@@ -213,7 +213,7 @@ q-form(
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch, toRaw } from 'vue'
 import { useRouter } from 'vue-router'
 import { Notify, type QBtn, type QForm } from 'quasar'
 import {
@@ -401,7 +401,8 @@ async function begin(t: Target) {
   const fresh = clone(props.item)
 
   if (isNew) {
-    fresh.id = filed(props.folder || folderFor(credential!), model!)
+    const folder = folderOf(props.item.id) || props.folder
+    fresh.id = filed(folder || folderFor(credential!), model!)
     if (form.id === given.id) form.id = fresh.id
     given.id = fresh.id
   }
@@ -554,7 +555,8 @@ const said = computed(() => {
   const list: string[] = []
 
   if (context) list.push(`${short(context)} context`)
-  if (input || output) list.push(`$${price(input)} / $${price(output)}`)
+  const whose = !isCombo.value && isUnlike.value ? ' for every target' : ''
+  if (input || output) list.push(`$${price(input)} / $${price(output)}${whose}`)
   if (reasoning) list.push('reasoning')
   if (tools) list.push('tools')
   if (form.hidden) list.push('hidden')
@@ -585,7 +587,7 @@ const isMixed = computed(() => {
 // A target goes after those of its own provider: a second subscription before the paid key.
 function add(target: Partial<Target>) {
   // The row a new model starts with is not wanted where it stands on other models.
-  if (target.use) form.targets = form.targets.filter(t => t.use || t.model)
+  if (target.use) form.targets = toRaw(form.targets).filter(t => t.use || t.model)
 
   const own = credentialOf(target.credential),
     isNear = (t: Target) => !!own && isPeer(own, credentialOf(t.credential))
