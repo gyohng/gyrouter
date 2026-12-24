@@ -733,9 +733,9 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 // replace takes a config in whole, in place of the one there is. The password stays this
 // instance's own: a backup from elsewhere must not lock its operator out, nor does it make the
 // admin UI private for one who would not reach it then. So does its node on the tailnet, which
-// only its own switch starts and stops.
+// only its own switch starts and stops. Settings that the file leaves out stay as they are.
 func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
-	var next config.Config
+	next := config.Config{Settings: s.Config.Snapshot().Settings}
 	if !read(w, r, &next) {
 		return
 	}

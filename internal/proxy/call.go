@@ -481,6 +481,7 @@ type outgoing struct {
 	fields  *shallow.Object  // the top level of a JSON body
 	via     string           // the dialect it was translated into; "" on the pipe
 	request *dialect.Request // what it was translated from
+	moved   string           // the effort that is not at the level asked for
 }
 
 // send asks one target: in the client's own bytes when the credential speaks the client's
@@ -549,8 +550,9 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 			return refusal("%v", err)
 		}
 
+		step.Via, step.Note = out.via, noted(nil, out.moved)
 		if out.request != nil {
-			step.Via, step.Note = out.via, strings.Join(out.request.Notes, "; ")
+			step.Note = noted(out.request.Notes, out.moved)
 		}
 
 		f := c.post(ctx, l, out)
@@ -582,6 +584,15 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 
 		know, step.Learned = next, append(step.Learned, lesson)
 	}
+}
+
+// noted is what the trace says of an attempt that answered.
+func noted(notes []string, moved string) string {
+	if moved != "" {
+		notes = slices.Concat(notes, []string{moved})
+	}
+
+	return strings.Join(notes, "; ")
 }
 
 // post sends a body and carries the answer back.
@@ -759,7 +770,7 @@ func (c *call) piped(l route.Leaf, t terms) (outgoing, error) {
 		mute = err == nil && req.Unthought()
 	}
 
-	t.fit(o, l, c.intent(effort.Read(c.fields)), effort.Target{Mute: mute})
+	out.moved = t.fit(o, l, c.intent(effort.Read(c.fields)), effort.Target{Mute: mute})
 	out.body, out.fields = o.Bytes(), o
 
 	return out, nil

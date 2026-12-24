@@ -56,7 +56,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
       CoolingRow(v-for="c in cooling" :key="c.key" :c="c")
         b {{ c.key.slice(item.id.length + 1) || 'Every model' }}
 
-  ProcessFields(v-if="isProcess" :model-value="form")
+  ProcessFields(v-if="isProcess" :key="`${isAtLimit}`" :model-value="form" :limiting="isAtLimit")
   section.sec(v-if="!isProcess")
     header
       h2 Connection
@@ -169,7 +169,12 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
       template(#said)
         span.chip {{ form.oauth.deviceURL.split('/')[2] }}
 
-    FoldSection(title="Limits and proxy" :hint="bounds.length ? '' : 'None set.'")
+    FoldSection(
+      :key="`${isAtLimit}`"
+      title="Limits and proxy"
+      :hint="bounds.length ? '' : 'None set.'"
+      :open="isAtLimit"
+    )
       .cols
         label.field
           span.label Outbound proxy
@@ -177,7 +182,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
           span.hint Optional. A URL this credential's requests leave through.
         label.field
           span.label Concurrent requests
-          NumberInput.short(v-model="form.limit")
+          NumberInput.short(v-model="form.limit" :autofocus="isAtLimit")
           span.hint 0 is unlimited. A request beyond it goes to the next target, or gets a 429 unless its policy waits for a free one.
         .field
           q-toggle(v-model="form.shared" label="Limits are the account's" dense)
@@ -442,6 +447,10 @@ useAsked(() => {
 
 // A list that did not come is asked for again once what was wrong with the credential is saved.
 let isMending = false
+
+// ?limit in the address, as a request turned away for it has it, begins there.
+const isAtLimit = ref(false)
+useAsked(() => (isAtLimit.value = true), 'limit')
 
 // ?signin in the address, as a refused credential's button has it, starts with the login.
 useAsked(signIn, 'signin')

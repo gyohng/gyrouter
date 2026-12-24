@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/dialect"
@@ -41,7 +40,7 @@ func (c *call) asked(ctx context.Context, l route.Leaf, step *Step) *route.Failu
 		return unfit("%s gives one answer, and the request asks for several", l.Model.ID)
 	}
 
-	step.Via, step.Note = cr.Method, strings.Join(req.Notes, "; ")
+	step.Via, step.Note = cr.Method, noted(req.Notes, req.Effort.Moved(levels(l)))
 
 	ask := upstream.Ask{
 		Request: req, Model: l.Target.Model, Effort: req.Effort.For(levels(l)).Literal,

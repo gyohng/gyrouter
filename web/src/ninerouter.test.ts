@@ -85,3 +85,20 @@ test('a backup added twice adds nothing more', () => {
 
   expect(JSON.stringify(file)).toBe(once)
 })
+
+test('another account from a second backup serves the models that are here', () => {
+  const file = empty()
+  fromNineRouter(backup, file)
+
+  const glm = file.models.find(m => m.id === 'glm/glm-5')!
+  glm.targets.push({ ...glm.targets[0]!, credential: '', model: '', use: 'spark/big' })
+
+  const [connection] = backup.providerConnections
+  const providerConnections = [{ ...connection!, apiKey: 'sk-third' }]
+  fromNineRouter({ ...backup, providerConnections }, file)
+
+  const third = file.credentials.at(-1)!
+  expect(third.name).toBe('Z.ai GLM 3')
+  expect(glm.targets.map(t => t.credential).indexOf(third.id)).toBe(2)
+  expect(glm.targets).toHaveLength(4)
+})

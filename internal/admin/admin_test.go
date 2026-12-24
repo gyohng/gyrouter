@@ -701,6 +701,19 @@ func TestExportImport(t *testing.T) {
 		t.Errorf("%d credentials after undoing the import, want both", n)
 	}
 
+	_ = d.s.Config.Update(func(c *config.Config) error {
+		c.Settings.RequireKey, c.Settings.Log.Days = true, 70
+		return nil
+	})
+
+	had := d.s.Config.Snapshot()
+	bare, _ := json.Marshal(map[string]any{"policies": had.Policies})
+	d.ok("POST", "/api/import", string(bare), nil)
+
+	if got := d.s.Config.Snapshot().Settings; got != had.Settings {
+		t.Errorf("a config without settings left %+v, want %+v", got, had.Settings)
+	}
+
 	if status, said := d.call("POST", "/api/import", `{"models":[{"id":"x"}]}`, nil); status != 400 {
 		t.Errorf("a config that does not hold together: %d %s", status, said)
 	}

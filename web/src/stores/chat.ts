@@ -1,7 +1,7 @@
 import { reactive, watch } from 'vue'
 import { ask, type Asked, type ChatEvent } from '@/api/chat'
 import { api, Refused } from '@/api/http'
-import { modelOf } from '@/stores/config'
+import { modelOf, told } from '@/stores/config'
 import { isReady, leaves, modelHealth, reset } from '@/stores/state'
 
 export type Stats = {
@@ -371,7 +371,8 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
     if (chat.system?.trim()) asked.instructions = chat.system
 
     // A model that does not reason may refuse to be asked for a summary of it.
-    if (effort || modelOf(model)?.meta.reasoning) {
+    const m = modelOf(model)
+    if (effort || (m && told(m).reasoning)) {
       asked.reasoning = { ...(effort && { effort }), summary: 'auto' }
     }
 

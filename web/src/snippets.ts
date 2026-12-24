@@ -135,6 +135,7 @@ print(reply.choices[0].message.content)`,
   },
   {
     name: 'Other apps',
+    note: 'If the app has no setting for effort, add the level to the model, as in name(high).',
     snippet: (base, key, models) => `Base URL: ${base}/v1
 API key: ${key}
 Model: ${models.map(m => m.id).join(', ')}`,

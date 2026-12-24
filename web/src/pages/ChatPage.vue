@@ -298,7 +298,7 @@ import { chats, choose, dropChat, findChats, keepSystem, newChat, openChat } fro
 import { UNFINISHED } from '@/stores/chat'
 import { flip, goOn, isEditing, lastQuestion, loadChats, retry, say, stopChat } from '@/stores/chat'
 import type { Chat, Found } from '@/stores/chat'
-import { LEVELS, modelOf, talks } from '@/stores/config'
+import { LEVELS, modelOf, talks, told } from '@/stores/config'
 import { requestAt } from '@/stores/log'
 import { isReady, leaves, modelHealth, nextStep, now, state } from '@/stores/state'
 import type { Health } from '@/stores/state'
@@ -435,7 +435,8 @@ const trouble = computed(() => {
 
 // The levels the model lists, or every one where it lists none.
 const efforts = computed(() => {
-  const listed = modelOf(chat.value.model)?.efforts ?? {}
+  const m = modelOf(chat.value.model),
+    listed = m ? told(m).efforts : {}
   const own = LEVELS.filter(l => l in listed)
   const levels = own.length ? own : LEVELS
 

@@ -78,8 +78,9 @@ func levels(l route.Leaf) map[string]string {
 
 // fit makes a body the one a target takes: effort at a level it has and in its spelling,
 // the output cap under its name and within its limit, nothing it has refused — and over
-// all of that the extra JSON, which is the operator's last word.
-func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort.Target) {
+// all of that the extra JSON, which is the operator's last word. It says so where the effort
+// went out at another level than was asked for.
+func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort.Target) string {
 	most := t.know.MaxOutput
 
 	how.Format, how.Dialect, how.MaxOutput = t.compat.Thinking, t.to, l.Model.Meta.MaxOutput
@@ -152,6 +153,12 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 	if t.know.OneSampler && o.Has("temperature") {
 		o.Delete("top_p")
 	}
+
+	if t.compat.Thinking == "off" {
+		return ""
+	}
+
+	return in.Moved(efforts)
 }
 
 // isForced reports a tool_choice, of any dialect, that leaves a model no answer but a tool call.

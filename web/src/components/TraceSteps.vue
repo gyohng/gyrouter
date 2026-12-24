@@ -72,7 +72,7 @@ function fix(s: Step) {
 
   // What was set here is changed here.
   if (id && isFull(s) && credentialOf(id)?.limit)
-    return { label: 'Change the limit', to: { path: '/credentials', query: { id } } }
+    return { label: 'Change the limit', to: { path: '/credentials', query: { id, limit: null } } }
 
   const m = modelOf(model)
   if (m && SILENT.test(s.note ?? ''))

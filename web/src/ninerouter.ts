@@ -1,13 +1,16 @@
 // A 9router backup, turned into credentials, models and keys added to this config.
 import { fresh, groups, type Preset } from '@/presets'
 import {
+  isPeer,
   newKey,
   newModel,
   newTarget,
   placeOf,
+  unused,
   type ConfigFile,
   type Credential,
   type Model,
+  type Target,
 } from '@/stores/config'
 
 type Connection = {
@@ -88,6 +91,7 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
   const nodes = new Map(b.providerNodes.map(n => [n.id, n]))
   const byPrefix = new Map<string, string[]>() // credential ids, first to try first
   const left: string[] = []
+  const pushed = new Set<string>() // ids of the credentials that were not here
 
   const ordered = b.providerConnections.toSorted((x, y) => (x.priority ?? 0) - (y.priority ?? 0))
 
@@ -104,16 +108,18 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
     const prefix = node?.prefix ?? c.provider,
       ids = byPrefix.get(prefix) ?? []
 
-    const name = node?.name ?? from.name
+    const name = unused(node?.name ?? from.name, file.credentials)
     const cr = { ...fresh(from), id: newID(), name, key: c.apiKey ?? '' }
-    if (ids.length) cr.name = `${name} ${ids.length + 1}`
 
     const proxy = c.providerSpecificData
     if (proxy?.connectionProxyEnabled) cr.proxy = proxy.connectionProxyUrl ?? ''
 
     // the same backup added twice reaches the same accounts
     const same = file.credentials.find(x => reach(x) === reach(cr))
-    if (!same) file.credentials.push(cr)
+    if (!same) {
+      file.credentials.push(cr)
+      pushed.add(cr.id)
+    }
 
     byPrefix.set(prefix, [...ids, same?.id ?? cr.id])
   }
@@ -123,11 +129,25 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
   // vLLM names a model by its path, and an id takes one slash between names.
   const idOf = (ref: string) => ref.replace(/\/{2,}/g, '/')
 
-  const add = (id: string, made: () => Model | undefined) => {
-    if (have.has(id)) return
+  // An account that was not here serves the models that are, after those of its kind.
+  const join = (m: Model, { targets }: Model) => {
+    const own = (t: Target) => file.credentials.find(c => c.id === t.credential)
 
+    for (const t of targets.filter(t => pushed.has(t.credential ?? ''))) {
+      const alike = m.targets.filter(o => o.model === t.model)
+      if (alike.some(o => o.credential === t.credential)) continue
+
+      const last = alike.findLast(o => isPeer(own(t)!, own(o)))
+      if (last) m.targets.splice(m.targets.indexOf(last) + 1, 0, t)
+    }
+  }
+
+  const add = (id: string, made: () => Model | undefined) => {
     const m = made()
     if (!m) return
+
+    const here = file.models.find(o => o.id === id)
+    if (here) return join(here, m)
 
     file.models.push(m)
     have.add(id)

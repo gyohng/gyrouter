@@ -722,6 +722,18 @@ func TestEmptyTargetEfforts(t *testing.T) {
 	if got := w.last().body; !strings.Contains(got, `"reasoning_effort":"high"`) {
 		t.Errorf("upstream got %s, want the model's top level", got)
 	}
+
+	w.post("/v1/messages", `{"model":"one","max_tokens":9,"output_config":{"effort":"max"},`+
+		`"messages":[{"role":"user","content":"hi"}]}`)
+	w.post("/v1/chat/completions", `{"model":"one","reasoning_effort":"low"}`)
+
+	for i, want := range []string{"", "effort max is not listed here, sent as high",
+		"effort xhigh is not listed here, sent as high"} {
+		if trace := string(w.logged(3)[i].Trace); !strings.Contains(trace, want) ||
+			want == "" && strings.Contains(trace, "effort") {
+			t.Errorf("the trace says %s, want %q", trace, want)
+		}
+	}
 }
 
 func TestSimilar(t *testing.T) {

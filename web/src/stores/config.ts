@@ -358,8 +358,10 @@ export async function saveSettings(settings: Settings, password?: string) {
 // The config file as it is kept, secrets included; what is not listed here passes through.
 export type ConfigFile = { credentials: Credential[]; models: Model[]; keys: Key[] }
 
+// The file leaves out what is blank.
 export async function exportConfig() {
-  return api<ConfigFile>('/export')
+  const file = await api<ConfigFile>('/export')
+  return { ...file, credentials: file.credentials.map(c => ({ ...newCredential(), ...c })) }
 }
 
 // What deletes, replaces or changes many at once answers with how to undo it, which the server

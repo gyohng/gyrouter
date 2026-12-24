@@ -7,6 +7,7 @@ package effort
 import (
 	"cmp"
 	"encoding/json/v2"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -295,4 +296,14 @@ func (in Intent) For(efforts map[string]string) Choice {
 	}
 
 	return ch
+}
+
+// Moved tells of a level that a client named and the model has not got, or is "".
+func (in Intent) Moved(efforts map[string]string) string {
+	ch := in.For(efforts)
+	if in.Level == "" || in.Budget > 0 || ch.Level == in.Level {
+		return ""
+	}
+
+	return fmt.Sprintf("effort %s is not listed here, sent as %s", in.Level, ch.Literal)
 }

@@ -44,12 +44,12 @@ func (c *call) translated(l route.Leaf, t terms) (outgoing, error) {
 	// Anthropic takes thinking only from a model that thought before its last tool call,
 	// and one that was asked elsewhere did not, as far as Anthropic can tell.
 	o, _ := shallow.Parse(body)
-	t.fit(o, l, req.Effort, effort.Target{
+	moved := t.fit(o, l, req.Effort, effort.Target{
 		Translated: req.From != t.to, Mute: t.to == dialect.Messages && req.Unthought(),
 	})
 
 	out := outgoing{path: paths[t.to], contentType: "application/json", body: o.Bytes(), fields: o}
-	out.via, out.request = t.to, req
+	out.via, out.request, out.moved = t.to, req, moved
 
 	if t.to == c.ep.api {
 		out.header = c.r.Header

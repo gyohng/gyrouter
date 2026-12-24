@@ -59,6 +59,7 @@ var named = []struct {
 	{"realtime", regexp.MustCompile(`(?i)\brealtime\b`)},
 	{"moderation", regexp.MustCompile(`(?i)\bmoderation\b`)},
 	{"rerank", regexp.MustCompile(`(?i)rerank`)},
+	{"video", regexp.MustCompile(`(?i)\b(sora|veo|grok-imagine-video)\b`)},
 	{"embedding", regexp.MustCompile(`(?i)embed|\b(bge|e5)-(m3|small|base|large)\b`)},
 	{"image", regexp.MustCompile(`(?i)\b((chat)?gpt-image|dall-e|grok-2-image|grok-imagine-image)\b`)},
 	{"speech", regexp.MustCompile(`(?i)\btts\b`)},

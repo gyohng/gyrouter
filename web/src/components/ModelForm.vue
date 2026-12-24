@@ -132,7 +132,7 @@ q-form(
   section.sec(v-if="isChat")
     header
       h2 Effort
-      span.hint The levels this model accepts, and what is sent upstream for each.
+      span.hint {{ leveling }}
       q-btn.small.push(
         :icon="symOutlinedTravelExplore"
         label="Discover"
@@ -335,7 +335,7 @@ watch(
     if (!mending || targets.some(t => `${t.credential}/${t.model}` === mending)) return
 
     mending = ''
-    isTesting.value = true
+    isTesting.value = canTest.value
   }
 )
 
@@ -545,6 +545,15 @@ const users = computed(() => {
 const isCopy = isNew && props.item.targets.some(t => t.model || t.use)
 
 const isCombo = computed(() => form.targets.some(t => t.use !== undefined))
+
+const leveling = computed(() => {
+  if (form.targets.every(t => t.use !== undefined))
+    return 'What clients are told it accepts. Each member sends by its own levels and default.'
+
+  const said = 'The levels this model accepts, and what is sent upstream for each.'
+  return isCombo.value ? `${said} Its member models keep their own.` : said
+})
+
 const legs = computed(() => reached(form.targets, ''))
 
 // Where each target comes down to one account, the list of targets says which.

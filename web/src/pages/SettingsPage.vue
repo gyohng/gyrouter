@@ -183,8 +183,8 @@ import { tell, type Back } from '@/erase'
 import { bytes, count, span } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { baseOf } from '@/presets'
-import { clone, config, exportConfig, importConfig, saveSettings } from '@/stores/config'
-import type { Settings } from '@/stores/config'
+import { clone, config, exportConfig, importConfig, saveSettings, some } from '@/stores/config'
+import type { Model, Settings } from '@/stores/config'
 import { instance, now, state, type Cert, type Instance } from '@/stores/state'
 import { adopt } from '@/unsaved'
 import { read } from '@/yaml'
@@ -332,9 +332,9 @@ async function bring(e: Event) {
   const opened = async () => {
     const text = await chosen.text()
     theirs = (readable(text) ?? {}) as typeof theirs
-    const { credentials, models, keys, policies, providerConnections } = theirs
+    const { credentials, keys, policies, providerConnections } = theirs
 
-    const isEither = credentials || models || keys || policies || providerConnections
+    const isEither = credentials || keys || policies || providerConnections
     if (Array.isArray(theirs) || !isEither)
       throw new Error(
         `${chosen.name} is damaged, or neither a config of gyrouter's nor a 9router backup`
@@ -342,15 +342,34 @@ async function bring(e: Event) {
   }
   if (!(await attempt(opened))) return
 
-  if (theirs.providerConnections) await add(theirs as Backup)
+  // Older versions of 9router leave parts out.
+  const parts = { providerNodes: [], customModels: [], combos: [], apiKeys: [] }
+  if (theirs.providerConnections) await add({ ...parts, ...theirs } as Backup)
   else await replace(theirs, chosen.name)
+}
+
+// What is here and not in the file, by name: clients may be using it.
+function goneBy(theirs: Theirs) {
+  const missing = (what: string, ours: { id: string; name?: string }[], those: unknown) => {
+    const list = Array.isArray(those) ? (those as { id?: string }[]) : [],
+      ids = new Set(list.map(t => t.id))
+    return ours.filter(o => !ids.has(o.id)).map(o => `${what} ${o.name ?? o.id}`)
+  }
+
+  const { keys, credentials, models } = config
+  const gone = [
+    ...missing('key', keys, theirs.keys),
+    ...missing('credential', credentials, theirs.credentials),
+    ...missing('model', models, theirs.models),
+  ]
+  return gone.length ? ` Gone from here: ${some(gone)}.` : ''
 }
 
 async function replace(theirs: Theirs, name: string) {
   const days = theirs.settings?.log?.days ?? 0,
     toll = isShorter(days) ? ` Requests older than ${count(days, 'day')} are deleted.` : ''
 
-  const question = `Replace the config here (${holding(config)}) with ${name} (${holding(theirs)})?${toll}`
+  const question = `Replace the config here (${holding(config)}) with ${name} (${holding(theirs)})?${goneBy(theirs)}${toll}`
   const isEmpty = !config.credentials.length && !config.models.length && !config.keys.length
   if (!isEmpty && !(await confirmed(question, 'Replace'))) return
 
@@ -383,7 +402,9 @@ async function add(backup: Backup) {
     }
     if (!Object.values(brought).flat().length) return
 
-    news = holding(brought)
+    const isJoined = (m: Model, i: number) => m.targets.length < current.models[i]!.targets.length,
+      joined = had.models.filter(isJoined).length
+    news = holding(brought) + (joined ? `, a further target of ${count(joined, 'model')}` : '')
     back = await importConfig(current)
   }
 

@@ -33,7 +33,11 @@ section.sec
       q-input.mono(v-model="form.command" outlined dense)
       span.hint {{ COMMAND[form.method] }}
 
-FoldSection(title="Home, sandbox and limits" :hint="set.length ? '' : 'None set.'")
+FoldSection(
+  title="Home, sandbox and limits"
+  :hint="set.length ? '' : 'None set.'"
+  :open="limiting"
+)
   .cols
     label.field
       span.label Home directory
@@ -69,7 +73,7 @@ FoldSection(title="Home, sandbox and limits" :hint="set.length ? '' : 'None set.
       span.hint What the container is made from. It has to hold the program.
     label.field
       span.label Concurrent requests
-      NumberInput.short(v-model="form.limit")
+      NumberInput.short(v-model="form.limit" :autofocus="limiting")
       span.hint 0 is unlimited. A request beyond it goes to the next target, or gets a 429 unless its policy waits for a free one.
     .field
       q-toggle(v-model="form.shared" label="Limits are the account's" dense)
@@ -116,6 +120,7 @@ const SANDBOXES: Record<string, string> = {
 
 // The process half of a credential: a CLI, an agent, a terminal program or a script.
 const form = defineModel<Credential>({ required: true })
+defineProps<{ limiting?: boolean }>() // it is the limit that is to be changed
 
 // What the closed section says.
 const set = computed(() => {
