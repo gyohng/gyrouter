@@ -60,7 +60,8 @@ ${context ? `export CLAUDE_CODE_MAX_CONTEXT_TOKENS=${context}\n` : ''}claude --m
   {
     name: 'Codex',
     minds: true,
-    snippet: (base, key, model, { context }) => `# ~/.codex/config.toml
+    snippet: (base, key, model, { context }) => `mkdir -p ~/.codex
+cat > ~/.codex/gyrouter.config.toml <<'EOF'
 model = "${model}"
 ${context ? `model_context_window = ${context}\n` : ''}model_provider = "gyrouter"
 
@@ -69,9 +70,9 @@ name = "gyrouter"
 base_url = "${base}/v1"
 env_key = "GYROUTER_API_KEY"
 wire_api = "responses"
-
-# and in the shell
-export GYROUTER_API_KEY=${key}`,
+EOF
+export GYROUTER_API_KEY=${key}
+codex --profile gyrouter`,
   },
   {
     name: 'opencode',

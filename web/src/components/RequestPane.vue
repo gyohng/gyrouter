@@ -59,6 +59,7 @@ KeyDialog(
   :key="editing.id"
   :item="editing"
   :at="limit"
+  @made="offer($event)"
   @copy="editing = $event"
   @done="editing = undefined"
 )
@@ -128,6 +129,7 @@ import KeyDialog from '@/components/KeyDialog.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { copy } from '@/attempt'
 import { undoably } from '@/erase'
+import { useOffer } from '@/offer'
 import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
 import { prompt } from '@/stores/analytics'
@@ -298,6 +300,8 @@ const curl = computed(() => {
 
   return `curl ${location.origin}${path} ${auth} ${type} -d '${body.replaceAll("'", "'\\''")}'`
 })
+
+const offer = useOffer()
 
 const failure = ref('') // why its content did not come
 

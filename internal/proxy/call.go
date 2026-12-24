@@ -755,9 +755,40 @@ func (c *call) fail(f *route.Failure) int {
 		message = "the upstream said: " + message
 	}
 
-	refuse(c.w, c.ep, status, kind, f.Code, message)
+	code := f.Code
+
+	switch {
+	case isLasting(f):
+		// Clients would wait for it in silence, for hours. Codex goes by the pair, the rest by
+		// the header.
+		c.w.Header().Set("x-should-retry", "false")
+		if c.ep.dialect == dialect.Responses {
+			kind, code = "usage_limit_reached", "spend_limit_reached"
+		}
+
+	case f.IsTooLong():
+		// Said so that the client knows it, and compacts the conversation.
+		if c.ep.dialect == dialect.Responses {
+			code = "context_length_exceeded"
+		}
+		if c.ep.dialect == dialect.Messages && !strings.Contains(message, "prompt is too long") {
+			message += " (capability_rejected: prompt_too_long)"
+		}
+	}
+
+	refuse(c.w, c.ep, status, kind, code, message)
 
 	return status
+}
+
+// isLasting tells a refusal that asking again will not change soon: a key's tokens for the day
+// are spent, or everything the model has is parked.
+func isLasting(f *route.Failure) bool {
+	if f.Code == "key_limit" {
+		return f.Class == route.Quota
+	}
+
+	return f.Code == "all_targets_cooling" && f.Wait == 0
 }
 
 func (c *call) record(model string, status int, f *route.Failure) {

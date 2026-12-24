@@ -28,6 +28,9 @@ func TestKeyLimits(t *testing.T) {
 	}
 
 	last := ask("gy-slow", "/v1/chat/completions")
+	if last.header.Get("x-should-retry") != "" {
+		t.Error("a minute is worth waiting for")
+	}
 	if wait := last.header.Get("Retry-After"); wait == "" || wait == "0" ||
 		!strings.Contains(last.body, "limited to 2 a minute") {
 		t.Errorf("refused with %q %s", wait, last.body)
@@ -66,7 +69,37 @@ func TestKeyLimits(t *testing.T) {
 			t.Errorf("request %d of the day: %d %s", i+1, got.status, got.body)
 		}
 
+		if isFinal := got.header.Get("x-should-retry") == "false"; isFinal != (want == 429) {
+			t.Errorf("request %d is not to be asked again: %v", i+1, isFinal)
+		}
+
 		w.logged(7 + i) // which is where its tokens are counted
+	}
+
+	got := w.post("/v1/responses", `{"model":"one","input":"hi"}`, "Authorization", "Bearer gy-small")
+	if !strings.Contains(got.body, `"type":"usage_limit_reached","code":"spend_limit_reached"`) {
+		t.Errorf("Codex is told %s", got.body)
+	}
+}
+
+// A conversation that is too long is told of so that each client knows to compact it.
+func TestTooLong(t *testing.T) {
+	const said = "Prompt exceeds max length"
+
+	for path, want := range map[string]string{
+		"/v1/messages":         said + " (capability_rejected: prompt_too_long)",
+		"/v1/responses":        `"code":"context_length_exceeded"`,
+		"/v1/chat/completions": `"code":"1261"`,
+	} {
+		w := newWorld(t, nil)
+		refusal := reply(400, `{"error":{"code":"1261","message":"`+said+`"}}`)
+		w.plays["a/m"] = []http.HandlerFunc{refusal}
+		w.plays["b/m"] = []http.HandlerFunc{refusal}
+
+		got := w.post(path, `{"model":"one","messages":[],"input":"hi"}`)
+		if got.status != 400 || !strings.Contains(got.body, said) || !strings.Contains(got.body, want) {
+			t.Errorf("%s: %d %s", path, got.status, got.body)
+		}
 	}
 }
 

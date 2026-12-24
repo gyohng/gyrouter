@@ -74,6 +74,15 @@ var itself = regexp.MustCompile(
 		`|Item with id '[^']*' not found|"error_code"\s*:\s*"thread_` +
 		`|not allowed to sample from this model`)
 
+// tooLong is how upstreams say that a conversation is more than the model takes: OpenAI,
+// Anthropic, Z.ai, Gemini, xAI and llama.cpp.
+var tooLong = regexp.MustCompile(`(?i)context.length.exceeded|maximum (context|prompt) length` +
+	`|prompt is too long|prompt exceeds max length|input token count.*exceeds` +
+	`|exceeds the (context window|available context size)`)
+
+// IsTooLong tells a request refused for its length.
+func (f *Failure) IsTooLong() bool { return f.Class == Request && tooLong.MatchString(f.Text()) }
+
 // Classify turns an upstream's refusal into a Failure. A status of 200 is an error that
 // arrived inside a stream.
 func Classify(status int, h http.Header, body []byte, now time.Time) *Failure {

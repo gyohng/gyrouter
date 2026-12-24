@@ -327,8 +327,13 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
     return
   }
 
-  // A phone that locks itself would cut the answer off.
-  const awake = navigator.wakeLock?.request('screen').catch(() => undefined)
+  // A phone that locks itself would cut the answer off. The lock is lost when the page is hidden.
+  let awake: Promise<WakeLockSentinel | undefined> | undefined
+  const wake = () => {
+    if (!document.hidden) awake = navigator.wakeLock?.request('screen').catch(() => undefined)
+  }
+  wake()
+  document.addEventListener('visibilitychange', wake)
 
   try {
     if (isEdited) {
@@ -374,6 +379,7 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
   }
 
   clearInterval(timer)
+  document.removeEventListener('visibilitychange', wake)
   void awake?.then(lock => lock?.release())
   await saved
 

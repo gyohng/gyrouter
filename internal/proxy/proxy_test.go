@@ -982,6 +982,19 @@ func TestSilence(t *testing.T) {
 	if hits := w.hits(); hits != "a/m" {
 		t.Errorf("asked [%s]", hits)
 	}
+
+	// Codex hears of it by an event of its own.
+	w = newWorld(t, impatient)
+	w.plays["a/m"] = []http.HandlerFunc{func(rw http.ResponseWriter, r *http.Request) {
+		events(chatStream[0], chatStream[1])(rw, r)
+		<-r.Context().Done()
+	}}
+
+	got = w.post("/v1/responses", `{"model":"one","stream":true,"input":"hi"}`)
+	if !strings.Contains(got.body, "event: response.failed") ||
+		!strings.Contains(got.body, `"code":"server_error","message":"the upstream went silent"`) {
+		t.Errorf("Codex got %s", got.body)
+	}
 }
 
 func TestUnreachable(t *testing.T) {

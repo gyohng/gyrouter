@@ -126,7 +126,7 @@ q-page.page
               th(scope="col" style="width: 68px") Enabled
               th.gt-xs(scope="col" style="width: 5%" aria-label="Edit")
           tbody
-            tr(v-for="k in config.keys" :key="k.id" @click="edit(k)")
+            tr(v-for="k in keysByName" :key="k.id" @click="edit(k)")
               td
                 b {{ k.name }}
                 .spent.lt-sm(v-if="isSpent(k)") {{ used(k) }}
@@ -195,7 +195,7 @@ q-page.page
 
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
-import { Notify, Screen } from 'quasar'
+import { Screen } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedContentCopy,
@@ -213,7 +213,8 @@ import { fits } from '@/find'
 import { count, due, masked, money, secs, short, span, whole } from '@/format'
 import { gone, useAsked } from '@/selection'
 import { clients } from '@/snippets'
-import { amounts, fetchSpent, fetchUsed, split, tokens } from '@/stores/analytics'
+import { useOffer } from '@/offer'
+import { amounts, fetchSpent, fetchUsed, prompt, split, tokens } from '@/stores/analytics'
 import type { Spent, Sum, Used } from '@/stores/analytics'
 import { follow, lapse } from '@/stores/arrivals'
 import {
@@ -222,6 +223,7 @@ import {
   config,
   LEVELS,
   modelOf,
+  keysByName,
   newKey,
   newModel,
   save,
@@ -290,7 +292,7 @@ const urls = computed(() => {
 const hasNotes = computed(() => config.keys.some(k => k.note))
 
 // A snippet is for a key that is answered, and a chat model it may use: it asks for chat.
-const keys = computed(() => config.keys.filter(k => k.enabled))
+const keys = computed(() => keysByName.value.filter(k => k.enabled))
 const key = computed(() => keys.value.find(k => k.id === keyID.value))
 const models = computed(() =>
   config.models
@@ -406,14 +408,19 @@ watch([() => config.keys, quarter, lapse], reread, { immediate: true })
 watch([quarter, lapse], () => void readUsed().catch(() => {}), { immediate: true })
 
 const isMetered = (id: string) => config.keys.some(k => k.id === id && k.daily > 0)
-onUnmounted(follow(rows => rows.some(r => isMetered(r.key)) && reread()))
+onUnmounted(
+  follow(rows => {
+    const today = spent.value?.tokens
+    if (!today) return
 
-// A key is made to be given to somebody. The offer goes with the page, and so at signing out.
-let withdraw = () => {}
+    for (const r of rows.filter(r => isMetered(r.key)))
+      today[r.key] = (today[r.key] ?? 0) + prompt(r) + r.output
+  })
+)
+
+const tellOf = useOffer()
 
 async function offer(id: string) {
-  const { name, key } = config.keys.find(k => k.id === id)!
-
   // Another may have been picked since. The model follows the key a tick later.
   const choose = async () => {
     keyID.value = id
@@ -425,20 +432,9 @@ async function offer(id: string) {
     if (await choose()) await copySnippet()
   }
 
-  const hasSetup = await choose()
-
-  withdraw()
-  withdraw = Notify.create({
-    message: `${name || 'The key'} is ready`,
-    timeout: 15_000,
-    actions: [
-      { label: 'Copy the key', color: 'white', handler: () => void copy(key, 'Key') },
-      ...(hasSetup ? [{ label: 'With its setup', color: 'white', handler: withSetup }] : []),
-    ],
-  }) as () => void
+  if (await choose()) tellOf(id, { label: 'With its setup', color: 'white', handler: withSetup })
+  else tellOf(id)
 }
-
-onUnmounted(() => withdraw())
 
 function reveal(id: string) {
   if (!shown.delete(id)) shown.add(id)

@@ -48,11 +48,29 @@ func StreamError(dialect string, e Error) []byte {
 		return sse("error", envelope(dialect, e))
 
 	case Responses:
-		return sse("error", raw(struct {
+		said := sse("error", raw(struct {
 			Type    string `json:"type"`
 			Code    string `json:"code"`
 			Message string `json:"message"`
 		}{"error", e.Type, e.Message}))
+
+		// Codex listens to this one alone. Some codes would keep it from trying again, so it is
+		// given one that does not.
+		type failure struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		}
+
+		type response struct {
+			Object string  `json:"object"`
+			Status string  `json:"status"`
+			Error  failure `json:"error"`
+		}
+
+		return append(said, sse("response.failed", raw(struct {
+			Type     string   `json:"type"`
+			Response response `json:"response"`
+		}{"response.failed", response{"response", "failed", failure{"server_error", e.Message}}}))...)
 	}
 
 	return sse("", envelope(dialect, e))

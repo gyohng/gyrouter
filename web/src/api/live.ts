@@ -24,7 +24,7 @@ type Handlers = {
 
 type Line = { on: Handlers; last: () => number; lost: () => void }
 
-const TOGETHER = 50, // ms
+const TOGETHER = 250, // ms
   QUIET = 35_000, // ms; the server says something every fifteen seconds
   LONGEST = 10_000 // between two tries
 

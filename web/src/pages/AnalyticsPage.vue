@@ -233,6 +233,7 @@ q-page.page
     v-if="editing"
     :key="editing.id"
     :item="editing"
+    @made="offer($event)"
     @copy="editing = $event"
     @done="editing = undefined"
   )
@@ -259,6 +260,7 @@ import SpeedPanel from '@/components/SpeedPanel.vue'
 import { against, ago, count, dollars, moment, money, rate } from '@/format'
 import { secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
+import { useOffer } from '@/offer'
 import { arranged, type Order } from '@/order'
 import { added, addedSpeeds, fetchSpeeds, fetchSums } from '@/stores/analytics'
 import { amounts, prompt, split, tokens, total } from '@/stores/analytics'
@@ -457,6 +459,8 @@ const choices = computed(() => ({
 
 const key = computed(() => config.keys.find(k => k.id === only.key)),
   editing = ref<Key>()
+
+const offer = useOffer()
 
 const all = computed(() => total(sums.value))
 

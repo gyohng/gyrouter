@@ -79,7 +79,12 @@ q-page.page
             @click="pause"
           )
 
-      .grow(:class="{ scroll: !isPhone }")
+      .grow(
+        :class="{ scroll: !isPhone }"
+        @scroll="measure($event.target as Element)"
+        @pointermove="aim"
+        @pointerleave="letGo"
+      )
         q-infinite-scroll(
           :class="{ stale: log.isReading }"
           :disable="!log.hasOlder || !!log.stuck"
@@ -95,7 +100,7 @@ q-page.page
                 span.dim {{ moment(r.ts) }}
               .lane.hint
                 span.grow.ellipsis {{ keyName(r.key) }} · {{ r.api }}
-                span.n {{ secs(now - r.ts) }}
+                span.n {{ secs(Math.max(now - r.ts, 0)) }}
                 q-btn.icon.small(
                   flat
                   :icon="symOutlinedStop"
@@ -157,7 +162,7 @@ q-page.page
                 td
                   .dur
                     span
-                    | {{ secs(now - r.ts) }}
+                    | {{ secs(Math.max(now - r.ts, 0)) }}
                 td.r
                   q-btn.icon.small(
                     flat
@@ -290,6 +295,7 @@ import { culprit } from '@/stores/log'
 import * as logs from '@/stores/log'
 import { CLASSES, nextStep, now, reason, state } from '@/stores/state'
 import type { Request } from '@/stores/log'
+import type { Running } from '@/stores/state'
 import { DAY, spanName } from '@/timeline'
 import { vWalk } from '@/walk'
 
@@ -361,7 +367,9 @@ watch(
 )
 
 const all = computed(() => total(sums.value)),
-  busy = computed(logs.pickedRunning)
+  busy = computed<Running[]>(was =>
+    was && (log.isHeld || log.isAway) ? was : logs.pickedRunning()
+  )
 
 const tabs = computed(() => {
   const answered = sums.value.filter(s => !s.group[2])
@@ -617,12 +625,43 @@ watch(lapse, () => (log.isPaused && !log.failure) || logs.loadLog())
 
 onUnmounted(follow(logs.arrived))
 
+// The rows stay where they are while the mouse moves over them, and for a second after.
+let resting = 0
+
+function aim(e: PointerEvent) {
+  if (e.pointerType !== 'mouse') return
+
+  clearTimeout(resting)
+  resting = window.setTimeout(letGo, 1000)
+  logs.hold(true)
+}
+
+function letGo() {
+  clearTimeout(resting)
+  logs.hold(false)
+}
+
+function measure(list: Element) {
+  logs.goAway(list.scrollTop > list.clientHeight)
+}
+
+// On a phone it is the page that scrolls.
+function scrolled() {
+  if (isPhone.value) measure(document.documentElement)
+}
+
 onMounted(() => {
+  Object.assign(log, { isHeld: false, isAway: false })
   logs.loadLog()
   window.addEventListener('keydown', step)
+  window.addEventListener('scroll', scrolled)
 })
 
-onUnmounted(() => window.removeEventListener('keydown', step))
+onUnmounted(() => {
+  clearTimeout(resting)
+  window.removeEventListener('keydown', step)
+  window.removeEventListener('scroll', scrolled)
+})
 </script>
 
 <style lang="sass" scoped>

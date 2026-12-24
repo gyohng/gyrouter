@@ -521,6 +521,8 @@ export const credentialsByName = computed(() =>
   config.credentials.toSorted((a, b) => byName(a.name, b.name))
 )
 
+export const keysByName = computed(() => config.keys.toSorted((a, b) => byName(a.name, b.name)))
+
 // A page asks for these by the thousand.
 const credentialsById = computed(() => new Map(config.credentials.map(c => [c.id, c]))),
   modelsById = computed(() => new Map(config.models.map(m => [m.id, m])))
@@ -547,7 +549,7 @@ const KEYLESS = [
 ]
 
 export const keyChoices = computed(() => [
-  ...config.keys.map(k => ({ value: k.id, label: k.name })),
+  ...keysByName.value.map(k => ({ value: k.id, label: k.name })),
   ...KEYLESS,
 ])
 

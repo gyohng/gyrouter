@@ -72,6 +72,8 @@ export const log = reactive({
   text: '',
   span: '', // from-to in unix ms: a stretch of time to keep to, in place of the window
 
+  isHeld: false, // for a mouse that is on its way to a row
+  isAway: false, // the top of the list is not in sight
   isFitting: false, // an empty window gives way to one with requests in it
   isPaused: false,
   isReading: false, // the rows
@@ -129,6 +131,9 @@ function picked(more: Record<string, number> = {}) {
   return new URLSearchParams(set.map(([k, v]) => [k, String(v)]))
 }
 
+// What arrived while the rows were held still.
+let held: Request[] = []
+
 // An answer to filters changed since is not shown.
 let rowsTurn = 0,
   sumsTurn = 0
@@ -145,6 +150,7 @@ function fail(e: unknown) {
 
 async function loadRows() {
   const turn = ++rowsTurn
+  held = []
   log.isReading = true
   log.stuck = ''
 
@@ -160,6 +166,7 @@ async function loadRows() {
 
     rows.value = got.filter(r => r.ts >= log.from) // it may have moved on meanwhile
     Object.assign(log, { isReading: false, hasOlder: got.length === PAGE, read: state.logged })
+    held = []
     place(more)
   } catch (e) {
     if (turn === rowsTurn) fail(e)
@@ -296,21 +303,45 @@ function place(more: Request[]) {
   rows.value = [...ours, ...rows.value].sort((a, b) => b.ts - a.ts || b.id - a.id)
 }
 
-// arrived keeps the log up with the requests that have just been logged.
-export function arrived(more: Request[]) {
-  if (log.isPaused) return
-  if (log.failure) return loadLog()
-
-  // They push out as many at the end, which are there to be fetched again: a list that only grew
-  // would be drawn slower and slower.
+// take puts what arrived among the rows. They push out as many at the end, which are there to be
+// fetched again: a list that only grew would be drawn slower and slower.
+function take(more: Request[]) {
   const most = Math.max(rows.value.length, PAGE)
+  if (pickedRunning().length > 4) log.read = state.logged // in a rush, none stands out
 
-  moveOn()
   place(more)
   if (rows.value.length > most && olderTurn !== rowsTurn) {
     rows.value = rows.value.slice(0, most)
     log.hasOlder = true
   }
+}
+
+// hold keeps the rows where they are while a mouse goes for one.
+export function hold(isHeld: boolean) {
+  if (isHeld === log.isHeld) return
+  log.isHeld = isHeld
+
+  const more = held
+  held = []
+  if (more.length) take(more)
+}
+
+// Far down the list nothing is put in: it is read anew on the way back.
+export function goAway(isAway: boolean) {
+  if (isAway === log.isAway) return
+  log.isAway = isAway
+
+  if (!isAway && !log.isPaused) void loadRows()
+}
+
+// arrived keeps the log up with the requests that have just been logged.
+export function arrived(more: Request[]) {
+  if (log.isPaused) return
+  if (log.failure) return loadLog()
+
+  moveOn()
+  if (log.isHeld) held.push(...more)
+  else if (!log.isAway) take(more)
 
   sums.value = added(sums.value, more, cut(), log)
 }
