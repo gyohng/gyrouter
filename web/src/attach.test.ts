@@ -2,8 +2,8 @@ import { beforeEach, expect, test } from 'bun:test'
 import { quoted } from '@/attach'
 
 // Bun has no language of its own.
-function speak(language: string) {
-  Object.defineProperty(navigator, 'language', { value: language, configurable: true })
+function speak(...languages: string[]) {
+  Object.defineProperty(navigator, 'languages', { value: languages, configurable: true })
 }
 
 beforeEach(() => speak('de-DE'))
@@ -25,8 +25,10 @@ test('what is not text is refused', async () => {
   await expect(quoted(file)).rejects.toThrow('not text')
 })
 
-test('a file in the code page of the computer is read by its language', async () => {
-  speak('ru-RU')
+const russian = [{ languages: ['ru-RU'] }, { languages: ['en-US', 'en', 'ru'] }]
+
+test.each(russian)('a file is read in the code page of $languages', async ({ languages }) => {
+  speak(...languages)
   const file = new File([new Uint8Array([0xcf, 0xf0, 0xe8])], 'a.csv')
   expect(await quoted(file)).toContain('При')
 })

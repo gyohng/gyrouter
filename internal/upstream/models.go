@@ -174,7 +174,14 @@ func kindOf(id, said string) string {
 	switch {
 	case strings.HasPrefix(said, "embedding"):
 		return "embedding"
-	case said == "image", said == "speech", said == "transcription":
+	case said == "audio":
+		return "speech"
+	case said == "transcribe":
+		return "transcription"
+	}
+
+	switch said {
+	case "image", "speech", "transcription", "realtime", "moderation", "rerank", "video":
 		return said
 	}
 

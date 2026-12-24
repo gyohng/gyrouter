@@ -33,7 +33,7 @@ ol.trace
 <script setup lang="ts">
 import SaidText from '@/components/SaidText.vue'
 import { secs } from '@/format'
-import { config, modelOf } from '@/stores/config'
+import { config, credentialOf, modelOf, policyOf } from '@/stores/config'
 import {
   credentialHealth,
   installing,
@@ -42,6 +42,7 @@ import {
   LIMITS,
   mending,
   reason,
+  SILENT,
   type Step,
 } from '@/stores/state'
 
@@ -68,11 +69,24 @@ function fix(s: Step) {
     const query = { model, target }
     return { label: 'Change the target', to: { path: '/models', query } }
   }
+
+  // What was set here is changed here.
+  if (id && isFull(s) && credentialOf(id)?.limit)
+    return { label: 'Change the limit', to: { path: '/credentials', query: { id } } }
+
+  const m = modelOf(model)
+  if (m && SILENT.test(s.note ?? ''))
+    return { label: 'Change the wait', to: { path: '/policies', query: { id: policyOf(m).id } } }
 }
 
 function isShut(id: string) {
   const { state, cooling } = credentialHealth(id)
   return state === 'out' || cooling?.class === 'auth'
+}
+
+// Passed over with nothing amiss: it had as many requests as it may.
+function isFull(s: Step) {
+  return s.skipped && !s.class
 }
 
 // "10m0s" → "10m"
@@ -81,7 +95,7 @@ function trimmed(wait: string) {
 }
 
 function whySkipped(s: Step) {
-  const why = s.class ? reason(s.class).toLowerCase() : 'busy'
+  const why = isFull(s) ? 'at its limit of concurrent requests' : reason(s.class!).toLowerCase()
   return s.wait ? `${why}, for another ${trimmed(s.wait)}` : why
 }
 

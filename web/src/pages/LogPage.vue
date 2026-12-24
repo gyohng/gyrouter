@@ -98,7 +98,7 @@ q-page.page
                 ModelName.grow(:id="r.model")
                 span.dim {{ moment(r.ts) }}
               .lane.hint
-                span.grow.ellipsis {{ keyName(r.key) }} · {{ r.api }}
+                span.grow.ellipsis {{ keyName(r.key) }} · {{ r.credential ? r.api : WAITS }}
                 span.n {{ secs(Math.max(now - r.ts, 0)) }}
                 q-btn.icon.small(
                   flat
@@ -155,6 +155,7 @@ q-page.page
                   )
                     b {{ credentialName(r.credential) }}
                     span {{ r.upstream }}
+                  span.dim(v-else) {{ WAITS }}
                 td.spare {{ r.api }}
                 td
                 td.spare
@@ -324,6 +325,8 @@ const { log, rows, sums, ending } = logs
 
 const route = useRoute(),
   router = useRouter()
+
+const WAITS = 'waiting for a free account' // as its policy has it
 
 const windows = Object.keys(logs.WINDOWS).map(w => ({ label: w, value: w }))
 

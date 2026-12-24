@@ -16,6 +16,7 @@ q-form(
 
     .lane.push(v-if="saved")
       q-btn(
+        v-if="canTest"
         :icon="symOutlinedPlayArrow"
         label="Test"
         :title="chord('↩')"
@@ -278,7 +279,17 @@ import { changes, edit, isHeld, isStoring } from '@/unsaved'
 
 type Leg = { target: Target; through: string }
 
-const KINDS = ['chat', 'embedding', 'image', 'speech', 'transcription', 'realtime', 'moderation']
+const KINDS = [
+  'chat',
+  'embedding',
+  'image',
+  'speech',
+  'transcription',
+  'realtime',
+  'moderation',
+  'rerank',
+  'video',
+]
 
 const MEDIA = [
   { field: 'input', label: 'Takes', kinds: ['text', 'image', 'file', 'audio', 'video'] },
@@ -378,6 +389,7 @@ function duplicate() {
 
 // Only what writes an answer thinks about it, and does so at a speed.
 const isChat = computed(() => kind.value === 'chat')
+const canTest = computed(() => ['chat', 'embedding'].includes(kind.value)) // with a hello
 
 const canAsk = computed(() => {
   const target = legs.value[0]?.target
@@ -513,7 +525,7 @@ const editor = useTemplateRef<QForm>('editor')
 useAsked(() => (isTesting.value = true), 'test')
 
 async function test() {
-  if (isStoring.value || !(await editor.value!.validate())) return
+  if (!canTest.value || isStoring.value || !(await editor.value!.validate())) return
 
   if (saved.value && !changes.value.length) {
     isTesting.value = true

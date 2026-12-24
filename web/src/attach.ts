@@ -12,7 +12,8 @@ function decoded(bytes: ArrayBuffer) {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   } catch {
-    const spoken = navigator.language.slice(0, 2),
+    // English says nothing of the code page: the next language is asked.
+    const spoken = navigator.languages.map(l => l.slice(0, 2)).find(l => l !== 'en') ?? 'en',
       page = Object.entries(PAGES).find(([, those]) => those.includes(spoken))?.[0] ?? '1252'
     return new TextDecoder(`windows-${page}`).decode(bytes)
   }

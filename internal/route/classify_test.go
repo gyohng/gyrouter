@@ -30,6 +30,9 @@ func TestClassify(t *testing.T) {
 			`"message":"Refused","metadata":{"error_type":"content_policy_violation"}}}`},
 		{name: "a chat with an embedding model", status: 403, class: Request, body: `{"error":{` +
 			`"message":"You are not allowed to sample from this model","type":"invalid_request_error"}}`},
+		{name: "a chat with a speech model", status: 404, class: Request, body: `{"error":{` +
+			`"message":"This is not a chat model and thus not supported in the v1/chat/completions ` +
+			`endpoint.","type":"invalid_request_error","param":"model","code":null}}`},
 		{name: "a model not open to the account", status: 403, class: NotFound, body: `{"error":{` +
 			`"message":"Your team does not have access to the model grok-5.","type":"permission_error"}}`},
 		{name: "a model outside the GLM plan", status: 429, class: NotFound, body: `{"error":{` +

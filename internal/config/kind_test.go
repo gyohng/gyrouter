@@ -13,7 +13,8 @@ func TestKindNamed(t *testing.T) {
 		"gpt-4o-mini-tts-2025-12-15": "speech", "whisper-1": "transcription",
 		"openai/whisper-large-v3": "transcription", "gpt-4o-transcribe-diarize": "transcription",
 		"BAAI/bge-m3": "embedding", "intfloat/multilingual-e5-large": "embedding",
-		"BAAI/bge-reranker-v2-m3": "", "gpt-5.4-mini": "", "google/gemini-2.5-flash-image": "", "gpt-audio-1.5": "",
+		"BAAI/bge-reranker-v2-m3": "rerank", "grok-2-image-1212": "image",
+		"gpt-5.4-mini": "", "google/gemini-2.5-flash-image": "", "gpt-audio-1.5": "",
 	} {
 		if got := KindNamed(id); got != want {
 			t.Errorf("%s is for %q, want %q", id, got, want)

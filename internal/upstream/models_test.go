@@ -66,9 +66,12 @@ func TestListed(t *testing.T) {
 			name: "what a model is for, said or in its id",
 			body: `[{"id":"bge","type":"embedding"},{"id":"flux","type":"image"},` +
 				`{"id":"qwen","type":"chat"},{"id":"text-embedding-3-small"},` +
-				`{"id":"voice","type":"model","kind":"speech"}]`,
+				`{"id":"voice","type":"model","kind":"speech"},{"id":"sonic","type":"audio"},` +
+				`{"id":"parakeet","type":"transcribe"},{"id":"guard","type":"moderation"}]`,
 			want: []Listed{
-				{ID: "bge", Kind: "embedding"}, {ID: "flux", Kind: "image"}, {ID: "qwen"},
+				{ID: "bge", Kind: "embedding"}, {ID: "flux", Kind: "image"},
+				{ID: "guard", Kind: "moderation"}, {ID: "parakeet", Kind: "transcription"},
+				{ID: "qwen"}, {ID: "sonic", Kind: "speech"},
 				{ID: "text-embedding-3-small", Kind: "embedding"}, {ID: "voice", Kind: "speech"},
 			},
 		},

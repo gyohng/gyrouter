@@ -256,8 +256,10 @@ const REASONS: Record<string, string> = {
 
 export const CLASSES = Object.keys(REASONS)
 
+// A timeout of the policy ran out.
+export const SILENT = / went silent$/
+
 const ABSENT = / is not installed: /,
-  SILENT = / went silent$/,
   CUT = / stopped short$/
 
 // said: what it said of itself, where that is known

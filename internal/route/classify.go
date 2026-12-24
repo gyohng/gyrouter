@@ -74,11 +74,11 @@ var phrases = []struct {
 // itself is an error about this one request whatever its status: OpenRouter answers 403 to
 // a prompt that moderation flagged and 404 to an image it cannot fetch; OpenAI answers 404 to
 // an item_reference that another project stored, Anthropic to a thread that has expired, and
-// OpenAI 403 to a chat with a model that only embeds.
+// OpenAI 403 or 404 to a chat with a model that is for something else.
 var itself = regexp.MustCompile(
 	`"flagged_input"\s*:|"error_type"\s*:\s*"(content_policy_violation|refusal|image_not_found)"` +
 		`|Item with id '[^']*' not found|"error_code"\s*:\s*"thread_` +
-		`|not allowed to sample from this model`)
+		`|not allowed to sample from this model|not a chat model`)
 
 // tooLong is how upstreams say that a conversation is more than the model takes: OpenAI,
 // Anthropic, Z.ai, Gemini, xAI, Kimi, llama.cpp, and the CLIs of Codex and Grok.

@@ -178,7 +178,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
         label.field
           span.label Concurrent requests
           NumberInput.short(v-model="form.limit")
-          span.hint 0 is unlimited.
+          span.hint 0 is unlimited. A request beyond it goes to the next target, or gets a 429 unless its policy waits for a free one.
         .field
           q-toggle(v-model="form.shared" label="Limits are the account's" dense)
           span.hint For a subscription, whose models share one quota: a refusal of one cools them all.
