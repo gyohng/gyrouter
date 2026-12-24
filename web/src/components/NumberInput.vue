@@ -8,6 +8,7 @@ q-input.num(
   outlined
   dense
   @update:model-value="take"
+  @blur="empty"
 )
 </template>
 
@@ -41,6 +42,11 @@ function check(s: string) {
 watch(model, n => {
   if (n !== (said(text.value) || 0)) text.value = n ? String(n) : ''
 })
+
+// A nought left standing would say none where the placeholder says what it means: all, no limit.
+function empty() {
+  if (said(text.value) === 0) text.value = ''
+}
 
 function take(v: string | number | null) {
   text.value = String(v ?? '')

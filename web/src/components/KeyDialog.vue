@@ -3,6 +3,7 @@ q-dialog(
   :model-value="true"
   :maximized="Screen.width <= 760"
   :no-backdrop-dismiss="diff(item, form).length > 0"
+  :no-esc-dismiss="diff(item, form).length > 0"
   @hide="emit('done')"
 )
   .dialog
@@ -98,6 +99,7 @@ q-dialog(
           flat
           label="Log"
           aria-label="Its requests in the log"
+          :disable="diff(item, form).length > 0"
           :to="{ path: '/log', query: { key: form.id } }"
         )
         q-btn.icon(

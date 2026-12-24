@@ -122,9 +122,18 @@ function isHere() {
   return [name, name?.split('.')[0], ip].includes(location.hostname)
 }
 
+// What it costs whoever is on this page through it.
+function toll() {
+  if (!isHere()) return ''
+
+  const lost = ' This page is open through it and will lose its connection.'
+  if (!config.settings.privateAdmin) return lost
+
+  return `${lost} The admin UI is private, so then only the server itself could open it: switch that off first in Settings.`
+}
+
 async function turnOff() {
-  const toll = 'This page is open through Tailscale and will lose its connection. Turn it off?'
-  if (isHere() && !(await confirmed(toll, 'Turn off'))) return
+  if (isHere() && !(await confirmed(`Turn Tailscale off?${toll()}`, 'Turn off'))) return
 
   void act(() => setTailscale({ ...config.settings.tailscale, enabled: false }))
 }
@@ -134,8 +143,7 @@ function funnel(on: boolean) {
 }
 
 async function forget() {
-  const toll = isHere() ? ' This page is open through it and will lose its connection.' : ''
-  if (!(await confirmed(`Remove this node from your tailnet?${toll}`, 'Forget'))) return
+  if (!(await confirmed(`Remove this node from your tailnet?${toll()}`, 'Forget'))) return
 
   await act(forgetTailscale)
 }

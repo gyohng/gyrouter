@@ -47,6 +47,7 @@ Endpoint page.
 
 A forgotten password: stop gyrouter, take `password` out of `settings` in `config.json` in the data
 directory, and start it again. It takes `GYROUTER_PASSWORD`, or logs a new one, as on a first start.
+A private admin UI that is out of reach is opened the same way: take out `privateAdmin`.
 
 ## Docker
 
@@ -74,6 +75,25 @@ CLI credentials run sandboxed; the log says which sandbox was found at start:
   data directory, and gyrouter falls back to no sandbox there.
 - **bubblewrap** needs `--cap-add SYS_ADMIN --security-opt seccomp=unconfined`.
 - On a Mac outside Docker there is none.
+
+## Behind nginx
+
+Traffic from outside is told from this machine's own by the forwarded address, which nginx sends
+only when told to. Without it everyone counts as local, and gets past a private admin UI.
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    client_max_body_size 64m;
+    proxy_read_timeout 10m;
+}
+```
 
 ## Coolify
 

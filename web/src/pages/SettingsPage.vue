@@ -20,7 +20,8 @@ q-page.page
             dense
             @update:model-value="store"
           )
-          span.hint Off: programs on this machine need none. Everyone else still does.
+          span.hint(v-if="state.inDocker") Off: programs inside the container need none. Everyone else still does, the machine it runs on included.
+          span.hint(v-else) Off: programs on this machine need none. Everyone else still does.
         #private.set
           span.name Keep the admin UI private
           q-toggle(
@@ -29,7 +30,7 @@ q-page.page
             dense
             @update:model-value="store"
           )
-          span.hint On: this page and its API answer only this machine and your tailnet. Everyone else gets the proxy and nothing more.
+          span.hint On: this page and its API answer only {{ state.inDocker ? 'your tailnet, not even the machine the container runs on' : 'this machine and your tailnet' }}. Everyone else gets the proxy and nothing more.
 
       section.sec
         header
@@ -74,9 +75,8 @@ q-page.page
             aria-label="Requests"
             placeholder="all"
             suffix="requests"
-            :disable="!form.log.bodies"
           )
-          span.hint The oldest go first. Leave it empty to keep them all.
+          span.hint The oldest go first. Leave it empty to keep them all. With the switch off, those kept so far stay, up to this number.
 
       section.sec
         header
@@ -84,11 +84,11 @@ q-page.page
         #export.set
           span.name Export
           q-btn(:icon="symOutlinedDownload" label="Download the config" href="/api/export")
-          span.hint The file as it is, keys and tokens included. Keep it like a backup.
+          span.hint Keys and tokens included, so keep it safe. CLI logins, chats and the log are not in it: to move those too, stop gyrouter and copy its data directory.
         #import.set
           span.name Import
           q-btn(:icon="symOutlinedUpload" label="Choose a file" @click="file!.click()")
-          span.hint A gyrouter config replaces this one, all but the password and Tailscale. A 9router backup is added to it. Its Codex, Claude and Antigravity accounts stay behind: add those anew, each through its own CLI. A Grok account has to sign in again.
+          span.hint A gyrouter config replaces this one, all but the password and Tailscale, and keeps the admin UI private only if you would still reach it. A 9router backup is added to it. Its Codex, Claude and Antigravity accounts stay behind: add those anew, each through its own CLI. A Grok account has to sign in again.
         input(ref="file" type="file" accept=".json,.yaml,.yml" hidden @change="bring")
 
     aside.pane(aria-label="This instance")

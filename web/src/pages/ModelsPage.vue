@@ -635,16 +635,27 @@ async function reopen(open: string, renamed: Renamed) {
 async function rename(path: string) {
   if (isHeld.value || !(await mayLeave())) return
 
-  const to = await asked(`Rename ${path}, a part of the names clients ask for`, path, 'Rename')
-  if (!to || to === path) return
+  const ask = `Rename ${path}, a part of the names clients ask for`
 
-  const renamed = (id: string) => (isIn(path, id) ? to + id.slice(path.length) : id)
-  const send = () => renameFolder(path, to)
-  if (await refile(send, `${path} is ${to} now`, renamed)) folder.value = to
+  // One that is refused is there to be put right.
+  for (let said = path; ;) {
+    const to = await asked(ask, said, 'Rename')
+    if (!to || to === path) return
+
+    const renamed = (id: string) => (isIn(path, id) ? to + id.slice(path.length) : id)
+    const send = () => renameFolder(path, to)
+    if (await refile(send, `${path} is ${to} now`, renamed)) {
+      folder.value = to
+      return
+    }
+
+    said = to
+  }
 }
 
+// move answers whether it did.
 async function move(to: string) {
-  if (isHeld.value || !(await mayLeave())) return
+  if (isHeld.value || !(await mayLeave())) return false
 
   const ids = picked.value,
     filed = (id: string) => (to && `${to}/`) + id.slice(id.lastIndexOf('/') + 1)
@@ -653,12 +664,18 @@ async function move(to: string) {
     done = `${count(ids.length, 'model')} moved: clients ask for ${names} now`
 
   const renamed = (id: string) => (ids.includes(id) ? filed(id) : id)
-  if (await refile(() => moveModels(ids, to), done, renamed)) ticked.value = []
+  if (!(await refile(() => moveModels(ids, to), done, renamed))) return false
+
+  ticked.value = []
+  return true
 }
 
 async function moveToNew() {
-  const to = await asked('Move to a new folder, a part of the name clients ask for', '', 'Move')
-  if (to) await move(to)
+  if (isHeld.value || !(await mayLeave())) return
+
+  const ask = 'Move to a new folder, a part of the name clients ask for'
+  let to = await asked(ask, '', 'Move')
+  while (to && !(await move(to))) to = await asked(ask, to, 'Move')
 }
 
 async function follow(policy: Policy) {

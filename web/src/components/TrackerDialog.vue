@@ -3,6 +3,7 @@ q-dialog(
   :model-value="true"
   :maximized="Screen.width <= 760"
   :no-backdrop-dismiss="diff(start, form).length > 0"
+  :no-esc-dismiss="diff(start, form).length > 0"
   @hide="emit('done')"
 )
   .dialog

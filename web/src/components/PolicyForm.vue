@@ -97,10 +97,19 @@ q-form(:inert="isHeld" @submit="keep")
       h2 Used by
       span.hint {{ count(users.length, 'model') }}
       q-btn.small.push(v-if="!item.id || config.policies.length > 1" label="Choose models")
-        q-menu(anchor="bottom right" self="top right")
+        q-menu(anchor="bottom right" self="top right" @hide="find = ''")
+          q-input.find(
+            v-if="choices.length > 12"
+            v-model="find"
+            placeholder="Find a model"
+            autofocus
+            outlined
+            dense
+            @keydown.enter.prevent=""
+          )
           q-list(dense)
             q-item(
-              v-for="m in choices"
+              v-for="m in found"
               :key="m.id"
               clickable
               role="menuitemcheckbox"
@@ -112,13 +121,14 @@ q-form(:inert="isHeld" @submit="keep")
                 q-icon(:name="isUser(m) ? symOutlinedCheck : undefined" size="16px")
               q-item-section {{ m.id }}
               q-item-section.dim(v-if="!isUser(m) && m.policy" side) {{ policyOf(m).name }}
+          .empty(v-if="!found.length") Nothing by that name.
     ModelChips(:models="users")
 
   SaveBar(:is-new="!item.id")
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   symOutlinedCheck,
@@ -133,6 +143,7 @@ import StrategyPicture from '@/components/StrategyPicture.vue'
 import { attempt } from '@/attempt'
 import { millis } from '@/cooldown'
 import { erase } from '@/erase'
+import { fits } from '@/find'
 import { count } from '@/format'
 import { leave, returning, typeOver } from '@/selection'
 import { strategies } from '@/strategies'
@@ -210,6 +221,9 @@ const choices = computed(() => {
   const all = modelsByName.value
   return [...all.filter(isWide), ...all.filter(m => !isWide(m))]
 })
+
+const find = ref(''),
+  found = computed(() => choices.value.filter(m => fits(m.id, find.value)))
 
 function isUser(m: Model) {
   if (form.models) return form.models.includes(m.id)
