@@ -24,6 +24,14 @@ function plain(text: string) {
   return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 }
 
+// flat is plain letter for letter: a place in it is the place in the text.
+export function flat(text: string) {
+  return text.replace(/./gsu, c => {
+    const p = plain(c)
+    return p.length === c.length ? p : c
+  })
+}
+
 // fits is whether every word of a search is somewhere in the text: "opus 5" finds claude-opus-5-6.
 export function fits(text: string, typed: string) {
   return typed.split(/\s+/).every(w => has(text, w))

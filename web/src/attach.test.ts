@@ -1,5 +1,12 @@
-import { expect, test } from 'bun:test'
+import { beforeEach, expect, test } from 'bun:test'
 import { quoted } from '@/attach'
+
+// Bun has no language of its own.
+function speak(language: string) {
+  Object.defineProperty(navigator, 'language', { value: language, configurable: true })
+}
+
+beforeEach(() => speak('de-DE'))
 
 const files: [string, number[]][] = [
   ['UTF-8', [0x4d, 0xc3, 0xbc]],
@@ -16,4 +23,10 @@ test.each(files)('a text file in %s is read', async (_, bytes) => {
 test('what is not text is refused', async () => {
   const file = new File([new Uint8Array([0x89, 0x50, 0, 0xff])], 'a.png')
   await expect(quoted(file)).rejects.toThrow('not text')
+})
+
+test('a file in the code page of the computer is read by its language', async () => {
+  speak('ru-RU')
+  const file = new File([new Uint8Array([0xcf, 0xf0, 0xe8])], 'a.csv')
+  expect(await quoted(file)).toContain('При')
 })

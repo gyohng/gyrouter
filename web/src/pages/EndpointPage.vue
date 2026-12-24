@@ -93,6 +93,7 @@ q-page.page
         | The address works {{ bound }}.
         |
         router-link(to="/settings#public-url") Set a public one
+      p.hint(v-if="model && chosen.note") {{ chosen.note }}
       p.hint(v-if="isGuessed")
         | The context window of {{ model }} is not known here, so {{ client }} guesses it and may
         | let a conversation grow too long.

@@ -49,12 +49,13 @@ function listed({ id, context, maxOutput, reasoning, input, levels }: About) {
 }
 
 // minds: it keeps a conversation within what the model takes, and guesses that where it is not told.
-export const clients: { name: string; minds?: boolean; snippet: Snippet }[] = [
+export const clients: { name: string; minds?: boolean; note?: string; snippet: Snippet }[] = [
   {
     // Its helpers ask for Haiku and the like by name, which are not here, unless they are held to
     // the model of the conversation.
     name: 'Claude Code',
     minds: true,
+    note: 'This lasts as long as the terminal. To keep it, put the export lines in ~/.zshrc or ~/.bashrc, and start claude with the same --model.',
     snippet: (base, key, [{ id, context }]) => `export ANTHROPIC_BASE_URL=${base}
 export ANTHROPIC_AUTH_TOKEN=${key}
 export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1

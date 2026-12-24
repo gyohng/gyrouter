@@ -291,7 +291,7 @@ import ModelMenu from '@/components/ModelMenu.vue'
 import ModelName from '@/components/ModelName.vue'
 import PageBar from '@/components/PageBar.vue'
 import { erase } from '@/erase'
-import { fits } from '@/find'
+import { fits, flat } from '@/find'
 import { ago } from '@/format'
 import { gone, useAsked } from '@/selection'
 import { chats, choose, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
@@ -599,7 +599,7 @@ function passage(turn: Element) {
 function light(question: Element) {
   const text = question.firstElementChild!.firstChild as Text,
     word = longest(),
-    from = text.data.toLowerCase().indexOf(word.toLowerCase())
+    from = flat(text.data).indexOf(flat(word))
 
   if (from < 0) return question.scrollIntoView({ block: 'start' })
 

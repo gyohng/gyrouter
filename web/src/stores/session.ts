@@ -9,8 +9,11 @@ import { told } from '@/stores/quota'
 import { signInEnded } from '@/stores/signin'
 import { loadState, moved, state } from '@/stores/state'
 
-// The rail needs more room than a phone has, on its side too.
-export const hasDrawer = computed(() => Screen.width <= 760 || Screen.height <= 480)
+// The rail needs more room than a phone has, on its side too. A tablet is as low as one while its
+// keyboard is open, and keeps the rail.
+export const hasDrawer = computed(
+  () => Screen.width <= 760 || (Screen.height <= 480 && Screen.width < 1000)
+)
 
 export const shell = reactive({
   drawer: false, // the navigation is open, where it is a drawer

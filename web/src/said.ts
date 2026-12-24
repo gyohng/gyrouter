@@ -48,7 +48,8 @@ export type Call = { name: string; input: string }
 const WORDS = ['response.output_text.delta', 'response.refusal.delta']
 const LIMITS = ['length', 'max_tokens', 'max_output_tokens']
 const CALLS = ['function_call', 'custom_tool_call']
-const CUT = /^… \d+ bytes …$/m
+// A body too long to keep whole has its middle left out of the log.
+export const CUT = /^… \d+ bytes …$/m
 
 function parsed<T>(json: string): T | undefined {
   try {

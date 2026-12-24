@@ -1,6 +1,9 @@
 const MOST = 500_000 // bytes, past what most models take
 
-// Excel saves its CSV in Windows-1252, or in UTF-16 behind a byte order mark.
+// The code pages of Windows by language, where it is not 1252.
+const PAGES = { 1250: 'cs hr hu pl ro sk sl', 1251: 'be bg ru uk', 1253: 'el', 1254: 'tr' }
+
+// Excel saves its CSV in the code page of the computer, or in UTF-16 behind a byte order mark.
 function decoded(bytes: ArrayBuffer) {
   const [a, b] = new Uint8Array(bytes)
   if (a === 0xff && b === 0xfe) return new TextDecoder('utf-16le').decode(bytes)
@@ -9,7 +12,9 @@ function decoded(bytes: ArrayBuffer) {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   } catch {
-    return new TextDecoder('windows-1252').decode(bytes)
+    const spoken = navigator.language.slice(0, 2),
+      page = Object.entries(PAGES).find(([, those]) => those.includes(spoken))?.[0] ?? '1252'
+    return new TextDecoder(`windows-${page}`).decode(bytes)
   }
 }
 

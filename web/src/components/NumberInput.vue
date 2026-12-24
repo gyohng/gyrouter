@@ -41,7 +41,8 @@ function said(s: string) {
   const [, digits, unit] = /^(.*?)\s*([km]?)$/i.exec(props.fraction ? price(s) : count(s))!
   if (!unit) return Number(digits)
 
-  return digits ? Math.round(Number(digits) * TIMES[unit.toLowerCase()]!) : NaN // 4.1M is whole
+  const n = digits ? Number(digits.replace(/^(\d+),(\d{1,2})$/, '$1.$2')) : NaN // 1,5M
+  return Math.round(n * TIMES[unit.toLowerCase()]!) // 4.1M is whole
 }
 
 function isNumber(s: string) {

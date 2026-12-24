@@ -213,7 +213,7 @@ q-page.page
           tr
             SortHead(v-model="order" name="" :title="GROUPS[by]")
             SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name")
-            th(v-if="by in DRILL" scope="col" style="width: 56px" aria-label="Log")
+            th(v-if="by in DRILL" scope="col" style="width: 60px" aria-label="Log")
         tbody(v-walk)
           tr(
             v-for="g in lines"
@@ -675,11 +675,11 @@ function byMetric(): Order {
   return { by: CHARTED[metric.value], isUp: false }
 }
 
-// Each key with each of its models, for the CSV.
+// Each key with each of its models, for two columns of the CSV.
 const pairs = computed(() =>
   ranked(
     s => `${s.group[0]}\n${s.group[1]}`,
-    id => id.replace(/(.*)\n/, (_, key: string) => `${keyName(key)} / `)
+    id => id.replace(/.*(?=\n)/, key => keyName(key))
   )
 )
 
@@ -764,15 +764,17 @@ function failed(id = '') {
 
 function download() {
   const rows = lines.value.map(g => {
-    const name = `"${g.name.replaceAll('"', '""')}"`
+    const names = g.name.split('\n').map(n => `"${n.replaceAll('"', '""')}"`)
     const sum = { ...g.sum, input: prompt(g.sum) }
     const figures = COLUMNS.map(c => (c === 'cost' ? sum.cost.toFixed(4) : Math.round(sum[c])))
 
-    return [name, ...figures].join(',')
+    return [...names, ...figures].join(',')
   })
 
-  const csv = [`group,${COLUMNS.join(',')}`, ...rows].join('\n')
-  exportFile(`gyrouter-${shownBy.value}-${range.value}.csv`, csv, 'text/csv')
+  const head = lines.value === pairs.value ? 'key,model' : shownBy.value,
+    csv = [`${head},${COLUMNS.join(',')}`, ...rows].join('\n'),
+    { from, to } = span.value
+  exportFile(`gyrouter-${shownBy.value}-${dated(from)}-${dated(to - 1)}.csv`, csv, 'text/csv')
 }
 
 // An answer to what was asked before is not shown.
@@ -883,6 +885,14 @@ watch(
 
     &:hover
       text-decoration: underline
+
+// lines far enough apart for a finger
+@media (pointer: coarse)
+  .legend
+    row-gap: 0
+
+    button, span
+      padding-block: 8px
 
 .grid .key
   vertical-align: -1px

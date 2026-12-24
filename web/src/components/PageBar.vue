@@ -70,7 +70,7 @@ watchEffect(() => {
     padding: 0
     margin-left: -8px
 
-@media (max-width: 760px), (max-height: 480px)
+@media (max-width: 760px), (max-height: 480px) and (max-width: 999px)
   .menu
     display: inline-flex
     margin-right: -8px

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { fits } from '@/find'
+import { fits, flat } from '@/find'
 
 test('every word typed has to be there, in any order', () => {
   const found = (typed: string) => fits('Claude/claude-opus-5-6', typed)
@@ -26,4 +26,16 @@ test('a version is found whichever way it is written', () => {
   misses('gpt54', 'gpt-5.4')
   misses('gpt-5.4', 'gpt-54')
   misses('c++ (a', 'c-a')
+})
+
+test('a place in a flat text is the place in the text', () => {
+  const text = '👋 Привет, ещё 한국 résumé'
+  for (const [typed, there] of [
+    ['еще', 'ещё'],
+    ['RESUME', 'résumé'],
+    ['한국', '한국'],
+  ] as const) {
+    const at = flat(text).indexOf(flat(typed))
+    expect(text.slice(at, at + typed.length)).toBe(there)
+  }
 })

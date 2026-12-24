@@ -137,7 +137,7 @@ import { allow } from '@/allow'
 import { attempt, copy } from '@/attempt'
 import { useOffer } from '@/offer'
 import { moment, dollars, rate, secs, whole } from '@/format'
-import { answered, asked } from '@/said'
+import { answered, asked, CUT } from '@/said'
 import { prompt } from '@/stores/analytics'
 import { draftChat } from '@/stores/chat'
 import { allowing, allows, config, hasPrice, isPaid, isParked } from '@/stores/config'
@@ -303,11 +303,11 @@ function ask() {
   void router.push('/chat')
 }
 
-// The key stays out of it: the shell supplies it.
+// The key stays out of it: the shell supplies it. What was not kept whole cannot be sent again.
 const curl = computed(() => {
   const path = PATHS[props.row.api],
     body = bodies.value?.request
-  if (!path || !body) return ''
+  if (!path || !body || CUT.test(body) || /<\d+ bytes of base64>/.test(body)) return ''
 
   const auth = `-H "Authorization: Bearer $GYROUTER_KEY"`,
     type = `-H 'Content-Type: application/json'`

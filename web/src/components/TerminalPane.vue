@@ -26,7 +26,7 @@ section.sec(ref="pane")
         aria-label="Close the terminal"
         @click="emit('done')"
       )
-  .box.screen(ref="screen")
+  .box.screen(ref="screen" @touchstart="touch" @touchmove="drag")
 </template>
 
 <script setup lang="ts">
@@ -100,6 +100,26 @@ function send(data: string | Uint8Array<ArrayBuffer>) {
 function update() {
   send(typed.encode(props.cli!.install))
   term.focus()
+}
+
+// xterm does not scroll by touch. At either end of what it holds the page takes over.
+let touchedAt = 0
+
+function touch(e: TouchEvent) {
+  touchedAt = e.touches[0]!.clientY
+}
+
+function drag(e: TouchEvent) {
+  const by = touchedAt - e.touches[0]!.clientY,
+    { viewportY, baseY } = term.buffer.active
+  if (by < 0 ? viewportY === 0 : viewportY === baseY) return
+
+  e.preventDefault()
+
+  const row = screen.value!.querySelector('.xterm-screen')!.clientHeight / term.rows,
+    rows = Math.trunc(by / row)
+  term.scrollLines(rows)
+  touchedAt -= rows * row
 }
 
 onMounted(() => {

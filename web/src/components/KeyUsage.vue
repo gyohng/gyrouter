@@ -14,7 +14,7 @@ table.grid.dense.pick(:class="{ roomy: isRoomy }")
         th(scope="col" style="width: 22%") By model
         th(scope="col" style="width: 104px" title="Each on a scale of its own") Trend
       SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name" :title="f.note")
-      th(scope="col" style="width: 56px" aria-label="Log")
+      th(scope="col" style="width: 60px" aria-label="Log")
 
   tbody(v-for="k in keys" :key="k.id")
     tr(@click="toggle(k.id)")

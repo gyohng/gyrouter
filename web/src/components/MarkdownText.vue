@@ -49,7 +49,8 @@ function copyCode(e: MouseEvent) {
   const button = (e.target as Element).closest('.fence button')
   const code = button?.closest('.fence')?.querySelector('pre')
 
-  if (code) void copy(code.textContent, 'Code')
+  // without its last line break, by which a shell would run it at once
+  if (code) void copy(code.textContent.replace(/\n$/, ''), 'Code')
 }
 </script>
 
