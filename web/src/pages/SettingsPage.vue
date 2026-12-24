@@ -1,5 +1,5 @@
 <template lang="pug">
-q-page.page
+q-page.page(@dragover="over" @drop="dropped")
   PageBar(title="Settings")
     span.dim.ellipsis Saved as you change them
 
@@ -91,8 +91,8 @@ q-page.page
         #import.set
           span.name Import
           q-btn(:icon="symOutlinedUpload" label="Choose a file" @click="file!.click()")
-          span.hint A gyrouter config replaces this one, all but the password and Tailscale, and keeps the admin UI private only if you would still reach it. A 9router backup is added to it, and its keys go on working. Its Codex, Claude and Antigravity accounts stay behind: add those anew, each through its own CLI. A Grok account has to sign in again.
-        input(ref="file" type="file" accept=".json,.yaml,.yml" hidden @change="bring")
+          span.hint Choose a file, or drop it on this page. A gyrouter config replaces this one, all but the password and Tailscale, and keeps the admin UI private only if you would still reach it. A 9router backup is added to it, and its keys go on working. Its Codex, Claude and Antigravity accounts stay behind: add those anew, each through its own CLI. A Grok account has to sign in again.
+        input(ref="file" type="file" accept=".json,.yaml,.yml" hidden @change="picked")
 
     aside.pane(aria-label="This instance")
       section.sec
@@ -316,13 +316,28 @@ function readable(text: string) {
   }
 }
 
-// The file says itself whether it is a config, to replace this one, or a backup to add to it.
-async function bring(e: Event) {
-  const input = e.target as HTMLInputElement
-  const chosen = input.files![0]!
+function picked(e: Event) {
+  const input = e.target as HTMLInputElement,
+    chosen = input.files![0]!
 
   input.value = '' // the same file can be chosen again
+  void bring(chosen)
+}
 
+function over(e: DragEvent) {
+  if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
+}
+
+function dropped(e: DragEvent) {
+  const [chosen] = e.dataTransfer!.files
+  if (!chosen) return
+
+  e.preventDefault()
+  void bring(chosen)
+}
+
+// The file says itself whether it is a config, to replace this one, or a backup to add to it.
+async function bring(chosen: File) {
   let theirs: Theirs = {}
   const opened = async () => {
     const text = await chosen.text()
