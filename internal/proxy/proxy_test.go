@@ -1115,7 +1115,12 @@ func TestFalseAnswer(t *testing.T) {
 				attempts = "2"
 			}
 
-			got := w.post(path, ask)
+			body := ask
+			if tt.sent == stream {
+				body = streamed(ask)
+			}
+
+			got := w.post(path, body)
 			if got.status != 200 || got.header.Get("X-Gyrouter-Attempts") != attempts {
 				t.Errorf("%s, %s: client got %d %s", path, tt.sent, got.status, got.body)
 			}

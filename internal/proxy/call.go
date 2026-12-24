@@ -701,14 +701,24 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 		}
 	}
 
+	// Some stream whether asked to or not, and some never do. A client reads only what it asked
+	// for, so such an answer is translated, though both sides speak the same.
+	isStream := media == "text/event-stream"
+	isOther := isStream != c.stream && (isStream || media == "application/json")
+	if out.request == nil && isOther && paths[c.ep.kind] != "" {
+		if req, err := c.request(); err == nil {
+			out.request, out.via = req, c.ep.api
+		}
+	}
+
 	switch {
 	case out.request != nil:
-		return c.relay(l, res, quiet, out, media == "text/event-stream")
-	case media == "text/event-stream" && c.ep.kind == c.ep.api:
+		return c.relay(l, res, quiet, out, isStream)
+	case isStream && c.ep.kind == c.ep.api:
 		return c.pipeEvents(l, res, quiet)
 	case media == "application/json":
 		return c.pipeWhole(l, res, quiet)
-	case media == "text/event-stream":
+	case isStream:
 		return c.pipeForwarded(l, res, quiet)
 	}
 

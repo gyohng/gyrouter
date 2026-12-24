@@ -129,10 +129,6 @@ func TestTranslates(t *testing.T) {
 
 	for _, client := range dialects {
 		for _, upstream := range dialects {
-			if client == upstream {
-				continue
-			}
-
 			// The upstream may stream or not whatever it was asked, and the client gets
 			// what it asked for either way.
 			for _, form := range []struct {
@@ -166,7 +162,9 @@ func TestTranslates(t *testing.T) {
 					}
 
 					sent := w.last()
-					if sent.path != "/v1"+paths[upstream] || sent.header.Get("Anthropic-Beta") != "" {
+					isPassed := sent.header.Get("Anthropic-Beta") != ""
+					isPipe := client == dialect.Messages && upstream == client
+					if sent.path != "/v1"+paths[upstream] || isPassed != isPipe {
 						t.Errorf("upstream was asked at %s with %v", sent.path, sent.header)
 					}
 
