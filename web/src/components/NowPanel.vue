@@ -29,14 +29,19 @@ section.now(v-else)
       @hover="pointed = $event"
     )
 
-  .row(v-if="waiting.length > 1")
-    b {{ troubled }}
-    q-btn.small(label="Try all" :loading="isTryingAll" @click="tryAgain(waiting)")
-  .row(v-for="c in state.cooling" :key="c.key")
+  .row(v-if="cooling.length > 1 || down.length")
+    .sum
+      b {{ tally }}
+      LeftWithout(:models="down")
+    q-btn.small(
+      v-if="waiting.length > 1"
+      label="Try all"
+      :loading="isTryingAll"
+      @click="tryAgain(waiting)"
+    )
+  .row(v-for="c in cooling" :key="c.key")
     i.st(:class="cooled(c).state")
-    .what
-      router-link(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
-      LeftWithout(:models="stranded(c)")
+    router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
     .dim
       | {{ cooled(c).text }}
       .hint(v-if="c.class === 'quota'") {{ spentOf(c.key.split('/')[0]) }}
@@ -81,7 +86,7 @@ import { config } from '@/stores/config'
 import type { Request } from '@/stores/log'
 import { spentOf } from '@/stores/quota'
 import { cooled, cooledName, credentialHealth, mending } from '@/stores/state'
-import { remedy, state, stranded, troubled } from '@/stores/state'
+import { cooling, down, remedy, state, tally } from '@/stores/state'
 import { HOUR, spanOf, stretches } from '@/timeline'
 
 const steps = [
@@ -195,7 +200,7 @@ function credential(id: string) {
 }
 
 // Those a new key or another target would not put right.
-const waiting = computed(() => state.cooling.filter(c => !remedy(c)).map(c => c.key))
+const waiting = computed(() => cooling.value.filter(c => !remedy(c)).map(c => c.key))
 
 let turn = 0,
   isMissed = false // the last reading failed
@@ -257,21 +262,12 @@ onUnmounted(follow(arrived))
   padding: 4px 20px
   border-top: 1px solid var(--line)
 
-  > b
+  > .sum
     grid-column: 1 / 4
 
   > .q-btn, > .does
     grid-column: -2
     justify-self: end
-
-.what
-  min-width: 0
-
-  > a
-    display: block
-    overflow: hidden
-    text-overflow: ellipsis
-    white-space: nowrap
 
 .steps
   display: grid
@@ -311,17 +307,14 @@ onUnmounted(follow(arrived))
     grid-template-columns: 14px minmax(0, 1fr) auto
     padding-block: 7px
 
-    > b
+    > .sum
       grid-column: 1 / 3
 
     > .q-btn, > .does
       grid-row: 1
 
-    > .dim, > .hint, .what > .hint
+    > .dim, > .hint
       grid-column: 2 / 4
-
-  .what
-    display: contents
 
     // as tall as the buttons beside it, for a finger
     > a

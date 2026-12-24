@@ -108,7 +108,7 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 	var deadline time.Time
 
 	for {
-		w.soonest, w.why = time.Time{}, ""
+		w.soonest, w.why, w.isPassing = time.Time{}, "", false
 		if w.model(ctx, m) {
 			return w.end
 		}
@@ -148,12 +148,12 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 		message = fmt.Sprintf("every upstream of %s is parked", m.ID)
 	}
 
+	left := max(w.soonest.Sub(r.now()), time.Second).Round(time.Second)
 	if w.why != "" {
-		left := max(w.soonest.Sub(r.now()), time.Second).Round(time.Second)
 		message += fmt.Sprintf("; the first is tried again in %s, having said: %s", left, w.why)
 	}
 
-	f := Failure{Class: RateLimit, Error: dialect.Error{
+	f := Failure{Class: RateLimit, Lasting: !w.isPassing, Error: dialect.Error{
 		Type: "rate_limit_error", Code: "all_targets_cooling", Message: message,
 	}}
 
@@ -163,6 +163,9 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 
 	if w.refusal != nil {
 		f = *w.refusal
+		if f.Unfit && w.why != "" {
+			f.Message += fmt.Sprintf("; another upstream of %s, which may, is tried again in %s", m.ID, left)
+		}
 	}
 
 	f.Wait = 0
@@ -190,6 +193,8 @@ type walk struct {
 	soonest time.Time // when the first target that was skipped comes back
 	why     string    // what that one failed with; empty when it is only busy
 	end     *Failure  // what stopped the walk; nil for an answer
+
+	isPassing bool // one that was skipped may be back by itself before long
 
 	aside  []chan struct{} // probes the walk started beside it, closed as each ends
 	inline bool            // they have been waited for: a target still due is probed here
@@ -243,6 +248,8 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 		if w.soonest.IsZero() || until.Before(w.soonest) {
 			w.soonest, w.why = until, why.message
 		}
+
+		w.isPassing = w.isPassing || !why.isLasting
 
 		w.goPast(l, why.class, until.Sub(w.r.now()))
 
@@ -428,8 +435,15 @@ type claim struct {
 // reason is why a leaf is left alone: what its cooldown was booked for, and nothing at all when
 // it is only busy.
 type reason struct {
-	class   Class
-	message string
+	class     Class
+	message   string
+	isLasting bool
+}
+
+// isLasting tells a cooldown that ends only when somebody mends it, or a limit lifts later than
+// the next probe.
+func (c *cooldown) isLasting() bool {
+	return c.class == Auth || c.class == NotFound || c.class == Quota && !c.until.Equal(c.reset)
 }
 
 // glance is how often a request that waits looks whether a busy leaf is free.
@@ -453,7 +467,7 @@ func (r *Router) take(l Leaf, past time.Time) (cl *claim, until time.Time, why r
 		case c.probing:
 			return nil, now.Add(glance), reason{class: c.class}
 		case now.Before(c.until) && !c.booked.Before(past):
-			return nil, c.until, reason{c.class, c.message}
+			return nil, c.until, reason{c.class, c.message, c.isLasting()}
 		default:
 			why.class = c.class
 		}

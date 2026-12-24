@@ -2,13 +2,16 @@
 .hint(v-if="models.length")
   template(v-for="(m, i) in named" :key="m.id")
     | {{ i ? ', ' : '' }}
-    router-link(:to="{ path: '/models', query: { model: m.id } }") {{ m.id }}
+    router-link(v-close-popup :to="{ path: '/models', query: { model: m.id } }") {{ m.id }}
   |
   | {{ rest }} no target that works
   template(v-if="models.length === 1")
     | .
     |
-    router-link(:to="{ path: '/models', query: { model: models[0].id, fallback: null } }") Add one
+    router-link(
+      v-close-popup
+      :to="{ path: '/models', query: { model: models[0].id, fallback: null } }"
+    ) Add one
 </template>
 
 <script setup lang="ts">

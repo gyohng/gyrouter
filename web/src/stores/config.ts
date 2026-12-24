@@ -219,6 +219,7 @@ export function folderFor(credential: string, near?: string | null) {
 
   const own = config.models.filter(m => ownOf(m) && `/${m.id}`.endsWith(`/${ownOf(m)}`)),
     last =
+      own.findLast(m => near && m.id === `${near}/${ownOf(m)}`) ??
       own.findLast(m => near && m.id.startsWith(`${near}/`)) ??
       own.findLast(m => m.id !== ownOf(m)) ??
       own.at(-1)

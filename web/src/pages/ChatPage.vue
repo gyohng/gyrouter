@@ -299,6 +299,7 @@ import type { Chat, Found } from '@/stores/chat'
 import { isParked, LEVELS, modelOf, talks } from '@/stores/config'
 import { requestAt } from '@/stores/log'
 import { isReady, modelHealth, nextStep, now, state, targetHealth } from '@/stores/state'
+import type { Health } from '@/stores/state'
 import { vWalk } from '@/walk'
 
 const route = useRoute(),
@@ -384,8 +385,8 @@ function isLast(turn: number) {
   return turn === chat.value.turns.length - 1 && !isOpening.value && !isEditing(chat.value)
 }
 
-// Why the model may not answer: what its first target says, when none of them is ready. While
-// it answers here it may be busy with just that.
+// Why the model may not answer: what the target says that is likely to be back first, when none
+// is ready. While it answers here it may be busy with just that.
 const trouble = computed(() => {
   if (isRunning.value || !chat.value.model) return ''
 
@@ -395,8 +396,14 @@ const trouble = computed(() => {
   const health = modelHealth(model)
   if (isReady(health)) return ''
 
-  const first = model.targets.find(t => !isParked(t))
-  return first ? targetHealth(first).text : health.text
+  const targets = model.targets.filter(t => !isParked(t)).map(targetHealth)
+  if (targets.length < 2) return health.text
+
+  const until = (h: Health) => (h.cooling ? Date.parse(h.cooling.until) : Infinity),
+    [soonest] = targets.filter(h => h.state === 'cooling').sort((a, b) => until(a) - until(b)),
+    next = targets.find(h => h.state === 'busy') ?? soonest ?? targets[0]!
+
+  return `${health.text}. ${next.text}`
 })
 
 // The levels the model lists, or every one where it lists none.

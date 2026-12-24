@@ -287,16 +287,41 @@ export function cooled(c: Cooling): Health {
   }
 }
 
-export const failures = computed(() => state.cooling.filter(c => !LIMITS.includes(c.class)).length)
+const isLimit = (c: Cooling) => LIMITS.includes(c.class),
+  liftsAt = (c: Cooling) => Date.parse(c.reset ?? c.until)
+
+// The router keeps a limit until a request finds it lifted. One that has is no trouble, unless
+// it is a quota nobody said the end of.
+function isLifted(c: Cooling) {
+  return isLimit(c) && (c.class !== 'quota' || !!c.reset) && liftsAt(c) <= minute.value
+}
+
+// What is in trouble, with that first which will not heal by itself.
+export const cooling = computed(() => {
+  const all = state.cooling.filter(c => !isLifted(c))
+  return [...all.filter(c => !isLimit(c)), ...all.filter(isLimit)]
+})
+
+export const failures = computed(() => cooling.value.filter(c => !isLimit(c)).length)
+
+// The models nobody answers for.
+export const down = computed(() => [...new Set(cooling.value.flatMap(stranded))])
 
 // How many targets are in trouble. They cool while one still waits for its limit to lift; past
 // that they only wait to be asked.
-export const troubled = computed(() => {
-  const isCooling = state.cooling.some(
-    c => LIMITS.includes(c.class) && Date.parse(c.reset ?? c.until) > now.value
-  )
+export const tally = computed(() => {
+  const all = cooling.value.length,
+    isCooling = cooling.value.some(c => isLimit(c) && liftsAt(c) > now.value)
+  if (!isCooling) return `${all} failing`
 
-  return `${state.cooling.length} ${isCooling ? 'cooling' : 'failing'}`
+  const failing = failures.value && `${failures.value} failing`
+  return [failing, `${all - failures.value} cooling`].filter(Boolean).join(' · ')
+})
+
+// The same in a word, for where there is no room: the worst of it.
+export const troubled = computed(() => {
+  if (down.value.length) return `${down.value.length} down`
+  return failures.value ? `${failures.value} failing` : tally.value
 })
 
 function working(credential: string): Health {
@@ -309,7 +334,7 @@ function working(credential: string): Health {
 
 // What is cooling down of a credential: all of it, or models it is asked for.
 export function coolingOf(id: string) {
-  return state.cooling.filter(c => c.key === id || c.key.startsWith(`${id}/`))
+  return cooling.value.filter(c => c.key === id || c.key.startsWith(`${id}/`))
 }
 
 export function credentialHealth(id: string): Health {
@@ -437,8 +462,8 @@ export function targetHealth(t: Target): Health {
   if (t.use) return modelHealth(modelOf(t.use)!)
 
   const key = `${t.credential}/${t.model}`
-  const cooling = state.cooling.find(c => c.key === t.credential || c.key === key)
-  if (cooling) return cooled(cooling)
+  const cools = cooling.value.find(c => c.key === t.credential || c.key === key)
+  if (cools) return cooled(cools)
 
   const health = working(t.credential!),
     at = answeredAt(t)

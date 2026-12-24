@@ -103,7 +103,7 @@ import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { useAsked, useSelection } from '@/selection'
 import { config, credentialsByName, usersOf, type Credential } from '@/stores/config'
 import { accountHealth, spentOf } from '@/stores/quota'
-import { credentialHealth, reason, state } from '@/stores/state'
+import { cooling, credentialHealth, reason } from '@/stores/state'
 import { vWalk } from '@/walk'
 
 const { editing, key, select, start } = useSelection(() => credentialsByName.value, 'id')
@@ -133,8 +133,8 @@ const askable = computed(() =>
   shown.value.flatMap(({ id, parked }) => {
     if (parked) return []
 
-    const cooling = state.cooling.map(c => c.key).filter(key => isOf(id, key) && canAsk(key))
-    return cooling.length ? cooling : [id].filter(canAsk)
+    const keys = cooling.value.map(c => c.key).filter(key => isOf(id, key) && canAsk(key))
+    return keys.length ? keys : [id].filter(canAsk)
   })
 )
 
@@ -158,9 +158,9 @@ function isWell(c: Credential) {
   return ['healthy', 'busy'].includes(accountHealth(c.id).state)
 }
 
-// Of one parked, not asked by anybody yet or with a limit spent, there is nothing to look at.
+// Of one parked, or waiting for a limit to lift, there is nothing to look at.
 function isUnwell(c: Credential) {
-  return !c.parked && !['healthy', 'busy', 'untried'].includes(credentialHealth(c.id).state)
+  return !c.parked && ['failed', 'out'].includes(credentialHealth(c.id).state)
 }
 
 // The column is narrow, and most begin with api: whose it is comes after.

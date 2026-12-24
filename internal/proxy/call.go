@@ -253,6 +253,11 @@ func (c *call) run(m *config.Model) {
 	}
 
 	c.record(m.ID, status, f)
+
+	// Speech or a picture has no way to say that it is not whole, but for a broken connection.
+	if f != nil && c.committed && c.ep.kind != c.ep.api {
+		panic(http.ErrAbortHandler)
+	}
 }
 
 // prepare readies what attempts read of the request, each worked out once when first asked.
@@ -479,11 +484,12 @@ type outgoing struct {
 // what it will not take is asked again without it, and remembered once that works.
 func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failure {
 	if kind, _ := c.untaken(l.Model.Meta.Input); kind != "" {
-		return refusal("%s takes no %s", l.Model.ID, kind)
+		return unfit("%s takes no %s", l.Model.ID, kind)
 	}
 
 	if held := c.holder(); held != "" && held != l.Credential.ID {
-		return refusal("the response it continues is kept by %s", held)
+		return refusal("the account that made the response it continues is not available here: " +
+			"send the whole conversation, without previous_response_id")
 	}
 
 	cr := l.Credential
@@ -508,7 +514,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 	}
 
 	if to == "" {
-		return refusal("%s does not serve %s", cr.Name, c.ep.path)
+		return unfit("%s does not serve %s", l.Model.ID, c.ep.path)
 	}
 
 	// As the target has said before, or will below.
@@ -849,13 +855,13 @@ func (c *call) fail(f *route.Failure) int {
 }
 
 // isLasting tells a refusal that asking again will not change soon: a key's tokens for the day
-// are spent, or everything the model has is parked.
+// are spent, or everything the model has is parked, spent or signed out.
 func isLasting(f *route.Failure) bool {
 	if f.Code == "key_limit" {
 		return f.Class == route.Quota
 	}
 
-	return f.Code == "all_targets_cooling" && f.Wait == 0
+	return f.Lasting
 }
 
 func (c *call) record(model string, status int, f *route.Failure) {
@@ -1035,4 +1041,12 @@ func refusal(format string, args ...any) *route.Failure {
 		Status: http.StatusBadRequest,
 		Error:  dialect.Error{Type: "invalid_request_error", Message: fmt.Sprintf(format, args...)},
 	}
+}
+
+// unfit is a refusal by one target of what another may take.
+func unfit(format string, args ...any) *route.Failure {
+	f := refusal(format, args...)
+	f.Unfit = true
+
+	return f
 }

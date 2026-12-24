@@ -306,6 +306,29 @@ func TestAuthCoolsTheCredential(t *testing.T) {
 	}
 }
 
+// A client is told to give up only where none of the targets may be back by itself soon.
+func TestLasting(t *testing.T) {
+	tests := []struct {
+		a, b Failure
+		want bool
+	}{
+		{Failure{Class: Quota}, Failure{Class: Auth}, true},
+		{Failure{Class: Quota, Wait: 72 * time.Hour}, Failure{Class: NotFound}, true},
+		{Failure{Class: Quota, Wait: time.Minute}, Failure{Class: Auth}, false},
+		{Failure{Class: Quota}, Failure{Class: RateLimit}, false},
+	}
+
+	for _, tt := range tests {
+		f := newFixture(t)
+		f.fails["a/m"], f.fails["b/m"] = &tt.a, &tt.b
+		f.ask("one")
+
+		if end := f.expect("one", "", RateLimit); end.Lasting != tt.want {
+			t.Errorf("%s in %v and %s: lasting is %v", tt.a.Class, tt.a.Wait, tt.b.Class, end.Lasting)
+		}
+	}
+}
+
 func TestStatedWaitIsProbed(t *testing.T) {
 	f := newFixture(t)
 	f.fails["a/m"] = &Failure{Class: Quota, Wait: 72 * time.Hour}

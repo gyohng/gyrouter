@@ -524,6 +524,7 @@ func TestWalk(t *testing.T) {
 				{body: `{"model":"Solo"}`, status: 404, says: "did you mean folder/solo?"},
 				{body: `{"model":"Folder-so.lo"}`, status: 404, says: "did you mean folder/solo?"},
 				{body: `{"model":"solo-20260501"}`, status: 404, says: "did you mean folder/solo?"},
+				{path: "/v1/", status: 404, says: "it goes into your client"},
 				{path: "/v1/nope", status: 404, says: "there is no POST /v1/nope here"},
 				{body: `{"model":"one","stream":true`, status: 400, says: "has to be a JSON object"},
 				{body: `{"messages":[]}`, status: 400, says: "names no model"},
@@ -606,6 +607,15 @@ func TestTakes(t *testing.T) {
 		if hits := w.hits(); hits != tt.hits {
 			t.Errorf("%s: asked [%s], want [%s]", tt.body, hits, tt.hits)
 		}
+	}
+
+	// What sees is only cooling down, and the client hears that it may be back.
+	w.plays["b/see"] = []http.HandlerFunc{reply(429, `slow down`, "Retry-After", "20")}
+	w.post("/v1/chat/completions", fmt.Sprintf(picture, "both"))
+
+	got := w.post("/v1/chat/completions", fmt.Sprintf(picture, "both"))
+	if got.status != 400 || !strings.Contains(got.body, "another upstream of both, which may,") {
+		t.Errorf("client got %d %s", got.status, got.body)
 	}
 
 	// A model that takes no files is given a text file as its words, not as a file part.
@@ -712,7 +722,7 @@ func TestSimilar(t *testing.T) {
 		"zai/glm-5.3", "zai/glm-5.3-flash", "claude-opus-5-6", "claude-sonnet-5-5",
 		"claude-sonnet-5-6", "claude-sonnet-5-6-thinking", "o3", "secret/kimi-k3",
 	} {
-		cfg.Models = append(cfg.Models, config.Model{ID: id})
+		cfg.Models = append(cfg.Models, config.Model{ID: id, Hidden: id == "o3"})
 	}
 
 	key := &config.Key{Models: []string{"!secret/*"}}
@@ -723,6 +733,7 @@ func TestSimilar(t *testing.T) {
 		"claude-sonnet-5-6-latest": "claude-sonnet-5-6",
 		"sonnet-5-6":               "claude-sonnet-5-6 claude-sonnet-5-6-thinking",
 		"claude":                   "claude-opus-5-6 claude-sonnet-5-5 claude-sonnet-5-6",
+		"o3-mini":                  "", // it is hidden
 		"o4":                       "",
 		"kimi-k3":                  "",
 		"gpt-5.4":                  "",
@@ -1093,6 +1104,32 @@ func TestStreamFailsOnce(t *testing.T) {
 
 	if got := w.post("/v1/messages", `{"model":"one","stream":true}`); !strings.HasSuffix(got.body, failure) {
 		t.Errorf("the client is told more than the upstream said: %s", got.body)
+	}
+}
+
+// A recording that breaks off is not to be taken for a whole one.
+func TestSpeechBreaksOff(t *testing.T) {
+	w := newWorld(t, nil)
+	w.plays["a/m"] = []http.HandlerFunc{func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Content-Type", "audio/mpeg")
+		rw.Write([]byte("half of it"))
+		rw.(http.Flusher).Flush()
+
+		panic(http.ErrAbortHandler)
+	}}
+
+	body := strings.NewReader(`{"model":"one","input":"hi"}`)
+	req, _ := http.NewRequest("POST", w.api.URL+"/v1/audio/speech", body)
+	req.Header.Set("Authorization", "Bearer gy-all")
+
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+
+	if got, err := io.ReadAll(res.Body); err == nil {
+		t.Errorf("%d and %q read as a whole answer", res.StatusCode, got)
 	}
 }
 

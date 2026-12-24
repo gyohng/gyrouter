@@ -107,8 +107,12 @@ func (s *Server) Routes(mux *http.ServeMux, pages http.Handler) {
 	}
 
 	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
-		refuse(w, endpoints[0], http.StatusNotFound, "not_found_error", "",
-			"there is no "+r.Method+" "+r.URL.Path+" here")
+		said := "there is no " + r.Method + " " + r.URL.Path + " here"
+		if r.URL.Path == "/v1/" { // looked at in a browser, to see whether it is right
+			said = "this is the base URL of gyrouter's API: it goes into your client, with your API key"
+		}
+
+		refuse(w, endpoints[0], http.StatusNotFound, "not_found_error", "", said)
 	})
 }
 
@@ -239,7 +243,7 @@ func similar(cfg *config.Config, k *config.Key, id string) []string {
 	slips := min(len(asked)/5, 2)
 
 	for _, m := range cfg.Models {
-		if !k.Allows(m.ID) {
+		if m.Hidden || !k.Allows(m.ID) {
 			continue
 		}
 

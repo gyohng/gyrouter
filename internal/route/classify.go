@@ -38,6 +38,9 @@ type Failure struct {
 	Final  bool          // part of an answer already reached the client: nobody else can take over
 	Silent bool          // the upstream had all the time the policy gives and said nothing
 
+	Unfit   bool // a refusal of gyrouter's own: this target does not take it, another may
+	Lasting bool // asking again will not help until somebody does something, or for long
+
 	dialect.Error
 }
 

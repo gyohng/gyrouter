@@ -25,7 +25,7 @@ func (c *call) asked(ctx context.Context, l route.Leaf, step *Step) *route.Failu
 	case c.ep.kind == "count_tokens":
 		return refusal("%s counts no tokens", cr.Name)
 	case c.ep.kind != c.ep.api:
-		return refusal("%s does not serve %s", cr.Name, c.ep.path)
+		return unfit("%s does not serve %s", l.Model.ID, c.ep.path)
 	}
 
 	req, err := c.request()
@@ -38,7 +38,7 @@ func (c *call) asked(ctx context.Context, l route.Leaf, step *Step) *route.Failu
 	}
 
 	if req.Several() {
-		return refusal("%s gives one answer, and the request asks for several", cr.Name)
+		return unfit("%s gives one answer, and the request asks for several", l.Model.ID)
 	}
 
 	step.Via, step.Note = cr.Method, strings.Join(req.Notes, "; ")

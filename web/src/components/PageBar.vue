@@ -3,10 +3,10 @@ header.bar
   q-btn.icon.menu(
     flat
     :icon="symOutlinedMenu"
-    :aria-label="failures ? `Menu, ${troubled}` : 'Menu'"
+    :aria-label="failures || down.length ? `Menu, ${troubled}` : 'Menu'"
     @click="shell.drawer = true"
   )
-    i.trouble(v-if="failures")
+    i.trouble(v-if="failures || down.length")
   .crumb
     span.wordmark gyrouter
     span.dim /
@@ -21,18 +21,24 @@ header.bar
 </template>
 
 <script setup lang="ts">
-import { watchEffect } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { symOutlinedMenu } from '@quasar/extras/material-symbols-outlined'
 import { shell } from '@/stores/session'
-import { failures, state, troubled } from '@/stores/state'
+import { down, failures, state, troubled } from '@/stores/state'
 
 // open is what of the page's is being looked at.
 const props = defineProps<{ title: string; open?: string }>()
 
+const trouble = computed(() => {
+  const [one, another] = down.value
+  if (one) return another ? `✕ ${down.value.length} models down` : `✕ ${one.id} is down`
+
+  return failures.value && `✕ ${failures.value} failed`
+})
+
 // What has failed is seen with another tab in front, and one tab is told from another.
 watchEffect(() => {
-  const n = failures.value
-  const parts = [n && `✕ ${n} failed`, props.open, props.title, 'gyrouter']
+  const parts = [trouble.value, props.open, props.title, 'gyrouter']
   document.title = parts.filter(Boolean).join(' · ')
 })
 </script>

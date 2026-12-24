@@ -1,6 +1,6 @@
 <template lang="pug">
 a.cooling(
-  v-if="state.cooling.length"
+  v-if="cooling.length"
   role="button"
   tabindex="0"
   @click="isOpen = !isOpen"
@@ -19,33 +19,35 @@ a.cooling(
   )
     .menu
       header
-        h3.grow {{ troubled }}
+        h3.grow {{ tally }}
         q-btn.small(
           v-if="waiting.length > 1"
           label="Try all"
           :loading="isTryingAll"
           @click="tryAgain(waiting)"
         )
-      CoolingRow(v-for="c in state.cooling" :key="c.key" :c="c")
+      LeftWithout.down(:models="down")
+      CoolingRow(v-for="c in cooling" :key="c.key" :c="c")
         router-link.ellipsis(v-close-popup :to="`/credentials?id=${c.key.split('/')[0]}`") {{ cooledName(c.key) }}
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import CoolingRow from '@/components/CoolingRow.vue'
+import LeftWithout from '@/components/LeftWithout.vue'
 import { isTryingAll, tryAgain } from '@/retry'
 import { hasDrawer } from '@/stores/session'
-import { cooledName, failures, remedy, state, troubled } from '@/stores/state'
+import { cooledName, cooling, down, failures, remedy, tally, troubled } from '@/stores/state'
 
 const isOpen = ref(false)
 
 // What does not answer, from any page, each a click from being tried again.
-const worst = computed(() => (failures.value ? 'failed' : 'cooling'))
-const waiting = computed(() => state.cooling.filter(c => !remedy(c)).map(c => c.key))
+const worst = computed(() => (failures.value || down.value.length ? 'failed' : 'cooling'))
+const waiting = computed(() => cooling.value.filter(c => !remedy(c)).map(c => c.key))
 
 // Gone with the last of them, it would open by itself with the next.
 watch(
-  () => state.cooling.length,
+  () => cooling.value.length,
   n => {
     if (!n) isOpen.value = false
   }
@@ -62,4 +64,7 @@ watch(
     align-items: center
     min-height: 28px
     margin-bottom: 8px
+
+.down
+  margin-bottom: 12px
 </style>
