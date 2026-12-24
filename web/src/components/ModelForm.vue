@@ -12,7 +12,8 @@ q-form(
     h3(v-else) New model
     span.chip(v-if="isCombo") combo
     span.chip(v-else-if="!isChat") {{ kind }}
-    span.dim(v-if="saved") {{ modelHealth(saved).text }}
+    //- a lone target tells its own
+    span.dim(v-if="saved && saved.targets.length !== 1") {{ modelHealth(saved).text }}
 
     .lane.push(v-if="saved")
       q-btn(

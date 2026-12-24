@@ -308,7 +308,7 @@ import {
 } from '@/stores/config'
 import { accountHealth, rereadOf } from '@/stores/quota'
 import { signing } from '@/stores/signin'
-import { coolingOf, isKeyRefused, reset } from '@/stores/state'
+import { coolingOf, isAstray, isKeyRefused, reset } from '@/stores/state'
 import { changes, discard, edit, isHeld, store } from '@/unsaved'
 
 // The terminal brings its emulator along, so it is fetched when first opened.
@@ -390,8 +390,10 @@ const bounds = computed(() => {
   return said
 })
 
-// A hosted preset leaves only the key to give; a server of one's own has an address to check.
-const isFilled = form.baseURL.startsWith('https://')
+// A hosted preset leaves only the key to give; a server of one's own has an address to check, and
+// so has one that is not found where it was.
+const isLost = cooling.value.some(c => isAstray(c.message)),
+  isFilled = form.baseURL.startsWith('https://') && !isLost
 
 // A key the upstream refused is there to be pasted over, and so is the one a copy came with.
 const keyField = useTemplateRef<QInput>('keyField')

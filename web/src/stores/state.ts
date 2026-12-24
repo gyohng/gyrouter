@@ -203,9 +203,9 @@ export function isKeyRefused(refusal: string) {
   return /answered 40[13]\b/.test(refusal)
 }
 
-// Whether it did not come because the address leads nowhere.
+// Whether it did not come because the address leads nowhere, or a request so failed.
 export function isAstray(refusal: string) {
-  return /^(nothing is listening at|there is no host named|\S+ does not (answer|speak https)$)/.test(
+  return /(^|: )(nothing is listening at|there is no host named|\S+ does not (answer|speak https)$)/.test(
     refusal
   )
 }

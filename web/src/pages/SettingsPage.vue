@@ -11,7 +11,7 @@ q-page.page
         #password.set
           span.name Password
           q-btn(label="Change password" @click="isChanging = true")
-          span.hint One operator, one password. Changing it signs every other session out.
+          span.hint One operator, one password.
         #require-key.set
           span.name Require a key
           q-toggle(

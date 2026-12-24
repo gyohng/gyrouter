@@ -500,9 +500,9 @@ const hasPolicies = computed(() => config.models.some(m => m.policy))
 
 const summary = computed(() => {
   const combos = config.models.filter(m => m.targets.some(t => t.use)).length
-  const said = [count(config.models.length, 'model'), combos && count(combos, 'combo')]
-
-  return [...said, count(config.credentials.length, 'credential')].filter(Boolean).join(' · ')
+  return [count(config.models.length, 'model'), combos && count(combos, 'combo')]
+    .filter(Boolean)
+    .join(' · ')
 })
 
 // The one account all models of the open folder are from, where there is one.

@@ -42,7 +42,8 @@ q-dialog(:model-value="true" @show="begin" @hide="emit('done')")
       p(v-if="refusal") {{ refusal }}
 
       template(v-if="trial")
-        .lane
+        //- one step that went well says it all
+        .lane(v-if="!isOK || trial.trace.length !== 1")
           i.st(:class="isOK ? 'healthy' : 'failed'")
           b {{ isOK ? 'Answered' : 'Failed' }}
           span.dim {{ trial.status }} · {{ trial.ms }} ms

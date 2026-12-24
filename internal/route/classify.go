@@ -55,6 +55,7 @@ var phrases = []struct {
 		"insufficient quota", "exceeded your current quota", "quota exceeded", "credit balance",
 		"insufficient credit", "insufficient balance", "balance has run out", "balance exhausted",
 		"usage limit", "weekly limit", "monthly limit", "quota reached", "add credits", "余额", "额度",
+		"hit your session limit", "hit your limit", "monthly spend limit", // Claude Code's
 	}},
 	{RateLimit, []string{"rate limit", "too many requests", "resource exhausted",
 		"resource has been exhausted", "限流"}},

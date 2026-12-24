@@ -180,6 +180,13 @@ func TestClassify(t *testing.T) {
 			wait:   3 * 24 * time.Hour,
 		},
 		{
+			name:   "claude's session limit",
+			status: 429,
+			body:   `rate_limit: You've hit your session limit · resets at 2026-12-23T13:00:00+01:00`,
+			class:  Quota,
+			wait:   3 * 24 * time.Hour,
+		},
+		{
 			name:   "google's retryDelay",
 			status: 429,
 			body:   `[{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"retryDelay":"34s"}]}}]`,
