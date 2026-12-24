@@ -92,14 +92,16 @@ func newRequest(
 	return req, nil
 }
 
-// send gives the credential's own headers the last word and sends the request. A header
-// that names the model goes only on a request that is about one.
+// send gives the credential's own headers the last word and sends the request. One with no value
+// is left out; one that names the model goes only on a request that is about one.
 func send(req *http.Request, cr *config.Credential, model string) (*http.Response, error) {
 	filled := strings.NewReplacer("{key}", secret(cr), "{model}", model)
 
 	headers, _ := config.Pairs(cr.Headers, ":")
 	for _, h := range headers {
-		if model != "" || !strings.Contains(h[1], "{model}") {
+		if h[1] == "" {
+			req.Header.Del(h[0])
+		} else if model != "" || !strings.Contains(h[1], "{model}") {
 			req.Header.Set(h[0], filled.Replace(h[1]))
 		}
 	}

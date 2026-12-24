@@ -941,7 +941,7 @@ func TestExtra(t *testing.T) {
 func TestHeaders(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) {
 		c.Credentials[0].Headers = "api-key: {key}\nAuthorization: Token {key}\n\nX-Team:  blue \n" +
-			"X-Model: {model}"
+			"X-Model: {model}\nContent-Type:"
 	})
 
 	w.post("/v1/chat/completions", ask, "X-Team", "red", "User-Agent", "client/1")
@@ -954,6 +954,10 @@ func TestHeaders(t *testing.T) {
 		if got.Get(name) != want {
 			t.Errorf("upstream got %s: %q, want %q", name, got.Get(name), want)
 		}
+	}
+
+	if kind, ok := got["Content-Type"]; ok {
+		t.Errorf("upstream got Content-Type: %q, want none", kind)
 	}
 }
 

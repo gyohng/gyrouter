@@ -384,7 +384,7 @@ function fromExample(text: string) {
     c = address ? fromURL(address) : undefined
 
   const isAzure = /(?<!x-)api-key["']?:/i.test(text)
-  return c && { ...c, key, ...(isAzure && { headers: 'api-key: {key}' }) }
+  return c && { ...c, key, ...(isAzure && { headers: 'api-key: {key}\nAuthorization:' }) }
 }
 
 // modelIn is the model an example asks for.

@@ -342,7 +342,8 @@ const AUTHS = [
 ]
 const PATHS: Record<string, string> = { chat: '/chat/completions' }
 
-const HEADERS = 'One Name: value per line, sent on every request. {key} and {model} are filled in.',
+const HEADERS =
+    'One Name: value per line, on every request. {key} and {model} are filled in; one with no value is not sent.',
   EXTRA = "Merged into the outgoing body. A value overrides the client's; null removes the field.",
   SIGN_IN = 'Where the account is signed in to, by a code taken to a browser. A preset fills these.'
 

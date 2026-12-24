@@ -238,7 +238,7 @@ function begin(c: Credential) {
   container-type: inline-size
 
 .name
-  width: 40%
+  width: 34%
 
 @container (max-width: 480px)
   .at

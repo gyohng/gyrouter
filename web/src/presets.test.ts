@@ -127,7 +127,7 @@ test('an example starts its credential, with the key that is in it', () => {
     azure = `curl "${deployed}/chat/completions?api-version=2024-10-21" -H "api-key: ${key}"`
   expect(fromURL(azure)).toMatchObject({
     baseURL: `${deployed}?api-version=2024-10-21`,
-    headers: 'api-key: {key}',
+    headers: 'api-key: {key}\nAuthorization:',
   })
 
   const plan = 'curl https://api.anthropic.com/v1/messages -H "Authorization: Bearer sk-ant-oat01-'
