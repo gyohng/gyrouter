@@ -70,12 +70,12 @@ const find = ref(''),
 const typed = computed(() => pointedAt(find.value.trim()))
 
 const byName = (p: Preset) => p.name,
-  byAnything = (p: Preset) => [p.name, p.also, p.says, p.command].join(' ')
+  byAnything = (p: Preset, group: string) => [group, p.name, p.also, p.says, p.command].join(' ')
 
-function search(words: string, by: (p: Preset) => string) {
+function search(words: string, by: (p: Preset, group: string) => string) {
   const some = groups.map(g => ({
     title: g.title,
-    presets: g.presets.filter(p => fits(by(p), words) && (!key.value || takesKey(p))),
+    presets: g.presets.filter(p => fits(by(p, g.title), words) && (!key.value || takesKey(p))),
   }))
 
   return some.filter(g => g.presets.length)

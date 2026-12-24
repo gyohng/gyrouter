@@ -2,6 +2,7 @@ import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { Notify } from 'quasar'
 import { attempt, confirmed } from '@/attempt'
 import { diff } from '@/diff'
+import { tell } from '@/erase'
 import { count } from '@/format'
 import { clone } from '@/stores/config'
 
@@ -96,6 +97,21 @@ export const discards = ref(0)
 export function discard() {
   form.value = undefined
   discards.value++
+}
+
+// toss discards what is open and offers to bring it back.
+export function toss() {
+  const lost = clone(form.value!),
+    was = saved.value
+
+  discard()
+  tell('Changes discarded', 'They are back', () => {
+    const isOpen = form.value && !diff(was, saved.value).length
+    if (!isOpen) return Promise.reject(new Error('Open it again first'))
+
+    Object.assign(form.value!, lost)
+    return Promise.resolve()
+  })
 }
 
 // mayLeave asks before unsaved changes are lost.

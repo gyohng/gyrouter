@@ -228,7 +228,7 @@ q-page.page
               :key="`${h.filter} ${h.value}`"
               no-wrap
               :label="h.label"
-              @click="Object.assign(log, { [h.filter]: h.value, text: '' })"
+              @click="Object.assign(log, { [h.filter]: h.value, text: h.rest.join(' ') })"
             )
           .lane
             q-btn(v-if="!state.logged" color="dark" v-bind="nextStep")
@@ -629,14 +629,22 @@ const meant = computed(() => {
   return log.text ? ids.filter(isMeant).slice(0, 3) : []
 })
 
-// Nor does it look at the names of keys and credentials: the filters do.
+// Nor does it look at the names of keys and credentials, or the words for errors: the filters do.
+// What they do not account for is still searched: "jens timeout" is the key jens and a timeout.
 const holders = computed(() => {
   const all = [
     ...keys.value.map(k => ({ ...k, filter: 'key' as const })),
     ...credentials.value.map(c => ({ ...c, filter: 'credential' as const })),
+    ...errors.map(e => ({ ...e, filter: 'error' as const })),
   ]
 
-  return all.filter(h => log.text && !log[h.filter] && fits(h.label, log.text)).slice(0, 3)
+  const words = log.text.split(/\s+/).filter(Boolean)
+  const some = all
+    .map(h => ({ ...h, rest: words.filter(w => !fits(h.label, w)) }))
+    .filter(h => !log[h.filter] && h.rest.length < words.length)
+
+  const least = Math.min(...some.map(h => h.rest.length))
+  return some.filter(h => h.rest.length === least).slice(0, 3)
 })
 
 function clear() {

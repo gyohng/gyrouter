@@ -87,6 +87,7 @@ q-page.page
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Screen } from 'quasar'
 import {
   symOutlinedAdd,
@@ -107,6 +108,7 @@ import { cooling, credentialHealth, reason } from '@/stores/state'
 import { unsaved } from '@/unsaved'
 import { vWalk } from '@/walk'
 
+const route = useRoute()
 const { editing, key, select, start } = useSelection(() => credentialsByName.value, 'id')
 
 const find = ref(''),
@@ -117,9 +119,13 @@ const find = ref(''),
 useAsked(() => (isPicking.value = true))
 usePaste(() => (isPicking.value = true))
 
-// By name, by where it points, or by how its key ends, as a provider tells it.
+// By name, by where it points, or by how its key ends, as a provider tells it: "sk-…f3a9" too.
 function isSought(c: Credential) {
-  const isKeyed = find.value.length >= 4 && c.key.endsWith(find.value)
+  const end = find.value
+      .trim()
+      .split(/[.…*•]+/)
+      .at(-1)!,
+    isKeyed = end.length >= 4 && c.key.endsWith(end)
   return isKeyed || fits(`${c.name} ${c.command || hostOf(c.baseURL)}`, find.value)
 }
 
@@ -198,6 +204,18 @@ watch(
     if (id === made.value) made.value = ''
   },
   { flush: 'post' }
+)
+
+// One come to from elsewhere is not left out of the list by an old search.
+watch(
+  () => route.query.id,
+  id => {
+    const come = config.credentials.find(c => c.id === id)
+    if (!come || shown.value.includes(come)) return
+
+    find.value = ''
+    isAiling.value = false
+  }
 )
 
 function begin(c: Credential) {

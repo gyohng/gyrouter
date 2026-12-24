@@ -9,6 +9,8 @@ export type Back = () => Promise<void>
 
 let last = 0 // when something was last deleted
 
+let until = 0 // when the last Undo on the screen goes
+
 // What presses each Undo there is on the screen, the newest last.
 export const undos: (() => unknown)[] = []
 
@@ -51,6 +53,10 @@ export async function undoably(
 }
 
 export function tell(message: string, undone: string, back: Back, timeout = 10_000) {
+  // An older Undo waits for the newer ones, so they stay for as long.
+  timeout = Math.max(timeout, until - Date.now())
+  until = Date.now() + timeout
+
   // It stays until it is undone: what is refused now can go through once a later one is.
   const undo = {
       label: 'Undo',
@@ -69,6 +75,7 @@ export function tell(message: string, undone: string, back: Back, timeout = 10_0
   function onDismiss() {
     unwatch()
     undos.splice(undos.indexOf(press), 1)
+    if (!undos.length) until = 0
   }
 
   let isGoing = false

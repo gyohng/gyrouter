@@ -38,6 +38,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'analytics', component: () => import('@/pages/AnalyticsPage.vue') },
       { path: 'quota', component: () => import('@/pages/QuotaPage.vue') },
       { path: 'settings', component: () => import('@/pages/SettingsPage.vue') },
+      { path: 'about', component: () => import('@/pages/AboutPage.vue') },
     ],
   },
   { path: '/:rest(.*)*', redirect: '/' },

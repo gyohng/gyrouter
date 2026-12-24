@@ -220,6 +220,8 @@ func TestNoSuchPath(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) {
 		c.Models = append(c.Models, config.Model{
 			ID: "alone", Targets: []config.Target{{Credential: "a", Model: "m"}},
+		}, config.Model{
+			ID: "level", Targets: []config.Target{{Credential: "a", Model: "l-{effort}"}},
 		})
 	})
 
@@ -232,6 +234,14 @@ func TestNoSuchPath(t *testing.T) {
 
 	if got := []int{chat(), embed(), chat()}; !slices.Equal(got, []int{200, 404, 200}) {
 		t.Errorf("a chat, an embedding and a chat: %v", got)
+	}
+
+	// One with a level in its name is known by the name it is set to.
+	w.plays["a/l-medium"] = []http.HandlerFunc{answer, missing}
+	w.post("/v1/chat/completions", `{"model":"level","messages":[]}`)
+
+	if got := w.post("/v1/embeddings", `{"model":"level","input":"hi"}`).status; got != 404 {
+		t.Errorf("an embedding by a model set to a level: %d", got)
 	}
 
 	// One that never answered may not be there at all.

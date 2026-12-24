@@ -6,7 +6,7 @@ FindMenu(:choices="choices" placeholder="Find a model" @pick="$emit('pick', $eve
 import { computed } from 'vue'
 import FindMenu from '@/components/FindMenu.vue'
 import { chats } from '@/stores/chat'
-import type { Model } from '@/stores/config'
+import { aliases, type Model } from '@/stores/config'
 import { modelHealth } from '@/stores/state'
 
 // A menu of models to pick one from, to be put in the button that opens it.
@@ -25,7 +25,7 @@ const lately = computed(() => {
 const choices = computed(() => {
   const others = props.models.filter(m => !lately.value.includes(m))
   const of = (models: Model[], kind = '') =>
-    models.map(m => ({ kind, name: m.id, state: modelHealth(m).state }))
+    models.map(m => ({ kind, name: m.id, words: aliases(m), state: modelHealth(m).state }))
 
   return lately.value.length ? [...of(lately.value, 'Lately'), ...of(others, 'Others')] : of(others)
 })

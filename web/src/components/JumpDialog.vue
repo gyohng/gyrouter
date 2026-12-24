@@ -60,6 +60,7 @@ const WORDS: Record<string, string> = {
   '/analytics': 'usage tokens statistics',
   '/quota': 'limits balance credits',
   '/settings': 'version listeners tls https certificates',
+  '/about': 'version build author copyright github',
   '/models': 'folder combo',
   '/credentials': 'accounts providers subscription',
   '/policies': 'fallback load balancing retry timeout cooldown',

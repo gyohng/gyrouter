@@ -31,6 +31,7 @@ import { vWalk } from '@/walk'
 // kind heads those of one kind, which stand together; note is said beside the name.
 export type Choice = {
   name: string
+  words?: string // found by these too, where no name fits
   state?: string
   kind?: string
   note?: string
@@ -48,7 +49,12 @@ const menu = useTemplateRef<QMenu>('menu'),
   field = useTemplateRef<QInput>('field'),
   list = useTemplateRef<QList>('list')
 
-const found = computed(() => props.choices.filter(c => fits(c.name, find.value)))
+const found = computed(() => {
+  const named = props.choices.filter(c => fits(c.name, find.value))
+  if (named.length) return named
+
+  return props.choices.filter(c => c.words && fits(`${c.name} ${c.words}`, find.value))
+})
 
 function pick(choice: T) {
   menu.value?.hide()

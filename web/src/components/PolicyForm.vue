@@ -151,6 +151,7 @@ import {
   assign,
   clone,
   config,
+  finals,
   modelsByName,
   DEFAULT_POLICY,
   policyOf,
@@ -253,7 +254,10 @@ function turn(m: Model) {
   if (isUser(m)) policy = had[m.id] ?? ''
   else had[m.id] = m.policy
 
-  void attempt(() => assign([m.id], { policy }))
+  void attempt(async () => {
+    await assign([m.id], { policy })
+    finals.value++
+  })
 }
 
 // A policy goes by its strategy until it is given a name of its own.

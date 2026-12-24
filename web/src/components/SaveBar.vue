@@ -6,7 +6,7 @@
   span.hint(v-else) Not saved yet
 
   .lane.push
-    q-btn(v-if="changes.length" label="Discard" @click="discard")
+    q-btn(v-if="changes.length" label="Discard" @click="toss")
     q-btn(
       type="submit"
       color="dark"
@@ -33,7 +33,7 @@ import { chord } from '@/chord'
 import type { Change } from '@/diff'
 import { count, masked } from '@/format'
 import { config, credentialName, type Target } from '@/stores/config'
-import { changes, discard, isStoring } from '@/unsaved'
+import { changes, isStoring, toss } from '@/unsaved'
 import { written } from '@/yaml'
 
 // The foot of an editor's form: there while something is not saved, and what that is.

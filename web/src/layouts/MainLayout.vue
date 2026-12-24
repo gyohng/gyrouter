@@ -64,6 +64,7 @@ const pages = [
   { to: '/analytics', label: 'Analytics', icon: sym.symOutlinedBarChart },
   { to: '/quota', label: 'Quota', icon: sym.symOutlinedSpeed },
   { to: '/settings', label: 'Settings', icon: sym.symOutlinedSettings },
+  { to: '/about', label: 'About', icon: sym.symOutlinedInfo },
 ]
 
 const isJumping = ref(false),

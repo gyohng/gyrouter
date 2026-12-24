@@ -98,20 +98,7 @@ q-page.page
       section.sec
         header
           h2 This instance
-        dl.kv
-          dt Version
-          dd {{ state.version }}
-          dt Started
-          dd {{ started }} · up {{ span(now - state.started) }}
-          template(v-if="here")
-            dt Built with
-            dd {{ here.go }}
-            dt Data directory
-            dd.path {{ here.dir }}
-            dt config.json
-            dd {{ bytes(here.config) }}
-            dt gyrouter.db
-            dd {{ bytes(here.log) }} · {{ count(here.rows, 'row') }}
+        InstanceFacts(:here="here")
 
       section.sec(v-if="here")
         header
@@ -169,7 +156,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
+import { onBeforeUnmount, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Notify } from 'quasar'
 import {
@@ -179,11 +166,12 @@ import {
   symOutlinedVisibility,
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
+import InstanceFacts from '@/components/InstanceFacts.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, confirmed } from '@/attempt'
 import { tell, type Back } from '@/erase'
-import { bytes, count, span } from '@/format'
+import { count } from '@/format'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { baseOf } from '@/presets'
 import { clone, config, exportConfig, importConfig, saveSettings, some } from '@/stores/config'
@@ -204,11 +192,6 @@ const isChanging = ref(false),
   isShown = ref(false), // the new password, as it is typed
   password = ref(''),
   here = ref<Instance>()
-
-const started = computed(() => {
-  const at = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const
-  return new Date(state.started).toLocaleString('en-GB', at)
-})
 
 const renews = { ACME: 'Renews by itself 30 days before.', Tailscale: 'Tailscale renews it.' }
 
@@ -242,8 +225,17 @@ function completed(address: string) {
 }
 
 function isAddress(url: string) {
-  return !url || /^https?:\/\/[^\s/]+(\/\S*)?$/.test(url)
+  return !url || /^https?:\/\/[^\s/]*[^\s/:](\/\S*)?$/.test(url)
 }
+
+// Left with the page, the reason under the field is gone too.
+onBeforeUnmount(() => {
+  if (isAddress(completed(form.publicURL))) return
+
+  const message =
+    'The public URL was not saved: it has to be an address like https://llm.example.net'
+  Notify.create({ type: 'negative', position: 'top', message })
+})
 
 // A switch is saved at once, a field when it is left; during a save, right after it.
 async function store() {
@@ -463,11 +455,6 @@ watch(
 .cert
   display: grid
   gap: 4px
-
-// the end tells one from another
-dd.path
-  white-space: normal
-  overflow-wrap: anywhere
 
 // what the instance is goes below the settings, which need the width
 @media (max-width: 1100px)

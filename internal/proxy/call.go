@@ -391,6 +391,7 @@ func (c *call) read() (string, error) {
 
 // attempt is one try at one target, with its line in the trace.
 func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
+	asked := l // as the router books it
 	l = c.leveled(l)
 	step := Step{
 		Model: l.Model.ID, ID: l.Credential.ID, Credential: l.Credential.Name,
@@ -420,7 +421,7 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	// is not known may not be there at all, unless it has answered before.
 	if f != nil && f.Class == route.NotFound && c.ep.kind != c.ep.api {
 		kind := c.cfg.Kind(l.Model)
-		if kind == "chat" || kind == "" && c.s.Router.HasAnswered(l) {
+		if kind == "chat" || kind == "" && c.s.Router.HasAnswered(asked) {
 			f.Class = route.Request
 		}
 	}

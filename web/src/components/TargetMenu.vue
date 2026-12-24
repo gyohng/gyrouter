@@ -9,7 +9,7 @@ FindMenu(
 <script setup lang="ts">
 import { computed } from 'vue'
 import FindMenu from '@/components/FindMenu.vue'
-import { credentialOf, credentialsByName, isPeer, modelsByName } from '@/stores/config'
+import { aliases, credentialOf, credentialsByName, isPeer, modelsByName } from '@/stores/config'
 import type { Credential, Target } from '@/stores/config'
 import { accountHealth, spentNote } from '@/stores/quota'
 import { modelHealth } from '@/stores/state'
@@ -29,6 +29,7 @@ const choices = computed(() => {
   const credentials = [...near, ...rest].map(c => ({
     kind: near.includes(c) ? 'Same provider' : 'Credentials',
     name: c.name,
+    words: c.command || c.baseURL,
     state: accountHealth(c.id).state,
     note: spentNote(c.id),
     target: { credential: c.id, model: '' } as Partial<Target>,
@@ -38,6 +39,7 @@ const choices = computed(() => {
   const models = others.map(m => ({
     kind: 'Models',
     name: m.id,
+    words: aliases(m),
     state: modelHealth(m).state,
     target: { use: m.id } as Partial<Target>,
   }))
