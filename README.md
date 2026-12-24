@@ -17,6 +17,8 @@ policies, a chat with any model, the request log, analytics and quotas.
 
 ## Run it
 
+With Go 1.27 and [Bun](https://bun.sh), or else [with Docker](#docker):
+
 ```sh
 cd web && bun install && bun run build && cd ..
 go build -o gyrouter .
@@ -25,8 +27,15 @@ GYROUTER_PASSWORD=change-me ./gyrouter
 
 Open http://localhost:8080 and paste what you have: a key, a URL, a vendor's curl command or an
 `.env` with the keys of several. Each becomes a credential, and its models are there to import; or
-start from a preset. The Endpoint page then makes the key and has a snippet for each client. The address works with or without `/v1` on the end, for
-OpenAI-style and Anthropic-style clients alike.
+start from a preset. The Endpoint page then makes the key and has a snippet for each client:
+
+```sh
+curl http://localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
+  -d '{"model": "glm-5.4", "messages": [{"role": "user", "content": "Hello"}]}'
+```
+
+The address works with or without `/v1` on the end, for OpenAI-style and Anthropic-style clients
+alike.
 
 Coming from 9router, drop its backup on that first page. Subscriptions that are
 reached through a CLI here, such as Claude and Codex, are left out and to be added as that; a
