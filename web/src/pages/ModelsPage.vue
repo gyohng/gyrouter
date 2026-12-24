@@ -327,7 +327,6 @@ import PageBar from '@/components/PageBar.vue'
 import SortHead from '@/components/SortHead.vue'
 import { asked, attempt } from '@/attempt'
 import { erase, tell, undoably, type Back } from '@/erase'
-import { fits } from '@/find'
 import { count, price, short } from '@/format'
 import { arranged } from '@/order'
 import { folder, modelFind as find, modelOrder as order } from '@/selection'
@@ -335,16 +334,15 @@ import { useAsked, useSelection } from '@/selection'
 import { lastAsked } from '@/stores/analytics'
 import {
   alias,
-  aliases,
   assign,
   byName,
   clone,
   config,
-  credentialOf,
   DEFAULT_POLICY,
   discover,
   folderOf,
   joinModels,
+  isNamed,
   modelOf,
   modelsByName,
   moveModels,
@@ -360,7 +358,6 @@ import {
   usersOf,
   type Model,
   type Policy,
-  type Target,
 } from '@/stores/config'
 import { folderHealth, modelHealth, targetHealth } from '@/stores/state'
 import { offerSwap } from '@/swap'
@@ -416,13 +413,7 @@ const folders = computed(() => {
   })
 })
 
-// A model is found by the name of an account that serves it, too, when all that is typed is in it.
-const named = computed(() => {
-  const isBy = (t: Target) => fits(credentialOf(t.credential)?.name ?? '', find.value)
-  const isNamed = (m: Model) => fits(`${m.id} ${aliases(m)}`, find.value)
-
-  return modelsByName.value.filter(m => isNamed(m) || m.targets.some(isBy))
-})
+const named = computed(() => modelsByName.value.filter(m => isNamed(m, find.value)))
 
 function figure(m: Model, column: string) {
   const { context, price } = told(m)

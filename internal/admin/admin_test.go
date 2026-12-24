@@ -581,6 +581,24 @@ func TestRetarget(t *testing.T) {
 			t.Errorf("%s followed to %+v", id, m.Meta)
 		}
 	}
+
+	d.ok("POST", "/api/models", `[{"id":"smart","targets":[{"use":"three"},{"use":"one"}]},
+		{"id":"cheap","targets":[{"use":"three"},{"use":"four"}]},{"id":"five","targets":[{"use":"three"}]}]`, nil)
+
+	for _, to := range []string{"four", "five"} {
+		d.ok("POST", "/api/retarget", fmt.Sprintf(`{"credentials":[""],"from":"three","to":%q}`, to), nil)
+	}
+
+	for id, want := range map[string]string{"smart": "four one", "cheap": "five four", "five": "four"} {
+		uses := []string{}
+		for _, t := range d.s.Config.Snapshot().Model(id).Targets {
+			uses = append(uses, t.Use)
+		}
+
+		if got := strings.Join(uses, " "); got != want {
+			t.Errorf("%s uses %s, not %s", id, got, want)
+		}
+	}
 }
 
 func TestFolders(t *testing.T) {

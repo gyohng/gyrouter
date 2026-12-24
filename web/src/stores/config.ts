@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from '@/api/http'
+import { fits } from '@/find'
 
 // The quirks of an endpoint. Every one left out is the ordinary behaviour.
 export type Compat = {
@@ -452,12 +453,28 @@ export function aliases({ id, hidden, meta, targets }: Model) {
   return [meta.name, mark, hidden ? 'hidden' : '', ...targets.map(t => t.use ?? t.model)].join(' ')
 }
 
-// asks finds a model's target for an upstream's model by a credential.
-export function asks(m: Model, credential: string, name: string) {
-  return m.targets.some(t => t.credential === credential && t.model === name)
+// isNamed is whether a search finds a model: by its names, or by an account that serves it when
+// all that is typed is in that.
+export function isNamed(m: Model, typed: string) {
+  const isBy = (t: Target) => fits(credentialOf(t.credential)?.name ?? '', typed)
+  return fits(`${m.id} ${aliases(m)}`, typed) || m.targets.some(isBy)
 }
 
-// retarget has every model that asks the credentials for one upstream model ask for another.
+// nameOf is what a target asks for: an upstream's model, or another model here.
+export function nameOf(t: Target) {
+  return t.use || t.model || ''
+}
+
+export function asksFor(t: Target, credential: string, name: string) {
+  return (t.credential ?? '') === credential && nameOf(t) === name
+}
+
+// asks finds a model's target for a model by a credential, or by '' for another model here.
+export function asks(m: Model, credential: string, name: string) {
+  return m.targets.some(t => asksFor(t, credential, name))
+}
+
+// retarget has every model that asks the credentials for one model ask for another.
 // was and now are the model that went first: what the others had in common with it follows too.
 export async function retarget(
   credentials: string[],

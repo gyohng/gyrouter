@@ -14,7 +14,7 @@ table.grid.dense.pick(:class="{ roomy: isRoomy }")
         th(scope="col" style="width: 22%") By model
         th(scope="col" style="width: 104px" title="Each on a scale of its own") Trend
       SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name" :title="f.note")
-      th(scope="col" style="width: 60px" aria-label="Log")
+      th(scope="col" style="width: 92px" aria-label="Edit, log")
 
   tbody(v-for="k in keys" :key="k.id")
     tr(@click="toggle(k.id)")
@@ -44,6 +44,14 @@ table.grid.dense.pick(:class="{ roomy: isRoomy }")
         ) {{ f.say(k.sum) }}
         template(v-else) {{ f.say(k.sum) }}
       td.r
+        q-btn.icon.small(
+          v-if="k.key"
+          flat
+          :icon="symOutlinedEdit"
+          :aria-label="`Edit ${k.name}`"
+          title="Its limits and models"
+          @click.stop="emit('edit', k.key)"
+        )
         q-btn.icon.small(
           flat
           :icon="symOutlinedReceiptLong"
@@ -93,6 +101,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import { Screen } from 'quasar'
 import {
   symOutlinedChevronRight,
+  symOutlinedEdit,
   symOutlinedKeyboardArrowDown,
   symOutlinedReceiptLong,
 } from '@quasar/extras/material-symbols-outlined'
@@ -103,7 +112,7 @@ import { count, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { arranged, type Order } from '@/order'
 import { split, total, type Sum } from '@/stores/analytics'
-import { credentialName, keyName } from '@/stores/config'
+import { config, credentialName, keyName, type Key } from '@/stores/config'
 
 export type Figure = {
   name: string
@@ -124,6 +133,7 @@ const props = defineProps<{
   colour: (model: string) => string
   logOf: (key: string, model?: string, outcome?: string) => RouteLocationRaw
 }>()
+const emit = defineEmits<{ edit: [key: Key] }>()
 const order = defineModel<Order>('order', { required: true })
 
 const isRoomy = computed(() => Screen.width >= 1200)
@@ -134,6 +144,7 @@ const keys = computed(() => {
   const list = [...grouped(props.sums, s => s.group[0]!)].map(([id, of]) => ({
     id,
     name: keyName(id),
+    key: config.keys.find(k => k.id === id), // none, once it is deleted
     sum: total(of),
     run: runOf(of),
     models: sorted(modelsOf(of)),

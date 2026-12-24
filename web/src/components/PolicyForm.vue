@@ -143,7 +143,7 @@ import StrategyPicture from '@/components/StrategyPicture.vue'
 import { attempt } from '@/attempt'
 import { millis } from '@/cooldown'
 import { erase } from '@/erase'
-import { exactFirst, fits } from '@/find'
+import { exactFirst } from '@/find'
 import { count } from '@/format'
 import { leave, returning, typeOver } from '@/selection'
 import { strategies } from '@/strategies'
@@ -152,6 +152,7 @@ import {
   clone,
   config,
   finals,
+  isNamed,
   modelsByName,
   DEFAULT_POLICY,
   policyOf,
@@ -224,7 +225,7 @@ const choices = computed(() => {
 })
 
 const find = ref(''),
-  found = computed(() => choices.value.filter(m => fits(m.id, find.value)))
+  found = computed(() => choices.value.filter(m => isNamed(m, find.value)))
 
 function isUser(m: Model) {
   if (form.models) return form.models.includes(m.id)

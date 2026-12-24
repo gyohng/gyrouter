@@ -558,6 +558,25 @@ func TestAnswering(t *testing.T) {
 	}
 }
 
+// TestBrokenOff is of an account whose answers begin and then break off: it fails as often as
+// one that does not answer, and is left alone for longer each time.
+func TestBrokenOff(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: Network}
+	f.expect("one", "a/m b/m", "")
+
+	f.clock = f.clock.Add(3 * time.Second)
+
+	f.r.Walk(t.Context(), f.cfg, f.cfg.Model("one"), func() string { return "" },
+		func(ctx context.Context, l Leaf) *Failure {
+			f.r.Answering(l)
+			return &Failure{Class: Network, Final: true}
+		}, nil)
+
+	f.clock = f.clock.Add(3 * time.Second) // past the first wait, and short of the second
+	f.expect("one", "b/m", "")
+}
+
 // TestLateNews is what an attempt that was under way when a cooldown was booked says of it:
 // nothing new, whether it answers or fails. The cooldown stays, and ends when it was to.
 func TestLateNews(t *testing.T) {

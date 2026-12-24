@@ -10,7 +10,7 @@
       role="button"
       :aria-label="`${b.title}: ${say(sum(b.values), top)}`"
       @pointerdown="press"
-      @click="open($event, b.t)"
+      @click="isTap($event) && emit('open', b.t)"
     )
       template(v-for="(v, k) in b.values" :key="k")
         i(v-if="v" :class="`s${k + 1}`" :style="{ height: `${(v / top) * 220}px` }")
@@ -31,6 +31,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { isTap, press } from '@/tap'
 import { vWalk } from '@/walk'
 
 export type Bar = { t: number; title: string; tick: string; values: number[] }
@@ -40,19 +41,6 @@ export type Bar = { t: number; title: string; tick: string; values: number[] }
 type Say = (n: number, top: number) => string
 const props = defineProps<{ bars: Bar[]; series: string[]; say: Say; opens: string }>()
 const emit = defineEmits<{ open: [t: number] }>()
-
-// A finger held on a bar reads its figures, and opens nothing as it lets go.
-const HOLD = 300 // ms
-let touched = Infinity
-
-function press(e: PointerEvent) {
-  touched = e.pointerType === 'touch' ? e.timeStamp : Infinity
-}
-
-// The second click of a double one would open what the first led to.
-function open(e: MouseEvent, t: number) {
-  if (e.detail < 2 && e.timeStamp - touched < HOLD) emit('open', t)
-}
 
 // The scale ends on a round figure that quarters well.
 const top = computed(() => {

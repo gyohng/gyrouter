@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -465,7 +466,8 @@ func (s *Server) assign(w http.ResponseWriter, r *http.Request) {
 }
 
 // retarget has the models that ask some credentials for one upstream model ask them for another.
-// One that asks a credential for both is left as it is.
+// One that asks a credential for both is left as it is. With "" for the credential the names are
+// of models here, which others use.
 func (s *Server) retarget(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Credentials []string `json:"credentials"`
@@ -482,7 +484,7 @@ func (s *Server) retarget(w http.ResponseWriter, r *http.Request) {
 
 	asks := func(m *config.Model, credential, name string) int {
 		return slices.IndexFunc(m.Targets, func(t config.Target) bool {
-			return t.Credential == credential && t.Model == name
+			return t.Credential == credential && cmp.Or(t.Use, t.Model) == name
 		})
 	}
 
@@ -490,11 +492,21 @@ func (s *Server) retarget(w http.ResponseWriter, r *http.Request) {
 		for i := range c.Models {
 			m := &c.Models[i]
 			for _, id := range in.Credentials {
-				if at := asks(m, id, in.From); at >= 0 && asks(m, id, in.To) < 0 {
-					m.Targets[at].Model = in.To
-					if at == 0 {
-						follow(m, &in.Was, &in.Now)
+				at := asks(m, id, in.From)
+				if at < 0 || asks(m, id, in.To) >= 0 {
+					continue
+				}
+
+				if id == "" {
+					if m.ID != in.To {
+						m.Targets[at].Use = in.To
 					}
+					continue
+				}
+
+				m.Targets[at].Model = in.To
+				if at == 0 {
+					follow(m, &in.Was, &in.Now)
 				}
 			}
 		}

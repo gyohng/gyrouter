@@ -87,15 +87,17 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
             i.st(:class="isSignedIn ? 'healthy' : 'out'")
             | {{ isSignedIn ? 'Signed in' : 'Signed out' }}
           q-btn.push(:icon="symOutlinedLogin" label="Sign in" @click="signInSaved")
+      //- Were it of the type password, a browser would save it, or fill in the admin's own.
       label.field(v-else :class="{ span2: form.oauth }")
         span.label Key
         q-input.mono(
           ref="keyField"
           v-model="form.key"
           :autofocus="isRefused || (!item.id && !!form.preset && !!item.baseURL)"
-          :type="isShown ? 'text' : 'password'"
+          :input-style="isShown || !form.key ? '' : '-webkit-text-security: disc'"
           placeholder="if it needs one"
           autocomplete="off"
+          spellcheck="false"
           outlined
           dense
         )
@@ -190,7 +192,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
       template(#said)
         span.chip(v-for="b in bounds" :key="b") {{ b }}
 
-    FoldSection(title="Headers" :hint="HEADERS" :open="!!form.headers")
+    FoldSection(title="Headers" :hint="HEADERS")
       q-input.mono(
         v-model="form.headers"
         type="textarea"
@@ -375,7 +377,11 @@ const whole = computed(() => {
   return [base + path, query].filter(Boolean).join('?')
 })
 
-const headers = computed(() => form.headers.split('\n').filter(h => h.trim()))
+// By name: a header can hold a secret.
+const headers = computed(() => {
+  const lines = form.headers.split('\n').filter(h => h.trim())
+  return lines.map(h => h.split(':')[0])
+})
 const extras = computed(() => Object.keys(form.extra))
 const set = computed(() => quirks(form.compat))
 const preset = computed(() => known(form))

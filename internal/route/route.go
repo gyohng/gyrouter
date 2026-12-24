@@ -642,6 +642,13 @@ func (r *Router) settle(l Leaf, cl *claim, f *Failure) bool {
 	if c == nil {
 		c = &cooldown{}
 		r.cooling[key] = c
+
+		// Its answer began, which ended the cooldown, and then broke off: the streak goes on.
+		for _, p := range cl.probes {
+			if p.class == f.Class {
+				c.fails = max(c.fails, p.fails)
+			}
+		}
 	}
 
 	c.fails++

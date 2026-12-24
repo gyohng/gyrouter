@@ -48,7 +48,13 @@ section.sec(v-if="row.trace?.length")
         @click="allowed ? allow(key, row.model) : (editing = key)"
       )
       q-btn.small(
-        v-if="row.error === 'model_not_found' && !modelOf(row.model)"
+        v-if="meant"
+        :label="`Make it a name of ${meant}`"
+        :title="`${row.model} then answers as ${meant}, for the keys that may use that`"
+        @click="name(meant)"
+      )
+      q-btn.small(
+        v-if="isUnknown"
         label="Make this model"
         :to="{ path: '/models', query: { named: row.model } }"
       )
@@ -135,12 +141,13 @@ import KeyDialog from '@/components/KeyDialog.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { allow } from '@/allow'
 import { attempt, copy } from '@/attempt'
+import { undoably } from '@/erase'
 import { useOffer } from '@/offer'
 import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked, CUT } from '@/said'
 import { prompt } from '@/stores/analytics'
 import { draftChat } from '@/stores/chat'
-import { allowing, allows, config, hasPrice, isPaid, isParked } from '@/stores/config'
+import { alias, allowing, allows, config, hasPrice, isPaid, isParked } from '@/stores/config'
 import { keyName, modelOf, save, type Key } from '@/stores/config'
 import { bodiesOf, culprit, ending, log, type Bodies, type Request } from '@/stores/log'
 import { LIMITS, reason } from '@/stores/state'
@@ -200,6 +207,25 @@ const limit = computed(() => {
 
 function enable(k: Key) {
   void attempt(() => save('keys', { ...k, enabled: true }), `${k.name} is on`)
+}
+
+const isUnknown = computed(() => props.row.error === 'model_not_found' && !modelOf(props.row.model))
+
+// The nearest of the names the refusal suggested.
+const meant = computed(() => {
+  const note = props.row.trace?.[0]?.note ?? '',
+    id = /did you mean (.+?)( or |\?$)/.exec(note)?.[1]
+
+  return isUnknown.value && id && modelOf(id) ? id : ''
+})
+
+function name(of: string) {
+  const { model } = props.row
+  void undoably(
+    () => alias(model, of),
+    `${model} is ${of} by another name`,
+    `${model} is gone again`
+  )
 }
 
 // Its key may not use the model to this day.
@@ -340,6 +366,10 @@ void load()
 .sec
   gap: 12px
   padding: 16px 20px 20px
+
+  > header > .lane // some of its buttons name a model
+    flex-wrap: wrap
+    justify-content: flex-end
 
 // two lines or three, where a dialog's own head has one; the buttons stay where they are
 .head

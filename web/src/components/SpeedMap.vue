@@ -2,8 +2,16 @@
 .map
   .yaxis
     span(v-for="b in bands" :key="b") {{ isDecade(b) || b === range.lo ? whole(edge(b)) : '' }}
-  .plot
-    div(v-for="c in cols" :key="c.t")
+  .plot(v-walk.across)
+    div(
+      v-for="c in cols"
+      :key="c.t"
+      :class="{ some: c.n }"
+      role="button"
+      :aria-label="`${c.title}: ${c.n ? `${rate(c.p50)} tokens a second` : 'no answers'}`"
+      @pointerdown="press"
+      @click="c.n && isTap($event) && emit('open', c.t)"
+    )
       i(v-for="(n, k) in c.counts" :key="k" :style="{ opacity: n && 0.12 + (0.88 * n) / c.most }")
       b(v-if="c.n" :style="{ bottom: at(c.p50) }")
       q-tooltip.tip(v-if="c.n" anchor="top middle" self="bottom middle" :offset="[0, 6]")
@@ -17,6 +25,8 @@
         div
           span.dim Middle 80%
           b {{ rate(c.p10) }}–{{ rate(c.p90) }}
+        div
+          span.dim {{ opens }}
   .xaxis
     span(v-for="c in cols" :key="c.t") {{ c.tick }}
 </template>
@@ -27,17 +37,21 @@ import { rate, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { edge, isDecade, percentile, scale, spread } from '@/speed'
 import type { Point } from '@/stores/analytics'
+import { isTap, press } from '@/tap'
 import type { Stretch } from '@/timeline'
+import { vWalk } from '@/walk'
 
 // How speeds were spread over time: a column to a stretch, a row to a band of speed, each
 // cell as deep as its share of the column, or paler where a few answers are all there is. The
-// mark is the column's median.
+// mark is the column's median. opens says what a click on a column shows.
 const props = defineProps<{
   points: Point[]
   stretches: Stretch[]
   size: number
   range: { lo: number; hi: number } // the bands to draw
+  opens: string
 }>()
+const emit = defineEmits<{ open: [t: number] }>()
 
 const FEW = 4
 
@@ -122,6 +136,9 @@ function at(speed: number) {
       margin-bottom: -1px
       border-radius: 1px
       background: var(--ink)
+
+    &.some
+      cursor: pointer
 
     &:hover
       background: rgba(27, 28, 30, 0.04)

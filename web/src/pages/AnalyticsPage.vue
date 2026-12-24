@@ -119,7 +119,7 @@ q-page.page
         :bars="bars"
         :series="series"
         :say="say"
-        :opens="drawn.size === DAY ? 'Click for its hours' : 'Click for its requests'"
+        :opens="opens"
         @open="open"
       )
       div(v-else-if="speeds.points.length" :class="{ stale: isReading || failure }")
@@ -130,6 +130,8 @@ q-page.page
           :title="GROUPS[speedBy]"
           :group="SPEED_UNDER[speedBy]"
           :label="UNDER[speedBy][1]"
+          :opens="opens"
+          @open="open"
         )
       p.dim.late(v-else-if="sums.length && isReading") Reading…
       p.dim(v-else-if="sums.length") No answer in this range wrote anything.
@@ -168,6 +170,7 @@ q-page.page
         :say="say"
         :colour="colour"
         :log-of="logOf"
+        @edit="editing = $event"
       )
 
       FlowMap(
@@ -732,14 +735,23 @@ function drill(id: string) {
   void router.push({ query: { ...view.value, [was]: id, by: DRILL[was] } })
 }
 
-// A day on the chart opens as the range, hour by hour, and an hour in the log.
-function open(t: number) {
+const opens = computed(() =>
+  drawn.value.size === DAY ? 'Click for its hours' : 'Click for its requests'
+)
+
+// A day on the chart opens as the range, hour by hour, and an hour in the log, on the row the
+// speeds are narrowed to.
+function open(t: number, row = '') {
   const { size } = drawn.value,
     date = dated(middle(t, drawn.value)),
     days = { from: date, to: date }
 
   if (size === DAY) void router.push({ query: { ...view.value, range: 'custom', ...days } })
-  else void router.push({ path: '/log', query: filled({ ...only, span: `${t}-${t + size}` }) })
+  else {
+    const picked = row && speedBy.value in DRILL ? { [speedBy.value]: row } : {}
+    const query = filled({ ...only, ...picked, span: `${t}-${t + size}` })
+    void router.push({ path: '/log', query })
+  }
 }
 
 function filled(query: Record<string, string>) {

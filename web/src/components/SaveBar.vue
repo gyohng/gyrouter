@@ -45,6 +45,8 @@ const isOpen = ref(false)
 function told({ path }: Change, v: unknown) {
   if (v === undefined || ['""', '[]', '{}'].includes(JSON.stringify(v))) return 'unset'
   if (path === 'key') return masked(v as string)
+  if (path === 'env' || path === 'headers')
+    return (v as string).replace(/(?<=[=: ])\S{16,}/g, value => masked(value))
 
   // the form shows these by name
   if (path.endsWith('credential')) return credentialName(v as string)

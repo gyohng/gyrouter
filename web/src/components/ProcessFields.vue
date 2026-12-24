@@ -44,18 +44,6 @@ FoldSection(
       q-input(v-model="form.dir" placeholder="its own, in the data directory" outlined dense)
       span.hint The process's HOME. Its login and settings are kept there.
 
-    label.field.span2
-      span.label Environment
-      q-input.mono(
-        v-model="form.env"
-        type="textarea"
-        placeholder="KEY=value"
-        autogrow
-        outlined
-        dense
-      )
-      span.hint One KEY=value per line; {dir} stands for the home. Of gyrouter's own environment only PATH is passed on.
-
     label.field
       span.label Sandbox
       q-select(
@@ -80,6 +68,19 @@ FoldSection(
       span.hint For an account whose models share one quota: a refusal of one cools them all.
   template(#said)
     span.chip(v-for="s in set" :key="s") {{ s }}
+
+FoldSection(title="Environment" :hint="ENVIRONMENT")
+  q-input.mono(
+    v-model="form.env"
+    type="textarea"
+    aria-label="Environment"
+    placeholder="KEY=value"
+    autogrow
+    outlined
+    dense
+  )
+  template(#said)
+    span.chip(v-for="v in variables" :key="v") {{ v }}
 </template>
 
 <script setup lang="ts">
@@ -110,6 +111,9 @@ const COMMAND: Record<string, string> = {
     "Given to sh, with a chat completions body on its stdin: jq -r '.messages[-1].content' reads the question. What it prints is the answer, as text, a chat completion or a chat stream of data: lines.",
 }
 
+const ENVIRONMENT =
+  "One KEY=value per line; {dir} stands for the home. Of gyrouter's own environment only PATH is passed on."
+
 const HIDDEN = 'the system read-only, no data directory, no other home'
 
 const SANDBOXES: Record<string, string> = {
@@ -125,16 +129,21 @@ defineProps<{ limiting?: boolean }>() // it is the limit that is to be changed
 
 // What the closed section says.
 const set = computed(() => {
-  const { dir, env, sandbox, limit, shared } = form.value
+  const { dir, sandbox, limit, shared } = form.value
   const list: string[] = []
 
   if (dir) list.push('home')
-  if (env) list.push('environment')
   if (sandbox) list.push(`sandbox: ${sandbox}`)
   if (limit) list.push(`${limit} at once`)
   if (shared) list.push("limits are the account's")
 
   return list
+})
+
+// By name: a variable can hold a token.
+const variables = computed(() => {
+  const lines = form.value.env.split('\n').filter(l => l.trim())
+  return lines.map(l => l.split('=')[0])
 })
 
 const confined = computed(() => {

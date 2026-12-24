@@ -64,7 +64,7 @@ func TestLog(t *testing.T) {
 			API: "chat", Stream: true, Status: 200, Attempts: 2, Trace: jsontext.Value(`[{"note":"moved on: Лимит, \"llama3.3:70b\" gone"}]`),
 			TTFT: 100, Duration: 600, Input: 10, Output: 20, CacheRead: 5, Reasoning: 4, Cost: 0.25,
 			Bodies: &Bodies{
-				Request:  []byte(`{"image":"` + media + `","headers":{"Authorization": "Bearer abc"}}`),
+				Request:  []byte(`{"image":"` + media + `","headers":{"Authorization": "Bearer abc"},"authorization_token":"abc"}`),
 				Received: []byte(`{"b64_json":"` + media + `"}`),
 				Response: []byte("data: hello\n\n"),
 			}},
@@ -214,7 +214,7 @@ func TestLog(t *testing.T) {
 			t.Fatal(b, err)
 		}
 
-		want := `{"image":"<1600 bytes of base64>","headers":{"Authorization": "…"}}`
+		want := `{"image":"<1600 bytes of base64>","headers":{"Authorization": "…"},"authorization_token":"…"}`
 		if string(b.Request) != want || string(b.Response) != "data: hello\n\n" || b.Sent != nil {
 			t.Errorf("kept %s, %q, %q", b.Request, b.Response, b.Sent)
 		}

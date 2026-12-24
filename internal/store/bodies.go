@@ -68,7 +68,7 @@ func (c *Clip) Bytes() []byte {
 }
 
 // A client's token for an MCP server travels inside the body.
-var token = regexp.MustCompile(`(?i)("authorization"\s*:\s*")[^"]*`)
+var token = regexp.MustCompile(`(?i)("(?:authorization(?:_token)?|x-api-key)"\s*:\s*")[^"]*`)
 
 // tidy is a body made fit to keep: media replaced by its length, tokens masked, and the
 // whole clipped.

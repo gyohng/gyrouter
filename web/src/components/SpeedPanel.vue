@@ -5,6 +5,8 @@ SpeedMap(
   :stretches="stretches"
   :size="size"
   :range="range"
+  :opens="opens"
+  @open="emit('open', $event, own.length ? picked : '')"
 )
 p.hint(v-if="each > 1") Drawn from one answer in {{ each }}.
 
@@ -66,7 +68,9 @@ const props = defineProps<{
   title: string // what a group is
   group: (p: Point) => string
   label: (id: string) => string
+  opens: string // what a click on a column shows
 }>()
+const emit = defineEmits<{ open: [t: number, picked: string] }>()
 
 // Fewer answers make no pattern, and the table says all there is.
 const ENOUGH = 10
@@ -75,10 +79,8 @@ const picked = ref(''),
   order = ref<Order>({ by: 'Answers', isUp: false })
 
 // One that was picked may have no answers in another range, or be of another kind.
-const shown = computed(() => {
-  const own = props.points.filter(p => props.group(p) === picked.value)
-  return own.length ? own : props.points
-})
+const own = computed(() => props.points.filter(p => props.group(p) === picked.value))
+const shown = computed(() => (own.value.length ? own.value : props.points))
 
 // The map and every group's spread are drawn over the same bands, so the shapes compare.
 const range = computed(() => bandsOf(props.points.map(p => p.speed)))
