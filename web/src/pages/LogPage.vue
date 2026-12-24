@@ -131,16 +131,16 @@ q-page.page
                 th(scope="col" style="width: 2.9%" aria-label="Outcome")
                 th(scope="col" style="width: 9.8%") Time
                 th(scope="col" style="width: 8.4%") Key
-                th(scope="col" style="width: 14.5%") Model
-                th(scope="col" style="width: 16%") Credential → upstream
-                th.spare(scope="col" style="width: 8.3%") API
-                th.r(scope="col" style="width: 6%") In
+                th(scope="col" style="width: 14%") Model
+                th(scope="col" style="width: 15%") Credential → upstream
+                th.spare(scope="col" style="width: 9%") API
+                th.r(scope="col" style="width: 5.6%") In
                 th.r.spare(scope="col" style="width: 5.9%") Cached
                 th.r(scope="col" style="width: 5.1%") Out
                 th.r(scope="col" style="width: 5%") Tok/s
-                th.r.spare(scope="col" style="width: 5.2%" title="Time to first byte") TTFB
+                th.r.spare(scope="col" style="width: 5.9%" title="Time to first byte") TTFB
                 th(scope="col" style="width: 6.6%") Duration
-                th.r(scope="col" style="width: 6.8%") Cost $
+                th.r(scope="col" style="width: 7.3%") Cost $
             tbody(v-walk)
               tr(v-for="r in busy" :key="`running ${r.id}`")
                 td
