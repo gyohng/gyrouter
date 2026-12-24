@@ -270,6 +270,9 @@ async function drop() {
   align-items: start
   cursor: pointer
 
+  > .q-toggle
+    margin-top: 2px // level with the first line
+
   > span
     display: grid
     gap: 2px

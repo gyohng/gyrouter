@@ -34,7 +34,12 @@ type Edit = { question: string; at: number; unsent: string }
 
 // What is being written outlives a reload of the page, in the new chat too: `blank` is its id.
 type Choice = { model: string; effort: string }
-type Kept = { drafts: [string, string][]; blank: string; picks?: [string, Choice][] }
+type Kept = {
+  drafts: [string, string][]
+  blank: string
+  picks?: [string, Choice][]
+  edits?: [string, Edit][]
+}
 
 const kept = JSON.parse(sessionStorage.getItem('unsent') ?? '{"drafts":[],"blank":""}') as Kept
 
@@ -43,8 +48,9 @@ export const chats = reactive({
   failure: '', // why the list could not be read
   drafts: new Map(kept.drafts), // what is being written, by chat
   picks: new Map(kept.picks), // the model to ask next, by chat, until it has answered
-  edits: new Map<string, Edit>(), // whose draft is the last question, changed
+  edits: new Map(kept.edits), // whose draft is the last question, changed
   running: new Map<string, { chat: Chat; stop: AbortController }>(),
+  left: undefined as { id: string; top: number } | undefined, // where one was read, to look at its log
 })
 
 export async function loadChats() {
@@ -93,10 +99,11 @@ function isBegun(chat: Chat) {
 }
 
 watch(
-  () => {
-    const all = [...chats.drafts].map(([id, text]) => [id, chats.edits.get(id)?.unsent ?? text])
-    return { drafts: all.filter(([, text]) => text), picks: [...chats.picks] }
-  },
+  () => ({
+    drafts: [...chats.drafts].filter(([, text]) => text),
+    picks: [...chats.picks],
+    edits: [...chats.edits],
+  }),
   what => {
     const isNew = blank && !isBegun(blank)
     sessionStorage.setItem('unsent', JSON.stringify({ ...what, blank: isNew ? blank!.id : '' }))
@@ -249,9 +256,13 @@ export function takes({ others = [], at = 0, ...turn }: Turn): Turn[] {
 }
 
 // flip shows another answer to the question, and the chat goes on from that one.
-export function flip(chat: Chat, turn: Turn, at: number) {
+export async function flip(chat: Chat, turn: Turn, at: number) {
   const all = takes(turn)
   chat.turns.splice(chat.turns.indexOf(turn), 1, { ...all[at]!, others: all.toSpliced(at, 1), at })
+
+  if (!chat.updated || chats.running.has(chat.id)) return
+  await catchUp(chat)
+  await keep(chat)
 }
 
 // rouse has a model asked all the same where all that could answer for it is cooling down.
@@ -288,10 +299,11 @@ function isOf({ question, at }: Edit, chat: Chat) {
 }
 
 async function answer(chat: Chat, question?: Turn, isEdited = false) {
-  const { id, model, effort } = chat
+  const { id, model, effort, title } = chat
   const turn = reactive<Turn>({ role: 'assistant', text: '', model, effort })
   let was: Turn | undefined,
     before: Turn[] = [],
+    old: Turn[] = [], // the question that was edited, and its answer
     failure = '',
     saved: Promise<void> | undefined,
     timer = 0
@@ -317,7 +329,7 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
 
   try {
     if (isEdited) {
-      chat.turns.splice(lastQuestion(chat))
+      old = chat.turns.splice(lastQuestion(chat))
       if (!chat.turns.length) chat.title = ''
     }
 
@@ -370,6 +382,13 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
   // Deleted while it was being answered, it stays deleted.
   if (!chats.running.has(id)) return
 
+  // Nor does an edited question replace an answer with none: it is there to be sent again.
+  const isUndone = old.some(t => t.role === 'assistant' && t.text) && !turn.text && !isLeaving
+  if (isUndone) {
+    chat.turns.splice(-2, 2, ...old)
+    chat.title = title
+  }
+
   // It runs until it is saved, for the save of a next answer not to overtake this one.
   try {
     await keep(chat)
@@ -378,12 +397,13 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
     chats.running.delete(id)
   }
 
-  if (failure && !question) throw new Error(failure)
+  if (failure && (!question || isUndone)) throw new Error(failure)
 }
 
 // A chat may have gone on in another tab or on another device since it was opened here.
 // catchUp answers whether it had. What is ours to say, it leaves as it is here.
 async function catchUp(chat: Chat, ours?: 'system') {
+  await saving.get(chat.id)?.catch(() => {}) // what is ours is no news
   await loadChats()
 
   const there = chats.list.find(c => c.id === chat.id)

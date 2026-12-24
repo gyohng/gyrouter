@@ -236,6 +236,13 @@ onUnmounted(follow(arrived))
   display: grid
   grid-template-columns: repeat(4, minmax(0, 1fr))
 
+  // the dot at the end stands where the rest of the page ends
+  :deep(.trend)
+    padding-right: 24px
+
+  :deep(.when)
+    right: 20px
+
 // The same columns in every row: what, how it is, what the upstream said, what to do.
 .row
   display: grid

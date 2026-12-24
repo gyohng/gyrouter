@@ -441,7 +441,7 @@ function learnedBy(t: Target) {
 
   // whichever comes first has it on the box's own line
   &:not(.lifted)
-    box-shadow: 0 -1px var(--line)
+    box-shadow: 0 -13px 0 -12px var(--line) // short of the box's round corners
 
   &.parked > .lane
     opacity: 0.5

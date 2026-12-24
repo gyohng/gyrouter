@@ -46,7 +46,7 @@ import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { fits } from '@/find'
 import { pasted } from '@/paste'
-import { fresh, fromURL, groups, isKey, ownerOf, type Preset } from '@/presets'
+import { fresh, fromURL, groups, isHost, isKey, ownerOf, type Preset } from '@/presets'
 import type { Credential } from '@/stores/config'
 
 const emit = defineEmits<{ pick: [Credential]; done: [] }>()
@@ -88,10 +88,9 @@ const isUnknown = computed(() => !found.value.length)
 // What is no preset's name may still be one of the last group's: a custom one.
 const shown = computed(() => (isUnknown.value ? search('', byName).slice(-1) : found.value))
 
-// A bare host is an address too, where it is no preset's name, as z.ai is.
+// A bare host is an address too, where it is no preset's name.
 function pointedAt(text: string) {
-  const isHost = /^[\w-]+(\.[\w-]+)*\.[a-z]{2,}$/.test(text)
-  const isNamed = !isHost || search(text, byAnything).length > 0
+  const isNamed = !isHost(text) || search(text, byAnything).length > 0
 
   return fromURL(text) ?? (isNamed ? undefined : fromURL(`https://${text}`))
 }
@@ -134,7 +133,7 @@ function take(text: string) {
 }
 
 onMounted(() => {
-  take(pasted.value)
+  if (!take(pasted.value)) find.value = pasted.value
   pasted.value = ''
 })
 </script>

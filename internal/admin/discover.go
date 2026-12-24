@@ -166,7 +166,7 @@ func fill(m *config.Model, l upstream.Listed) bool {
 		meta.Tools = meta.Tools || l.Tools
 	}
 
-	if len(m.Efforts) == 0 && len(l.Efforts) > 0 {
+	if meta.Reasoning && len(m.Efforts) == 0 && len(l.Efforts) > 0 {
 		m.Efforts = map[string]string{}
 		for _, e := range l.Efforts {
 			m.Efforts[e] = e

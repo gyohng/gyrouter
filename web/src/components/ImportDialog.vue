@@ -209,10 +209,14 @@ const missing = computed(() => {
   return [...names].filter(name => !listed.value!.some(l => l.id === name))
 })
 
+// Google lists its names after models/, and Ollama with the :latest that nobody types.
+function bare(name: string) {
+  return name.replace(/^models\//, '').replace(/:latest$/, '')
+}
+
 // What models here ask this one for, and it does not list: it may be gone, or go by another name.
 const unlisted = computed(() => {
-  const bare = (name: string) => name.replace(/^models\//, '').replace(/:latest$/, ''),
-    levels = (l: Listed) => (l.efforts ?? []).map(e => l.id.replace('{effort}', e)),
+  const levels = (l: Listed) => (l.efforts ?? []).map(e => l.id.replace('{effort}', e)),
     known = new Set(listed.value!.flatMap(l => [l.id, ...levels(l)]).map(bare))
 
   const isOwn = (t: Target) => t.credential === credential.value && !!t.model && !t.parked,
@@ -343,7 +347,9 @@ function has(upstream: string) {
 }
 
 function reaches({ targets }: Model, upstream: string) {
-  return targets.some(t => t.credential === credential.value && t.model === upstream)
+  return targets.some(
+    t => t.credential === credential.value && bare(t.model ?? '') === bare(upstream)
+  )
 }
 
 function about(l: Listed) {

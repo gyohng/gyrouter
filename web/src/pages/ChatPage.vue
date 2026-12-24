@@ -63,7 +63,7 @@ q-page.page(@dragover="over" @drop="dropped")
             :reading="!isAtEnd"
             :sought="landed === `${chat.id} ${i}`"
             @read="isAtEnd = false"
-            @flip="flip(chat, t, $event)"
+            @flip="attempt(() => flip(chat, t, $event))"
           )
             .push(v-if="!isRunning || i < chat.turns.length - 1")
               q-btn.small(
@@ -420,9 +420,16 @@ async function show(id?: string) {
   if (route.query.id !== id) return
   if (!next) return void router.replace({ query: {} })
 
+  const { left } = chats
+  chats.left = undefined
+
   chat.value = next
-  isAtEnd.value = true
+  isAtEnd.value = !left || left.id !== id
   field.value?.focus()
+
+  if (!left || isAtEnd.value) return
+  await nextTick()
+  turns.value!.scrollTop = left.top
 }
 
 watch(
@@ -538,6 +545,7 @@ watch(
 async function look(began: number) {
   await attempt(async () => {
     const { id } = await requestAt(began)
+    chats.left = { id: chat.value.id, top: turns.value!.scrollTop }
     await router.push({ path: '/log', query: { id } })
   })
 }
@@ -583,7 +591,10 @@ function unedit() {
   chats.edits.delete(chat.value.id)
 }
 
+// On a phone it breaks the line: there is no Shift+Enter there, and the arrow sends.
 function enter(e: KeyboardEvent) {
+  if (matchMedia('(pointer: coarse)').matches) return
+
   e.preventDefault()
   send()
 }

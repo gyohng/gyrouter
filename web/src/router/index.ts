@@ -81,9 +81,9 @@ async function renew() {
   window.location.assign(heading)
 }
 
-// An answer on its way, or a question being changed, would be lost if the app was loaded anew.
+// An answer on its way would be lost if the app was loaded anew.
 function isTalking() {
-  return chats.running.size > 0 || chats.edits.size > 0
+  return chats.running.size > 0
 }
 
 // A dialog that is in the address closes by that, and one on its way out is closed.

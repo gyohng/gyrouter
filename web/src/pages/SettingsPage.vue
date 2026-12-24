@@ -104,7 +104,7 @@ q-page.page
             dt Built with
             dd {{ here.go }}
             dt Data directory
-            dd(:title="here.dir") {{ here.dir }}
+            dd.path {{ here.dir }}
             dt config.json
             dd {{ bytes(here.config) }}
             dt gyrouter.db
@@ -393,6 +393,11 @@ void attempt(load)
 .cert
   display: grid
   gap: 4px
+
+// the end tells one from another
+dd.path
+  white-space: normal
+  overflow-wrap: anywhere
 
 // what the instance is goes below the settings, which need the width
 @media (max-width: 1100px)

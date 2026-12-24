@@ -1276,8 +1276,8 @@ func TestDiscover(t *testing.T) {
 		t.Errorf("one that said something: %+v", own)
 	}
 
-	if blank, told := models()[0], models()[5]; !blank.Meta.Reasoning || told.Meta.Reasoning {
-		t.Errorf("reasoning, unsaid and turned off: %t, %t", blank.Meta.Reasoning, told.Meta.Reasoning)
+	if blank, told := models()[0], models()[5]; !blank.Meta.Reasoning || told.Meta.Reasoning || len(told.Efforts) != 0 {
+		t.Errorf("reasoning, unsaid and turned off: %+v, %+v", blank, told)
 	}
 
 	if models()[2].Meta.Context != 0 || models()[4].Meta.Context != 0 {

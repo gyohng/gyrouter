@@ -289,6 +289,11 @@ export function isKey(text: string) {
   return /^[\w.-]{20,}$/.test(text)
 }
 
+// isHost is for a bare one, which may be a preset's name as well, as z.ai is.
+export function isHost(text: string) {
+  return /^[\w-]+(\.[\w-]+)*\.[a-z]{2,}$/.test(text)
+}
+
 export function ownerOf(key: string) {
   return groups.flatMap(g => g.presets).find(p => p.keys?.test(key))
 }
