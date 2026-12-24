@@ -16,6 +16,12 @@ function pairs(numbers: Record<string, number>) {
 
 const USUAL = ['low', 'medium', 'high'] // the efforts of a model that thinks, where none are known
 
+// lines puts each of the items on a line of its own, inside brackets that stand this deep.
+function lines(items: string[], depth: number) {
+  const pad = ' '.repeat(depth)
+  return `\n${pad}  ${items.join(`,\n${pad}  `)}\n${pad}`
+}
+
 const HELLO = '[{"role": "user", "content": "Say hello."}]'
 
 // opencode wants both limits or neither, and takes an output of 32,000 where it is not told.
@@ -32,9 +38,9 @@ function described({ context, maxOutput, reasoning, input, levels }: About) {
 
   const efforts = levels.length || !reasoning ? levels : USUAL
   const variants = efforts.map(l => `"${l}": { "reasoningEffort": "${l}" }`)
-  if (variants.length) known.push(`"variants": { ${variants.join(', ')} }`)
+  if (variants.length) known.push(`"variants": {${lines(variants, 10)}}`)
 
-  return known.length ? `{ ${known.join(', ')} }` : '{}'
+  return known.length ? `{${lines(known, 8)}}` : '{}'
 }
 
 // Without being told, pi offers no thinking and sends no pictures. It offers minimal to high to any
@@ -49,7 +55,7 @@ function listed({ id, context, maxOutput, reasoning, input, levels }: About) {
   const map = [...lacks.map(l => `"${l}": null`), ...above.map(l => `"${l}": "${l}"`)]
   if (map.length) known.push(`"thinkingLevelMap": { ${map.join(', ')} }`)
 
-  return [`"id": "${id}"`, `"name": "${id}"`, ...known].join(', ')
+  return `{${lines([`"id": "${id}"`, `"name": "${id}"`, ...known], 8)}}`
 }
 
 // minds: it keeps a conversation within what the model takes, and guesses that where it is not told.
@@ -112,7 +118,7 @@ codex --profile gyrouter`,
       "api": "openai-completions",
       "apiKey": "${key}",
       "models": [
-        ${models.map(m => `{ ${listed(m)} }`).join(',\n        ')}
+        ${models.map(listed).join(',\n        ')}
       ]
     }
   }
