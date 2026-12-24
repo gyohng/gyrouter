@@ -91,6 +91,7 @@ test('another account from a second backup serves the models that are here', () 
   fromNineRouter(backup, file)
 
   const glm = file.models.find(m => m.id === 'glm/glm-5')!
+  for (const t of glm.targets) t.efforts = { high: 'max' }
   glm.targets.push({ ...glm.targets[0]!, credential: '', model: '', use: 'spark/big' })
 
   const [connection] = backup.providerConnections
@@ -100,5 +101,22 @@ test('another account from a second backup serves the models that are here', () 
   const third = file.credentials.at(-1)!
   expect(third.name).toBe('Z.ai GLM 3')
   expect(glm.targets.map(t => t.credential).indexOf(third.id)).toBe(2)
+  expect(glm.targets[2]!.efforts).toEqual({ high: 'max' })
   expect(glm.targets).toHaveLength(4)
+})
+
+test('two accounts that sign in are two, though they look alike', () => {
+  const file = empty()
+  const grok = { provider: 'grok-cli', authType: 'oauth', isActive: true }
+  const customModels = [{ providerAlias: 'grok-cli', id: 'grok-4', type: 'llm', name: 'Grok 4' }]
+  const two = { ...backup, providerConnections: [grok, grok], customModels }
+  fromNineRouter(two, file)
+
+  expect(file.credentials.map(c => c.name)).toEqual(['Grok', 'Grok 2'])
+  const asked = file.models.find(m => m.id === 'grok-cli/grok-4')!.targets.map(t => t.credential)
+  expect(asked).toEqual(file.credentials.map(c => c.id))
+
+  const once = JSON.stringify(file)
+  fromNineRouter(two, file)
+  expect(JSON.stringify(file)).toBe(once)
 })

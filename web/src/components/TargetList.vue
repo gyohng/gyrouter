@@ -478,6 +478,8 @@ function lessons(l: Learned) {
     l.shortCalls && 'short tool call ids',
     l.thoughts && 'thinking with every reply',
     l.byResponses && 'tools over Responses',
+    l.signed && 'a stand-in signature on tool calls',
+    l.oneSampler && 'drops top_p beside temperature',
     l.freeTools && 'no thinking when a tool is forced',
     l.levels && `levels ${l.levels.join(' ')}`,
     l.maxOutput && `cap ${l.maxOutput}`,

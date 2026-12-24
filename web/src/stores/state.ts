@@ -32,6 +32,8 @@ export type Learned = {
   byResponses?: boolean
   freeTools?: boolean
   thoughts?: boolean
+  signed?: boolean
+  oneSampler?: boolean
   drop?: string[]
   dropSaid?: string[]
   levels?: string[]
@@ -216,6 +218,9 @@ export function upstreamModel(credential: string, name: string) {
 // it was, and so do a name and a kind already given, and the literals of the levels.
 export function describe(m: Model, l: Listed) {
   const { meta, efforts } = m
+
+  // Only the catalogue says what a model takes, and it leaves out what one cannot do.
+  if (l.input) Object.assign(meta, { reasoning: false, tools: false })
 
   meta.name ||= l.name ?? ''
   meta.kind ||= l.kind ?? ''

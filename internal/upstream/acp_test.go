@@ -82,6 +82,11 @@ func fakeAgent(mode string) {
 			id := fmt.Sprintf("s%d", count)
 			models[id] = ""
 
+			if mode == "single" {
+				answer(`{"sessionId":%q}`, id)
+				continue
+			}
+
 			if mode == "options" {
 				answer(`{"sessionId":%q,"configOptions":[{"id":"model"}]}`, id)
 				continue
@@ -93,7 +98,7 @@ func fakeAgent(mode string) {
 			delete(models, p.Session)
 
 		case "session/set_model", "session/set_config_option":
-			if mode == "picky" {
+			if mode == "picky" || mode == "single" {
 				fmt.Printf(`{"jsonrpc":"2.0","id":%s,"error":{"code":1,"message":"no"}}`+"\n", m.ID)
 				continue
 			}
@@ -269,6 +274,8 @@ func TestACP(t *testing.T) {
 		{name: "an agent answers, each request in a session of its own", mode: "say",
 			want: []string{said("s1"), said("s2")}},
 		{name: "a model chosen as a config option", mode: "options", want: []string{said("s1")}},
+		{name: "an agent of one model is not asked for another", mode: "single",
+			want: []string{strings.Replace(said("s1"), "model m-1.", "model .", 1)}},
 		{name: "a model the agent does not have", mode: "picky",
 			fails: "does not take the model m-1"},
 		{name: "an agent that reaches for a tool of its own is stopped", mode: "tool",

@@ -228,7 +228,7 @@ func kimi(body []byte) (Reading, error) {
 
 		name = cmp.Or(kimiMonths[name], name)
 
-		r.Quotas = append(r.Quotas, Quota{name, u.Used * 100, 100, "%", u.Reset.UnixMilli()})
+		r.Quotas = append(r.Quotas, Quota{name, u.Used * 100, 100, "%", stamp(u.Reset)})
 	}
 
 	slices.SortFunc(r.Quotas, func(a, b Quota) int {

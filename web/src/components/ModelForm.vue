@@ -456,12 +456,7 @@ async function begin(t: Target) {
   if (was?.name === fresh.meta.name) fresh.meta.name = ''
 
   if (found) {
-    // Only the catalogue says what a model takes, and it leaves out what one cannot do.
-    if (found.input) {
-      Object.assign(fresh.meta, { reasoning: false, tools: false })
-      if (!found.efforts) fresh.efforts = {}
-    }
-
+    if (found.input && !found.efforts) fresh.efforts = {}
     describe(fresh, found)
   }
 

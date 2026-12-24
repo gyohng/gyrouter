@@ -604,7 +604,7 @@ const users = computed(() => {
   const by = new Map<string, Model[]>()
 
   for (const m of config.models)
-    for (const id of new Set(m.targets.map(t => t.credential ?? '')))
+    for (const id of new Set(m.targets.flatMap(t => t.credential || [])))
       if (!by.get(id)?.push(m)) by.set(id, [m])
 
   return by

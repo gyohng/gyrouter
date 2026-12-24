@@ -584,6 +584,16 @@ func TestScript(t *testing.T) {
 		{"a failure is told in its own words", `echo "quota exceeded" >&2; exit 2`, "", "quota exceeded"},
 		{"a stream cut short is a failure", `printf 'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n'`,
 			"", "stream stopped short"},
+		{"a pipe fails with its first command", `nosuchprogram | cat`, "", "not found"},
+		{"a failure may be told as an answer is", `echo the server is down; exit 1`,
+			"", "the server is down"},
+		{"a whole chat completion", `echo '{"choices":[{"message":{"content":"Hi"},` +
+			`"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1}}'`,
+			"start\ntext \"Hi\"\nstop end\nusage in=3 out=1 read=0 write=0 thought=0\n", ""},
+		{"an answer that is JSON", `printf '{"choices":["a"],\n"error":"none"}'`,
+			"start\ntext \"{\\\"choices\\\":[\\\"a\\\"],\\n\\\"error\\\":\\\"none\\\"}\"\nstop end\n", ""},
+		{"an error in place of a completion", `echo '{"error":{"message":"invalid key"}}'`,
+			"start\nerror \"invalid key\"\n", ""},
 	}
 
 	for _, c := range cases {

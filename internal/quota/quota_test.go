@@ -90,6 +90,10 @@ func TestKinds(t *testing.T) {
 				"Month 100/100 % @1798156800000; Month, code 75/100 % @1798156800000",
 		},
 		{
+			"a window that has not begun", "kimi",
+			`{"usages":{"limit_5h":{"used_ratio":0,"reset_time":null}}}`, "5 hours 0/100 % @0",
+		},
+		{
 			"what is left, counted", "minimax",
 			`{"model_remains":[{"model_name":"MiniMax-M2","current_interval_total_count":4500,
 			"current_interval_usage_count":4400,"end_time":1798008000,

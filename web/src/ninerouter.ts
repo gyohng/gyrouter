@@ -1,6 +1,7 @@
 // A 9router backup, turned into credentials, models and keys added to this config.
 import { fresh, groups, type Preset } from '@/presets'
 import {
+  clone,
   isPeer,
   newKey,
   newModel,
@@ -114,8 +115,10 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
     const proxy = c.providerSpecificData
     if (proxy?.connectionProxyEnabled) cr.proxy = proxy.connectionProxyUrl ?? ''
 
-    // the same backup added twice reaches the same accounts
-    const same = file.credentials.find(x => reach(x) === reach(cr))
+    // the same backup added twice reaches the same accounts; two that sign in look alike
+    const same = file.credentials.find(
+      x => reach(x) === reach(cr) && (cr.auth === 'key' || !ids.includes(x.id))
+    )
     if (!same) {
       file.credentials.push(cr)
       pushed.add(cr.id)
@@ -138,7 +141,10 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
       if (alike.some(o => o.credential === t.credential)) continue
 
       const last = alike.findLast(o => isPeer(own(t)!, own(o)))
-      if (last) m.targets.splice(m.targets.indexOf(last) + 1, 0, t)
+      if (!last) continue
+
+      const beside = { ...clone(last), credential: t.credential!, parked: false }
+      m.targets.splice(m.targets.indexOf(last) + 1, 0, beside)
     }
   }
 

@@ -26,7 +26,7 @@ section.sec
     label.field(v-if="form.method === 'tmux'")
       span.label Idle prompt
       q-input.mono(v-model="form.ready" outlined dense)
-      span.hint A pattern the last line on the screen matches when the program waits for input. Trailing spaces are ignored.
+      span.hint A pattern the last line on the screen matches when the program waits for input, such as ^>+$ for > or >>>. Trailing spaces are ignored.
 
     label.field.span2
       span.label Command
@@ -99,14 +99,15 @@ const RUNS: Record<string, string> = {
   cli: "One process per request, in this credential's own home.",
   acp: 'One agent kept running, a session of it per request.',
   tmux: 'A program at a terminal, started anew for each request. Nothing streams.',
-  script: 'Run for each request: the request on its stdin, the answer on its stdout.',
+  script: 'Run anew for each request.',
 }
 
 const COMMAND: Record<string, string> = {
   cli: 'Fixed arguments included. The driver adds the rest.',
   acp: 'What starts the agent speaking the Agent Client Protocol on its stdio.',
   tmux: 'The program the prompt is typed into. {model} is filled in.',
-  script: 'Given to sh. What it prints is the answer, as text or as a chat stream of data: lines.',
+  script:
+    "Given to sh, with a chat completions body on its stdin: jq -r '.messages[-1].content' reads the question. What it prints is the answer, as text, a chat completion or a chat stream of data: lines.",
 }
 
 const HIDDEN = 'the system read-only, no data directory, no other home'

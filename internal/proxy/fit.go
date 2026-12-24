@@ -154,7 +154,7 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 		o.Delete("top_p")
 	}
 
-	if t.compat.Thinking == "off" {
+	if how.Mute || t.compat.Thinking == "off" {
 		return ""
 	}
 

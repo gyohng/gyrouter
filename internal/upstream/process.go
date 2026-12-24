@@ -314,6 +314,8 @@ func (t *tail) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+func (t *tail) isEmpty() bool { return strings.TrimSpace(string(t.kept)) == "" }
+
 // failure is what a process that ended badly has to say for itself.
 func (t *tail) failure(name string, err error) string {
 	said := strings.TrimSpace(string(t.kept))

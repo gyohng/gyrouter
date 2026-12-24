@@ -83,6 +83,17 @@ type opened struct {
 	} `json:"configOptions"`
 }
 
+// chooser is the option by which an agent has its model chosen, or "".
+func (o opened) chooser() string {
+	for _, option := range o.Options {
+		if option.ID == "model" || option.Category == "model" {
+			return option.ID
+		}
+	}
+
+	return ""
+}
+
 // effort is the option an agent has for how much to think, and the value of it nearest to
 // what was asked; "" when there is nothing to set. A model whose name ends in a level keeps
 // that one.
@@ -151,21 +162,21 @@ func (p *Local) acp(
 	}
 	defer g.tell("session/close", map[string]string{"sessionId": session.ID})
 
-	// A session offers its models one way or the other.
-	choose := map[string]any{"sessionId": session.ID, "modelId": a.Model}
-	method := "session/set_model"
-
-	if len(session.Models.Available) == 0 {
-		choose = map[string]any{"sessionId": session.ID, "configId": "model", "value": a.Model}
-		method = "session/set_config_option"
+	// A session offers its models one way or the other, or answers with the only one it has.
+	if len(session.Models.Available) > 0 {
+		choose := map[string]any{"sessionId": session.ID, "modelId": a.Model}
+		err = g.call(ctx, "session/set_model", choose, &session)
+	} else if id := session.chooser(); id != "" {
+		choose := map[string]any{"sessionId": session.ID, "configId": id, "value": a.Model}
+		err = g.call(ctx, "session/set_config_option", choose, &session)
 	}
 
-	if err := g.call(ctx, method, choose, &session); err != nil {
+	if err != nil {
 		return fmt.Errorf("%s does not take the model %s: %w", cr.Name, a.Model, err)
 	}
 
 	if id, value := session.effort(a.Model, a.Effort); value != "" {
-		choose = map[string]any{"sessionId": session.ID, "configId": id, "value": value}
+		choose := map[string]any{"sessionId": session.ID, "configId": id, "value": value}
 		if err := g.call(ctx, "session/set_config_option", choose, nil); err != nil {
 			return fmt.Errorf("%s does not take the effort %s: %w", cr.Name, value, err)
 		}
@@ -269,13 +280,17 @@ func (p *Local) offered(ctx context.Context, cr *config.Credential) ([]Listed, e
 	}
 
 	for _, o := range session.Options {
-		if o.ID != "model" {
+		if o.ID != session.chooser() {
 			continue
 		}
 
 		for _, v := range o.Options {
 			models = append(models, Listed{ID: v.Value, Name: v.Name})
 		}
+	}
+
+	if len(models) == 0 {
+		return nil, listless(cr)
 	}
 
 	return models, nil

@@ -733,7 +733,7 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request) {
 // replace takes a config in whole, in place of the one there is. The password stays this
 // instance's own: a backup from elsewhere must not lock its operator out, nor does it make the
 // admin UI private for one who would not reach it then. So does its node on the tailnet, which
-// only its own switch starts and stops. Settings that the file leaves out stay as they are.
+// only its own switch starts and stops. Settings and policies that the file leaves out stay.
 func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
 	next := config.Config{Settings: s.Config.Snapshot().Settings}
 	if !read(w, r, &next) {
@@ -744,6 +744,10 @@ func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
 		next.Settings.PrivateAdmin = next.Settings.PrivateAdmin && isNear(r)
 		next.Settings.Password, next.Settings.Secret = c.Settings.Password, c.Settings.Secret
 		next.Settings.Tailscale = c.Settings.Tailscale
+
+		if next.Policies == nil {
+			next.Policies = c.Policies
+		}
 
 		// Tokens are renewed all along, and those of an older file may be good no longer.
 		for _, now := range next.Credentials {

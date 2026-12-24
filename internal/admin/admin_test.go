@@ -707,11 +707,11 @@ func TestExportImport(t *testing.T) {
 	})
 
 	had := d.s.Config.Snapshot()
-	bare, _ := json.Marshal(map[string]any{"policies": had.Policies})
-	d.ok("POST", "/api/import", string(bare), nil)
+	d.ok("POST", "/api/import", `{"models":[]}`, nil)
 
-	if got := d.s.Config.Snapshot().Settings; got != had.Settings {
-		t.Errorf("a config without settings left %+v, want %+v", got, had.Settings)
+	got := d.s.Config.Snapshot()
+	if got.Settings != had.Settings || len(got.Policies) != len(had.Policies) {
+		t.Errorf("a bare config left %+v, %d policies", got.Settings, len(got.Policies))
 	}
 
 	if status, said := d.call("POST", "/api/import", `{"models":[{"id":"x"}]}`, nil); status != 400 {

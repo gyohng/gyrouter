@@ -83,7 +83,7 @@ func (p *Local) Models(ctx context.Context, cr *config.Credential) ([]Listed, er
 	}
 
 	if len(models) == 0 {
-		return nil, fmt.Errorf("%s lists no models: name the one to ask for by hand", cr.Name)
+		return nil, listless(cr)
 	}
 
 	for i := range models {
@@ -91,6 +91,10 @@ func (p *Local) Models(ctx context.Context, cr *config.Credential) ([]Listed, er
 	}
 
 	return models, nil
+}
+
+func listless(cr *config.Credential) error {
+	return fmt.Errorf("%s lists no models: name the one to ask for by hand", cr.Name)
 }
 
 // agyListed reads a line of `agy models`: an id and a name, a tab between.
