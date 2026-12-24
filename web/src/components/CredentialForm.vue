@@ -391,7 +391,7 @@ const bounds = computed(() => {
 })
 
 // A hosted preset leaves only the key to give; a server of one's own has an address to check.
-const isFilled = !props.item.id && form.baseURL.startsWith('https://')
+const isFilled = form.baseURL.startsWith('https://')
 
 // A key the upstream refused is there to be pasted over, and so is the one a copy came with.
 const keyField = useTemplateRef<QInput>('keyField')

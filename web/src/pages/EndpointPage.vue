@@ -37,7 +37,7 @@ q-page.page
       :key="asks"
       title="Use it"
       hint="How to set up Claude Code, Codex and other clients."
-      :open="asks > 0"
+      :open="asks > 0 || !config.keys.length"
     )
       .cols.use
         label.field(v-if="keys.length")
@@ -276,7 +276,7 @@ useAsked(id => {
   else gone()
 }, 'key')
 
-// The setup is folded away until something leads to it.
+// The setup is folded away once there is a key, until something leads to it.
 const usage = useTemplateRef<InstanceType<typeof FoldSection>>('usage'),
   asks = ref(0)
 
@@ -653,11 +653,10 @@ async function enable(k: Key, enabled: boolean) {
     td:first-child
       max-width: 22vw
       padding-block: 4px
-      overflow: hidden
-      text-overflow: ellipsis
+      line-height: 16px
+      white-space: normal
+      overflow-wrap: break-word // anywhere would let a wide key squeeze it to a letter
 
       .spent
         font-size: 12px
-        line-height: 16px
-        white-space: normal
 </style>

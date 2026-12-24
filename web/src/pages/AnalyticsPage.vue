@@ -313,7 +313,7 @@ import {
 } from '@/stores/config'
 import { WINDOWS, type Request } from '@/stores/log'
 import { nextStep, now, state } from '@/stores/state'
-import { before, DAY, middle, RANGES, spanOf, stretches } from '@/timeline'
+import { before, DAY, HOUR, middle, RANGES, spanOf, stretches } from '@/timeline'
 import type { Range, Span } from '@/timeline'
 import { vWalk } from '@/walk'
 
@@ -829,6 +829,9 @@ async function load(isSummed = false) {
 async function compare() {
   const past = earlier(),
     week = { from: past.from - 7 * DAY, to: past.from, size: 7 * DAY }
+
+  // Just after midnight a few minutes say nothing, and today's go on growing.
+  if (past.to - past.from < HOUR) return undefined
 
   const sumOf = (s: Span, whose: Only) => fetchSums({ span: s, by: [] }, whose, 0).catch(() => [])
   const [got, older] = await Promise.all([sumOf(past, only), sumOf(week, {})])

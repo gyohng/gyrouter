@@ -30,8 +30,9 @@ section.now(v-else)
     )
 
   //- The button is there for the keyboard; its click is the row's.
-  .row.fold(v-if="isMany" @click="isOpen = !isOpen")
+  .row(v-if="isMany || down.length" :class="{ fold: isMany }" @click="isOpen = !isOpen")
     q-btn.icon.small(
+      v-if="isMany"
       flat
       :icon="isOpen ? symOutlinedKeyboardArrowDown : symOutlinedChevronRight"
       :aria-expanded="isOpen"
@@ -141,9 +142,7 @@ const signedOut = computed(() => {
 })
 
 // More than one are summed up in a line, the keys below still in sight, until it is opened.
-const isMany = computed(
-  () => cooling.value.length + signedOut.value.length > 1 || down.value.length > 0
-)
+const isMany = computed(() => cooling.value.length + signedOut.value.length > 1)
 const isOpen = ref(false)
 
 const troubles = computed(() => {

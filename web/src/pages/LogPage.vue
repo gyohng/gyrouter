@@ -129,9 +129,9 @@ q-page.page
               tr
                 th(scope="col" style="width: 2.9%" aria-label="Outcome")
                 th(scope="col" style="width: 9.8%") Time
-                th(scope="col" style="width: 7.6%") Key
+                th(scope="col" style="width: 8.4%") Key
                 th(scope="col" style="width: 14.5%") Model
-                th(scope="col" style="width: 16.8%") Credential → upstream
+                th(scope="col" style="width: 16%") Credential → upstream
                 th.spare(scope="col" style="width: 8.3%") API
                 th.r(scope="col" style="width: 6%") In
                 th.r.spare(scope="col" style="width: 5.9%") Cached

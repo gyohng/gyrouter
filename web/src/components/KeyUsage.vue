@@ -288,4 +288,9 @@ tbody > tr:not(.under) td
 
     th:first-child
       width: 18%
+
+  .named > b
+    line-height: 16px
+    white-space: normal
+    overflow-wrap: anywhere
 </style>

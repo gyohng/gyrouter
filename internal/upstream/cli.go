@@ -388,8 +388,8 @@ func enveloped(t *turn, line []byte) []dialect.Event {
 		t.local.saw(t.cr.ID, windows)
 
 		if l.Limit.Status == "rejected" && l.Limit.ResetsAt > 0 {
-			left := time.Until(time.Unix(l.Limit.ResetsAt, 0)).Round(time.Minute)
-			t.resets = fmt.Sprintf(" · resets in %s", left)
+			// A moment, not the time left: the message is still read hours later.
+			t.resets = " · resets at " + time.Unix(l.Limit.ResetsAt, 0).Format(time.RFC3339)
 		}
 
 	case "result":

@@ -168,7 +168,8 @@ var (
 		`"(resets_at|resets_in_seconds|retry_after|retryDelay|quotaResetDelay)"\s*:\s*"?([^",}\s]+)`)
 	waitPhrase = regexp.MustCompile(
 		`(?i)(?:try again in|retry after|resets? in)\s+((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
-	waitPart = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*([a-z]+)`)
+	waitMoment = regexp.MustCompile(`resets at (\d[\dT:+Z-]+)`)
+	waitPart   = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*([a-z]+)`)
 )
 
 // stated is how long the upstream said to stay away, or 0 when it did not say.
@@ -238,6 +239,10 @@ func fromBody(body []byte, now time.Time) time.Duration {
 		d, _ := time.ParseDuration(v)
 
 		return d
+	}
+
+	if m := waitMoment.FindSubmatch(body); m != nil {
+		return until(string(m[1]), now)
 	}
 
 	m := waitPhrase.FindSubmatch(body)

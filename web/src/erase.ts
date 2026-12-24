@@ -65,8 +65,8 @@ export function tell(message: string, undone: string, back: Back, timeout = 10_0
       noDismiss: true,
       handler: press,
     },
-    keep = { label: 'Keep', color: 'white' } // puts away one that would stay for long
-  const actions = timeout > 10_000 ? [undo, keep] : [undo]
+    close = { label: 'Close', color: 'white' } // puts away one that would stay for long
+  const actions = timeout > 10_000 ? [undo, close] : [undo]
   const look = { timeout, multiLine: message.length > 60, group: false } // two alike are two
 
   const dismiss = Notify.create({ message, ...look, actions, onDismiss })

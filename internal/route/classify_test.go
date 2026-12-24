@@ -173,6 +173,13 @@ func TestClassify(t *testing.T) {
 		{name: "resets_in_seconds", status: 429, body: `{"error":{"resets_in_seconds":7200}}`,
 			class: RateLimit, wait: 2 * time.Hour},
 		{
+			name:   "claude's moment, as the CLI driver words it",
+			status: 429,
+			body:   `You've hit your usage limit · resets at 2026-12-23T13:00:00+01:00`,
+			class:  Quota,
+			wait:   3 * 24 * time.Hour,
+		},
+		{
 			name:   "google's retryDelay",
 			status: 429,
 			body:   `[{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"retryDelay":"34s"}]}}]`,

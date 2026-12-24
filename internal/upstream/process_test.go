@@ -159,7 +159,7 @@ usage in=40 out=31 read=0 write=0 thought=0
 		{
 			name: "claude out of quota says when it resets", driver: "claude",
 			env:  "REPLAY=claude-spent.jsonl\nEXIT=1",
-			want: "start\nerror \"You've hit your usage limit · resets in",
+			want: "start\nerror \"You've hit your usage limit · resets at",
 		},
 		{
 			name: "grok prints the same envelope", driver: "grok",

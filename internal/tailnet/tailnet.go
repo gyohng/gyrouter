@@ -256,6 +256,11 @@ func (n *Node) watch(ctx context.Context, srv *tsnet.Server, funnel bool) {
 			if s.URL == "" && cannotLogIn {
 				s.State = "offline"
 			}
+
+			// Its key has expired. A link is asked for by itself only as the node starts.
+			if s.URL == "" && st.HaveNodeKey && n.Status().State == "running" {
+				lc.StartLoginInteractive(ctx)
+			}
 		case "NeedsMachineAuth":
 			s.State = "approval"
 		case "Running":
