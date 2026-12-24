@@ -221,7 +221,7 @@ q-page.page
           tr
             SortHead(v-model="order" name="" :title="GROUPS[by]")
             SortHead(v-for="f in figures" :key="f.name" v-model="order" :name="f.name")
-            th(v-if="by in DRILL" scope="col" style="width: 60px" aria-label="Log")
+            th(v-if="by in DRILL" scope="col" style="width: 52px" aria-label="Log")
         tbody(v-walk)
           tr(
             v-for="g in lines"
@@ -945,7 +945,7 @@ watch(
   vertical-align: -1px
 
 .grid
-  min-width: 820px // a small tablet scrolls it
+  min-width: 690px
 
   &:not(.pivot) th:first-child
     width: 19%
@@ -987,6 +987,14 @@ watch(
 
 // nor for any beside them on a small tablet: they get a line of their own, as on a phone
 @media (min-width: 761px) and (max-width: 940px)
+  // every figure is in view when its column is no wider than its heading
+  .grid:not(.pivot)
+    :deep(th:not(:first-child, :last-child)), td:not(:first-child, :last-child)
+      padding-inline: 3px
+
+    :deep(th)
+      overflow: visible
+
   .bar
     flex-wrap: wrap
     row-gap: 4px

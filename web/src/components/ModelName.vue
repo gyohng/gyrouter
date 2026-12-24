@@ -1,6 +1,7 @@
 <template lang="pug">
 span.model
   span(v-if="cut" :class="{ long: cut > 3 }") {{ id.slice(0, cut) }}
+  wbr(v-if="cut")
   b(ref="name") {{ id.slice(cut) }}
   i(v-if="isCut" ref="end" :data-end="id.slice(-3)" aria-hidden="true")
 </template>
