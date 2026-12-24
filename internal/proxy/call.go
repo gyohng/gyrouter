@@ -196,6 +196,9 @@ func (c *call) missing(name string, m *config.Model) {
 	f := noModel(c.cfg, c.key, name)
 	status := c.fail(f)
 
+	// Logged without its level, as the name to give a model.
+	name, _ = effort.Named(name)
+
 	if m != nil {
 		name = m.ID
 		f.Code, f.Message = "model_denied", "this key may not use "+name

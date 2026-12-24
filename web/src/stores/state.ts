@@ -343,12 +343,19 @@ export const troubled = computed(() => {
   return failures.value ? `${failures.value} failing` : tally.value
 })
 
-function working(credential: string): Health {
-  const n = state.running.filter(r => r.credential === credential).length
-  const limit = credentialOf(credential)?.limit
+// What a credential in no trouble is doing, or its target: the limit is the account's, and what
+// is in flight the target's own.
+function working(credential: string, answeredAt: number, t?: Target): Health {
+  const all = state.running.filter(r => r.credential === credential),
+    own = t ? all.filter(r => isOf(t, `${credential}/${r.upstream}`)) : all,
+    limit = credentialOf(credential)?.limit
 
-  if (limit && n >= limit) return { state: 'busy', text: `Busy, ${n} of ${limit} in flight` }
-  return { state: 'healthy', text: n ? `Healthy, ${n} in flight` : 'Healthy' }
+  if (limit && all.length >= limit)
+    return { state: 'busy', text: `Busy, ${all.length} of ${limit} in flight` }
+
+  const now = own.length ? `, ${own.length} in flight` : ''
+  if (!answeredAt) return { state: 'untried', text: `No answer yet${now}` }
+  return { state: 'healthy', text: `Healthy${now}, answered ${when(answeredAt)}` }
 }
 
 // What is cooling down of a credential: all of it, or models it is asked for.
@@ -360,7 +367,10 @@ const isSignedOut = (c?: Credential) => c?.auth === 'oauth' && !c.oauth?.expires
 
 export function credentialHealth(id: string): Health {
   const c = credentialOf(id)
-  if (c?.parked) return { state: 'out', text: 'Parked' }
+  if (c?.parked) {
+    const n = state.running.filter(r => r.credential === id).length
+    return { state: 'out', text: n ? `Parked, ${n} still answering` : 'Parked' }
+  }
   if (isSignedOut(c)) return { state: 'out', text: 'Signed out' }
 
   const all = coolingOf(id)
@@ -368,13 +378,7 @@ export function credentialHealth(id: string): Health {
 
   if (cooling) return cooled(cooling)
 
-  const health = working(id)
-  if (health.state !== 'healthy') return health
-
-  const last = lastAnswer(id)
-  if (!last) return { state: 'untried', text: 'No answer yet' }
-
-  return { ...health, text: `${health.text}, answered ${when(last)}` }
+  return working(id, lastAnswer(id))
 }
 
 // When a credential last answered, in unix ms, or 0.
@@ -487,11 +491,7 @@ export function targetHealth(t: Target): Health {
   if (cools) return cooled(cools)
   if (isSignedOut(credentialOf(t.credential))) return { state: 'out', text: 'Signed out' }
 
-  const health = working(t.credential!),
-    at = answeredAt(t)
-
-  if (at) return { ...health, text: `${health.text}, answered ${when(at)}` }
-  return health.state === 'healthy' ? { state: 'untried', text: 'No answer yet' } : health
+  return working(t.credential!, answeredAt(t), t)
 }
 
 // Told by the minute: a list of models need not be gone through every second.

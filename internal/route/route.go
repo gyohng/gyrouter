@@ -134,7 +134,7 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 		}
 
 		// What was skipped may be back soon enough to be worth waiting for. A busy one is
-		// looked at every so often until then.
+		// looked at every so often until then, and so is a cooldown: it can be lifted early.
 		now := r.now()
 		if deadline.IsZero() {
 			deadline = now.Add(time.Duration(policy.Wait))
@@ -144,7 +144,7 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 			break
 		}
 
-		if !sleep(ctx, w.soonest.Sub(now)) {
+		if !sleep(ctx, min(w.soonest.Sub(now), time.Second)) {
 			return &Failure{Class: Cancelled}
 		}
 	}

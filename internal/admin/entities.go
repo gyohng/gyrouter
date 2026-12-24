@@ -399,6 +399,13 @@ func (s *Server) alias(w http.ResponseWriter, r *http.Request) {
 					k.Models = append(k.Models, pattern[:len(pattern)-len(in.Of)]+in.ID)
 				}
 			}
+
+			// One that may use a folder has to be given the name outside of it. A key of denials
+			// alone is not: a first name to allow would be all it allowed.
+			allows := func(pattern string) bool { return !strings.HasPrefix(pattern, "!") }
+			if k.Allows(in.Of) && !k.Allows(in.ID) && slices.ContainsFunc(k.Models, allows) {
+				k.Models = append(k.Models, in.ID)
+			}
 		}
 
 		return nil

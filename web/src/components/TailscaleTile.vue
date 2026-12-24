@@ -60,7 +60,7 @@
     q-btn.small(label="Try again" @click="startAnew")
 
   .lane(v-if="state.tailscale.state !== 'off'")
-    span.hint.grow Forgetting removes this node from your tailnet.
+    span.hint.grow Forgetting logs this node out of your tailnet.
     q-btn.small(label="Turn off" @click="turnOff")
     q-btn.small(text-color="negative" label="Forget" :loading="isForgetting" @click="forget")
 </template>
@@ -157,7 +157,7 @@ function funnel(on: boolean) {
 }
 
 async function forget() {
-  if (!(await confirmed(`Remove this node from your tailnet?${toll()}`, 'Forget'))) return
+  if (!(await confirmed(`Log this node out of your tailnet?${toll()}`, 'Forget'))) return
 
   isForgetting.value = true
   await act(async () => {

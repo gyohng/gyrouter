@@ -6,7 +6,7 @@ SpeedMap(
   :size="size"
   :range="range"
   :opens="opens"
-  @open="emit('open', $event, own.length ? picked : '')"
+  @open="emit('open', $event, own.length ? (picked ?? '') : '')"
 )
 p.hint(v-if="each > 1") Drawn from one answer in {{ each }}.
 
@@ -22,7 +22,7 @@ p.hint(v-if="each > 1") Drawn from one answer in {{ each }}.
         v-for="g in lines"
         :key="g.id"
         :class="{ sel: g.id === picked }"
-        @click="picked = picked === g.id ? '' : g.id"
+        @click="picked = picked === g.id ? undefined : g.id"
       )
         td.ellipsis(:title="label(g.id)")
           ModelName(v-if="title === 'Model'" :id="g.id")
@@ -75,7 +75,7 @@ const emit = defineEmits<{ open: [t: number, picked: string] }>()
 // Fewer answers make no pattern, and the table says all there is.
 const ENOUGH = 10
 
-const picked = ref(''),
+const picked = ref<string>(), // '' is a group too: no folder
   order = ref<Order>({ by: 'Answers', isUp: false })
 
 // One that was picked may have no answers in another range, or be of another kind.

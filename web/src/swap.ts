@@ -27,8 +27,8 @@ export function offerSwap(was: Model, now: Model) {
   if (!others.length) return
 
   const names = accounts.map(credentialName).join(' or '),
-    said = count(others.length, 'more model'),
     isOne = others.length === 1,
+    said = isOne ? others[0]!.id : count(others.length, 'more model'),
     done = `${said} on ${to}`
 
   const follow = () => retarget(accounts, from, to, was, now),

@@ -70,7 +70,7 @@ q-page.page
             dense
             @update:model-value="store"
           )
-          span.hint What was asked and answered, in full, to read in the Log. Authorization headers are never kept.
+          span.hint What was asked and answered, up to 64 KB of each, to read in the Log. Media and authorization headers are never kept.
         #bodies-kept.set
           span.name Bodies kept
           NumberInput.short(

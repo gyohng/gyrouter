@@ -290,7 +290,7 @@ const isBare = computed(() => !!bodies.value && !Object.keys(bodies.value).lengt
 const keeping = computed(() => {
   const { bodies, bodyRows } = config.settings.log
   if (!bodies) return 'have that turned off'
-  return bodyRows ? `keep the last ${whole(bodyRows)} requests whole` : 'keep every request whole'
+  return bodyRows ? `keep the last ${whole(bodyRows)} requests` : 'keep every request'
 })
 
 const question = computed(() => asked(bodies.value?.request))

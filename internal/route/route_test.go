@@ -740,6 +740,23 @@ func TestWait(t *testing.T) {
 	}
 }
 
+// A request that waits for a cooldown goes on soon after it is lifted by hand.
+func TestWaitForReset(t *testing.T) {
+	f := newFixture(t)
+	f.r.now = time.Now
+	f.cfg.Policy("patient").Wait = config.Duration(time.Minute)
+	f.r.Restore([]Cooling{{Key: "a/m", Class: Quota, Until: time.Now().Add(20 * time.Second)}}, nil)
+
+	time.AfterFunc(100*time.Millisecond, func() { f.r.Reset("a/m") })
+
+	began := time.Now()
+	f.expect("waits", "a/m", "")
+
+	if waited := time.Since(began); waited > 5*time.Second {
+		t.Errorf("waited %v", waited)
+	}
+}
+
 // A request waits for a busy credential as long as the policy says, not for one look.
 func TestWaitForBusy(t *testing.T) {
 	f := newFixture(t)

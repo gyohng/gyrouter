@@ -233,6 +233,7 @@ import NowPanel from '@/components/NowPanel.vue'
 import TailscaleTile from '@/components/TailscaleTile.vue'
 import PageBar from '@/components/PageBar.vue'
 import { attempt, copy } from '@/attempt'
+import { undoably } from '@/erase'
 import { fits } from '@/find'
 import { count, due, masked, money, secs, short, span, whole } from '@/format'
 import { gone, useAsked } from '@/selection'
@@ -547,8 +548,15 @@ function edit(item: Key = { ...newKey(), name: unused('Key', config.keys) }) {
   editing.value = item
 }
 
+// Its clients are refused from then on, so that switching off can be taken back.
 async function enable(k: Key, enabled: boolean) {
-  await attempt(() => save('keys', { ...k, enabled }))
+  const swap = async () => {
+    await save('keys', { ...k, enabled })
+    return async () => void (await save('keys', k))
+  }
+
+  if (enabled) await attempt(swap)
+  else await undoably(swap, `${k.name} is off`, `${k.name} is on`)
 }
 </script>
 

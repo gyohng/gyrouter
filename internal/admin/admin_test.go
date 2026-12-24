@@ -1370,6 +1370,19 @@ func TestAlias(t *testing.T) {
 	if status, _ := d.call("POST", "/api/alias", `{"id":"clever","of":"clever"}`, nil); status != 400 {
 		t.Errorf("a name that is taken: %d", status)
 	}
+
+	d.ok("POST", "/api/models", `[{"id":"zai/glm",`+targets+`}]`, nil)
+	for _, models := range []string{`"zai/*"`, `"!paid/*","!g*"`, `"other"`} {
+		d.ok("POST", "/api/keys", `{"name":"folder","enabled":true,"models":[`+models+`]}`, nil)
+	}
+	d.ok("POST", "/api/alias", `{"id":"glm","of":"zai/glm"}`, nil)
+
+	keys := d.s.Config.Snapshot().Keys
+	for i, want := range []string{"zai/* glm", "!paid/* !g*", "other"} {
+		if got := strings.Join(keys[i+1].Models, " "); got != want {
+			t.Errorf("a key may use %s, not %s", got, want)
+		}
+	}
 }
 
 // undoable is the answer to a change that can be undone.

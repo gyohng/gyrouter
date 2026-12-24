@@ -669,6 +669,10 @@ func TestEffortInName(t *testing.T) {
 			t.Errorf("%s: upstream got %s, want %s in it", tt.body, w.last().body, tt.sent)
 		}
 	}
+
+	if row := w.logged(len(tests))[0]; row.Model != "nope" {
+		t.Errorf("a model there is not is logged as %s", row.Model)
+	}
 }
 
 func TestEffortVariant(t *testing.T) {
