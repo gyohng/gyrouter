@@ -1024,7 +1024,7 @@ func (c *call) untaken(input []string) (kind string, worded bool) {
 	return "", worded
 }
 
-var errStopped = errors.New("the request was stopped from gyrouter's log")
+var errStopped = errors.New("the request was stopped by gyrouter")
 
 func refusal(format string, args ...any) *route.Failure {
 	return &route.Failure{

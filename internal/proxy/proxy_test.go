@@ -1121,12 +1121,28 @@ func TestStop(t *testing.T) {
 	w.s.Stop(began.ID)
 
 	got := <-answered
-	if got.status != 499 || !strings.Contains(got.body, "stopped from gyrouter's log") {
+	if got.status != 499 || !strings.Contains(got.body, "stopped by gyrouter") {
 		t.Errorf("the client got %d %s", got.status, got.body)
 	}
 
 	if over := <-moved; over.ID != began.ID || !over.IsOver || len(w.s.Running()) != 0 {
 		t.Errorf("still running %+v", over)
+	}
+}
+
+func TestStopMidway(t *testing.T) {
+	w := newWorld(t, nil)
+
+	w.plays["a/m"] = []http.HandlerFunc{func(rw http.ResponseWriter, r *http.Request) {
+		events(chatStream[0], chatStream[1])(rw, r)
+		http.NewResponseController(rw).Flush()
+		w.s.Stop(w.s.Running()[0].ID)
+		<-r.Context().Done()
+	}}
+
+	got := w.post("/v1/chat/completions", `{"model":"one","stream":true}`)
+	if !strings.Contains(got.body, "stopped by gyrouter") {
+		t.Errorf("the client got %d %s", got.status, got.body)
 	}
 }
 

@@ -121,8 +121,8 @@ q-page.page
               th(scope="col" style="width: 14%") Name
               th.secret(scope="col") Key
               th.gt-xs(scope="col") May use
-              th.gt-sm(v-if="hasNotes" scope="col" style="width: 16%") Note
-              th.gt-xs(scope="col" style="width: 200px") Last 24h
+              th.gt-sm(v-if="hasNotes" scope="col" style="width: 12%") Note
+              th.gt-sm(scope="col" style="width: 200px") Last 24h
               th(scope="col" style="width: 68px") Enabled
               th.gt-xs(scope="col" style="width: 5%" aria-label="Edit")
           tbody
@@ -157,7 +157,7 @@ q-page.page
                     :title="spent && `Tokens, until ${due(spent.resets)}`"
                   ) {{ used(k) }}
               td.dim.gt-sm(v-if="hasNotes" :title="k.note") {{ k.note }}
-              td.own.gt-xs(@click.stop)
+              td.own.gt-sm(@click.stop)
                 router-link(
                   v-if="uses.has(k.id)"
                   :to="`/log?window=24h&key=${k.id}`"
@@ -560,6 +560,13 @@ async function enable(k: Key, enabled: boolean) {
   .chips
     padding-block: 6px
 
+  .chip
+    display: block
+    max-width: 100%
+    line-height: 20px
+    overflow: hidden
+    text-overflow: ellipsis
+
   // A key shown whole takes another line before it takes the buttons' place.
   .mono
     white-space: normal
@@ -583,6 +590,10 @@ async function enable(k: Key, enabled: boolean) {
   .use
     grid-template-columns: minmax(0, 1fr)
 
+  .keys .secret
+    width: 250px // its buttons are larger here
+
+@media (max-width: 599px)
   .keys
     table-layout: auto
 

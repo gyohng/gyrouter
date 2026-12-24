@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"syscall"
@@ -32,10 +33,14 @@ import (
 	"github.com/gyohng/gyrouter/web"
 )
 
-// version is set by the build.
+// version is set by the build, or is the commit it was built from.
 var version = "dev"
 
 func main() {
+	if version == "dev" {
+		version = revision()
+	}
+
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "version":
@@ -55,6 +60,17 @@ func main() {
 		log.Error("gyrouter stopped", "err", err)
 		os.Exit(1)
 	}
+}
+
+func revision() string {
+	info, _ := debug.ReadBuildInfo()
+	for _, s := range info.Settings {
+		if s.Key == "vcs.revision" {
+			return s.Value[:7]
+		}
+	}
+
+	return "dev"
 }
 
 func run(log *slog.Logger) error {
@@ -223,6 +239,13 @@ func run(log *slog.Logger) error {
 	case <-stop:
 	}
 
+	signal.Stop(stop) // a second Ctrl+C ends it at once
+
+	if n := len(api.Running()); n > 0 {
+		log.Info("finishing what is being answered, for thirty seconds at most; Ctrl+C again ends it now",
+			"answers", n)
+	}
+
 	// Answers in flight get thirty seconds to finish.
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -233,7 +256,25 @@ func run(log *slog.Logger) error {
 		}
 	}
 
+	// The servers know nothing of the answers over Tailscale. What does not finish is stopped, for
+	// the log to have it.
+	drain(ctx, api)
+	for _, r := range api.Running() {
+		api.Stop(r.ID)
+	}
+
+	last, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	drain(last, api)
+
 	return kept.State(limits.Stated(cfg.Snapshot().Trackers))
+}
+
+// drain waits until nothing is being answered, or ctx is over.
+func drain(ctx context.Context, api *proxy.Server) {
+	for len(api.Running()) > 0 && ctx.Err() == nil {
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 // processes is what runs the credentials that are a CLI, an agent or a script, with the

@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"io"
 	"net/http"
@@ -119,6 +120,10 @@ func (c *call) cutOff(ended bool, quiet *watch) *route.Failure {
 	}
 
 	f := quiet.lost(cutShort)
+	if context.Cause(c.r.Context()) == errStopped {
+		f.Message = errStopped.Error()
+	}
+
 	if c.committed {
 		f.Final = true
 		c.w.Write(dialect.StreamError(c.ep.dialect, f.Error))

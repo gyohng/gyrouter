@@ -230,7 +230,6 @@ function isUser(m: Model) {
   return (m.policy || DEFAULT_POLICY) === props.item.id
 }
 
-// turn puts a model on this policy, or back on the default one.
 // Enter takes the first found and makes way for the next search.
 function turnFirst() {
   const [first] = found.value
@@ -240,6 +239,7 @@ function turnFirst() {
   find.value = ''
 }
 
+// turn puts a model on this policy, or back on the default one.
 function turn(m: Model) {
   if (form.models) {
     const others = form.models.filter(id => id !== m.id)
@@ -346,12 +346,6 @@ async function drop() {
       order: 0
       flex-basis: auto
 
-  .pick
-    grid-template-columns: minmax(0, 1fr) auto
-
-    > .hint
-      grid-column: 1 / -1
-
   // what is said of a number has the width beside it
   .timing > .field
     grid-template-columns: minmax(0, 1fr) auto
@@ -359,4 +353,15 @@ async function drop() {
 
     > :nth-child(2)
       grid-area: 1 / 2 / span 2
+
+@media (max-width: 599px)
+  .pick
+    grid-template-columns: minmax(0, 1fr) auto
+
+    > .hint
+      grid-column: 1 / -1
+
+@media (min-width: 600px) and (max-width: 760px)
+  .cols.c3:not(.timing)
+    grid-template-columns: repeat(3, minmax(0, 1fr))
 </style>

@@ -63,7 +63,7 @@ useAsked(() => {
 })
 
 // Each tile keeps to its column, however tall the others get as they are read.
-const columns = computed(() => Math.max(Math.floor((width.value - 24) / 356), 1))
+const columns = computed(() => Math.max(Math.floor((width.value - 24) / 336), 1))
 
 // A new tracker is for the first credential that has none, one that states its limits before
 // one that may not.

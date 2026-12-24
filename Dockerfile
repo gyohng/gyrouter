@@ -13,8 +13,10 @@ COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
-# The build cache outlives the layer, so a deploy compiles only what changed.
+# The build cache outlives the layer, so a deploy compiles only what changed. Go notes the commit,
+# and fails over a .git it cannot read, as that of a worktree.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    git rev-parse -q HEAD || export GOFLAGS=-buildvcs=false; \
     CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/gyrouter . \
     && mkdir -m 1777 /out/tmp
 

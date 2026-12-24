@@ -721,9 +721,9 @@ onUnmounted(() => {
   display: flex
   flex-wrap: wrap
   align-items: center
-  gap: 0 12px
+  gap: 6px 12px
   min-height: 44px
-  padding: 0 12px 0 20px
+  padding: 6px 12px 6px 20px
   border-bottom: 1px solid var(--line)
 
   > .lane
@@ -779,12 +779,8 @@ onUnmounted(() => {
 // a narrow table keeps what tells one request from another
 @container (max-width: 960px)
   // the search gets a line of its own, and all of it
-  .tools
-    row-gap: 6px
-    padding-block: 6px
-
-    > .lane
-      max-width: none
+  .tools > .lane
+    max-width: none
 
   .spare
     display: none
@@ -872,9 +868,6 @@ onUnmounted(() => {
   background: var(--paper)
 
 @media (max-width: 760px)
-  .tools
-    padding-block: 6px
-
   // the bar's figures stand in for the trends; the list starts at the top
   .trends
     display: none

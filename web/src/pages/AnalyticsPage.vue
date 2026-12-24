@@ -550,9 +550,9 @@ const speedBy = computed(() => {
 // The pivot has a row for every model and a column for every key.
 const models = computed(() => ranked(...UNDER.model))
 
-// A phone shows a name and three keys beside it. The last column has the page's margin too.
+// A phone or a small tablet shows a name and three keys beside it. The last column has the page's margin too.
 const breadth = computed(() => {
-  const isNarrow = Screen.width <= 760,
+  const isNarrow = Screen.width < 1024,
     name = isNarrow ? 150 : Screen.width < 1200 ? 220 : 320,
     each = isNarrow ? 68 : 76,
     all = each + 14,

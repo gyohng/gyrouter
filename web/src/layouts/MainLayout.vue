@@ -141,7 +141,8 @@ function shortcut(e: KeyboardEvent) {
       document.querySelector<HTMLButtonElement>(`${within} [type=submit]`)
 
     const save = submit('.q-dialog') ?? submit('.q-page')
-    save?.click()
+    if (save) save.click()
+    else (document.activeElement as HTMLElement | null)?.blur() // Settings saves a field as it is left
     return
   }
 

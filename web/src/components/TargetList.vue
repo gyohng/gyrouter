@@ -539,7 +539,7 @@ function learnedBy(t: Target) {
 .empty
   padding: 24px
 
-@media (max-width: 760px)
+@media (max-width: 560px)
   .target > .lane:has(.grow + .grow, .weight)
     flex-wrap: wrap
 
@@ -550,6 +550,11 @@ function learnedBy(t: Target) {
         flex-basis: 90px
         margin-left: 12px // in line with what is said below it
 
+      // a model has no such field, and what it has stays on the right
+      + .q-btn
+        margin-left: auto
+
+@media (max-width: 760px)
   .why, .more
     padding-left: 16px
 </style>

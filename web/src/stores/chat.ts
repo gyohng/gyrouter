@@ -1,6 +1,6 @@
 import { reactive, watch } from 'vue'
 import { ask, type Asked, type ChatEvent } from '@/api/chat'
-import { api } from '@/api/http'
+import { api, Refused } from '@/api/http'
 import { modelOf } from '@/stores/config'
 import { isReady, modelHealth, reset, targetHealth } from '@/stores/state'
 
@@ -212,6 +212,18 @@ async function keep(chat: Chat) {
   await loadChats().catch(() => {})
 }
 
+// An answer may end while the server restarts. It waits for it, but not for good.
+async function keepAnswer(chat: Chat) {
+  for (let i = 0; ; i++) {
+    try {
+      return await keep(chat)
+    } catch (e) {
+      if (e instanceof Refused || isLeaving || i === 45 || !chats.running.has(chat.id)) throw e
+      await new Promise(done => setTimeout(done, 2000))
+    }
+  }
+}
+
 // A chat's system prompt is kept as it is written; a new chat's, with its first message, and
 // one written during an answer, with that.
 export async function keepSystem(chat: Chat) {
@@ -405,7 +417,7 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
 
   // It runs until it is saved, for the save of a next answer not to overtake this one.
   try {
-    await keep(chat)
+    await keepAnswer(chat)
     chats.picks.delete(id)
   } finally {
     chats.running.delete(id)
