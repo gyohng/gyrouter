@@ -296,7 +296,30 @@ func NewID() string { return strings.ToLower(rand.Text()[:6]) }
 func NewSecret() string { return strings.ToLower(rand.Text()) }
 
 func (c *Config) Credential(id string) *Credential { return c.credentials[id] }
-func (c *Config) Model(id string) *Model           { return c.models[id] }
+
+// Model finds a model by its id. Capitals are looked past where that leaves one: vendors and
+// clients do not agree on them.
+func (c *Config) Model(id string) *Model {
+	if m := c.models[id]; m != nil {
+		return m
+	}
+
+	var found *Model
+	for i := range c.Models {
+		m := &c.Models[i]
+		if !strings.EqualFold(m.ID, id) {
+			continue
+		}
+
+		if found != nil {
+			return nil
+		}
+
+		found = m
+	}
+
+	return found
+}
 
 // Asks reports whether a credential is there and not parked, or, for "<credential>/<upstream
 // model>", whether some model has that for a target, not parked.

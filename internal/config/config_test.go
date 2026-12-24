@@ -36,6 +36,29 @@ func TestKeyAllows(t *testing.T) {
 	}
 }
 
+func TestModel(t *testing.T) {
+	c := Config{
+		Models: []Model{{ID: "glm-5"}, {ID: "Kimi"}, {ID: "KIMI"}},
+		models: map[string]*Model{},
+	}
+	for i := range c.Models {
+		c.models[c.Models[i].ID] = &c.Models[i]
+	}
+
+	for asked, want := range map[string]string{
+		"glm-5": "glm-5", "GLM-5": "glm-5", "KIMI": "KIMI", "kimi": "", "glm": "",
+	} {
+		got := ""
+		if m := c.Model(asked); m != nil {
+			got = m.ID
+		}
+
+		if got != want {
+			t.Errorf("%s is %q, want %q", asked, got, want)
+		}
+	}
+}
+
 func TestDuration(t *testing.T) {
 	tests := []struct {
 		d    time.Duration

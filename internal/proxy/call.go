@@ -173,13 +173,13 @@ func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *
 		return
 	}
 
-	asked, m := name, c.cfg.Model(name)
+	m := c.cfg.Model(name)
 	if base, level := effort.Named(name); m == nil && c.cfg.Model(base) != nil {
-		name, c.level, m = base, level, c.cfg.Model(base)
+		c.level, m = level, c.cfg.Model(base)
 	}
 
-	if m == nil || !c.key.Allows(name) {
-		c.missing(asked, m)
+	if m == nil || !c.key.Allows(m.ID) {
+		c.missing(name, m)
 		return
 	}
 

@@ -793,6 +793,8 @@ func TestKeys(t *testing.T) {
 		{"unknown", []string{"Authorization", "Bearer gy-wrong"}, "one", 401, "no such API key"},
 		{"disabled", []string{"Authorization", "Bearer gy-off"}, "one", 401, "turned off"},
 		{"allowed by pattern", []string{"Authorization", "Bearer gy-narrow"}, "folder/solo", 200, ""},
+		{"in other capitals", []string{"Authorization", "Bearer gy-narrow"}, "Folder/SOLO", 200, ""},
+		{"in capitals, outside it", []string{"Authorization", "Bearer gy-narrow"}, "ONE", 404, "does not exist"},
 		{"outside its pattern", []string{"Authorization", "Bearer gy-narrow"}, "one", 404, "does not exist"},
 	}
 
