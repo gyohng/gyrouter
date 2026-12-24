@@ -509,6 +509,9 @@ async function keep(isTried = false) {
     if (!editor.value) return
   }
 
+  form.id = form.id.trim()
+  for (const t of form.targets) if (t.model) t.model = t.model.trim()
+
   if (unmade.value) {
     isHeld.value = true
     const isMade = await attempt(makePolicy)

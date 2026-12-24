@@ -390,7 +390,8 @@ const whole = computed(() => {
 // By name: a header can hold a secret.
 function isProxy(text: string) {
   const said = text.trim()
-  return !said || /^((https?|socks5h?):\/\/)?[^\s/]+\/?$/.test(said)
+  const url = said.includes('://') ? said : `http://${said}`
+  return !said || (/^(https?|socks5h?):\/\/[^\s/]+\/?$/.test(url) && URL.canParse(url))
 }
 
 // misnamed is what is wrong with the first header that no server would take.

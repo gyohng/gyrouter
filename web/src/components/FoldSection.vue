@@ -1,7 +1,7 @@
 <template lang="pug">
-section.sec(:class="{ shut: !isOpen }")
+section.sec(ref="section" :class="{ shut: !isOpen }")
   //- The button is there for the keyboard; its click is the header's.
-  header(@click="isOpen = !isOpen")
+  header(@click="turn")
     q-btn.icon.small(
       flat
       :icon="isOpen ? symOutlinedKeyboardArrowDown : symOutlinedChevronRight"
@@ -17,17 +17,23 @@ section.sec(:class="{ shut: !isOpen }")
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useTemplateRef } from 'vue'
 import {
   symOutlinedChevronRight,
   symOutlinedKeyboardArrowDown,
 } from '@quasar/extras/material-symbols-outlined'
+import { refused } from '@/refused'
 
 // A section of a form that can be folded away; `said` shows what it holds while it is,
 // and `tool` a button for it either way.
 const props = defineProps<{ title: string; hint?: string; open?: boolean }>()
 
 const isOpen = ref(props.open)
+const section = useTemplateRef('section')
+
+function turn() {
+  if (!refused(section.value!)) isOpen.value = !isOpen.value
+}
 </script>
 
 <style lang="sass" scoped>

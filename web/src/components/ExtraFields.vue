@@ -1,6 +1,6 @@
 <template lang="pug">
-.stack.extra
-  q-tabs(v-model="kind" align="left" :breakpoint="0" dense)
+.stack.extra(ref="editors")
+  q-tabs(:model-value="kind" @update:model-value="turn" align="left" :breakpoint="0" dense)
     q-tab(v-for="k in tabs" :key="k" :name="k")
       | {{ k }}
       span.count(v-if="extra[k]") {{ Object.keys(extra[k]).length }}
@@ -16,8 +16,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import JsonField from '@/components/JsonField.vue'
+import { refused } from '@/refused'
 
 type Extra = Record<string, Record<string, unknown>>
 
@@ -33,6 +34,12 @@ const tabs = computed(() => [...new Set([...props.kinds, ...Object.keys(extra.va
 watch(tabs, now => {
   if (!now.includes(kind.value!)) kind.value = now[0]
 })
+
+const editors = useTemplateRef('editors')
+
+function turn(to: string) {
+  if (!refused(editors.value!)) kind.value = to
+}
 
 function set(k: string, v?: Record<string, unknown>) {
   if (v) extra.value[k] = v
