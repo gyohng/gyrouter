@@ -109,7 +109,7 @@ func ParseError(body []byte) *Error {
 		}
 	}
 
-	if e.Message == "" && e.Type == "" && e.Code == "" {
+	if e.Message == "" {
 		e.Message = clip(string(body))
 	}
 

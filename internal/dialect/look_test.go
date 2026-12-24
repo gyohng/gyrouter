@@ -147,6 +147,8 @@ func TestParseError(t *testing.T) {
 		{"anthropic with a code", `{"type":"error","error":{"type":"not_found_error",` +
 			`"message":"No thread","details":{"error_code":"thread_not_found"}}}`,
 			Error{"not_found_error", "thread_not_found", "No thread"}},
+		{"without a message", `{"error":{"type":"overloaded_error","message":""}}`,
+			Error{"overloaded_error", "", `{"error":{"type":"overloaded_error","message":""}}`}},
 		{"google", `[{"error":{"code":429,"message":"Quota exceeded","status":"RESOURCE_EXHAUSTED"}}]`,
 			Error{"RESOURCE_EXHAUSTED", "429", "Quota exceeded"}},
 		{"a string", `{"error":"model is loading"}`, Error{"", "", "model is loading"}},

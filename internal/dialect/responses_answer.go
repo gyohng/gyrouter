@@ -72,14 +72,10 @@ func (rd *responsesReader) Read(f Frame) []Event {
 		return rd.opened(at, ev.Item)
 
 	case "response.function_call_arguments.delta":
-		rd.argued[at] = true
-
-		return []Event{{Kind: "args", Index: rd.calls[at], Text: ev.Delta}}
+		return rd.args(at, ev.Delta)
 
 	case "response.custom_tool_call_input.delta":
-		rd.argued[at] = true
-
-		return []Event{{Kind: "args", Index: rd.calls[at], Text: inString(ev.Delta)}}
+		return rd.args(at, inString(ev.Delta))
 
 	case "response.output_item.done":
 		return rd.closed(at, ev.Item)
@@ -133,8 +129,24 @@ func (rd *responsesReader) opened(at int, it responsesItem) []Event {
 	return events
 }
 
+// args is a piece of a call's arguments. Those of a call nobody announced wait for its end,
+// which states them whole.
+func (rd *responsesReader) args(at int, text string) []Event {
+	n, ok := rd.calls[at]
+	if !ok {
+		return nil
+	}
+
+	rd.argued[at] = true
+
+	return []Event{{Kind: "args", Index: n, Text: text}}
+}
+
 func (rd *responsesReader) closed(at int, it responsesItem) []Event {
-	n := rd.calls[at]
+	n, ok := rd.calls[at]
+	if !ok && (it.Type == "function_call" || it.Type == "custom_tool_call") {
+		return append(rd.opened(at, it), rd.closed(at, it)...)
+	}
 
 	switch it.Type {
 	case "reasoning":

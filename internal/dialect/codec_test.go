@@ -1391,6 +1391,28 @@ func TestTwoMessages(t *testing.T) {
 	}
 }
 
+// TestUnannouncedCall reads a call that some servers state only at its end.
+func TestUnannouncedCall(t *testing.T) {
+	rd := For(Responses).Reader()
+
+	var got []Event
+	for _, data := range []string{
+		`{"type":"response.function_call_arguments.delta","output_index":1,"delta":"{\"a\""}`,
+		`{"type":"response.output_item.done","output_index":1,` +
+			`"item":{"type":"function_call","call_id":"c","name":"f","arguments":"{\"a\":1}"}}`,
+		`{"type":"response.completed","response":{}}`,
+	} {
+		got = append(got, rd.Read(Frame{Data: []byte(data)})...)
+	}
+
+	answer := string(For(Chat).Encode(&Request{Model: "m"}, got))
+	for _, want := range []string{`"id":"c"`, `"arguments":"{\"a\":1}"`, `"finish_reason":"tool_calls"`} {
+		if !strings.Contains(answer, want) {
+			t.Errorf("no %s in %s", want, answer)
+		}
+	}
+}
+
 // TestCallIDs checks that a call Kimi made reaches a client under an id Claude takes back.
 func TestCallIDs(t *testing.T) {
 	const kimis = "functions.read:0"
