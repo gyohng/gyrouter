@@ -29,6 +29,7 @@ import (
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
+	"github.com/gyohng/gyrouter/internal/quirk"
 	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
@@ -447,6 +448,55 @@ func TestCooldownOfDroppedTarget(t *testing.T) {
 		if cooling, _ := d.s.Router.State(); len(cooling) != step.left {
 			t.Errorf("without %s, cooling is %+v", step.model, cooling)
 		}
+	}
+}
+
+// What an upstream taught overrules the settings, until one of them is set anew.
+func TestLessonOfChangedSetting(t *testing.T) {
+	const target = `{"credential":%q,"model":"org/good"%s}`
+
+	tests := []struct {
+		name, model, target string
+		url                 string
+		isKept              bool
+	}{
+		{name: "another name", model: `,"meta":{"name":"One"}`, isKept: true},
+		{name: "efforts", model: `,"efforts":{"xhigh":"xhigh"}`},
+		{name: "output cap", model: `,"meta":{"maxOutput":64000}`},
+		{name: "quirks of the target", target: `,"compat":{"thinking":"effort"}`},
+		{name: "efforts of the target", target: `,"efforts":{"xhigh":"xhigh"}`},
+		{name: "address", url: "http://127.0.0.1:9/v2"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := newDesk(t)
+			a := d.account("first")
+			model := func(more, own string) string {
+				return fmt.Sprintf(`{"id":"one","targets":[`+target+`]%s}`, a, own, more)
+			}
+
+			lesson := a + "/org/good/chat"
+			if err := d.s.Store.Learn(lesson, quirk.Learned{Levels: []string{"high"}}); err != nil {
+				t.Fatal(err)
+			}
+			d.s.Proxy = &proxy.Server{Store: d.s.Store, Log: d.s.Log} // reads it from there
+
+			d.ok("POST", "/api/models", "["+model("", "")+"]", nil)
+
+			if tt.url != "" {
+				cr := *d.s.Config.Snapshot().Credential(a)
+				cr.BaseURL = tt.url
+				body, _ := json.Marshal(cr)
+				d.ok("PUT", "/api/credentials/"+a, string(body), nil)
+			} else {
+				d.ok("PUT", "/api/models/one", model(tt.model, tt.target), nil)
+			}
+
+			if _, isKept := d.s.Proxy.Learned()[lesson]; isKept != tt.isKept {
+				t.Errorf("kept is %v", isKept)
+			}
+		})
 	}
 }
 

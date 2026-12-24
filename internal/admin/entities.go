@@ -61,6 +61,7 @@ func (s *Server) config(w http.ResponseWriter, r *http.Request) {
 // change applies an edit to the config and answers with what was saved, or with the first
 // thing wrong with the result.
 func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Config) error) {
+	was := s.Config.Snapshot()
 	err := s.Config.Update(edit)
 
 	switch {
@@ -70,6 +71,7 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 		refuse(w, http.StatusBadRequest, err)
 	default:
 		s.release()
+		s.unlearn(was)
 		reply(w, http.StatusOK, saved)
 	}
 }
@@ -84,6 +86,53 @@ func (s *Server) release() {
 			s.Router.Reset(c.Key)
 		}
 	}
+}
+
+// unlearn forgets what an upstream taught where that would overrule what was set just now. If
+// it still holds, the next refusal teaches it again.
+func (s *Server) unlearn(was *config.Config) {
+	now := s.Config.Snapshot()
+
+	for target := range s.Proxy.Learned() {
+		id, name, _ := strings.Cut(target, "/")
+		name = name[:max(0, strings.LastIndex(name, "/"))] // the dialect
+
+		if isSetAnew(was, now, id, name) {
+			if err := s.Proxy.Forget(target); err != nil {
+				s.Log.Error("what was learned could not be forgotten", "err", err)
+			}
+		}
+	}
+}
+
+// isSetAnew tells whether an account, or a model that asks it by this name, was set to other
+// quirks, efforts or limits.
+func isSetAnew(was, now *config.Config, id, name string) bool {
+	old, cr := was.Credential(id), now.Credential(id)
+	if old == nil || cr == nil || old.BaseURL != cr.BaseURL || old.Compat != cr.Compat {
+		return true
+	}
+
+	for _, m := range now.Models {
+		before := was.Model(m.ID)
+		if before == nil {
+			continue
+		}
+
+		isIt := func(t config.Target) bool { return t.Credential == id && t.Model == name }
+		i, j := slices.IndexFunc(before.Targets, isIt), slices.IndexFunc(m.Targets, isIt)
+		if i < 0 || j < 0 {
+			continue
+		}
+
+		a, b := before.Targets[i], m.Targets[j]
+		if a.Compat != b.Compat || !maps.Equal(a.Efforts, b.Efforts) ||
+			!maps.Equal(before.Efforts, m.Efforts) || before.Meta.MaxOutput != m.Meta.MaxOutput {
+			return true
+		}
+	}
+
+	return false
 }
 
 // step is the config around a change that can be undone.
