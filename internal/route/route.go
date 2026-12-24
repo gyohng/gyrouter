@@ -114,7 +114,7 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 	var deadline time.Time
 
 	for {
-		w.soonest, w.why, w.isPassing, w.isFull = time.Time{}, "", false, true
+		w.soonest, w.why, w.isPassing, w.isFull = time.Time{}, reason{}, false, true
 		if w.model(ctx, m) {
 			return w.end
 		}
@@ -157,14 +157,18 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 		message = fmt.Sprintf("every upstream of %s is parked", m.ID)
 	case w.isFull:
 		message = fmt.Sprintf("every account of %s is at its limit of concurrent requests", m.ID)
-	case w.why != "":
-		why := strings.TrimRight(w.why, ". \n")
+	case w.why.message != "":
+		why := strings.TrimRight(w.why.message, ". \n")
 		message = fmt.Sprintf("%s cannot answer now: %s; it is tried again in %s", m.ID, why, left)
 	}
 
 	f := Failure{Class: RateLimit, Lasting: !w.isPassing, Error: dialect.Error{
 		Type: "rate_limit_error", Code: "all_targets_cooling", Message: message,
 	}}
+	switch w.why.class {
+	case Overloaded, Server, Network:
+		f.Class = w.why.class // the client has not asked too much
+	}
 
 	if w.last != nil {
 		f = *w.last
@@ -172,17 +176,33 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 
 	if w.refusal != nil {
 		f = *w.refusal
-		if f.Unfit && w.why != "" {
+		if f.Unfit && w.why.message != "" {
 			f.Message += fmt.Sprintf("; another upstream of %s, which may, is tried again in %s", m.ID, left)
 		}
 	}
 
+	// Codex gives up at once on a limit that does not say when it lifts.
+	soonest := w.soonest
+	if f.Class == RateLimit || f.Class == Quota {
+		soonest = earlier(soonest, w.back)
+		f.Lasting = !w.isPassing && !w.isBack
+	}
+
 	f.Wait = 0
-	if !w.soonest.IsZero() {
-		f.Wait = max(w.soonest.Sub(r.now()), time.Second)
+	if !soonest.IsZero() {
+		f.Wait = max(soonest.Sub(r.now()), time.Second)
 	}
 
 	return &f
+}
+
+// earlier is the first of two times, where zero is none.
+func earlier(a, b time.Time) time.Time {
+	if a.IsZero() || !b.IsZero() && b.Before(a) {
+		return b
+	}
+
+	return a
 }
 
 // walk is one request finding its upstream.
@@ -200,10 +220,12 @@ type walk struct {
 	refusal *Failure        // the first refusal of the request itself
 	last    *Failure
 	soonest time.Time // when the first target that was skipped comes back
-	why     string    // what that one failed with; empty when it is only busy
+	why     reason    // what that one failed with; empty when it is only busy
+	back    time.Time // when the first of those that were tried and failed does
 	end     *Failure  // what stopped the walk; nil for an answer
 
 	isPassing bool // one that was skipped may be back by itself before long
+	isBack    bool // or one that was tried and failed
 	isFull    bool // those skipped are only at their limits, and none is cooling
 
 	aside  []chan struct{} // probes the walk started beside it, closed as each ends
@@ -256,7 +278,7 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	claim, until, why := w.r.take(l, w.past)
 	if claim == nil {
 		if w.soonest.IsZero() || until.Before(w.soonest) {
-			w.soonest, w.why = until, why.message
+			w.soonest, w.why = until, why
 		}
 
 		w.isPassing = w.isPassing || !why.isLasting
@@ -293,6 +315,11 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	}
 
 	w.r.give(l, claim, f)
+
+	if until, isLasting := w.r.cools(l); !until.IsZero() {
+		w.back = earlier(w.back, until)
+		w.isBack = w.isBack || !isLasting
+	}
 
 	// A refusal comes at once, often from a target the request does not fit: the cap is
 	// not for those.
@@ -685,6 +712,20 @@ type Cooling struct {
 	Fails   int       `json:"fails"`
 	Until   time.Time `json:"until"`          // when it is next tried
 	Reset   time.Time `json:"reset,omitzero"` // when the upstream said its limit lifts
+}
+
+// cools tells until when a leaf cools down, if it does, and whether only mending it ends that.
+func (r *Router) cools(l Leaf) (until time.Time, isLasting bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, key := range []string{l.key(), l.Credential.ID} {
+		if c := r.cooling[key]; c != nil && c.until.After(until) {
+			until, isLasting = c.until, c.isLasting()
+		}
+	}
+
+	return until, isLasting
 }
 
 // HasAnswered tells whether a target ever did, as one that is not there never has.

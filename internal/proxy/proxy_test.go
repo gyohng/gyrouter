@@ -507,12 +507,30 @@ func TestWalk(t *testing.T) {
 			},
 		},
 		{
+			name:  "a server error stays one while it cools down",
+			plays: map[string][]http.HandlerFunc{"a/solo": {reply(500, `oops`)}},
+			steps: []step{
+				{body: `{"model":"folder/solo"}`, status: 502, says: "the upstream said: oops", hits: "a/solo"},
+				{body: `{"model":"folder/solo"}`, status: 502, says: "folder/solo cannot answer now: oops",
+					hits: "", header: [2]string{"Retry-After", "2"}},
+			},
+		},
+		{
+			name:  "an overload stays one while it cools down",
+			plays: map[string][]http.HandlerFunc{"a/solo": {reply(529, overloaded)}},
+			steps: []step{
+				{body: `{"model":"folder/solo"}`, status: 503, says: "overloaded_error", hits: "a/solo"},
+				{body: `{"model":"folder/solo"}`, status: 503, says: "folder/solo cannot answer now", hits: ""},
+			},
+		},
+		{
 			name: "a retry-after is kept to",
 			plays: map[string][]http.HandlerFunc{
 				"a/solo": {reply(429, `{"error":{"message":"slow down"}}`, "Retry-After", "40")},
 			},
 			steps: []step{
-				{body: `{"model":"folder/solo"}`, status: 429, says: "slow down", hits: "a/solo"},
+				{body: `{"model":"folder/solo"}`, status: 429, says: "slow down", hits: "a/solo",
+					header: [2]string{"Retry-After", "40"}},
 				{body: `{"model":"folder/solo"}`, status: 429, says: "all_targets_cooling", hits: "",
 					header: [2]string{"Retry-After", "40"}},
 			},

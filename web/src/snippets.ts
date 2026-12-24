@@ -72,6 +72,7 @@ export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
 ${context ? `export CLAUDE_CODE_MAX_CONTEXT_TOKENS=${context}\n` : ''}claude --model '${id}'`,
   },
   {
+    // Its own requests are tried again in silence, a stream with a word on the screen.
     name: 'Codex',
     minds: true,
     snippet: (base, key, [{ id, context }]) => `mkdir -p ~/.codex
@@ -84,6 +85,8 @@ name = "gyrouter"
 base_url = "${base}/v1"
 experimental_bearer_token = "${key}"
 wire_api = "responses"
+request_max_retries = 0
+stream_max_retries = 10
 EOF
 codex --profile gyrouter`,
   },

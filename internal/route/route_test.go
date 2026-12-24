@@ -320,11 +320,18 @@ func TestLasting(t *testing.T) {
 
 	for _, tt := range tests {
 		f := newFixture(t)
-		f.fails["a/m"], f.fails["b/m"] = &tt.a, &tt.b
-		f.ask("one")
+		f.fails["a/m"], f.fails["b/m"] = &tt.b, &tt.a
 
-		if end := f.expect("one", "", RateLimit); end.Lasting != tt.want {
-			t.Errorf("%s in %v and %s: lasting is %v", tt.a.Class, tt.a.Wait, tt.b.Class, end.Lasting)
+		// As they fail, and then while they cool down.
+		for _, tried := range []string{"a/m b/m", ""} {
+			class := RateLimit
+			if tried != "" {
+				class = tt.a.Class
+			}
+
+			if end := f.expect("one", tried, class); end.Lasting != tt.want {
+				t.Errorf("%s in %v and %s: lasting is %v", tt.a.Class, tt.a.Wait, tt.b.Class, end.Lasting)
+			}
 		}
 	}
 }
