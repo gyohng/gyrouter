@@ -186,7 +186,7 @@ async function save(chat: Chat, turns = chat.turns) {
   chat.updated = (await saved).updated
 }
 
-const UNFINISHED = 'Unfinished: this is what was saved.'
+export const UNFINISHED = 'Unfinished: this is what was saved.'
 
 // Chrome breaks off the answers under way as a page is left, and still lets it save.
 let isLeaving = false

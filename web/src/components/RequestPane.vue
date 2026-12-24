@@ -91,7 +91,7 @@ section.sec(v-if="isBare")
     |
     | {{ keeping }}.
 section.bodies(v-else-if="bodies || failure")
-  q-tabs(v-model="tab" align="left" :breakpoint="0" dense)
+  q-tabs(v-model="tab" align="left" :breakpoint="0" dense @update:model-value="picked = $event")
     q-tab(v-if="words" name="words" label="In words")
     q-tab(v-for="(label, name) in BODIES" :key="name" :name="name" :label="label")
   .lane(v-if="shown || tab === 'words'")
@@ -168,6 +168,8 @@ const PATHS: Record<string, string> = {
   embeddings: '/v1/embeddings',
 }
 
+type Part = keyof Bodies | 'words'
+
 // One request of the log: how it went, what it cost and what it carried.
 const props = defineProps<{ row: Request }>()
 const emit = defineEmits<{ close: [] }>()
@@ -175,7 +177,10 @@ const emit = defineEmits<{ close: [] }>()
 const route = useRoute(),
   router = useRouter()
 
-const tab = ref<keyof Bodies | 'words'>('request'),
+// The part picked by hand, for the next request to open on.
+const picked = defineModel<Part>('picked')
+
+const tab = ref<Part>('request'),
   bodies = ref<Partial<Bodies>>()
 
 const isCounted = computed(() => {
@@ -323,6 +328,9 @@ async function load() {
   if (props.row.error) tab.value = got.received ? 'received' : 'response'
   bodies.value = got
   if (!props.row.error && words.value) tab.value = 'words'
+
+  const part = picked.value
+  if (part && (part === 'words' ? words.value : got[part])) tab.value = part
 }
 
 void load()

@@ -25,9 +25,14 @@ const text = ref(model.value ? String(model.value) : '')
 
 const TIMES: Record<string, number> = { k: 1e3, m: 1e6 }
 
-// "200k" and "1.5M" are numbers too, as they are written everywhere else here.
+// "200k" and "1.5M" are numbers too, as they are written everywhere else here, and so are the
+// "$0.30" and "200,000" of a price list. In a price a comma may be a decimal one.
 function said(s: string) {
-  const [, digits, unit] = /^(.*?)\s*([km]?)$/i.exec(s.trim())!
+  const plain = props.fraction
+    ? s.trim().replace(/^\$\s*/, '')
+    : s.trim().replace(/^[1-9]\d{0,2}(,\d{3})+$/, n => n.replaceAll(',', ''))
+
+  const [, digits, unit] = /^(.*?)\s*([km]?)$/i.exec(plain)!
   if (!unit) return Number(digits)
 
   return digits ? Math.round(Number(digits) * TIMES[unit.toLowerCase()]!) : NaN // 4.1M is whole

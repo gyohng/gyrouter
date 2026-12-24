@@ -371,12 +371,18 @@ const route = useRoute(),
   router = useRouter()
 
 // Those of the folder come first, for the first to be open beside it.
+const isInOpen = (id: string) => folder.value === null || isIn(folder.value, id)
 const outward = computed(() => {
-  const isOut = (m: Model) => Number(folder.value !== null && !isIn(folder.value, m.id))
+  const isOut = (m: Model) => Number(!isInOpen(m.id))
   return modelsByName.value.toSorted((a, b) => isOut(a) - isOut(b))
 })
 
-const { editing, key, select, start } = useSelection(() => outward.value, 'model')
+const { editing, key, select, start } = useSelection(
+  () => outward.value,
+  'model',
+  undefined,
+  isInOpen
+)
 
 // ?new names the credential to ask, where one that lists no models sends here.
 useAsked(credential => {

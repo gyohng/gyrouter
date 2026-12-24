@@ -12,6 +12,11 @@ test('what is written, as YAML or as JSON, reads the same', () => {
   isRaw.value = false
 })
 
+test('a part of an object is read as one', () => {
+  expect(read('"a": 1,\n"b": [2],\n')).toEqual({ a: 1, b: [2] })
+  expect(read('"a"')).toBe('a')
+})
+
 test('JSON indented with tabs is read, and what is neither is refused', () => {
   expect(read('{\n\t"a": {\n\t\t"b": 1\n\t}\n}')).toEqual({ a: { b: 1 } })
   expect(() => read('{"a": 1')).toThrow()

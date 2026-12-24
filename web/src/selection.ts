@@ -3,6 +3,7 @@ import { useRoute, useRouter, type LocationQueryRaw, type Router } from 'vue-rou
 import { Notify, Screen } from 'quasar'
 import type { Back } from '@/erase'
 import type { Order } from '@/order'
+import { recent } from '@/recent'
 import { changes, discards, mayLeave, unsaved } from '@/unsaved'
 
 // The folder open on the Models page, kept for coming back to: null is every folder, '' the
@@ -16,7 +17,8 @@ export const modelOrder = ref<Order>({ by: '', isUp: true })
 export function useSelection<T extends { id: string }>(
   all: () => T[],
   param: string,
-  opensFirst = () => Screen.width > 1000
+  opensFirst = () => Screen.width > 1000,
+  isListed: (id: string) => boolean = () => true
 ) {
   const route = useRoute(),
     router = useRouter()
@@ -107,6 +109,13 @@ export function useSelection<T extends { id: string }>(
     },
     { immediate: true }
   )
+
+  // Come back to by the menu, a page has open what it had last.
+  if (opensFirst() && !route.query[param]) {
+    const last = recent().find(to => to.startsWith(`${route.path}?`)),
+      id = new URLSearchParams(last?.split('?')[1]).get(param)
+    if (id && isListed(id)) touched.value = id
+  }
 
   watch(
     () => 'draft' in route.query,

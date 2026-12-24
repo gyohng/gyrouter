@@ -294,6 +294,7 @@ import { fits } from '@/find'
 import { ago } from '@/format'
 import { gone, useAsked } from '@/selection'
 import { chats, choose, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
+import { UNFINISHED } from '@/stores/chat'
 import { flip, goOn, isEditing, lastQuestion, loadChats, retry, say, stopChat } from '@/stores/chat'
 import type { Chat, Found } from '@/stores/chat'
 import { LEVELS, modelOf, talks } from '@/stores/config'
@@ -362,9 +363,29 @@ const isTight = computed(() => Screen.width <= 900)
 
 const isRunning = computed(() => chats.running.has(chat.value.id))
 
+const isElsewhere = (id: string) => state.running.some(r => r.session === id)
+
+// An answer that ends on another page is saved a moment later: until then it is not cut short.
+const ended = ref('')
+let settling = 0
+
+watch(
+  () => [chat.value.id, isElsewhere(chat.value.id)] as const,
+  ([id, isOn], [was, wasOn]) => {
+    if (id !== was || isOn || !wasOn) return
+
+    ended.value = id
+    clearTimeout(settling)
+    settling = window.setTimeout(() => (ended.value = ''), 2000)
+  }
+)
+
 // Here, or on another page.
 function isAnswering(id: string) {
-  return chats.running.has(id) || state.running.some(r => r.session === id)
+  const isEnding = id === ended.value && id === chat.value.id
+  const isUnsaved = isEnding && chat.value.turns.at(-1)?.error === UNFINISHED
+
+  return chats.running.has(id) || isElsewhere(id) || isUnsaved
 }
 
 // Each chat has its own draft, which can be written before the chat has come.

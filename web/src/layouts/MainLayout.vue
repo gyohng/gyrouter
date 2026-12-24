@@ -137,9 +137,12 @@ function shortcut(e: KeyboardEvent) {
     const submit = (within: string) =>
       document.querySelector<HTMLButtonElement>(`${within} [type=submit]`)
 
-    const save = submit('.q-dialog') ?? submit('.q-page')
-    if (save) save.click()
-    else retouch(document.activeElement as HTMLElement | null)
+    const save = submit('.q-dialog') ?? submit('.q-page'),
+      typedIn = document.activeElement as HTMLElement | null
+    if (!save) return retouch(typedIn)
+
+    save.click()
+    typedIn?.focus() // the button takes it, and goes once all is saved
     return
   }
 

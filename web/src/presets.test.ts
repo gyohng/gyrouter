@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { baseOf, keyOf, fromURL, isKey, known, ownerOf } from '@/presets'
+import { baseOf, envOf, fromURL, headersOf, isKey, keyOf, known, ownerOf } from '@/presets'
 import { state } from '@/stores/state'
 import { newCredential, unused } from '@/stores/config'
 
@@ -102,6 +102,19 @@ test('a base URL is made whole, and rid of what gyrouter adds', () => {
 })
 
 test('a key loses what was copied with it', () => {
-  for (const said of ['abc-1', ' abc-1\n', '"abc-1"', '"Bearer abc-1"'])
-    expect(keyOf(said)).toBe('abc-1')
+  const plain = ['abc-1', ' abc-1\n', '"abc-1"', '“abc-1”', '"Bearer abc-1"'],
+    named = ['OPENAI_API_KEY=abc-1', 'export HF_TOKEN="abc-1"'],
+    headers = ['Authorization: Bearer abc-1', '"x-api-key: abc-1"']
+
+  for (const said of [...plain, ...named, ...headers]) expect(keyOf(said)).toBe('abc-1')
+  expect(keyOf('abcKEY==')).toBe('abcKEY==')
+})
+
+test('an environment loses what only a shell reads', () => {
+  expect(envOf('export A="b c"\nB=\'d\'\nC=say "e"')).toBe('A=b c\nB=d\nC=say "e"')
+})
+
+test('headers are taken from a curl command and from JSON', () => {
+  const copied = '-H "X-A: b" \\\n  --header \'X-B: c\'\n"X-C": "d",\nX-D: "e",'
+  expect(headersOf(copied)).toBe('X-A: b\nX-B: c\nX-C: d\nX-D: "e",')
 })

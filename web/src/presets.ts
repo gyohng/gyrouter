@@ -375,9 +375,34 @@ export function baseOf(text: string) {
   )
 }
 
-// keyOf is a key without what came along when it was copied.
+// keyOf is a key without what came along when it was copied: the variable or the header it was
+// in, and quotes.
 export function keyOf(text: string) {
-  return text.replace(/^["'\s]*(Bearer\s+)?["'\s]*|["'\s]+$/gi, '')
+  return text
+    .replace(/^\s*(export\s+)?\w*(KEY|TOKEN)=(?=[^=\s])/i, '')
+    .replace(/^["'“”‘’\s]*((Authorization|x-api-key):\s*)?(Bearer\s+)?["'“”‘’\s]*/i, '')
+    .replace(/["'“”‘’\s]+$/, '')
+}
+
+// envOf is an environment as a process takes it, of lines that a shell would.
+export function envOf(text: string) {
+  return text.replace(/^\s*export\s+/gm, '').replace(/^(\w+=)(["'])(.*)\2[ \t]*$/gm, '$1$3')
+}
+
+// headersOf takes headers as they stand in a curl command or in JSON, too.
+export function headersOf(text: string) {
+  const plain = (line: string) =>
+    line
+      .replace(/^\s*(-H|--header)\s*/, '')
+      .replace(/[\s,\\]+$/, '')
+      .replace(/^(["'])([\w-]+)\1\s*:\s*(["'])(.*)\3$/, '$2: $4')
+      .replace(/^(["'])(.*)\1$/, '$2')
+
+  const isCopied = (line: string) => /^\s*(-H|--header|["'])/.test(line)
+  return text
+    .split('\n')
+    .map(line => (isCopied(line) ? plain(line) : line))
+    .join('\n')
 }
 
 // The variable Claude Code takes the token of its setup-token from.

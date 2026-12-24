@@ -284,7 +284,7 @@ import { erase } from '@/erase'
 import { count } from '@/format'
 import { bringBack, park } from '@/park'
 import { cliOf } from '@/clis'
-import { baseOf, hostOf, keyOf, known, TOKEN, type Preset } from '@/presets'
+import { baseOf, envOf, headersOf, hostOf, keyOf, known, TOKEN, type Preset } from '@/presets'
 import { leave, returning, useAsked } from '@/selection'
 import { lastAsked } from '@/stores/analytics'
 import {
@@ -504,9 +504,16 @@ watch(isAtTerminal, isOpen => {
 async function keep(isSignInNext = false) {
   let id = ''
   if (!isProcess.value) {
+    const proxy = form.proxy.trim()
+    form.proxy = !proxy || proxy.includes('://') ? proxy : `http://${proxy}`
+
     Object.assign(form, { key: keyOf(form.key), baseURL: baseOf(form.baseURL) })
+    form.headers = headersOf(form.headers)
     follow()
-  } else form.name = form.name.trim() || props.item.name
+  } else {
+    form.name = form.name.trim() || props.item.name
+    form.env = envOf(form.env)
+  }
 
   const { item } = props,
     isNewKey = !!item.id && form.key !== item.key,

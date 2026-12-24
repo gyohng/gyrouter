@@ -148,7 +148,7 @@ q-page.page
         router-link(:to="{ path: '/log', query: logged({ outcome: 'fellback' }) }")
           | {{ count(all.fellBack, 'request') }}
         |
-        | got an answer only from a later target. What failed before it is not among the errors here.
+        | got an answer only from a later target. Those before it had failed or were cooling down, which is not among the errors here.
       p.hint(v-if="isCut")
         | Requests are kept for
         |

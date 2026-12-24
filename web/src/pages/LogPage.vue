@@ -239,7 +239,13 @@ q-page.page
       :class="{ stale: isOld && !selected }"
       aria-label="Selected request"
     )
-      RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="close")
+      RequestPane(
+        v-if="selected"
+        :key="selected.id"
+        v-model:picked="part"
+        :row="selected"
+        @close="close"
+      )
       LogBreakdown(v-else)
 
   q-dialog.routed(
@@ -253,7 +259,13 @@ q-page.page
     @hide="comeBack"
   )
     .dialog.rail
-      RequestPane(v-if="selected" :key="selected.id" :row="selected" @close="select()")
+      RequestPane(
+        v-if="selected"
+        :key="selected.id"
+        v-model:picked="part"
+        :row="selected"
+        @close="select()"
+      )
         template(v-if="at >= 0")
           q-btn.icon.small(
             flat
@@ -315,11 +327,22 @@ const route = useRoute(),
 
 const windows = Object.keys(logs.WINDOWS).map(w => ({ label: w, value: w }))
 
+// The window picked here last is the one the page opens on, where a link does not say otherwise.
+const KEPT = 'log.window'
+
+function kept() {
+  const w = localStorage.getItem(KEPT) ?? ''
+  return w in logs.WINDOWS ? (w as typeof log.window) : '1h'
+}
+
 // A window is up to now: picking one lets go of the stretch of time the log was kept to.
 const span = computed(logs.fixed)
 const last = computed({
   get: () => (span.value ? '' : log.window),
-  set: w => Object.assign(log, { window: w, span: '' }),
+  set: w => {
+    Object.assign(log, { window: w, span: '' })
+    localStorage.setItem(KEPT, w)
+  },
 })
 const during = computed(() =>
   span.value ? `on ${spanName(span.value)}` : `in the last ${log.window}`
@@ -341,6 +364,12 @@ const linked = ref<Request>()
 const selected = computed(() =>
   [...rows.value, linked.value].find(r => r && String(r.id) === route.query.id)
 )
+
+// The part of a request being read, kept from one to the next until none is open.
+const part = ref<InstanceType<typeof RequestPane>['picked']>()
+watch(selected, r => {
+  if (!r) part.value = undefined
+})
 
 // where the list has it; -1 if it is not in it
 const at = computed(() => rows.value.findIndex(r => r.id === selected.value?.id))
@@ -543,7 +572,7 @@ function readAddress() {
   // What a link filters for may be days old.
   const { window: asked } = route.query
   if (String(asked) in logs.WINDOWS) log.window = asked as typeof log.window
-  else if (ADDRESSED.some(f => log[f])) log.window = '7d'
+  else log.window = ADDRESSED.some(f => log[f]) ? '7d' : kept()
 
   log.isFitting = !asked && !log.span
 }
@@ -564,7 +593,7 @@ watch(
 
 async function select(id?: number) {
   const set = ADDRESSED.filter(f => log[f]).map(f => [f, log[f]]),
-    isPlain = !set.length && log.window === '1h'
+    isPlain = !set.length && log.window === kept()
 
   // The window stays beside a stretch, to go back to; and first, as leave compares addresses.
   const query = { ...(!isPlain && { window: log.window }), ...Object.fromEntries(set) }
@@ -703,7 +732,7 @@ function scrolled() {
 }
 
 onMounted(() => {
-  Object.assign(log, { isHeld: false, isAway: false })
+  Object.assign(log, { isHeld: false, isAway: false, isPaused: false })
   logs.loadLog()
   window.addEventListener('keydown', step)
   window.addEventListener('scroll', scrolled)

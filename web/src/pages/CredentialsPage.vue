@@ -14,7 +14,7 @@ q-page.page
       flat
       :aria-pressed="isAiling"
       :label="isAiling ? 'Show all' : `${ailing} ${ailing === 1 ? 'needs' : 'need'} a look`"
-      @click="isAiling = !isAiling"
+      @click="narrow"
     )
 
   .empty(v-if="!config.credentials.length && !editing")
@@ -104,6 +104,7 @@ import { useAsked, useSelection } from '@/selection'
 import { config, credentialsByName, usersOf, type Credential } from '@/stores/config'
 import { accountHealth, spentOf } from '@/stores/quota'
 import { cooling, credentialHealth, reason } from '@/stores/state'
+import { unsaved } from '@/unsaved'
 import { vWalk } from '@/walk'
 
 const { editing, key, select, start } = useSelection(() => credentialsByName.value, 'id')
@@ -174,6 +175,15 @@ function brief(c: Credential) {
 
   const { cooling, text } = accountHealth(c.id)
   return cooling ? reason(cooling.class, cooling.message) : text.split(',')[0]
+}
+
+// Those not healthy are looked at in the editor: one of them is open there.
+function narrow() {
+  isAiling.value = !isAiling.value
+  if (!isAiling.value || Screen.width <= 1000 || unsaved.value) return
+
+  const [first] = shown.value
+  if (first && !shown.value.some(c => c.id === editing.value?.id)) void select(first.id)
 }
 
 function saved(id: string) {

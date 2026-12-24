@@ -42,7 +42,17 @@ import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { fits } from '@/find'
 import { pasted } from '@/paste'
-import { fresh, fromURL, groups, isHost, isKey, ownerOf, TOKEN, type Preset } from '@/presets'
+import {
+  fresh,
+  fromURL,
+  groups,
+  isHost,
+  isKey,
+  keyOf,
+  ownerOf,
+  TOKEN,
+  type Preset,
+} from '@/presets'
 import type { Credential } from '@/stores/config'
 
 const emit = defineEmits<{ pick: [Credential]; done: [] }>()
@@ -122,12 +132,13 @@ function take(text: string) {
     return true
   }
 
-  if (!isKey(text)) return false
+  const said = keyOf(text)
+  if (!isKey(said)) return false
 
   find.value = ''
-  key.value = text
+  key.value = said
 
-  const owner = ownerOf(text)
+  const owner = ownerOf(said)
   if (owner) pick(owner)
 
   return true

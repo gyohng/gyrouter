@@ -12,11 +12,18 @@ export function written(v: unknown) {
   return stringify(v, how).trimEnd()
 }
 
-// read takes JSON or YAML. JSON goes first: indented with tabs, it is no YAML.
+// read takes JSON or YAML. JSON goes first: indented with tabs, it is no YAML. A part copied out
+// of an object, "a": 1, comes without its braces.
 export function read(s: string): unknown {
-  try {
-    return JSON.parse(s)
-  } catch {
-    return parse(s)
+  const isPart = /^\s*"/.test(s)
+
+  for (const json of isPart ? [s, `{${s.replace(/,\s*$/, '')}}`] : [s]) {
+    try {
+      return JSON.parse(json)
+    } catch {
+      continue
+    }
   }
+
+  return parse(s)
 }

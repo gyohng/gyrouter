@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted, ref } from 'vue'
-import { fromURL, isHost, isKey } from '@/presets'
+import { fromURL, isHost, isKey, keyOf } from '@/presets'
 
 // A key or a URL pasted onto a page, for the new credential it begins.
 export const pasted = ref('')
@@ -14,7 +14,7 @@ export function usePaste(begin: () => void, isWanted = () => true) {
     if (isTaken || document.querySelector('.q-dialog')) return
 
     const text = e.clipboardData?.getData('text').trim() ?? ''
-    if (!fromURL(text) && !isKey(text) && !isHost(text)) return
+    if (!fromURL(text) && !isKey(keyOf(text)) && !isHost(text)) return
 
     e.preventDefault() // or it goes into the field that is about to have the focus
     pasted.value = text
