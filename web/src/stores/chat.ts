@@ -1,4 +1,4 @@
-import { reactive, watch } from 'vue'
+import { reactive, shallowRef, watch } from 'vue'
 import { ask, type Asked, type ChatEvent } from '@/api/chat'
 import { api, Refused } from '@/api/http'
 import { modelOf, told } from '@/stores/config'
@@ -32,16 +32,16 @@ export type Chat = Listed & { system?: string; turns: Turn[] }
 // The question as it was and its place in the chat, and the draft that the edit put aside.
 type Edit = { question: string; at: number; unsent: string }
 
-// What is being written outlives a reload of the page, in the new chat too: `blank` is its id.
+// What is being written outlives a reload of the page, in the new chat too: that is `blank`.
 type Choice = { model: string; effort: string }
 type Kept = {
   drafts: [string, string][]
-  blank: string
+  blank: { id: string; system: string }
   picks: [string, Choice][]
   edits: [string, Edit][]
 }
 
-const NOTHING: Kept = { drafts: [], blank: '', picks: [], edits: [] },
+const NOTHING: Kept = { drafts: [], blank: { id: '', system: '' }, picks: [], edits: [] },
   unsent = sessionStorage.getItem('unsent'),
   kept = unsent ? (JSON.parse(unsent) as Kept) : NOTHING
 
@@ -90,7 +90,7 @@ function picked(chat: Chat) {
 
 // A new chat goes on with the model last used, and is kept from its first message. One left
 // with a draft or a pick in it is come back to.
-let blank: Chat | undefined
+const blank = shallowRef<Chat>()
 
 function isLeft(id: string) {
   return !!chats.drafts.get(id) || chats.picks.has(id)
@@ -100,32 +100,35 @@ function isBegun(chat: Chat) {
   return chat.turns.length > 0 || chats.running.has(chat.id)
 }
 
+function unbegun() {
+  const chat = blank.value
+  return chat && !isBegun(chat) ? { id: chat.id, system: chat.system ?? '' } : NOTHING.blank
+}
+
 watch(
-  () => ({
+  (): Kept => ({
     drafts: [...chats.drafts].filter(([, text]) => text),
     picks: [...chats.picks],
     edits: [...chats.edits],
+    blank: unbegun(),
   }),
-  what => {
-    const isNew = blank && !isBegun(blank)
-    sessionStorage.setItem('unsent', JSON.stringify({ ...what, blank: isNew ? blank!.id : '' }))
-  }
+  what => sessionStorage.setItem('unsent', JSON.stringify(what))
 )
 
 export function newChat(first = ''): Chat {
-  if (blank && !isBegun(blank) && (blank.system || isLeft(blank.id))) return blank
+  const last = blank.value
+  if (last && !isBegun(last) && (last.system || isLeft(last.id))) return last
 
   // It asks what was asked last, or, that being out, the last one that answers.
   const known = chats.list.filter(c => modelOf(c.model)),
     ready = known.find(c => isReady(modelHealth(modelOf(c.model)!))),
     { model, effort } = ready ?? known[0] ?? { model: first, effort: '' }
 
-  const left = !blank && isLeft(kept.blank) ? kept.blank : ''
+  const isKept = !last && (kept.blank.system || isLeft(kept.blank.id)),
+    begun = isKept ? kept.blank : { id: Date.now().toString(36), system: '' }
 
-  const id = left || Date.now().toString(36)
-  blank = picked(reactive({ id, title: '', model, effort, updated: 0, turns: [] }))
-
-  return blank
+  const chat = reactive({ ...begun, title: '', model, effort, updated: 0, turns: [] })
+  return (blank.value = picked(chat))
 }
 
 // draftChat puts a question in the new chat, after what may stand there unsent.
@@ -253,7 +256,7 @@ export async function say(chat: Chat, text: string) {
       chats.edits.set(chat.id, { ...edit, unsent: chats.drafts.get(chat.id) ?? '' })
       chats.drafts.set(chat.id, text)
     } else if (!chat.turns.includes(question)) {
-      const { id } = chat.updated ? chat : blank!
+      const { id } = chat.updated ? chat : blank.value!
       const since = [...new Set([chat.id, id])].map(i => chats.drafts.get(i))
       chats.drafts.set(id, [text, ...since].filter(Boolean).join('\n\n'))
     }
