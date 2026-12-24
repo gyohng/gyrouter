@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"database/sql/driver"
 	"encoding/json/jsontext"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gyohng/gyrouter/internal/config"
 	"modernc.org/sqlite"
 )
 
@@ -271,6 +273,16 @@ func (s *Store) latest(query string) (map[string]int64, error) {
 func (s *Store) Spent(key string, since time.Time) (n int, err error) {
 	return n, s.r.QueryRow(`SELECT COALESCE(SUM(input + output + cache_read + cache_write), 0)
 		FROM requests WHERE key = ? AND ts >= ?`, key, since.UnixMilli()).Scan(&n)
+}
+
+// Price gives what a model answered while it had no price the one it has now.
+func (s *Store) Price(model string, p config.Price) error {
+	_, err := s.w.Exec(`UPDATE requests
+		SET cost = (input * ? + output * ? + cache_read * ? + cache_write * ?) / 1e6
+		WHERE cost = 0 AND served = ?`,
+		p.Input, p.Output, cmp.Or(p.CacheRead, p.Input), cmp.Or(p.CacheWrite, p.Input), model)
+
+	return err
 }
 
 // Sum is the traffic of one group in one stretch of time.

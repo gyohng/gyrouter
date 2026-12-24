@@ -136,12 +136,15 @@ q-page.page
       p.dim.late(v-else-if="sums.length && isReading") Reading…
       p.dim(v-else-if="sums.length") No answer in this range wrote anything.
 
-      p.hint(v-if="metric === 'cost' && uncounted.length")
-        | The cost is incomplete. These had no price at the time:
-        template(v-for="(id, i) in uncounted.slice(0, 4)" :key="id")
+      p.hint.row.items-center.q-gutter-x-sm(v-if="metric === 'cost' && nowPriced.length")
+        span {{ nowPriced.length > 3 ? count(nowPriced.length, 'model') : nowPriced.join(', ') }} had no price at the time of some requests.
+        q-btn.small(label="Count them at today's price" @click="countNow")
+      p.hint(v-if="metric === 'cost' && unpriced.length")
+        | The cost is incomplete. These have no price:
+        template(v-for="(id, i) in unpriced.slice(0, 4)" :key="id")
           | {{ i ? ', ' : ' ' }}
           router-link(:to="{ path: '/models', query: { model: id, price: '' } }") {{ id }}
-        | {{ uncounted.length > 4 ? ` and ${count(uncounted.length - 4, 'other')}` : '' }}
+        | {{ unpriced.length > 4 ? ` and ${count(unpriced.length - 4, 'other')}` : '' }}
       p.hint(v-if="metric === 'cost' && covered")
         | {{ money(covered) }} of this was answered by subscriptions, at list prices.
       p.hint(v-if="metric !== 'speed' && members.length > 1")
@@ -283,6 +286,7 @@ import {
   symOutlinedEdit,
   symOutlinedReceiptLong,
 } from '@quasar/extras/material-symbols-outlined'
+import { attempt } from '@/attempt'
 import BarChart from '@/components/BarChart.vue'
 import FlowMap from '@/components/FlowMap.vue'
 import FilterChip from '@/components/FilterChip.vue'
@@ -297,7 +301,7 @@ import { secs, share, short, whole } from '@/format'
 import { grouped } from '@/grouped'
 import { useOffer } from '@/offer'
 import { arranged, type Order } from '@/order'
-import { added, addedSpeeds, fetchSpeeds, fetchSums } from '@/stores/analytics'
+import { added, addedSpeeds, fetchSpeeds, fetchSums, priceNow } from '@/stores/analytics'
 import { amounts, prompt, split, tokens, total } from '@/stores/analytics'
 import type { Cut, Only, Point, Speeds, Sum } from '@/stores/analytics'
 import { caughtUp, follow, lapse } from '@/stores/arrivals'
@@ -607,7 +611,7 @@ const breadth = computed(() => {
 })
 
 // The models whose use the costs leave out, the most used first. A price counts from when it is
-// set, and is that of the model that answered.
+// set, unless it is told to count before, and is that of the model that answered.
 const uncounted = computed(() => {
   const isPriceless = ({ uncosted, group: [, , account, , served] }: Sum) =>
     uncosted && modelOf(served) && isPaid(account!, served!)
@@ -616,6 +620,17 @@ const uncounted = computed(() => {
 
   return list.sort((a, b) => tokens(b) - tokens(a)).map(s => s.group[0]!)
 })
+
+const hasPrice = (id: string) => {
+  const { input, output } = modelOf(id)!.meta.price
+  return input + output > 0
+}
+const unpriced = computed(() => uncounted.value.filter(id => !hasPrice(id))),
+  nowPriced = computed(() => uncounted.value.filter(hasPrice))
+
+async function countNow() {
+  if (await attempt(() => priceNow(nowPriced.value))) await load()
+}
 
 // What the plans have answered, which no bill will show.
 const covered = computed(() => {

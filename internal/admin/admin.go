@@ -88,6 +88,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"DELETE /api/running/{id}": s.stop,
 		"GET /api/analytics":       zipped(s.analytics),
 		"GET /api/speeds":          zipped(s.speeds),
+		"POST /api/price":          s.price,
 
 		"POST /api/chat":         s.Proxy.Chat,
 		"GET /api/chats":         s.chats,

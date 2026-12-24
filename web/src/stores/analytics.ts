@@ -55,6 +55,11 @@ export function fetchSums({ span, by }: Cut, only: Only, until: number) {
   return api<Sum[]>(`/analytics?${q}`)
 }
 
+// priceNow counts what models answered before they had a price at the one they have now.
+export function priceNow(models: string[]) {
+  return api('/price', { models })
+}
+
 // says is whether every word is in the text just as it is typed, as the server searches the log.
 export function says(text: string, typed: string) {
   const said = text.toLowerCase()

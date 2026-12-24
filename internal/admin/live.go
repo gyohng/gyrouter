@@ -516,6 +516,30 @@ func (s *Server) analytics(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, sums)
 }
 
+// price counts what models answered before they had a price at the one they have now.
+func (s *Server) price(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Models []string `json:"models"`
+	}
+
+	if !read(w, r, &in) {
+		return
+	}
+
+	for _, m := range s.Config.Snapshot().Models {
+		if !slices.Contains(in.Models, m.ID) {
+			continue
+		}
+
+		if err := s.Store.Price(m.ID, m.Meta.Price); err != nil {
+			refuse(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+
+	reply(w, http.StatusOK, struct{}{})
+}
+
 func (s *Server) speeds(w http.ResponseWriter, r *http.Request) {
 	speeds, err := s.Store.Speeds(picked(r))
 	if err != nil {

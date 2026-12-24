@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/quirk"
 	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
@@ -205,6 +206,19 @@ func TestLog(t *testing.T) {
 		got, err := s.Speeds(Query{From: day})
 		if err != nil || len(got.Points) != 2 || got.Points[0].Speed != 40 || got.Points[1].Speed != 80 {
 			t.Errorf("speeds %+v, %v", got, err)
+		}
+	})
+
+	t.Run("a price set later counts for what had none", func(t *testing.T) {
+		for _, model := range []string{"claude/haiku", "glm/flash"} {
+			if err := s.Price(model, config.Price{Input: 1e6, Output: 5}); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		got, err := s.Analytics(Query{From: day}, []string{"model"}, 0)
+		if err != nil || got[0].Cost != 7 || got[0].Uncosted != 0 || got[1].Cost != 0.75 {
+			t.Errorf("costs %+v, %v", got, err)
 		}
 	})
 
