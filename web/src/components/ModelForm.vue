@@ -9,12 +9,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
     span.dim(v-if="saved") {{ modelHealth(saved).text }}
 
     .lane.push(v-if="saved")
-      q-btn(
-        :icon="symOutlinedPlayArrow"
-        label="Test"
-        :title="chord('↩')"
-        @click="isTesting = true"
-      )
+      q-btn(:icon="symOutlinedPlayArrow" label="Test" :title="chord('↩')" @click="test")
       q-btn.icon(
         flat
         :icon="symOutlinedReceiptLong"
@@ -257,7 +252,7 @@ import {
 } from '@/stores/config'
 import { describe, isReady, modelHealth, targetHealth, upstreamModel } from '@/stores/state'
 import { useAsked } from '@/selection'
-import { edit, isHeld } from '@/unsaved'
+import { changes, edit, isHeld, isStoring } from '@/unsaved'
 
 type Leg = { target: Target; through: string }
 
@@ -475,9 +470,27 @@ async function makePolicy() {
   form.policy = await save('policies', like)
 }
 
-function test() {
-  if (saved.value) isTesting.value = true
+// What is in the form is what is to be tried, so it is saved first. The page does the saving, and
+// a save that was refused leaves its changes.
+let isAwaited = false
+
+async function test() {
+  if (!saved.value) return
+  if (!changes.value.length) {
+    isTesting.value = true
+    return
+  }
+
+  await keep()
+  isAwaited = isStoring.value
 }
+
+watch(isStoring, isOn => {
+  if (isOn || !isAwaited) return
+
+  isAwaited = false
+  isTesting.value = !changes.value.length
+})
 
 const saved = computed(() => modelOf(props.item.id))
 // A copy has it all but a name.

@@ -50,7 +50,7 @@
         )
           template(#option="{ itemProps, opt }")
             q-item(v-bind="itemProps")
-              q-item-section
+              q-item-section(style="flex: 1 1 auto")
                 span.state
                   i.st(:class="accountHealth(opt.id).state")
                   | {{ opt.name }}
@@ -253,9 +253,7 @@ const opened = ref('') // the name in the field when it was entered: no search, 
 
 type Done = (apply: () => void, then?: (field: QSelect) => void) => void
 
-async function suggest(t: Target, typed: string, done: Done, abort: () => void) {
-  const id = t.credential ?? ''
-
+async function known(id: string) {
   if (!lists.has(id)) {
     lists.set(id, await upstreamModels(id).catch(() => []))
 
@@ -267,14 +265,23 @@ async function suggest(t: Target, typed: string, done: Done, abort: () => void) 
     }
   }
 
+  return lists.get(id)!.map(l => l.id)
+}
+
+async function suggest(t: Target, typed: string, done: Done, abort: () => void) {
+  const id = t.credential ?? '',
+    names = await known(id)
+
   if ((t.credential ?? '') !== id) return abort() // another was picked meanwhile
 
   const q = typed === opened.value ? '' : typed
-  const names = lists.get(id)!.map(l => l.id)
   const show = () => (found.value = names.filter(m => fits(m, q)))
 
-  // Another account is mostly there for the same model.
-  const same = offered.delete(t) && names.find(n => targets.value.some(o => o.model === n))
+  // Another account is mostly there for the same model, and upstream it mostly has the name it
+  // was asked for by here.
+  const same =
+    offered.delete(t) &&
+    (names.find(n => targets.value.some(o => o.model === n)) ?? names.find(n => n === props.self))
   if (!same || t.model) return done(show)
 
   pick(t, same)
@@ -349,10 +356,28 @@ watch(
 // and with that picked, its models are what comes next.
 
 async function offer(t: Target) {
-  if (t.model) return
+  if (t.model) return recheck(t)
 
   offered.add(t)
   await list(t)
+}
+
+// Another account may have the model by another name. Who has gone on meanwhile is left alone.
+async function recheck(t: Target) {
+  const { credential, model } = t
+  const names = await known(credential!)
+
+  const isSame = t.credential === credential && t.model === model,
+    isHere = sources.get(t)?.$el.contains(document.activeElement)
+  if (!isSame || !isHere || !names.length || names.some(n => bare(n) === bare(model!))) return
+
+  await list(t)
+  fields.get(t)?.$el.querySelector('input').select()
+}
+
+// Some take a name with or without these.
+function bare(name: string) {
+  return name.replace(/^models\//, '').replace(/:latest$/, '')
 }
 
 async function list(t: Target) {

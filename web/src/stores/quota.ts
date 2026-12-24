@@ -161,8 +161,9 @@ export function accountHealth(id: string): Health {
   const health = credentialHealth(id)
   if (!['healthy', 'untried'].includes(health.state) || !spentOf(id)) return health
 
-  const last = lastAnswer(id)
-  return { state: 'cooling', text: `Limit spent${last ? `, answered ${when(last)}` : ''}` }
+  const last = lastAnswer(id),
+    what = spentIn(id).length ? 'Limit spent' : 'Out of quota'
+  return { state: 'cooling', text: `${what}${last ? `, answered ${when(last)}` : ''}` }
 }
 
 // One that states no reset is spent until the account answers again.

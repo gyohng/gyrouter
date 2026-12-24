@@ -889,13 +889,17 @@ watch(
   .figs em
     display: none
 
-@media (min-width: 761px) and (max-width: 900px)
-  .figs
-    gap: 8px
-    margin-right: 0
+// nor for any beside them on a small tablet: they get a line of their own, as on a phone
+@media (min-width: 761px) and (max-width: 940px)
+  .bar
+    flex-wrap: wrap
+    row-gap: 0
+    height: auto
+    padding-block: 6px
 
-    b
-      margin-right: 3px
+  .figs
+    order: 1
+    flex-basis: 100%
 
 @media (max-width: 760px)
   .tools > .lane

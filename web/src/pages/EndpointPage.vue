@@ -302,7 +302,8 @@ const urls = computed(() => {
   if (ts.state === 'running') {
     const url = `${ts.https ? 'https' : 'http'}://${ts.name}`
     const through = ts.funnel ? 'Your tailnet and, by Funnel, the internet' : 'Your tailnet only'
-    if (url === location.origin) rows[0]!.reach = through
+    const same = rows.find(r => r.url === url)
+    if (same) same.reach = through
     else rows.push({ name: 'Tailnet', url, reach: through })
   }
 
