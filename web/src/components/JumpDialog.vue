@@ -47,7 +47,7 @@ import { groups } from '@/presets'
 import { opened, recent } from '@/recent'
 import { clients } from '@/snippets'
 import { chats, loadChats } from '@/stores/chat'
-import { aliases, config, credentialsByName, modelsByName } from '@/stores/config'
+import { aliases, config, credentialsByName, keysByName, modelsByName } from '@/stores/config'
 import { strategies } from '@/strategies'
 
 type Page = { to: string; label: string; icon: string }
@@ -155,7 +155,7 @@ const places = computed(() => [
     place('/policies', 'Policy', p.name, 'id', p.id, strategyName(p.strategy))
   ),
   ...config.trackers.map(t => part(['/quota', t.name, t.id, 'balance limits credits'])),
-  ...config.keys.flatMap(({ id, name, note }) => {
+  ...keysByName.value.flatMap(({ id, name, note }) => {
     const about = note.toLowerCase()
     return [
       place('/', 'Key', name, 'key', id, `limits models access rate daily disable ${about}`),

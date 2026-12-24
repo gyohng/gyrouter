@@ -510,18 +510,10 @@ export function folderOf(id: string) {
   return id.slice(0, Math.max(id.lastIndexOf('/'), 0))
 }
 
-// The lists are kept as things were added. These are for finding one among many: by name, and
-// models by their folders, those in none at the end.
+// The lists are kept as things were added. These are for finding one among many: by name.
 export const byName = new Intl.Collator('en', { numeric: true }).compare
 
-export const modelsByName = computed(() =>
-  config.models.toSorted((a, b) => {
-    const f = folderOf(a.id),
-      g = folderOf(b.id)
-
-    return Number(!f) - Number(!g) || byName(f, g) || byName(a.id, b.id)
-  })
-)
+export const modelsByName = computed(() => config.models.toSorted((a, b) => byName(a.id, b.id)))
 
 // Those a chat can be held with.
 export const talks = computed(() =>

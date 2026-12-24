@@ -426,17 +426,14 @@ const named = computed(() => {
 
 function figure(m: Model, column: string) {
   const { context, price } = told(m)
-  return column === 'Context' ? context : price.input + price.output
+  return (column === 'Context' ? context : price.input + price.output) || undefined
 }
 
-// One whose figure is not known is neither the least nor the most: it comes last.
 const shown = computed(() => {
   const f = folder.value,
-    list = f === null ? named.value : named.value.filter(m => isIn(f, m.id)),
-    sorted = arranged(list, order.value, m => m.id, figure)
+    list = f === null ? named.value : named.value.filter(m => isIn(f, m.id))
 
-  const isKnown = (m: Model) => !order.value.by || figure(m, order.value.by) > 0
-  return [...sorted.filter(isKnown), ...sorted.filter(m => !isKnown(m))]
+  return arranged(list, order.value, m => m.id, figure)
 })
 
 // What is ticked and in the list: a model that a search hides is left alone.

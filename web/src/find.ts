@@ -36,3 +36,10 @@ export function flat(text: string) {
 export function fits(text: string, typed: string) {
   return typed.split(/\s+/).every(w => has(text, w))
 }
+
+// exactFirst puts what goes by the very name typed before the others: "gpt-5.4" is itself, and
+// not the azure/gpt-5.4 that comes before it in a list.
+export function exactFirst<T>(list: T[], name: (item: T) => string, typed: string) {
+  const isExact = (item: T) => plain(name(item)) === plain(typed.trim())
+  return [...list.filter(isExact), ...list.filter(item => !isExact(item))]
+}

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { fits, flat } from '@/find'
+import { exactFirst, fits, flat } from '@/find'
 
 test('every word typed has to be there, in any order', () => {
   const found = (typed: string) => fits('Claude/claude-opus-5-6', typed)
@@ -26,6 +26,16 @@ test('a version is found whichever way it is written', () => {
   misses('gpt54', 'gpt-5.4')
   misses('gpt-5.4', 'gpt-54')
   misses('c++ (a', 'c-a')
+})
+
+test('the very name typed goes first', () => {
+  const ids = ['azure/gpt-5.4', 'gpt-5.4-mini', 'gpt-5.4']
+  expect(exactFirst(ids, id => id, 'GPT-5.4 ')).toEqual([
+    'gpt-5.4',
+    'azure/gpt-5.4',
+    'gpt-5.4-mini',
+  ])
+  expect(exactFirst(ids, id => id, '')).toEqual(ids)
 })
 
 test('a place in a flat text is the place in the text', () => {

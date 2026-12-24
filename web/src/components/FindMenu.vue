@@ -25,7 +25,7 @@ q-menu(ref="menu" @show="field ? field.focus() : enter()" @hide="find = ''")
 <script setup lang="ts" generic="T extends Choice">
 import { computed, ref, useTemplateRef } from 'vue'
 import type { QInput, QList, QMenu } from 'quasar'
-import { fits } from '@/find'
+import { exactFirst, fits } from '@/find'
 import { vWalk } from '@/walk'
 
 // kind heads those of one kind, which stand together; note is said beside the name.
@@ -51,7 +51,7 @@ const menu = useTemplateRef<QMenu>('menu'),
 
 const found = computed(() => {
   const named = props.choices.filter(c => fits(c.name, find.value))
-  if (named.length) return named
+  if (named.length) return exactFirst(named, c => c.name, find.value)
 
   return props.choices.filter(c => c.words && fits(`${c.name} ${c.words}`, find.value))
 })

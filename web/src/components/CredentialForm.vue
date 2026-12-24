@@ -506,6 +506,7 @@ function listed(refusal: string) {
 function tried() {
   trial.value = null
   offerKey()
+  if (cooling.value.some(c => isAstray(c.message))) isAstrayed.value = true
 }
 
 watch(isAtTerminal, isOpen => {

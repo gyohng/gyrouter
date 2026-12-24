@@ -196,16 +196,18 @@ import NumberInput from '@/components/NumberInput.vue'
 import SaidText from '@/components/SaidText.vue'
 import { vDrag } from '@/drag'
 import { attempt } from '@/attempt'
-import { fits } from '@/find'
+import { exactFirst, fits } from '@/find'
 import { bringBack } from '@/park'
 import { canAsk, retrying, tryAgain } from '@/retry'
 import { useAsked } from '@/selection'
 import {
   bare,
+  clone,
   credentialName,
   credentialOf,
   credentialsByName,
   isParked,
+  isPeer,
   kindsOf,
   modelOf,
   modelsByName,
@@ -255,7 +257,10 @@ const found = ref<string[]>([])
 
 const others = computed(() => modelsByName.value.map(m => m.id).filter(id => id !== props.self))
 const sought = ref(''),
-  members = computed(() => others.value.filter(id => fits(id, sought.value)))
+  members = computed(() => {
+    const some = others.value.filter(id => fits(id, sought.value))
+    return exactFirst(some, id => id, sought.value)
+  })
 
 // What each credential's upstream says it has, asked once for as long as this list lives.
 const lists = new Map<string, Listed[]>()
@@ -302,6 +307,16 @@ async function known(id: string) {
   return lists.get(id)!.map(l => l.id)
 }
 
+// follow gives a target the settings that another account at the same place has for its model.
+function follow(t: Target, name: string) {
+  const own = credentialOf(t.credential)!
+  const peer = targets.value.find(o => o.model === name && isPeer(own, credentialOf(o.credential)))
+  if (!peer) return
+
+  const { extra, compat, efforts } = clone(peer)
+  Object.assign(t, { extra, compat, efforts })
+}
+
 async function suggest(t: Target, typed: string, done: Done, abort: () => void) {
   const id = t.credential ?? '',
     names = await known(id)
@@ -319,6 +334,7 @@ async function suggest(t: Target, typed: string, done: Done, abort: () => void) 
   if (!same || t.model) return done(show)
 
   pick(t, same)
+  follow(t, same)
   done(show, field => {
     field.updateInputValue(same, true) // which it does not do by itself while it loads
     field.hidePopup()

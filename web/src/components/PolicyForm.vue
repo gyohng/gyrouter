@@ -143,7 +143,7 @@ import StrategyPicture from '@/components/StrategyPicture.vue'
 import { attempt } from '@/attempt'
 import { millis } from '@/cooldown'
 import { erase } from '@/erase'
-import { fits } from '@/find'
+import { exactFirst, fits } from '@/find'
 import { count } from '@/format'
 import { leave, returning, typeOver } from '@/selection'
 import { strategies } from '@/strategies'
@@ -233,7 +233,7 @@ function isUser(m: Model) {
 
 // Enter takes the first found and makes way for the next search.
 function turnFirst() {
-  const [first] = found.value
+  const [first] = exactFirst(found.value, m => m.id, find.value)
   if (!find.value || !first) return
 
   if (!isUser(first)) turn(first)

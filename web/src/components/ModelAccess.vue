@@ -67,7 +67,7 @@
 import { computed, ref, watch } from 'vue'
 import { Screen } from 'quasar'
 import { symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
-import { fits } from '@/find'
+import { exactFirst, fits } from '@/find'
 import { modelsByName } from '@/stores/config'
 
 type Node = {
@@ -184,8 +184,9 @@ function isFound(n: Node, typed: string) {
 
 // Enter ticks the first found and makes way for the next search.
 function tickFirst() {
-  const first = find.value && all.value.find(n => isFound(n, find.value))
-  if (!first) return
+  const some = all.value.filter(n => isFound(n, find.value)),
+    [first] = exactFirst(some, n => n.key, find.value)
+  if (!find.value || !first) return
 
   if (!isTicked(first)) tick([...ticked.value, first.key])
   find.value = ''

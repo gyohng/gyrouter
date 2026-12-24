@@ -313,7 +313,8 @@ function isLifted(c: Cooling) {
 // What is in trouble, with that first which will not heal by itself. The list stays the same one
 // until something in it changes, or all that reads it would be worked out anew every second.
 export const cooling = computed<Cooling[]>(old => {
-  const all = state.cooling.filter(c => !isLifted(c)),
+  const isBefore = (a: Cooling, b: Cooling) => byName(cooledName(a.key), cooledName(b.key))
+  const all = state.cooling.filter(c => !isLifted(c)).sort(isBefore),
     sorted = [...all.filter(c => !isLimit(c)), ...all.filter(isLimit)]
 
   const isSame = old?.length === sorted.length && sorted.every((c, i) => c === old[i])

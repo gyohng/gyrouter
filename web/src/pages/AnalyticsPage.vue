@@ -383,6 +383,8 @@ const FIGURES: Figure[] = [
   { name: 'Last used', of: s => s.last, say: s => ago(now.value - s.last), note: 'In this range' },
 ]
 
+const TIMED = ['First byte', 'Duration', 'Tok/s'] // at nought, nothing was answered
+
 const USED = ['Requests', 'Errors', 'Input', 'Cached %', 'Output', 'Tokens', 'Cost $', 'Last used']
 
 const CHARTED = { requests: 'Requests', tokens: 'Tokens', cost: 'Cost $', speed: 'Tok/s' }
@@ -693,12 +695,10 @@ const lines = computed(() => {
   if (['keys', 'pivot', 'flow'].includes(shownBy.value)) return pairs.value
 
   const figure = FIGURES.find(f => f.name === order.value.by)
-  return arranged(
-    groups.value,
-    order.value,
-    g => g.name,
-    g => figure!.of(g.sum)
-  )
+  const read = (g: (typeof groups.value)[number]) =>
+    figure!.of(g.sum) || (TIMED.includes(figure!.name) ? undefined : 0)
+
+  return arranged(groups.value, order.value, g => g.name, read)
 })
 
 // What the flow runs between. One picked narrows the page to it, and picked again no longer does.
