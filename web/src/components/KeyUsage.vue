@@ -87,7 +87,7 @@ table.grid.dense.pick(:class="{ roomy: isRoomy }")
 
   tfoot
     tr
-      td {{ count(keys.length, 'key') }}
+      td {{ keys.length }} in all
       template(v-if="isRoomy")
         td
         td
@@ -108,7 +108,7 @@ import {
 import ModelName from '@/components/ModelName.vue'
 import ShareBar from '@/components/ShareBar.vue'
 import SortHead from '@/components/SortHead.vue'
-import { count, whole } from '@/format'
+import { whole } from '@/format'
 import { grouped } from '@/grouped'
 import { arranged, type Order } from '@/order'
 import { split, total, type Sum } from '@/stores/analytics'

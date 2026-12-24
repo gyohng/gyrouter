@@ -420,6 +420,7 @@ button.to
 
 .call
   font: 12px/18px var(--mono)
+  font-variant-ligatures: none
   color: var(--ink-2)
   overflow-wrap: anywhere
 

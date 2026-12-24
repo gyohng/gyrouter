@@ -109,6 +109,7 @@ function copyCode(e: MouseEvent) {
       border-radius: 4px
       background: var(--well)
       font: 12.5px/1 var(--mono)
+      font-variant-ligatures: none
 
     // among words written from the right as well
     .fence, pre, code
