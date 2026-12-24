@@ -57,8 +57,8 @@ FoldSection(title="Home, sandbox and limits" :open="limiting")
       span.hint What the container is made from. It has to hold the program.
     label.field
       span.label Concurrent requests
-      NumberInput.short(v-model="form.limit" :autofocus="limiting")
-      span.hint 0 is unlimited. A request beyond it goes to the next target, or gets a 429 unless its policy waits for a free one.
+      NumberInput.short(v-model="form.limit" :autofocus="limiting" placeholder="no limit")
+      span.hint A request beyond it goes to the next target, or gets a 429 unless its policy waits for a free one.
     .field
       q-toggle(v-model="form.shared" label="Limits are the account's" dense)
       span.hint For an account whose models share one quota: a refusal of one cools them all.

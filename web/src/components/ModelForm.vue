@@ -157,10 +157,10 @@ q-form(
     .cols.c4
       label.field
         span.label Context, tokens
-        NumberInput(v-model="form.meta.context")
+        NumberInput(v-model="form.meta.context" placeholder="not set")
       label.field
         span.label Output cap
-        NumberInput(v-model="form.meta.maxOutput")
+        NumberInput(v-model="form.meta.maxOutput" placeholder="not set")
       q-toggle(v-model="form.meta.reasoning" label="Reasoning" dense)
       q-toggle(v-model="form.meta.tools" label="Tools" dense)
 
@@ -179,10 +179,15 @@ q-form(
 
       label.field
         span.label Input, $ per 1M
-        NumberInput(v-model="form.meta.price.input" fraction :autofocus="isPriced")
+        NumberInput(
+          v-model="form.meta.price.input"
+          fraction
+          :autofocus="isPriced"
+          placeholder="not set"
+        )
       label.field
         span.label Output
-        NumberInput(v-model="form.meta.price.output" fraction)
+        NumberInput(v-model="form.meta.price.output" fraction placeholder="not set")
       label.field
         span.label Cache read
         NumberInput(v-model="form.meta.price.cacheRead" fraction placeholder="as input")

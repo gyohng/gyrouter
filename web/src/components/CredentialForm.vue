@@ -194,8 +194,8 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
           span.hint Optional. A URL this credential's requests leave through.
         label.field
           span.label Concurrent requests
-          NumberInput.short(v-model="form.limit" :autofocus="isAtLimit")
-          span.hint 0 is unlimited. A request beyond it goes to the next target, or gets a 429 unless its policy waits for a free one.
+          NumberInput.short(v-model="form.limit" :autofocus="isAtLimit" placeholder="no limit")
+          span.hint A request beyond it goes to the next target, or gets a 429 unless its policy waits for a free one.
         .field
           q-toggle(v-model="form.shared" label="Limits are the account's" dense)
           span.hint For a subscription, whose models share one quota: a refusal of one cools them all.
