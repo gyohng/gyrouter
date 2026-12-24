@@ -15,7 +15,9 @@ section.sec(v-if="!config.models.length")
           span.gt-sm(v-if="!next && !i") Or paste a key, a URL or a curl command here.
       q-btn(v-if="i === next" color="dark" :label="s.what" :to="s.to")
   p.hint.moving(v-if="!next")
-    | Moving in? #[router-link(to="/settings#import") Bring a 9router backup or another gyrouter's config].
+    | Moving in? #[router-link(to="/settings#import") Bring a 9router backup or another gyrouter's config]
+    span.gt-sm , or drop the file here
+    | .
 
 section.now(v-else)
   .trends(v-if="isAnswered" :class="{ stale: !isRead }")
@@ -92,7 +94,7 @@ import { grouped } from '@/grouped'
 import { added, fetchSums, tokens, total } from '@/stores/analytics'
 import type { Cut, Sum } from '@/stores/analytics'
 import { caughtUp, follow, lapse } from '@/stores/arrivals'
-import { usePaste } from '@/paste'
+import { brought, useDrop, usePaste } from '@/paste'
 import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
 import { config } from '@/stores/config'
 import type { Request } from '@/stores/log'
@@ -125,6 +127,14 @@ const router = useRouter()
 
 usePaste(
   () => void router.push('/credentials?new'),
+  () => !config.credentials.length
+)
+
+useDrop(
+  ([file]) => {
+    brought.value = file
+    void router.push('/settings#import')
+  },
   () => !config.credentials.length
 )
 

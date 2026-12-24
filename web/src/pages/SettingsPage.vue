@@ -1,5 +1,5 @@
 <template lang="pug">
-q-page.page(@dragover="over" @drop="dropped")
+q-page.page
   PageBar(title="Settings")
     span.dim.ellipsis Saved as you change them
 
@@ -172,6 +172,7 @@ import PageBar from '@/components/PageBar.vue'
 import { attempt, confirmed } from '@/attempt'
 import { tell, type Back } from '@/erase'
 import { count } from '@/format'
+import { brought, useDrop } from '@/paste'
 import { fromNineRouter, type Backup } from '@/ninerouter'
 import { baseOf } from '@/presets'
 import { clone, config, exportConfig, importConfig, saveSettings, some } from '@/stores/config'
@@ -324,17 +325,7 @@ function picked(e: Event) {
   void bring(chosen)
 }
 
-function over(e: DragEvent) {
-  if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
-}
-
-function dropped(e: DragEvent) {
-  const [chosen] = e.dataTransfer!.files
-  if (!chosen) return
-
-  e.preventDefault()
-  void bring(chosen)
-}
+useDrop(([dropped]) => void bring(dropped!))
 
 // The file says itself whether it is a config, to replace this one, or a backup to add to it.
 async function bring(chosen: File) {
@@ -430,6 +421,9 @@ async function load() {
 }
 
 void attempt(load)
+
+if (brought.value) void bring(brought.value)
+brought.value = undefined
 
 // Opened while the server was away, the page has none of it yet.
 watch(

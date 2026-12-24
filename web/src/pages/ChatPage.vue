@@ -1,5 +1,5 @@
 <template lang="pug">
-q-page.page(@dragover="over" @drop="dropped")
+q-page.page
   PageBar(title="Chat" :open="chat.title")
     q-btn.lists(flat :icon="symOutlinedForum" label="Chats" @click="isListing = !isListing")
     q-btn(:icon="symOutlinedAdd" label="New chat" @click="pick()")
@@ -294,6 +294,7 @@ import PageBar from '@/components/PageBar.vue'
 import { erase } from '@/erase'
 import { fits, flat } from '@/find'
 import { ago } from '@/format'
+import { useDrop } from '@/paste'
 import { gone, useAsked } from '@/selection'
 import { chats, choose, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
 import { UNFINISHED } from '@/stores/chat'
@@ -726,17 +727,7 @@ function paste(e: ClipboardEvent) {
   void attach([...files])
 }
 
-function over(e: DragEvent) {
-  if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
-}
-
-function dropped(e: DragEvent) {
-  const files = [...e.dataTransfer!.files]
-  if (!files.length) return
-
-  e.preventDefault()
-  void attach(files)
-}
+useDrop(files => void attach(files))
 
 // The files become a part of the message, to be written around.
 async function attach(files: File[]) {
