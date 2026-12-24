@@ -14,13 +14,13 @@ function pairs(numbers: Record<string, number>) {
   return known.map(([name, n]) => `"${name}": ${n}`)
 }
 
-// Clients offer low to high by themselves, and what is above only when told.
-const above = (levels: string[]) => levels.filter(l => l === 'xhigh' || l === 'max')
+const USUAL = ['low', 'medium', 'high'] // the efforts of a model that thinks, where none are known
 
 const HELLO = '[{"role": "user", "content": "Say hello."}]'
 
 // opencode wants both limits or neither, and takes an output of 32,000 where it is not told.
-// Version 1 offers thinking and pictures only when told, and 2 takes it that pictures are fine.
+// Version 1 offers thinking and pictures only when told; 2 takes it that pictures are fine, and
+// offers no effort but those named.
 function described({ context, maxOutput, reasoning, input, levels }: About) {
   const known: string[] = []
   if (context) known.push(`"limit": { "context": ${context}, "output": ${maxOutput || 32000} }`)
@@ -30,19 +30,23 @@ function described({ context, maxOutput, reasoning, input, levels }: About) {
     known.push(`"modalities": { "input": [${takes}] }`)
   }
 
-  const variants = above(levels).map(l => `"${l}": { "reasoningEffort": "${l}" }`)
+  const efforts = levels.length || !reasoning ? levels : USUAL
+  const variants = efforts.map(l => `"${l}": { "reasoningEffort": "${l}" }`)
   if (variants.length) known.push(`"variants": { ${variants.join(', ')} }`)
 
   return known.length ? `{ ${known.join(', ')} }` : '{}'
 }
 
-// Without being told, pi offers no thinking and sends no pictures.
+// Without being told, pi offers no thinking and sends no pictures. It offers minimal to high to any
+// model that thinks, and what is above only when told; null takes one away.
 function listed({ id, context, maxOutput, reasoning, input, levels }: About) {
   const known = pairs({ contextWindow: context, maxTokens: maxOutput })
   if (reasoning) known.push('"reasoning": true')
   if (input.includes('image')) known.push('"input": ["text", "image"]')
 
-  const map = above(levels).map(l => `"${l}": "${l}"`)
+  const lacks = levels.length ? ['minimal', ...USUAL].filter(l => !levels.includes(l)) : []
+  const above = levels.filter(l => l === 'xhigh' || l === 'max')
+  const map = [...lacks.map(l => `"${l}": null`), ...above.map(l => `"${l}": "${l}"`)]
   if (map.length) known.push(`"thinkingLevelMap": { ${map.join(', ')} }`)
 
   return [`"id": "${id}"`, `"name": "${id}"`, ...known].join(', ')
