@@ -14,6 +14,7 @@ type Running struct {
 	Model      string `json:"model"`
 	API        string `json:"api"`
 	Stream     bool   `json:"stream"`
+	Session    string `json:"session"`    // as the client names it: the page's own chats by their ids
 	Credential string `json:"credential"` // the id of the one being asked now, "" before the first
 	Upstream   string `json:"upstream"`   // the model's name there
 	IsOver     bool   `json:"isOver,omitzero"`

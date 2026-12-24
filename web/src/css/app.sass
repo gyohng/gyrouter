@@ -157,6 +157,7 @@ h3
   letter-spacing: -0.025em
 
 .model
+  font-variant-numeric: normal // or its hyphens are as wide as figures
   color: var(--ink-3)
 
   b
@@ -400,7 +401,7 @@ table .model, .q-btn .model
   &:has(> .q-btn:not(.icon):last-child)
     padding-right: 20px
 
-  .model
+  .model, .q-form > & > h3
     font-size: 15px
     letter-spacing: -0.008em
 
@@ -583,6 +584,9 @@ a.chip:hover, button.chip:hover
   &.pick tbody tr
     cursor: pointer
     scroll-margin: 52px 0 8px // clear of the head that stays above
+
+  &.pick td:first-child b
+    font-weight: 500
 
   tbody tr:hover td
     background: var(--ground)
@@ -1185,7 +1189,7 @@ div.dialog // as particular as Quasar's own corners
     // its figures get a line of their own
     &:has(> .figs)
       flex-wrap: wrap
-      row-gap: 0
+      row-gap: 4px
       height: auto
       padding-block: 6px
 

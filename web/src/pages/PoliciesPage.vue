@@ -21,7 +21,7 @@ q-page.page
           )
             td
               .lane
-                span.ellipsis(:title="p.name") {{ p.name }}
+                b.ellipsis(:title="p.name") {{ p.name }}
                 span.chip(v-if="p.id === DEFAULT_POLICY") default
             td {{ strategies.find(s => s.id === p.strategy)?.name }}
             td.r {{ used(p.id) }}

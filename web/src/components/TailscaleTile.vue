@@ -13,7 +13,7 @@
       | Funnel comes back with it: the internet will reach it too.
     .lane
       q-input.grow(v-model="hostname" aria-label="Hostname" outlined dense @keydown.enter="turnOn")
-      q-btn(label="Turn on" color="dark" @click="turnOn")
+      q-btn(label="Turn on" @click="turnOn")
     .lane(v-if="state.tailscale.kept")
       span.hint.grow It comes back as the node it was.
       q-btn.small(text-color="negative" label="Forget" :loading="isForgetting" @click="forget")

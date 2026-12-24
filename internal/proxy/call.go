@@ -222,6 +222,7 @@ func (c *call) run(m *config.Model) {
 
 	c.running = c.s.begin(Running{
 		TS: c.began.UnixMilli(), Key: c.key.ID, Model: m.ID, API: c.ep.kind, Stream: c.stream,
+		Session: c.r.Header.Get("x-session-id"),
 	}, func() { stop(errStopped) })
 	defer c.s.end(c.running)
 

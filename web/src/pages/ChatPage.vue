@@ -25,7 +25,7 @@ q-page.page(@dragover="over" @drop="dropped")
           :href="`/chat?id=${c.id}`"
           @click.exact.prevent="pick(c.id, c.found)"
         )
-          i.st.busy(v-if="chats.running.has(c.id)")
+          i.st.busy(v-if="isAnswering(c.id)")
           span.grow
             .ellipsis {{ c.title }}
             .hint.ellipsis {{ c.found?.text ?? c.model }}
@@ -60,13 +60,13 @@ q-page.page(@dragover="over" @drop="dropped")
             :key="`${chat.id} ${i}`"
             :class="{ replaced: isEditing(chat) && i >= lastQuestion(chat) }"
             :turn="t"
-            :running="isRunning && i === chat.turns.length - 1"
+            :running="isAnswering(chat.id) && i === chat.turns.length - 1"
             :reading="!isAtEnd"
             :sought="landed === `${chat.id} ${i}`"
             @read="isAtEnd = false"
             @flip="attempt(() => flip(chat, t, $event))"
           )
-            .push(v-if="!isRunning || i < chat.turns.length - 1")
+            .push(v-if="!isAnswering(chat.id) || i < chat.turns.length - 1")
               q-btn.small(
                 v-if="isLast(i) && t.text && t.error && modelOf(chat.model)"
                 flat
@@ -362,6 +362,11 @@ const isTight = computed(() => Screen.width <= 900)
 
 const isRunning = computed(() => chats.running.has(chat.value.id))
 
+// Here, or on another page.
+function isAnswering(id: string) {
+  return chats.running.has(id) || state.running.some(r => r.session === id)
+}
+
 // Each chat has its own draft, which can be written before the chat has come.
 const text = computed({
   get: () => chats.drafts.get(draftID()) ?? '',
@@ -476,8 +481,8 @@ watch(
   { immediate: true }
 )
 
-// The page shows what was said elsewhere, as it is said or once it is come back to. A chat being answered or
-// changed here is left as it is.
+// The page shows what was said elsewhere, as it is said or once it is come back to. A chat being
+// answered or changed here is left as it is until that is over.
 async function refresh() {
   await loadChats()
 
@@ -501,7 +506,7 @@ function wake() {
 document.addEventListener('visibilitychange', wake)
 watch(() => state.live, wake)
 watch(
-  () => state.chatted,
+  [() => state.chatted, () => chats.running.size, () => isEditing(chat.value), isDirecting],
   () => chats.running.size || wake() // an answer coming here is saved every few seconds
 )
 onUnmounted(() => document.removeEventListener('visibilitychange', wake))
@@ -646,7 +651,7 @@ function edit() {
 // As in a shell, the arrow up in an empty field brings back what was said last.
 function recall(e: KeyboardEvent) {
   const { length } = chat.value.turns
-  if (!length || text.value || isRunning.value || !isLast(length - 1)) return
+  if (!length || text.value || isAnswering(chat.value.id) || !isLast(length - 1)) return
 
   e.preventDefault()
   edit()

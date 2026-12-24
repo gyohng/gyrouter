@@ -11,7 +11,7 @@ article.answer(v-else)
     MarkdownText.thought(v-if="isOpen" :text="turn.thinking")
 
   MarkdownText(v-if="turn.text" :text="turn.text")
-  .state(v-if="turn.error")
+  .state(v-if="turn.error && !running")
     i.st.failed
     span.said {{ turn.error }}
     q-btn.small(v-if="fix" v-bind="fix")

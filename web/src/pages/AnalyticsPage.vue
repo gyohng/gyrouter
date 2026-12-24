@@ -60,12 +60,28 @@ q-page.page
           :options="choices.model"
           :seen="sums.map(s => s.group[1]!)"
         )
+        q-btn.icon.small(
+          v-if="modelOf(only.model)"
+          flat
+          :icon="symOutlinedEdit"
+          title="Edit the model"
+          aria-label="Edit the model"
+          :to="{ path: '/models', query: { model: only.model } }"
+        )
         FilterChip(
           v-model="only.credential"
           label="Any credential"
           :options="choices.credential"
           :seen="sums.map(s => s.group[2]!)"
           :name-of="credentialName"
+        )
+        q-btn.icon.small(
+          v-if="credentialOf(only.credential)"
+          flat
+          :icon="symOutlinedEdit"
+          title="Edit the credential"
+          aria-label="Edit the credential"
+          :to="{ path: '/credentials', query: { id: only.credential } }"
         )
         q-btn.icon.gt-xs(
           flat
@@ -128,6 +144,11 @@ q-page.page
         | {{ money(covered) }} of this was answered by subscriptions, at list prices.
       p.hint(v-if="metric !== 'speed' && members.length > 1")
         | Answered by {{ members.map(m => `${m.name} (${figure(m.sum)})`).join(', ') }}.
+      p.hint(v-if="metric !== 'speed' && by === 'credential' && all.fellBack")
+        router-link(:to="{ path: '/log', query: logged({ outcome: 'fellback' }) }")
+          | {{ count(all.fellBack, 'request') }}
+        |
+        | got an answer only from a later target. What failed before it is not among the errors here.
       p.hint(v-if="isCut")
         | Requests are kept for
         |
@@ -908,7 +929,7 @@ watch(
 @media (min-width: 761px) and (max-width: 940px)
   .bar
     flex-wrap: wrap
-    row-gap: 0
+    row-gap: 4px
     height: auto
     padding-block: 6px
 

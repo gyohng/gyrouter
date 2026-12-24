@@ -506,7 +506,7 @@ async function keep(isSignInNext = false) {
   if (!isProcess.value) {
     Object.assign(form, { key: keyOf(form.key), baseURL: baseOf(form.baseURL) })
     follow()
-  }
+  } else form.name = form.name.trim() || props.item.name
 
   const { item } = props,
     isNewKey = !!item.id && form.key !== item.key,

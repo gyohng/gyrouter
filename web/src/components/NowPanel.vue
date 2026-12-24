@@ -272,6 +272,7 @@ onUnmounted(follow(arrived))
 .steps
   display: grid
   gap: 8px
+  max-width: 760px
   margin: 0
   padding: 0
   list-style: none

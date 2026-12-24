@@ -95,6 +95,7 @@ export type Running = {
   model: string
   api: string
   stream: boolean
+  session: string // as the client names it: a chat of this page by its id
   credential: string // the one being asked now; '' before the first
   upstream: string
   isOver?: boolean
