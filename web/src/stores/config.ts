@@ -242,8 +242,10 @@ export function filed(folder: string, upstream: string) {
   const name = upstream
     .replace(/^models\//, '')
     .replace('-{effort}', '')
-    .replace(/[\s*!]+/g, '-')
-  return `${folder}/${name}`.split('/').filter(Boolean).join('/')
+    .replace(/[\s*!\\]+/g, '-')
+  const parts = `${folder}/${name}`.split('/')
+
+  return parts.filter(p => !['', '.', '..'].includes(p)).join('/')
 }
 
 // Google lists its names after models/, and Ollama with the :latest that nobody types.

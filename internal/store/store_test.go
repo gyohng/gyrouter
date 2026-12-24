@@ -61,7 +61,7 @@ func TestLog(t *testing.T) {
 
 	rows := []Request{
 		{TS: at(1), Key: "k1", Model: "fast", Served: "glm/flash", Credential: "c1", Upstream: "glm-flash",
-			API: "chat", Stream: true, Status: 200, Attempts: 2, Trace: jsontext.Value(`[{"note":"moved on: Лимит"}]`),
+			API: "chat", Stream: true, Status: 200, Attempts: 2, Trace: jsontext.Value(`[{"note":"moved on: Лимит, \"llama3.3:70b\" gone"}]`),
 			TTFT: 100, Duration: 600, Input: 10, Output: 20, CacheRead: 5, Reasoning: 4, Cost: 0.25,
 			Bodies: &Bodies{
 				Request:  []byte(`{"image":"` + media + `","headers":{"Authorization": "Bearer abc"}}`),
@@ -137,6 +137,7 @@ func TestLog(t *testing.T) {
 			{Query{From: day, Text: "Flash  moved"}, "1"},
 			{Query{From: day, Text: "moved k2"}, ""},
 			{Query{From: day, Text: "лимит"}, "1"},
+			{Query{From: day, Text: `"llama3.3:70b" gone`}, "1"},
 			{Query{From: day, Text: "fl_sh"}, ""}, // no wildcards: it is searched for as typed
 			{Query{From: day, Before: 3}, "2 1"},
 			{Query{From: day, After: 1, Until: 2}, "2"},

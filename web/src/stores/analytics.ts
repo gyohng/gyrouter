@@ -71,9 +71,10 @@ export function isAmong(r: Request, { key, model, credential, text }: Only) {
   if (!text) return true
 
   const names = `${r.model} ${r.served} ${r.upstream} ${r.client}`
+  const trace = JSON.stringify(r.trace).replaceAll('\\"', '"')
   const said = text.replace(/^the upstream said: /, '') // to a client; the log leaves it out
 
-  return says(`${names} ${JSON.stringify(r.trace)}`, said)
+  return says(`${names} ${trace}`, said)
 }
 
 function isWithin(r: Request, { from, to }: Span) {

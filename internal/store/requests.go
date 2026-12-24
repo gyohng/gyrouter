@@ -155,8 +155,11 @@ func (q Query) where() (string, []any) {
 		add("(model = ? OR served = ?)", q.Model, q.Model)
 	}
 
+	// The trace is JSON, where a quote in a message has a backslash before it.
+	const said = `concat_ws(char(10), model, served, upstream, replace(trace, '\"', '"'), client)`
+
 	for word := range strings.FieldsSeq(strings.ToLower(q.Text)) {
-		add(`instr(folded(concat_ws(char(10), model, served, upstream, trace, client)), ?)`, word)
+		add(`instr(folded(`+said+`), ?)`, word)
 	}
 
 	return strings.Join(where, " AND "), args

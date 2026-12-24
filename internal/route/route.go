@@ -656,6 +656,14 @@ type Cooling struct {
 	Reset   time.Time `json:"reset,omitzero"` // when the upstream said its limit lifts
 }
 
+// HasAnswered tells whether a target ever did, as one that is not there never has.
+func (r *Router) HasAnswered(l Leaf) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return !r.answered[l.key()].IsZero()
+}
+
 // State is what is cooling down, and when each target last answered.
 func (r *Router) State() (cooling []Cooling, answered map[string]time.Time) {
 	r.mu.Lock()

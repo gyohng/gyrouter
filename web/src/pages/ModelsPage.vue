@@ -580,7 +580,10 @@ async function offerName(was: string, id: string) {
     message: `Clients that ask for ${was} are refused now.${asked}`,
     timeout: 15_000,
     multiLine: true,
-    actions: [{ label: `Keep ${was} too`, color: 'white', handler }],
+    actions: [
+      { label: `Keep ${was} too`, color: 'white', handler },
+      { label: 'Close', color: 'white' },
+    ],
   }) as () => void
 }
 

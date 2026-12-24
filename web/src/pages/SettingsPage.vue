@@ -42,6 +42,9 @@ q-page.page
             aria-label="Public URL"
             inputmode="url"
             placeholder="https://llm.example.net"
+            :rules="[v => isAddress(completed(v)) || 'An address like https://llm.example.net']"
+            lazy-rules
+            hide-bottom-space
             outlined
             dense
           )
@@ -238,12 +241,8 @@ function completed(address: string) {
   return baseOf(address).replace(/(\/v1)?\/*$/, '')
 }
 
-async function keep(settings: Settings) {
-  const { publicURL } = settings
-  if (publicURL && !/^https?:\/\/[^\s/]+(\/\S*)?$/.test(publicURL))
-    throw new Error('The public URL has to be an address like https://llm.example.net')
-
-  await saveSettings(settings)
+function isAddress(url: string) {
+  return !url || /^https?:\/\/[^\s/]+(\/\S*)?$/.test(url)
 }
 
 // A switch is saved at once, a field when it is left; during a save, right after it.
@@ -256,13 +255,17 @@ async function store() {
   while (isDue && !isSame(form, config.settings)) {
     isDue = false
 
+    // an address with a slip in it stays to be mended, and keeps nothing else from being saved
     const sent = clone(form)
+    if (!isAddress(sent.publicURL)) sent.publicURL = config.settings.publicURL
+    if (isSame(sent, config.settings)) continue
+
     if (!(await isMeant(sent))) {
       takeBack(sent)
       continue
     }
 
-    if (!(await attempt(() => keep(sent), 'Saved'))) takeBack(sent)
+    if (!(await attempt(() => saveSettings(sent), 'Saved'))) takeBack(sent)
   }
 
   isStoring = false

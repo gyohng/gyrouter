@@ -779,8 +779,11 @@ function download() {
 
   const head = lines.value === pairs.value ? 'key,model' : shownBy.value,
     csv = [`${head},${COLUMNS.join(',')}`, ...rows].join('\n'),
-    { from, to } = span.value
-  exportFile(`gyrouter-${shownBy.value}-${dated(from)}-${dated(to - 1)}.csv`, csv, 'text/csv')
+    { from, to } = span.value,
+    name = `gyrouter-${shownBy.value}-${dated(from)}-${dated(to - 1)}.csv`
+
+  // Excel reads accents only behind the mark.
+  exportFile(name, csv, { mimeType: 'text/csv', byteOrderMark: '\uFEFF' })
 }
 
 // An answer to what was asked before is not shown.

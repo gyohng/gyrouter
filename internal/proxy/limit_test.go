@@ -2,12 +2,14 @@ package proxy
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/route"
 )
 
 func TestKeyLimits(t *testing.T) {
@@ -220,17 +222,24 @@ func TestNoSuchPath(t *testing.T) {
 			ID: "alone", Targets: []config.Target{{Credential: "a", Model: "m"}},
 		})
 	})
-	w.plays["a/m"] = []http.HandlerFunc{
-		reply(404, `{"error":"no such path"}`),
-		reply(200, `{"choices":[{"message":{"content":"Hi"}}]}`),
+
+	missing, answer := reply(404, `{"error":"no such path"}`),
+		reply(200, `{"choices":[{"message":{"content":"Hi"}}]}`)
+	w.plays["a/m"] = []http.HandlerFunc{answer, missing, answer}
+
+	chat := func() int { return w.post("/v1/chat/completions", `{"model":"alone","messages":[]}`).status }
+	embed := func() int { return w.post("/v1/embeddings", `{"model":"alone","input":"hi"}`).status }
+
+	if got := []int{chat(), embed(), chat()}; !slices.Equal(got, []int{200, 404, 200}) {
+		t.Errorf("a chat, an embedding and a chat: %v", got)
 	}
 
-	if got := w.post("/v1/embeddings", `{"model":"alone","input":"hi"}`); got.status != 404 {
-		t.Errorf("an embedding: %d %s", got.status, got.body)
-	}
+	// One that never answered may not be there at all.
+	w.s.Router = route.New()
+	w.plays["a/m"] = []http.HandlerFunc{missing}
 
-	if got := w.post("/v1/chat/completions", `{"model":"alone","messages":[]}`); got.status != 200 {
-		t.Errorf("a chat after it: %d %s", got.status, got.body)
+	if got := []int{embed(), embed()}; !slices.Equal(got, []int{502, 429}) {
+		t.Errorf("two embeddings by what is not there: %v", got)
 	}
 }
 

@@ -35,6 +35,9 @@ export function offerSwap(was: Model, now: Model) {
     message: `${said} ${others.length === 1 ? 'asks' : 'ask'} ${names} for ${from}`,
     timeout: 15_000,
     multiLine: true,
-    actions: [{ label: `Change to ${to}`, color: 'white', handler }],
+    actions: [
+      { label: `Change to ${to}`, color: 'white', handler },
+      { label: 'Close', color: 'white' },
+    ],
   })
 }

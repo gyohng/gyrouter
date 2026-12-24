@@ -402,9 +402,10 @@ onUnmounted(() => (isGone.value = true))
 
 async function store() {
   const models = listed.value!.filter(l => ticked.value.includes(l.id)).flatMap(imported)
+  const into = filed(folder.value, '')
   const said = isStandIn.value
     ? `${count(models.length, 'model')} can use ${credentialName(credential.value)}`
-    : `${count(models.length, 'model')} imported${folder.value && ` into ${folder.value}`}`
+    : `${count(models.length, 'model')} imported${into && ` into ${into}`}`
 
   const isFirst = !config.models.length
 
@@ -413,7 +414,7 @@ async function store() {
   isBusy.value = false
   if (!isStored) return
 
-  if (!isStandIn.value) emit('imported', folder.value)
+  if (!isStandIn.value) emit('imported', into)
   if (isFirst && !isGone.value) void router.push('/') // where the snippet to paste is
   emit('done', '')
 }

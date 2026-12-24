@@ -416,10 +416,13 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 		f.Class = route.Request
 	}
 
-	// Nor does the 404 of one that only chats, asked for an embedding or a picture.
-	if f != nil && f.Class == route.NotFound && c.ep.kind != c.ep.api &&
-		slices.Contains([]string{"", "chat"}, c.cfg.Kind(l.Model)) {
-		f.Class = route.Request
+	// Nor does the 404 of one that only chats, asked for an embedding or a picture. One whose kind
+	// is not known may not be there at all, unless it has answered before.
+	if f != nil && f.Class == route.NotFound && c.ep.kind != c.ep.api {
+		kind := c.cfg.Kind(l.Model)
+		if kind == "chat" || kind == "" && c.s.Router.HasAnswered(l) {
+			f.Class = route.Request
+		}
 	}
 
 	step.Ms = time.Since(began).Milliseconds()

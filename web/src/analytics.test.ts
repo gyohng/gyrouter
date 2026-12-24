@@ -14,6 +14,7 @@ function request(over: Partial<Request>) {
     ts: 1010,
     attempts: 1,
     cost: 0.5,
+    trace: [],
     ...tokens,
     ...timing,
     ...names,

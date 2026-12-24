@@ -739,8 +739,8 @@ async function attach(files: File[]) {
       parts = read.flatMap(r => (r.status === 'fulfilled' ? r.value : []))
     if (parts.length) text.value = [text.value.trimEnd(), ...parts].filter(Boolean).join('\n\n')
 
-    const refused = read.find(r => r.status === 'rejected')
-    if (refused) throw refused.reason
+    const refused = read.flatMap(r => (r.status === 'rejected' ? (r.reason as Error).message : []))
+    if (refused.length) throw new Error(refused.join('; '))
   })
   field.value?.focus()
 }

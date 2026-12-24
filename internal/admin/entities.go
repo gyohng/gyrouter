@@ -119,8 +119,13 @@ func (s *Server) undo(w http.ResponseWriter, r *http.Request) {
 		steps := s.standing()
 		last := len(steps) - 1
 
-		if last < 0 || steps[last].id != r.PathValue("id") {
+		at := slices.IndexFunc(steps, func(d step) bool { return d.id == r.PathValue("id") })
+		if at < 0 {
 			return errLate
+		}
+
+		if at < last {
+			return errOlder
 		}
 
 		*c = *steps[last].before
@@ -146,6 +151,7 @@ func (s *Server) standing() []step {
 var (
 	errMissing = errors.New("that is not here any more")
 	errLate    = errors.New("something else was changed since: it can no longer be undone")
+	errOlder   = errors.New("something else was changed since: undo that first")
 	errOrder   = errors.New("an order names every one, once")
 )
 

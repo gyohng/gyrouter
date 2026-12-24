@@ -59,7 +59,7 @@ export const clients: { name: string; minds?: boolean; note?: string; snippet: S
     snippet: (base, key, [{ id, context }]) => `export ANTHROPIC_BASE_URL=${base}
 export ANTHROPIC_AUTH_TOKEN=${key}
 export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
-${context ? `export CLAUDE_CODE_MAX_CONTEXT_TOKENS=${context}\n` : ''}claude --model ${id}`,
+${context ? `export CLAUDE_CODE_MAX_CONTEXT_TOKENS=${context}\n` : ''}claude --model '${id}'`,
   },
   {
     name: 'Codex',
