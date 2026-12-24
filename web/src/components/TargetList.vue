@@ -512,17 +512,22 @@ function learnedBy(t: Target) {
 
 .why
   display: flex
-  align-items: center
+  align-items: flex-start
   gap: 6px
-  min-height: 24px
-  padding: 4px 8px 8px 52px
+  padding: 0 8px 4px 52px
   font-size: 12px
   line-height: 16px
   color: var(--ink-2)
 
+  // level with a button, which stands beside the first line
+  > div
+    padding-block: 4px
+
   .st
-    align-self: flex-start
-    margin-top: 3px
+    margin-top: 7px
+
+    &.untried
+      margin-top: 9px
 
 .more
   display: grid

@@ -4,7 +4,6 @@ q-page.page
     span.dim.ellipsis.gt-xs {{ summary }}
     q-btn.small(
       v-if="askable.length > 1"
-      flat
       :label="shown.length < config.credentials.length ? 'Test these' : 'Test all'"
       title="Sends a short hello through each one, to a model in use"
       :loading="isTryingAll"

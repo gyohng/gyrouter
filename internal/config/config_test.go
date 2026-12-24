@@ -122,6 +122,12 @@ func TestCheck(t *testing.T) {
 				Model{ID: "a", Targets: []Target{{Use: "b"}}},
 				Model{ID: "b", Targets: []Target{{Use: "a"}}})
 		}, "leads back to itself"},
+		{"cycle further on", func(c *Config) {
+			c.Models = append(c.Models,
+				Model{ID: "z", Targets: []Target{{Use: "a"}}},
+				Model{ID: "a", Targets: []Target{{Use: "b"}}},
+				Model{ID: "b", Targets: []Target{{Use: "a"}}})
+		}, `"a" leads back to itself`},
 		{"self reference", func(c *Config) {
 			c.Models[0].Targets = []Target{{Use: "glm/glm-5.4"}}
 		}, "itself"},

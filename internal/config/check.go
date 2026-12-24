@@ -306,36 +306,40 @@ func (c *Config) checkModel(m *Model) error {
 	return nil
 }
 
-// cycle returns a model that reaches itself through its use targets, or "".
+// cycle returns a model on a loop, one that reaches itself through its use targets, or "".
 func (c *Config) cycle() string {
 	const visiting, done = 1, 2
 	state := make(map[string]int, len(c.Models))
 
-	var loops func(id string) bool
-	loops = func(id string) bool {
+	var loop func(id string) string
+	loop = func(id string) string {
 		switch state[id] {
 		case visiting:
-			return true
+			return id
 		case done:
-			return false
+			return ""
 		}
 
 		state[id] = visiting
 
 		for _, t := range c.models[id].Targets {
-			if t.Use != "" && loops(t.Use) {
-				return true
+			if t.Use == "" {
+				continue
+			}
+
+			if on := loop(t.Use); on != "" {
+				return on
 			}
 		}
 
 		state[id] = done
 
-		return false
+		return ""
 	}
 
 	for _, m := range c.Models {
-		if loops(m.ID) {
-			return m.ID
+		if on := loop(m.ID); on != "" {
+			return on
 		}
 	}
 

@@ -43,6 +43,10 @@ header
   > .q-btn
     margin-left: -6px
 
+// what it holds says more than what it is for
+.shut header:has(.chips .chip) .hint
+  display: none
+
 @media (max-width: 760px)
   .shut .hint
     display: none

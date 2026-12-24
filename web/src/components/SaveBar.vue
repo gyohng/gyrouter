@@ -63,7 +63,7 @@ function told({ path }: Change, v: unknown) {
   flex-wrap: wrap
   align-items: center
   gap: 8px
-  padding: 10px 12px
+  padding: 10px 20px 10px 12px
   border-top: 1px solid var(--line)
   background: var(--paper)
 

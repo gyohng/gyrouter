@@ -250,7 +250,7 @@ onUnmounted(follow(arrived))
 // The same columns in every row: what, how it is, what the upstream said, what to do.
 .row
   display: grid
-  grid-template-columns: 14px minmax(0, 3fr) 250px minmax(0, 5fr) 150px
+  grid-template-columns: 14px minmax(0, 4fr) 300px minmax(0, 4fr) 150px
   align-items: center
   gap: 0 10px
   min-height: 40px

@@ -249,6 +249,7 @@ import {
   credentialOf,
   DEFAULT_POLICY,
   filed,
+  folderOf,
   folderFor,
   isPeer,
   modelOf,
@@ -356,11 +357,13 @@ const kind = computed({
   },
 })
 
-// The copy has another name to go by, or none yet, and is for the same.
+// The copy has another name to go by, or none yet, and is for the same, in the same folder.
 function duplicate() {
-  const copy = clone(form)
+  const copy = clone(form),
+    folder = folderOf(props.item.id)
+
   if (!isChat.value) copy.meta.kind = kind.value
-  emit('copy', { ...copy, id: '' })
+  emit('copy', { ...copy, id: folder && `${folder}/` })
 }
 
 // Only what writes an answer thinks about it, and does so at a speed.
@@ -383,7 +386,7 @@ async function discover() {
 // A model is filled in from the target it begins with, and again from another picked in its
 // place. What the operator wrote meanwhile stays, and so does a name once it is saved.
 const { id, meta, efforts } = clone(form)
-let given = { id: props.item.id ? '' : id, meta, efforts },
+let given = { id: id.endsWith('/') ? id : '', meta, efforts },
   turn = 0
 
 watch(
@@ -444,12 +447,12 @@ async function begin(t: Target) {
   given = clone(fresh)
 }
 
-// The one that moves up where the first is taken away is begun with too.
+// Whatever comes first is begun with, wherever it stood before.
 watch(
   () => form.targets[0],
   (now, was) => {
     if (!was || !now?.credential || !now.model || now.model === was.model) return
-    if (!form.targets.includes(was)) void begin(now)
+    void begin(now)
   }
 )
 
@@ -529,8 +532,16 @@ const hasPolicy = computed(
   () => !!form.policy || form.targets.length > 1 || config.policies.length > 1
 )
 
+// Some give the same model a maker's name in front.
+const isUnlike = computed(() => {
+  const named = form.targets.filter(t => t.model).map(t => t.model!.split('/').pop())
+  return new Set(named).size > 1
+})
+
 const reports = computed(() => {
   const isLent = form.targets[0]?.use !== undefined
+  if (!isLent && isUnlike.value)
+    return 'What /v1/models reports. All targets are counted at this one price: add them as models to have each at its own.'
   if (!isLent) return 'What /v1/models reports, and costs are counted by.'
 
   return "What /v1/models reports: its first member's, while there is no more here than a context or an output limit. Costs go by the member that answers."
@@ -573,6 +584,9 @@ const isMixed = computed(() => {
 
 // A target goes after those of its own provider: a second subscription before the paid key.
 function add(target: Partial<Target>) {
+  // The row a new model starts with is not wanted where it stands on other models.
+  if (target.use) form.targets = form.targets.filter(t => t.use || t.model)
+
   const own = credentialOf(target.credential),
     isNear = (t: Target) => !!own && isPeer(own, credentialOf(t.credential))
 

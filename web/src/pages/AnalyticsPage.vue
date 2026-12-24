@@ -902,6 +902,9 @@ watch(
     flex-basis: 100%
 
 @media (max-width: 760px)
+  .bar > .seg
+    margin-left: 12px
+
   .tools > .lane
     flex-wrap: wrap
     gap: 4px
