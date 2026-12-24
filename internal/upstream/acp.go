@@ -280,7 +280,7 @@ func (p *Local) offered(ctx context.Context, cr *config.Credential) ([]Listed, e
 	}
 
 	for _, o := range session.Options {
-		if o.ID != session.chooser() {
+		if len(session.Models.Available) > 0 || o.ID != session.chooser() {
 			continue
 		}
 

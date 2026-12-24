@@ -594,6 +594,8 @@ func TestScript(t *testing.T) {
 			"start\ntext \"{\\\"choices\\\":[\\\"a\\\"],\\n\\\"error\\\":\\\"none\\\"}\"\nstop end\n", ""},
 		{"an error in place of a completion", `echo '{"error":{"message":"invalid key"}}'`,
 			"start\nerror \"invalid key\"\n", ""},
+		{"and one that ends badly too", `echo '{"error":{"message":"invalid key"}}'; echo "(22)" >&2; exit 22`,
+			"start\nerror \"invalid key\"\n", ""},
 	}
 
 	for _, c := range cases {

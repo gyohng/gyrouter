@@ -143,7 +143,9 @@ q-page.page
       p.hint(v-if="metric === 'cost' && covered")
         | {{ money(covered) }} of this was answered by subscriptions, at list prices.
       p.hint(v-if="metric !== 'speed' && members.length > 1")
-        | Answered by {{ members.map(m => `${m.name} (${figure(m.sum)})`).join(', ') }}.
+        | Answered by {{ members.join(', ') }}.
+      p.hint(v-if="metric !== 'speed' && by !== 'model' && askers.length > 1")
+        | Asked for as {{ askers.join(', ') }}.
       p.hint(v-if="metric !== 'speed' && by === 'credential' && all.fellBack")
         router-link(:to="{ path: '/log', query: logged({ outcome: 'fellback' }) }")
           | {{ count(all.fellBack, 'request') }}
@@ -552,12 +554,16 @@ function ranked(under: (s: Sum) => string, name: (id: string) => string) {
 
 const groups = computed(() => ranked(...UNDER[by.value]))
 
-// Which models answered for the one shown, as those of a combo do.
-const members = computed(() => {
-  const own = only.model ? sums.value.filter(s => s.group[4]) : []
-  const list = split(own, s => s.group[4]!).sort((a, b) => pick(b) - pick(a))
-  return list.map(sum => ({ name: sum.group[0]!, sum }))
-})
+// Which models answered for the one shown, as those of a combo do, and by which names it was
+// asked for, as one in a combo is.
+const members = computed(() => named(4)),
+  askers = computed(() => named(1))
+
+function named(column: number) {
+  const own = only.model ? sums.value.filter(s => s.group[column]) : []
+  const list = split(own, s => s.group[column]!).sort((a, b) => pick(b) - pick(a))
+  return list.map(sum => `${sum.group[0]} (${figure(sum)})`)
+}
 
 // Beside a name, a cost has to look like one.
 function figure(s: Sum) {

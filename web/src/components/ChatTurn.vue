@@ -52,7 +52,7 @@ import ModelName from '@/components/ModelName.vue'
 import { rate, secs, whole } from '@/format'
 import { speed, takes, type Stats, type Turn } from '@/stores/chat'
 import { modelOf } from '@/stores/config'
-import { cure, targetHealth } from '@/stores/state'
+import { cure, modelHealth, targetHealth } from '@/stores/state'
 
 // sought: a search found something in it
 const props = defineProps<{ turn: Turn; running: boolean; reading: boolean; sought: boolean }>()
@@ -82,8 +82,11 @@ async function unfold() {
 
 // What there still is to put right about the model's targets.
 const fix = computed(() => {
-  const targets = props.turn.error ? modelOf(props.turn.model!)?.targets : undefined
-  return targets?.map(t => cure(t, targetHealth(t))).find(Boolean)
+  const m = props.turn.error ? modelOf(props.turn.model!) : undefined
+  const found = m?.targets.map(t => cure(t, targetHealth(t))).find(Boolean)
+  if (found || !m || modelHealth(m).state !== 'out') return found
+
+  return { label: 'Open the targets', to: { path: '/models', query: { model: m.id } } }
 })
 
 const picked = ref<boolean>()

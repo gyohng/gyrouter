@@ -916,6 +916,8 @@ func (c *call) record(model string, status int, f *route.Failure) {
 			own := []string{"key_limit", "key_off", "model_not_found", "model_denied"}
 			if slices.Contains(own, f.Code) {
 				row.Error = f.Code
+			} else {
+				row.Credential, row.Upstream = c.away()
 			}
 
 			c.trace = append(c.trace, Step{Class: f.Class, Note: f.Message})
@@ -946,6 +948,28 @@ func (c *call) record(model string, status int, f *route.Failure) {
 	}
 
 	c.s.Store.Add(row)
+}
+
+// away is the target to look at where none was free: rather one that will not come back by
+// itself. The log shows the same one.
+func (c *call) away() (credential, upstream string) {
+	limits := []route.Class{route.Quota, route.RateLimit, route.Overloaded}
+
+	for _, s := range c.trace {
+		if !s.Skipped || s.Class == "" {
+			continue
+		}
+
+		if !slices.Contains(limits, s.Class) {
+			return s.ID, s.Upstream
+		}
+
+		if credential == "" {
+			credential, upstream = s.ID, s.Upstream
+		}
+	}
+
+	return credential, upstream
 }
 
 // passedOver counts the targets that were cooling down when their turn came, ahead of the one

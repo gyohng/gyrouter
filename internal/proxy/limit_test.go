@@ -162,6 +162,26 @@ func TestNoModelLogged(t *testing.T) {
 	}
 }
 
+// What finds no account free is filed under the one that is away.
+func TestUnaskedLogged(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Models = append(c.Models, config.Model{
+			ID: "alone", Targets: []config.Target{{Credential: "a", Model: "m"}},
+		})
+	})
+	w.plays["a/m"] = []http.HandlerFunc{reply(429, `{"error":{"code":"insufficient_quota"}}`)}
+
+	for range 2 {
+		w.post("/v1/chat/completions", `{"model":"alone","messages":[]}`)
+	}
+
+	for i, row := range w.logged(2) {
+		if row.Credential != "a" || row.Upstream != "m" || (row.Error == "unasked") != (row.Attempts == 0) {
+			t.Errorf("row %d is logged as %+v", i, row)
+		}
+	}
+}
+
 func TestCompact(t *testing.T) {
 	const body = `{"model":"one","input":"hi"}`
 

@@ -401,11 +401,15 @@ function access(k: Key) {
   if (!allowed.length) return k.models.length ? 'All models, but' : 'All models'
 
   const folders = allowed.filter(p => p.endsWith('/*')).length
-  const models = allowed.length - folders
+  const patterns = allowed.filter(p => p.includes('*')).length - folders
+  const models = allowed.length - folders - patterns
 
-  return [folders && count(folders, 'folder'), models && count(models, 'model')]
-    .filter(Boolean)
-    .join(', ')
+  const parts = [
+    folders && count(folders, 'folder'),
+    patterns && count(patterns, 'pattern'),
+    models && count(models, 'model'),
+  ]
+  return parts.filter(Boolean).join(', ')
 }
 
 function isSpent(k: Key) {

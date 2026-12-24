@@ -11,7 +11,7 @@ import {
   modelOf,
   talks,
 } from '@/stores/config'
-import type { Meta, Model, Settings, Target } from '@/stores/config'
+import type { Credential, Meta, Model, Settings, Target } from '@/stores/config'
 
 // A target, or a whole credential, that the router is leaving alone.
 export type Cooling = {
@@ -297,8 +297,9 @@ export function cooled(c: Cooling): Health {
   }
 }
 
-const isLimit = (c: Cooling) => LIMITS.includes(c.class),
-  liftsAt = (c: Cooling) => Date.parse(c.reset ?? c.until)
+const isLimit = (c: Cooling) => LIMITS.includes(c.class)
+
+export const liftsAt = (c: Cooling) => Date.parse(c.reset ?? c.until)
 
 // The router keeps a limit until a request finds it lifted. One that has is no trouble, unless
 // it is a quota nobody said the end of.
@@ -351,10 +352,12 @@ export function coolingOf(id: string) {
   return cooling.value.filter(c => c.key === id || c.key.startsWith(`${id}/`))
 }
 
+const isSignedOut = (c?: Credential) => c?.auth === 'oauth' && !c.oauth?.expires
+
 export function credentialHealth(id: string): Health {
   const c = credentialOf(id)
   if (c?.parked) return { state: 'out', text: 'Parked' }
-  if (c?.auth === 'oauth' && !c.oauth?.expires) return { state: 'out', text: 'Signed out' }
+  if (isSignedOut(c)) return { state: 'out', text: 'Signed out' }
 
   const all = coolingOf(id)
   const cooling = all.find(c => c.key === id) ?? all[0]
@@ -478,6 +481,7 @@ export function targetHealth(t: Target): Health {
   const key = `${t.credential}/${t.model}`
   const cools = cooling.value.find(c => c.key === t.credential || c.key === key)
   if (cools) return cooled(cools)
+  if (isSignedOut(credentialOf(t.credential))) return { state: 'out', text: 'Signed out' }
 
   const health = working(t.credential!),
     at = answeredAt(t)

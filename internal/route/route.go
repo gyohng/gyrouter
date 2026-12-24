@@ -49,8 +49,14 @@ type Router struct {
 	cooling  map[string]*cooldown // by "<credential>/<upstream model>", and by credential
 	busy     map[string]int       // requests in flight, by credential
 	turn     map[string]int       // where round-robin starts next, by model
-	owed     map[string][]int     // what weighted turns owe each target, by model
+	owed     map[string]*debts    // of weighted turns, by model
 	answered map[string]time.Time // when each target last answered, by its key
+}
+
+// debts are what weighted turns owe each target, for as long as targets and weights stay.
+type debts struct {
+	targets []config.Target
+	owed    []int
 }
 
 type cooldown struct {
@@ -71,7 +77,7 @@ func New() *Router {
 		cooling:  map[string]*cooldown{},
 		busy:     map[string]int{},
 		turn:     map[string]int{},
-		owed:     map[string][]int{},
+		owed:     map[string]*debts{},
 		answered: map[string]time.Time{},
 	}
 }
@@ -365,12 +371,17 @@ func (r *Router) weigh(m *config.Model, live []int) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	owed := r.owed[m.ID]
-	if len(owed) != len(m.Targets) {
-		owed = make([]int, len(m.Targets))
-		r.owed[m.ID] = owed
+	isSame := func(a, b config.Target) bool {
+		return a.Credential == b.Credential && a.Model == b.Model && a.Use == b.Use && a.Weight == b.Weight
 	}
 
+	d := r.owed[m.ID]
+	if d == nil || !slices.EqualFunc(d.targets, m.Targets, isSame) {
+		d = &debts{m.Targets, make([]int, len(m.Targets))}
+		r.owed[m.ID] = d
+	}
+
+	owed := d.owed
 	first, total := 0, 0
 
 	for n, i := range live {

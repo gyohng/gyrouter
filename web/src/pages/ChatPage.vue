@@ -300,7 +300,7 @@ import { flip, goOn, isEditing, lastQuestion, loadChats, retry, say, stopChat } 
 import type { Chat, Found } from '@/stores/chat'
 import { LEVELS, modelOf, talks, told } from '@/stores/config'
 import { requestAt } from '@/stores/log'
-import { isReady, leaves, modelHealth, nextStep, now, state } from '@/stores/state'
+import { isReady, leaves, liftsAt, modelHealth, nextStep, now, state } from '@/stores/state'
 import type { Health } from '@/stores/state'
 import { vWalk } from '@/walk'
 
@@ -426,7 +426,7 @@ const trouble = computed(() => {
   const targets = leaves(model)
   if (targets.length < 2) return (targets[0] ?? health).text
 
-  const until = (h: Health) => (h.cooling ? Date.parse(h.cooling.until) : Infinity),
+  const until = (h: Health) => (h.cooling ? liftsAt(h.cooling) : Infinity),
     [soonest] = targets.filter(h => h.state === 'cooling').sort((a, b) => until(a) - until(b)),
     next = targets.find(h => h.state === 'busy') ?? soonest ?? targets[0]!
 

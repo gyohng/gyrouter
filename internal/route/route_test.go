@@ -403,6 +403,25 @@ func TestWeighted(t *testing.T) {
 	// What fails falls to the next in the list, whatever its weight.
 	f.fails["a/m"] = &Failure{Class: Request}
 	f.expect("weighted", "a/m b/m", "")
+
+	// New weights begin anew, with nothing to make up for from the old ones.
+	f = newFixture(t)
+	m := f.cfg.Model("weighted")
+
+	weigh := func(a int) {
+		m.Targets = slices.Clone(m.Targets)
+		m.Targets[0].Weight = a
+	}
+
+	weigh(90)
+	for range 4 {
+		f.expect("weighted", "a/m", "")
+	}
+
+	weigh(1)
+	for _, want := range []string{"a/m", "b/m", "c/m", "a/m", "b/m", "c/m"} {
+		f.expect("weighted", want, "")
+	}
 }
 
 func TestRandom(t *testing.T) {

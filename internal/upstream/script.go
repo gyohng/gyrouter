@@ -104,6 +104,11 @@ func (p *Local) script(
 			return ctx.Err()
 		}
 
+		if events, _ := completion(held); len(events) > 0 && events[0].Kind == "error" {
+			emit(events[0])
+			return nil
+		}
+
 		if begun && !streams && said.isEmpty() {
 			return errors.New(lastWords(string(printed.kept)))
 		}
