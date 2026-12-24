@@ -86,6 +86,11 @@ test('in a container, a server on this machine is reached by the name it has the
   state.inDocker = false
 })
 
+test('an address is known in the line it was copied with', () => {
+  for (const said of ['"https://api.deepseek.com"', 'base_url="https://api.deepseek.com",'])
+    expect(fromURL(said)?.preset).toBe('DeepSeek')
+})
+
 test('a base URL is made whole, and rid of what gyrouter adds', () => {
   const cases = {
     '': '',
@@ -96,6 +101,9 @@ test('a base URL is made whole, and rid of what gyrouter adds', () => {
     'https://a.example/v1/chat': 'https://a.example/v1/chat',
     'api.x.ai/v1': 'https://api.x.ai/v1',
     'spark:8000/v1': 'http://spark:8000/v1',
+    '"https://api.x.ai/v1",': 'https://api.x.ai/v1',
+    "export OPENAI_BASE_URL='https://api.x.ai/v1'": 'https://api.x.ai/v1',
+    'htp://api.x.ai/v1': 'htp://api.x.ai/v1',
   }
 
   for (const [typed, base] of Object.entries(cases)) expect(baseOf(typed)).toBe(base)
@@ -111,7 +119,7 @@ test('a key loses what was copied with it', () => {
 })
 
 test('an environment loses what only a shell reads', () => {
-  expect(envOf('export A="b c"\nB=\'d\'\nC=say "e"')).toBe('A=b c\nB=d\nC=say "e"')
+  expect(envOf('export A = "b c"\nB=\'d\'\nC=say "e"')).toBe('A=b c\nB=d\nC=say "e"')
 })
 
 test('headers are taken from a curl command and from JSON', () => {

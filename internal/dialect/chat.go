@@ -37,11 +37,27 @@ type chatCall struct {
 	ID       string `json:"id,omitzero"`
 	Type     string `json:"type,omitzero"`
 	Function struct {
-		Name      string `json:"name,omitzero"`
-		Arguments string `json:"arguments"`
+		Name      string   `json:"name,omitzero"`
+		Arguments chatArgs `json:"arguments"`
 	} `json:"function,omitzero"`
 	Custom *chatCustom `json:"custom,omitzero"`
 	Extra  chatExtra   `json:"extra_content,omitzero"`
+}
+
+// chatArgs is the arguments of a call, JSON inside a string. Some servers send the object itself.
+type chatArgs string
+
+func (a *chatArgs) UnmarshalJSON(b []byte) error {
+	switch jsontext.Value(b).Kind() {
+	case 'n':
+		*a = ""
+	case '"':
+		return json.Unmarshal(b, (*string)(a))
+	default:
+		*a = chatArgs(b)
+	}
+
+	return nil
 }
 
 // chatExtra is where Gemini puts the proof of a call.
@@ -667,7 +683,7 @@ func chatAssistant(m Message, o Options) chatMessage {
 			call := chatCall{ID: shortID(b.Call.ID), Type: "function", Extra: sign}
 			sign = chatExtra{}
 			call.Function.Name = shortName(b.Call.Name)
-			call.Function.Arguments = string(b.Call.Args)
+			call.Function.Arguments = chatArgs(b.Call.Args)
 			out.ToolCalls = append(out.ToolCalls, call)
 		}
 	}

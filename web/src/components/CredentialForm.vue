@@ -180,7 +180,15 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
       .cols
         label.field
           span.label Outbound proxy
-          q-input(v-model="form.proxy" inputmode="url" placeholder="none" outlined dense)
+          q-input(
+            v-model="form.proxy"
+            :rules="[v => isProxy(v) || 'Like http://host:8080 or socks5://host:1080']"
+            inputmode="url"
+            placeholder="none"
+            hide-bottom-space
+            outlined
+            dense
+          )
           span.hint Optional. A URL this credential's requests leave through.
         label.field
           span.label Concurrent requests
@@ -195,6 +203,8 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
     FoldSection(title="Headers" :hint="HEADERS")
       q-input.mono(
         v-model="form.headers"
+        :rules="[v => misnamed(v) ?? true]"
+        hide-bottom-space
         type="textarea"
         aria-label="Headers"
         placeholder="X-Title: gyrouter"
@@ -378,6 +388,18 @@ const whole = computed(() => {
 })
 
 // By name: a header can hold a secret.
+function isProxy(text: string) {
+  const said = text.trim()
+  return !said || /^((https?|socks5h?):\/\/)?[^\s/]+\/?$/.test(said)
+}
+
+// misnamed is what is wrong with the first header that no server would take.
+function misnamed(text: string) {
+  const lines = headersOf(text).split('\n')
+  const bad = lines.find(l => l.trim() && !/^\s*[\w!#$%&'*+.^`|~-]+\s*:/.test(l))
+  return bad && `Not a header: ${bad.trim()}. They go like X-Title: gyrouter`
+}
+
 const headers = computed(() => {
   const lines = form.headers.split('\n').filter(h => h.trim())
   return lines.map(h => h.split(':')[0])

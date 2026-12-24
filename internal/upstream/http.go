@@ -117,6 +117,14 @@ func send(req *http.Request, cr *config.Credential, model string) (*http.Respons
 		return nil, err
 	}
 
+	// Followed, a POST would arrive as a GET, and the key might go to another host.
+	if at, err := res.Location(); err == nil && res.StatusCode/100 == 3 {
+		res.Body.Close()
+
+		return nil, fmt.Errorf("%s sends on to %s://%s%s: the base URL has to lead there itself",
+			req.URL.Host, at.Scheme, at.Host, at.Path)
+	}
+
 	return res, nil
 }
 

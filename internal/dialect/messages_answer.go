@@ -389,9 +389,14 @@ func (messagesCodec) Encode(r *Request, events []Event) []byte {
 				b.Input = jsontext.Value("{}")
 			}
 
-			// A call the output cap cut short has no input to give, and would void the answer.
+			// Input that is not JSON would void the answer. A call the output cap cut short is left
+			// out; one the model wrote badly goes without, for the tool to refuse.
 			if b.Type == "tool_use" && !b.Input.IsValid() {
-				continue
+				if stop != "tool_use" {
+					continue
+				}
+
+				b.Input = jsontext.Value("{}")
 			}
 
 			answer.Content = append(answer.Content, b)

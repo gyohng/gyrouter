@@ -12,7 +12,7 @@ import (
 type chatChunk struct {
 	ID      string         `json:"id"`
 	Object  string         `json:"object"`
-	Created int64          `json:"created"`
+	Created any            `json:"created"` // unread: some send it with a fraction
 	Model   string         `json:"model"`
 	Choices []chatChoice   `json:"choices"`
 	Usage   *chatCounts    `json:"usage,omitzero"`
@@ -52,6 +52,18 @@ func chatCountsOf(u Usage) *chatCounts {
 var chatStops = map[string]string{
 	"stop": "end", "length": "length", "tool_calls": "tool", "function_call": "tool",
 	"content_filter": "filter",
+}
+
+// stopOf is why an answer stopped, "" where gyrouter does not know the reason. Gemini says more
+// after a colon: content_filter: RECITATION.
+func stopOf(reason *string) string {
+	if reason == nil {
+		return ""
+	}
+
+	kind, _, _ := strings.Cut(*reason, ":")
+
+	return chatStops[kind]
 }
 
 // broke is what an upstream's reason to stop says of an answer it could not finish. The others
@@ -137,7 +149,7 @@ func (rd *chatReader) Read(f Frame) []Event {
 
 		if isEnd(c.FinishReason) {
 			events = append(events, rd.release()...)
-			events = append(events, Event{Kind: "stop", Stop: rd.stop(chatStops[*c.FinishReason])})
+			events = append(events, Event{Kind: "stop", Stop: rd.stop(stopOf(c.FinishReason))})
 		}
 	}
 
@@ -209,7 +221,7 @@ func (rd *chatReader) delta(d *chatMessage) []Event {
 		}
 
 		if c.Function.Arguments != "" {
-			said = append(said, Event{Kind: "args", Index: n, Text: c.Function.Arguments})
+			said = append(said, Event{Kind: "args", Index: n, Text: string(c.Function.Arguments)})
 		}
 
 		if rd.live < 0 {
@@ -319,6 +331,10 @@ func (chatCodec) Decode(body []byte) ([]Event, error) {
 	}
 
 	c := answer.Choices[0]
+	if c.Message == nil && stopOf(c.FinishReason) == "filter" {
+		c.Message = &chatMessage{}
+	}
+
 	if c.Message == nil {
 		return nil, errors.New("the upstream's answer has no message")
 	}
@@ -339,11 +355,7 @@ func (chatCodec) Decode(body []byte) ([]Event, error) {
 	events = append(events, rd.delta(c.Message)...)
 	events = append(events, rd.release()...)
 
-	stop := "end"
-	if c.FinishReason != nil {
-		stop = cmp.Or(chatStops[*c.FinishReason], "end")
-	}
-
+	stop := cmp.Or(stopOf(c.FinishReason), "end")
 	if len(rd.ids) > 0 && stop == "end" {
 		stop = "tool"
 	}
@@ -484,7 +496,7 @@ func (w *chatWriter) Write(e Event) []byte {
 
 func (w *chatWriter) args(index int, text string) []byte {
 	call := chatCall{Index: &index}
-	call.Function.Arguments = text
+	call.Function.Arguments = chatArgs(text)
 
 	return w.piece(chatMessage{ToolCalls: []chatCall{call}}, nil)
 }
@@ -576,12 +588,12 @@ func (chatCodec) Encode(r *Request, events []Event) []byte {
 
 		case "call":
 			call := chatCall{ID: e.Call.ID, Type: "function", Extra: w.sign}
-			call.Function.Name, call.Function.Arguments = e.Call.Name, string(e.Call.Args)
+			call.Function.Name, call.Function.Arguments = e.Call.Name, chatArgs(e.Call.Args)
 			w.sign = chatExtra{}
 			m.ToolCalls = append(m.ToolCalls, call)
 
 		case "args":
-			m.ToolCalls[len(m.ToolCalls)-1].Function.Arguments += e.Text
+			m.ToolCalls[len(m.ToolCalls)-1].Function.Arguments += chatArgs(e.Text)
 
 		case "stop":
 			finish = chatFinish[e.Stop]
@@ -600,7 +612,7 @@ func (chatCodec) Encode(r *Request, events []Event) []byte {
 
 		if custom[c.Function.Name] {
 			c.Type = "custom"
-			c.Custom = &chatCustom{Name: c.Function.Name, Input: freeInput(c.Function.Arguments)}
+			c.Custom = &chatCustom{Name: c.Function.Name, Input: freeInput(string(c.Function.Arguments))}
 			c.Function.Name, c.Function.Arguments = "", ""
 		}
 	}

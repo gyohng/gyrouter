@@ -141,7 +141,7 @@ import NumberInput from '@/components/NumberInput.vue'
 import SaveBar from '@/components/SaveBar.vue'
 import StrategyPicture from '@/components/StrategyPicture.vue'
 import { attempt } from '@/attempt'
-import { millis } from '@/cooldown'
+import { lasting, millis } from '@/cooldown'
 import { erase } from '@/erase'
 import { exactFirst } from '@/find'
 import { count } from '@/format'
@@ -278,6 +278,7 @@ async function keep() {
   let id = '',
     chosen: string[] = []
   form.name = form.name.trim() || nameFor(form.strategy)
+  for (const { field } of [...COOLING, ...PATIENCE]) form[field] = lasting(form[field])
 
   const send = async ({ models = [], ...sent }: typeof form) => {
     id = await save('policies', sent)

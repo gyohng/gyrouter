@@ -39,12 +39,16 @@ func TestUnreached(t *testing.T) {
 	gone := httptest.NewServer(nil)
 	gone.Close()
 
+	moved := httptest.NewServer(http.RedirectHandler("https://new.test/v1?key=k", 301))
+	defer moved.Close()
+
 	host := func(s *httptest.Server) string { return strings.TrimPrefix(s.URL, "http://") }
 
 	tests := []struct{ base, proxy, want string }{
 		{gone.URL, "", "nothing is listening at " + host(gone)},
 		{"https://" + host(plain), "", host(plain) + " does not speak https"},
 		{"http://nowhere.invalid", "", "there is no host named nowhere.invalid"},
+		{moved.URL, "", host(moved) + " sends on to https://new.test/v1:"},
 		{"http://a.test", gone.URL, "proxyconnect tcp: "},
 		{"https://a.test", "https://" + host(plain), "proxyconnect tcp: "},
 	}

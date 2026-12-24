@@ -123,11 +123,16 @@ export type Key = {
   daily: number // tokens a day; 0 for no limit
 }
 
+// covers tells whether a pattern of a key's, without its !, is for a model.
+export function covers(pattern: string, model: string) {
+  const plain = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')
+  return new RegExp(`^${plain}$`).test(model)
+}
+
 // allows is the server's Key.Allows: ids and globs, where * is any run of characters and a
 // leading ! denies; a list that allows nothing by name allows the rest.
 export function allows(k: Key, model: string) {
-  const fits = (p: string) =>
-    new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')}$`).test(model)
+  const fits = (p: string) => covers(p, model)
 
   const named = k.models.filter(p => !p.startsWith('!'))
   if (k.models.some(p => p.startsWith('!') && fits(p.slice(1)))) return false

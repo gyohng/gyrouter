@@ -110,15 +110,10 @@ import { unsaved } from '@/unsaved'
 import { vWalk } from '@/walk'
 
 const route = useRoute()
-const { editing, key, select, start } = useSelection(() => credentialsByName.value, 'id')
-
 const find = ref(''),
   isPicking = ref(false),
   isAiling = ref(false), // listing only those not healthy
   made = ref('') // one just saved for the first time
-
-useAsked(() => (isPicking.value = true))
-usePaste(() => (isPicking.value = true))
 
 // By name, by where it points, or by how its key ends, as a provider tells it: "sk-…f3a9" too.
 function isSought(c: Credential) {
@@ -135,6 +130,15 @@ const shown = computed(() => {
 
   return isAiling.value ? named.filter(isUnwell) : named
 })
+
+const { editing, key, select, start } = useSelection(
+  () => credentialsByName.value,
+  'id',
+  undefined,
+  () => shown.value
+)
+useAsked(() => (isPicking.value = true))
+usePaste(() => (isPicking.value = true))
 
 // What to ask each one listed for: what is cooling down there, or else any model in use.
 const askable = computed(() =>

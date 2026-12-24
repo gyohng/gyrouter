@@ -2,6 +2,7 @@ package dialect
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -1504,6 +1505,57 @@ func TestCallEdges(t *testing.T) {
 	got := string(For(Messages).Encode(r, cut))
 	if !strings.Contains(got, `"stop_reason":"max_tokens"`) || strings.Contains(got, "tool_use") {
 		t.Errorf("a call cut short by the cap, whole: %s", got)
+	}
+
+	broken := []Event{{Kind: "call", Index: 0, Call: &Call{ID: "c0", Name: "weather"}},
+		{Kind: "args", Index: 0, Text: `{"city":Paris}`}, {Kind: "stop", Stop: "tool"}}
+
+	got = string(For(Messages).Encode(r, broken))
+	if !strings.Contains(got, `"name":"weather","input":{}`) {
+		t.Errorf("a call with broken arguments is lost: %s", got)
+	}
+}
+
+// What some servers of the chat dialect write in a way of their own.
+func TestLooseChat(t *testing.T) {
+	const call = `"tool_calls":[{"index":0,"id":"c0","function":{"name":"weather",` +
+		`"arguments":{"city":"Paris"}}}]`
+
+	for _, tt := range []struct{ name, choice, args, stop string }{
+		{"arguments as an object", `{"%s":{` + call + `},"finish_reason":"tool_calls"}`,
+			`{"city":"Paris"}`, "tool"},
+		{"a reason with more to it", `{"%s":{},"finish_reason":"content_filter: RECITATION"}`,
+			"", "filter"},
+		{"a filtered answer without a message", `{"finish_reason":"content_filter: RECITATION"}`,
+			"", "filter"},
+	} {
+		body := func(message string) []byte {
+			choice := strings.Replace(tt.choice, "%s", message, 1)
+
+			return []byte(`{"created":1766000000.25,"choices":[` + choice + `]}`)
+		}
+
+		whole, err := For(Chat).Decode(body("message"))
+		if err != nil {
+			t.Errorf("%s: %v", tt.name, err)
+		}
+
+		streamed := For(Chat).Reader().Read(Frame{Data: body("delta")})
+
+		for _, events := range [][]Event{whole, streamed} {
+			var args, stop string
+			for _, e := range events {
+				if e.Kind == "args" {
+					args += e.Text
+				}
+
+				stop = cmp.Or(e.Stop, stop)
+			}
+
+			if args != tt.args || stop != tt.stop {
+				t.Errorf("%s: %q, %q", tt.name, args, stop)
+			}
+		}
 	}
 }
 

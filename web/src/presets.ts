@@ -329,9 +329,10 @@ function reached(url: string) {
 // bare host, or have the path of a request on its end, which tells the dialect, or of the list.
 // Without a scheme a port or a path tells it from a name: spark:8000, api.example.com/v1.
 export function fromURL(text: string): Credential | undefined {
-  let address = text
-  if (/^[\w.-]+:\d+(\/|$)/.test(text)) address = `http://${text}`
-  else if (/^[\w-]+(\.[\w-]+)+\//.test(text)) address = `https://${text}`
+  const said = bared(text)
+  let address = said
+  if (/^[\w.-]+:\d+(\/|$)/.test(said)) address = `http://${said}`
+  else if (/^[\w-]+(\.[\w-]+)+\//.test(said)) address = `https://${said}`
 
   if (!/^https?:/.test(address) || !URL.canParse(address)) return
 
@@ -363,12 +364,20 @@ export function fromURL(text: string): Credential | undefined {
   }
 }
 
+// bared is an address without what came along when it was copied: the variable it was in, quotes,
+// and a comma.
+function bared(text: string) {
+  return text
+    .replace(/^\s*(export\s+)?\w+\s*=\s*(?=["'“‘]?https?:)/i, '')
+    .replace(/^["'“”‘’\s]+|["'“”‘’\s,;]+$/g, '')
+}
+
 // baseOf is a base URL as it was meant: whole, and without the path of a request or of the list,
 // which gyrouter adds itself.
 export function baseOf(text: string) {
-  const said = text.trim(),
+  const said = bared(text),
     scheme = /^[\w.-]+:\d+(\/|$)/.test(said) ? 'http://' : 'https://',
-    address = !said || /^https?:/.test(said) ? said : scheme + said
+    address = !said || said.includes('://') ? said : scheme + said
 
   return address.replace(
     /(\/chat\/completions|\/(completions|responses|messages|models))?\/*(?=\?|$)/,
@@ -387,7 +396,9 @@ export function keyOf(text: string) {
 
 // envOf is an environment as a process takes it, of lines that a shell would.
 export function envOf(text: string) {
-  return text.replace(/^\s*export\s+/gm, '').replace(/^(\w+=)(["'])(.*)\2[ \t]*$/gm, '$1$3')
+  return text
+    .replace(/^\s*export\s+/gm, '')
+    .replace(/^(\w+)[ \t]*=[ \t]*(["'])(.*)\2[ \t]*$/gm, '$1=$3')
 }
 
 // headersOf takes headers as they stand in a curl command or in JSON, too.

@@ -13,12 +13,12 @@ export const modelFind = ref('')
 export const modelOrder = ref<Order>({ by: '', isUp: true })
 
 // The one of a page's things that is open in its editor: the one the URL names, or one that
-// is being made and has not been saved yet.
+// is being made and has not been saved yet. rows are those on show, as they are listed.
 export function useSelection<T extends { id: string }>(
   all: () => T[],
   param: string,
   opensFirst = () => Screen.width > 1000,
-  isListed: (id: string) => boolean = () => true
+  rows: () => T[] = all
 ) {
   const route = useRoute(),
     router = useRouter()
@@ -27,8 +27,7 @@ export function useSelection<T extends { id: string }>(
   const drafts = ref(0)
   const touched = ref<string>() // the one that was edited last
 
-  const listed = () => all().filter(x => isListed(x.id))
-  let place = 0 // of the open one in the list
+  let around: string[] = [] // the open one, those listed after it, and then those before
 
   const editing = computed(() => {
     if (draft.value) return draft.value
@@ -37,18 +36,20 @@ export function useSelection<T extends { id: string }>(
     // that was deleted. Once edited it stays, though another comes before it or a tablet is
     // turned upright.
     const named = (id: unknown) => all().find(x => x.id === id)
-    const next = () => listed()[place] ?? listed().at(-1) ?? all()[0]
+    const next = () => around.map(named).find(Boolean) ?? rows()[0] ?? all()[0]
 
     return named(route.query[param]) ?? named(touched.value) ?? (opensFirst() ? next() : undefined)
   })
 
-  watch(folder, () => (place = 0), { flush: 'sync' }) // which opens its first
+  watch(folder, () => (around = []), { flush: 'sync' }) // which opens its first
   watch(
-    () => listed().findIndex(x => x.id === editing.value?.id),
-    at => {
-      if (at >= 0) place = at
+    () => [rows(), editing.value?.id] as const,
+    ([list, open]) => {
+      const ids = list.map(x => x.id),
+        at = ids.indexOf(open ?? '')
+      if (at >= 0) around = [...ids.slice(at), ...ids.slice(0, at).reverse()]
     },
-    { immediate: true, flush: 'sync' }
+    { immediate: true }
   )
 
   // On a phone the list and the form take turns on one page: a form begins at its top, and the
@@ -127,7 +128,7 @@ export function useSelection<T extends { id: string }>(
   if (opensFirst() && !route.query[param]) {
     const last = recent().find(to => to.startsWith(`${route.path}?`)),
       id = new URLSearchParams(last?.split('?')[1]).get(param)
-    if (id && isListed(id)) touched.value = id
+    if (id && rows().some(x => x.id === id)) touched.value = id
   }
 
   watch(

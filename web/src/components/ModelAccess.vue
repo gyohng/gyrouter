@@ -59,6 +59,7 @@
         dense
         :rules="[v => v.length > 0 || 'Tick a model, or choose All models: none would allow every one']"
       )
+      span.hint.idle(v-if="idle.length") No model is called #[span.mono {{ idle.join(', ') }}] now.
       span.hint(v-if="access === 'but'") A model added later is allowed, unless it is in a ticked folder, #[span.mono folder/*]. You can type patterns: #[span.mono *] stands for anything.
       span.hint(v-else) A ticked folder, #[span.mono folder/*], includes models added to it later. You can type patterns: #[span.mono *] stands for anything, a leading #[span.mono !] denies.
 </template>
@@ -68,7 +69,7 @@ import { computed, ref, watch } from 'vue'
 import { Screen } from 'quasar'
 import { symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { exactFirst, fits } from '@/find'
-import { modelsByName } from '@/stores/config'
+import { covers, modelsByName } from '@/stores/config'
 
 type Node = {
   key: string // the pattern a tick stores
@@ -103,10 +104,15 @@ watch(access, (now, was) => {
 const named = computed({
   get: () => patterns.value.map(p => (access.value === 'but' ? p.replace(/^!/, '') : p)),
   set: list => {
-    const each = new Set(list.flatMap(p => p.split(/[,\s]+/)).filter(Boolean)) // of a list pasted
+    const each = new Set(list.flatMap(p => p.split(/[,;\s"'`]+/)).filter(Boolean)) // of a list pasted
     patterns.value = [...each].map(p => (access.value === 'but' ? `!${p.replace(/^!/, '')}` : p))
   },
 })
+
+// Those that are for no model there is: mistyped, or for one that is gone or still to come.
+const idle = computed(() =>
+  named.value.filter(p => !modelsByName.value.some(m => covers(p.replace(/^!/, ''), m.id)))
+)
 
 // What was typed counts without Enter too: the field drops it when it is left.
 function enter(e: Event) {
@@ -211,6 +217,9 @@ function tick(keys: string[]) {
 </script>
 
 <style lang="sass" scoped>
+.idle
+  color: var(--cooling)
+
 .access
   padding: 6px 8px
   max-height: 280px

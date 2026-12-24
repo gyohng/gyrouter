@@ -368,18 +368,25 @@ import { vWalk } from '@/walk'
 const route = useRoute(),
   router = useRouter()
 
-// Those of the folder come first, for the first to be open beside it.
-const isInOpen = (id: string) => folder.value === null || isIn(folder.value, id)
-const outward = computed(() => {
-  const isOut = (m: Model) => Number(!isInOpen(m.id))
-  return modelsByName.value.toSorted((a, b) => isOut(a) - isOut(b))
+const named = computed(() => modelsByName.value.filter(m => isNamed(m, find.value)))
+
+function figure(m: Model, column: string) {
+  const { context, price } = told(m)
+  return (column === 'Context' ? context : price.input + price.output) || undefined
+}
+
+const shown = computed(() => {
+  const f = folder.value,
+    list = f === null ? named.value : named.value.filter(m => isIn(f, m.id))
+
+  return arranged(list, order.value, m => m.id, figure)
 })
 
 const { editing, key, select, start } = useSelection(
-  () => outward.value,
+  () => modelsByName.value,
   'model',
   undefined,
-  isInOpen
+  () => shown.value
 )
 
 // ?new names the credential to ask, where one that lists no models sends here.
@@ -414,8 +421,6 @@ const folders = computed(() => {
   })
 })
 
-const named = computed(() => modelsByName.value.filter(m => isNamed(m, find.value)))
-
 // What is found begins at the top, whichever scrolls: the list, or on a phone the page.
 const list = useTemplateRef('list')
 watch(
@@ -428,18 +433,6 @@ watch(
   },
   { flush: 'post' }
 )
-
-function figure(m: Model, column: string) {
-  const { context, price } = told(m)
-  return (column === 'Context' ? context : price.input + price.output) || undefined
-}
-
-const shown = computed(() => {
-  const f = folder.value,
-    list = f === null ? named.value : named.value.filter(m => isIn(f, m.id))
-
-  return arranged(list, order.value, m => m.id, figure)
-})
 
 // What is ticked and in the list: a model that a search hides is left alone.
 const ticked = ref<string[]>([])
