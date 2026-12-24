@@ -21,7 +21,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
         :icon="symOutlinedTerminal"
         label="Terminal"
         :aria-pressed="isAtTerminal"
-        @click="isAtTerminal = !isAtTerminal"
+        @click="toggleTerminal"
       )
       q-btn.icon(
         flat
@@ -446,17 +446,21 @@ function addModels() {
 }
 
 // Only what is saved can sign in. A new one begins to by itself, in the form it gets once saved.
-async function signInSaved() {
+async function isSaved() {
   const isNew = !props.item.id
+  if (!isNew && !changes.value.length) return true
+  if (!(await editor.value!.validate())) return false
 
-  if (isNew || changes.value.length) {
-    if (!(await editor.value!.validate())) return
+  await keep(true)
+  return !isNew && !changes.value.length
+}
 
-    await keep(true)
-    if (isNew || changes.value.length) return
-  }
+async function signInSaved() {
+  if (await isSaved()) isSigningIn.value = true
+}
 
-  isSigningIn.value = true
+async function toggleTerminal() {
+  if (isAtTerminal.value || (await isSaved())) isAtTerminal.value = !isAtTerminal.value
 }
 
 // What is in the form is what is to be asked for its models, so it is saved first.
@@ -493,13 +497,15 @@ const isAtProxy = ref(cooling.value.some(c => isUnproxied(c.message)))
 useAsked(() => (isAtProxy.value = true), 'proxy')
 
 // ?signin in the address, as a refused credential's button has it, starts with the login.
-useAsked(signIn, 'signin')
+useAsked(() => void signIn(), 'signin')
 
-function signIn() {
+async function signIn() {
   if (!isProcess.value) {
     isSigningIn.value = true
     return
   }
+
+  if (!(await isSaved())) return
 
   isSigningUp.value = !!cli.value
   isAtTerminal.value = true

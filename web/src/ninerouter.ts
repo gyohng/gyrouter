@@ -197,6 +197,7 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
       .map(idOf)
       .filter(id => have.has(id))
       .map(use => ({ ...newTarget(), use }))
+    if (!targets.length && !have.has(c.name)) left.push(`the combo ${c.name}`)
     add(c.name, () => (targets.length ? { ...newModel(), id: c.name, targets } : undefined))
   }
 

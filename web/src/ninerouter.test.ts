@@ -44,7 +44,7 @@ test('a backup becomes credentials, models and keys', () => {
   const file = empty()
   const left = fromNineRouter(backup, file)
 
-  expect(left).toEqual(['openai', 'glm (switched off)'])
+  expect(left).toEqual(['openai', 'glm (switched off)', 'the combo none'])
 
   const names = file.credentials.map(c => `${c.name} ${c.key}`)
   expect(names).toEqual(['Spark sk-node', 'Z.ai GLM sk-first', 'Z.ai GLM 2 sk-second'])

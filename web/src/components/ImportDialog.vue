@@ -45,6 +45,8 @@ q-dialog(
           span
             SaidText(:text="refusal")
             div(v-if="isRootless") Most servers have their API under /v1, which its base URL does not.
+            div(v-if="refusal.includes('nothing is listening at host.docker.internal')")
+              | If it is running, it may listen on 127.0.0.1 only, which a container on Linux cannot reach. For Ollama, set OLLAMA_HOST=0.0.0.0.
         .lane(v-else-if="!listed")
           q-spinner(size="18px")
           span.dim Asking the upstream what it has.
@@ -106,6 +108,7 @@ q-dialog(
           template(v-if="isAllHere") All of them are here already.
           template(v-else-if="!refusal && !isStandIn") Each one ticked becomes a model with this one target.
         q-btn(v-close-popup label="Cancel")
+        q-btn(v-if="waiting.length && (refusal || isAllHere)" label="Next account" @click="goOn")
         q-btn(
           v-if="isListless"
           color="dark"
@@ -434,6 +437,11 @@ onUnmounted(() => {
   waiting.value = []
 })
 
+function goOn() {
+  credential.value = waiting.value.shift()!
+  void list()
+}
+
 const isFirst = !config.models.length // as it opened
 
 async function store() {
@@ -451,11 +459,7 @@ async function store() {
   if (!isStored) return
   if (isNew) greet(models)
 
-  const next = waiting.value.shift()
-  if (next) {
-    credential.value = next
-    return void list()
-  }
+  if (waiting.value.length) return goOn()
 
   const setup = { path: '/', query: { client: null } } // with the snippet to paste
   if (isFirst && !isGone.value) void router.push(setup)

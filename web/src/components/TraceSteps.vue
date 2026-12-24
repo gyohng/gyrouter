@@ -37,6 +37,8 @@ import SaidText from '@/components/SaidText.vue'
 import { secs } from '@/format'
 import { config, credentialOf, modelOf, policyOf } from '@/stores/config'
 import {
+  amends,
+  coolingOf,
   credentialHealth,
   installing,
   isMissing,
@@ -71,6 +73,9 @@ function fix(s: Step) {
     const query = { model, target }
     return { label: 'Change the target', to: { path: '/models', query } }
   }
+
+  const cure = id && coolingOf(id).some(c => c.message === s.note) && amends(id, s.note!)
+  if (cure) return cure
 
   // What was set here is changed here.
   if (id && isFull(s) && credentialOf(id)?.limit)
