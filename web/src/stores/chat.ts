@@ -37,11 +37,13 @@ type Choice = { model: string; effort: string }
 type Kept = {
   drafts: [string, string][]
   blank: string
-  picks?: [string, Choice][]
-  edits?: [string, Edit][]
+  picks: [string, Choice][]
+  edits: [string, Edit][]
 }
 
-const kept = JSON.parse(sessionStorage.getItem('unsent') ?? '{"drafts":[],"blank":""}') as Kept
+const NOTHING: Kept = { drafts: [], blank: '', picks: [], edits: [] },
+  unsent = sessionStorage.getItem('unsent'),
+  kept = unsent ? (JSON.parse(unsent) as Kept) : NOTHING
 
 export const chats = reactive({
   list: [] as Listed[],
