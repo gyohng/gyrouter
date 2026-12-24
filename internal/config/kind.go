@@ -61,7 +61,7 @@ var named = []struct {
 	{"rerank", regexp.MustCompile(`(?i)rerank`)},
 	{"video", regexp.MustCompile(`(?i)\b(sora|veo|grok-imagine-video)\b`)},
 	{"embedding", regexp.MustCompile(`(?i)embed|\b(bge|e5)-(m3|small|base|large)\b`)},
-	{"image", regexp.MustCompile(`(?i)\b((chat)?gpt-image|dall-e|grok-2-image|grok-imagine-image)\b`)},
+	{"image", regexp.MustCompile(`(?i)\b((chat)?gpt-image|dall-e|imagen|flux|stable-diffusion|grok-(2|imagine)-image)\b`)},
 	{"speech", regexp.MustCompile(`(?i)\btts\b`)},
 	{"transcription", regexp.MustCompile(`(?i)\b(whisper|transcribe)\b`)},
 }

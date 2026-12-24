@@ -208,6 +208,7 @@ func (s *Store) flush(batch []Request) {
 	for _, r := range batch {
 		if b := r.Bodies; b != nil {
 			b.Request, b.Sent = tidy(b.Request), tidy(b.Sent)
+			b.Received, b.Response = withoutMedia(b.Received), withoutMedia(b.Response)
 		}
 	}
 

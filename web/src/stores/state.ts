@@ -283,6 +283,9 @@ export function cooledName(key: string) {
 }
 
 export function cooled(c: Cooling): Health {
+  if (c.class === 'auth' && isSignedOut(credentialOf(c.key)))
+    return { state: 'failed', text: 'Signed out', cooling: c }
+
   const tried = Date.parse(c.until),
     lifts = Date.parse(c.reset ?? c.until)
   const left = tried - now.value

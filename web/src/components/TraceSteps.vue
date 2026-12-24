@@ -74,7 +74,11 @@ function fix(s: Step) {
   if (id && isFull(s) && credentialOf(id)?.limit)
     return { label: 'Change the limit', to: { path: '/credentials', query: { id, limit: null } } }
 
-  const m = modelOf(model)
+  const m = modelOf(model),
+    lacks = s.note?.split(`${model} takes no `)[1]
+  if (m?.meta.input.length && lacks && !m.meta.input.includes(lacks))
+    return { label: 'Change what it takes', to: { path: '/models', query: { model, takes: null } } }
+
   if (m && SILENT.test(s.note ?? ''))
     return { label: 'Change the wait', to: { path: '/policies', query: { id: policyOf(m).id } } }
 }

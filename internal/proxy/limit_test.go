@@ -3,6 +3,7 @@ package proxy
 import (
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -179,6 +180,57 @@ func TestUnaskedLogged(t *testing.T) {
 		if row.Credential != "a" || row.Upstream != "m" || (row.Error == "unasked") != (row.Attempts == 0) {
 			t.Errorf("row %d is logged as %+v", i, row)
 		}
+	}
+}
+
+func TestBusyLogged(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Credentials[0].Limit = 1
+		c.Models = append(c.Models, config.Model{
+			ID: "alone", Targets: []config.Target{{Credential: "a", Model: "m"}},
+		})
+	})
+
+	begun, done := make(chan bool), make(chan bool)
+	w.plays["a/m"] = []http.HandlerFunc{func(rw http.ResponseWriter, r *http.Request) {
+		begun <- true
+		<-done
+		reply(200, `{"choices":[{"message":{"content":"Hi"}}]}`)(rw, r)
+	}}
+
+	const ask = `{"model":"alone","messages":[]}`
+
+	var wg sync.WaitGroup
+	wg.Go(func() { w.post("/v1/chat/completions", ask) })
+	<-begun
+
+	w.post("/v1/chat/completions", ask)
+	if row := w.logged(1)[0]; row.Error != "unasked" || row.Credential != "a" {
+		t.Errorf("logged as %+v", row)
+	}
+
+	close(done)
+	wg.Wait()
+}
+
+// A provider without embeddings goes on being asked to chat.
+func TestNoSuchPath(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Models = append(c.Models, config.Model{
+			ID: "alone", Targets: []config.Target{{Credential: "a", Model: "m"}},
+		})
+	})
+	w.plays["a/m"] = []http.HandlerFunc{
+		reply(404, `{"error":"no such path"}`),
+		reply(200, `{"choices":[{"message":{"content":"Hi"}}]}`),
+	}
+
+	if got := w.post("/v1/embeddings", `{"model":"alone","input":"hi"}`); got.status != 404 {
+		t.Errorf("an embedding: %d %s", got.status, got.body)
+	}
+
+	if got := w.post("/v1/chat/completions", `{"model":"alone","messages":[]}`); got.status != 200 {
+		t.Errorf("a chat after it: %d %s", got.status, got.body)
 	}
 }
 

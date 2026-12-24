@@ -14,6 +14,7 @@ func TestKindNamed(t *testing.T) {
 		"openai/whisper-large-v3": "transcription", "gpt-4o-transcribe-diarize": "transcription",
 		"BAAI/bge-m3": "embedding", "intfloat/multilingual-e5-large": "embedding",
 		"BAAI/bge-reranker-v2-m3": "rerank", "grok-2-image-1212": "image",
+		"models/imagen-4.0-generate-001": "image", "flux-1-schnell": "image",
 		"grok-imagine-video": "video", "veo-3.1-generate-preview": "video",
 		"gpt-5.4-mini": "", "google/gemini-2.5-flash-image": "", "gpt-audio-1.5": "",
 	} {

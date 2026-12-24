@@ -47,6 +47,9 @@ Endpoint page.
 
 A forgotten password: stop gyrouter, take `password` out of `settings` in `config.json` in the data
 directory, and start it again. It takes `GYROUTER_PASSWORD`, or logs a new one, as on a first start.
+In a container of the default image, on Coolify too, run
+`sed -i '/^    "password":/d' /data/config.json` in its terminal and restart it at once.
+
 A private admin UI that is out of reach is opened the same way: take out `privateAdmin`.
 
 ## Docker
@@ -76,7 +79,7 @@ CLI credentials run sandboxed; the log says which sandbox was found at start:
 - **bubblewrap** needs `--cap-add SYS_ADMIN --security-opt seccomp=unconfined`.
 - On a Mac outside Docker there is none.
 
-## Behind nginx
+## Behind nginx or Caddy
 
 Traffic from outside is told from this machine's own by the forwarded address, which nginx sends
 only when told to. Without it everyone counts as local, and gets past a private admin UI.
@@ -94,6 +97,9 @@ location / {
     proxy_read_timeout 10m;
 }
 ```
+
+Caddy needs only `reverse_proxy 127.0.0.1:8080`. Keep the plain port off the network: publish
+`127.0.0.1:8080:8080` in the compose file, or without Docker set `LISTEN=127.0.0.1:8080`.
 
 ## Coolify
 

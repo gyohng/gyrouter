@@ -30,6 +30,8 @@ func TestClassify(t *testing.T) {
 			`"message":"Refused","metadata":{"error_type":"content_policy_violation"}}}`},
 		{name: "a chat with an embedding model", status: 403, class: Request, body: `{"error":{` +
 			`"message":"You are not allowed to sample from this model","type":"invalid_request_error"}}`},
+		{name: "an embedding by a chat model", status: 403, class: Request, body: `{"error":{` +
+			`"message":"You are not allowed to generate embeddings from this model"}}`},
 		{name: "a chat with a speech model", status: 404, class: Request, body: `{"error":{` +
 			`"message":"This is not a chat model and thus not supported in the v1/chat/completions ` +
 			`endpoint.","type":"invalid_request_error","param":"model","code":null}}`},

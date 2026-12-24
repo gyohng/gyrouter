@@ -735,8 +735,12 @@ function dropped(e: DragEvent) {
 // The files become a part of the message, to be written around.
 async function attach(files: File[]) {
   await attempt(async () => {
-    const parts = await Promise.all(files.map(quoted))
-    text.value = [text.value.trimEnd(), ...parts].filter(Boolean).join('\n\n')
+    const read = await Promise.allSettled(files.map(quoted)),
+      parts = read.flatMap(r => (r.status === 'fulfilled' ? r.value : []))
+    if (parts.length) text.value = [text.value.trimEnd(), ...parts].filter(Boolean).join('\n\n')
+
+    const refused = read.find(r => r.status === 'rejected')
+    if (refused) throw refused.reason
   })
   field.value?.focus()
 }

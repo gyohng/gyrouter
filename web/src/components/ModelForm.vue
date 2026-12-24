@@ -144,10 +144,10 @@ q-form(
     EffortMap(v-model="form.efforts")
 
   FoldSection(
-    :key="`${isLookedUp || isPriced}`"
+    :key="`${isLookedUp || isPriced || isTaking}`"
     title="Metadata and price"
     :hint="reports"
-    :open="isLookedUp || isPriced"
+    :open="isLookedUp || isPriced || isTaking"
   )
     .cols.c4
       label.field
@@ -159,7 +159,7 @@ q-form(
       q-toggle(v-model="form.meta.reasoning" label="Reasoning" dense)
       q-toggle(v-model="form.meta.tools" label="Tools" dense)
 
-      .field.span2(v-for="m in MEDIA" :key="m.field")
+      .field.span2(v-for="m in MEDIA" ref="media" :key="m.field")
         span.label {{ m.label }}
         .chips
           button.chip.big(
@@ -221,7 +221,7 @@ q-form(
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Notify, type QBtn, type QForm } from 'quasar'
 import {
@@ -326,6 +326,15 @@ useAsked(() => {
 // ?price in the address, where a cost is not known, begins with it.
 const isPriced = ref(false)
 useAsked(() => (isPriced.value = true), 'price')
+
+// ?takes in the address, as a picture turned away has it, begins with what the model takes.
+const media = useTemplateRef<HTMLElement[]>('media'),
+  isTaking = ref(false)
+
+useAsked(() => {
+  isTaking.value = true
+  void nextTick(() => media.value?.[0]?.querySelector('button')?.focus())
+}, 'takes')
 
 // The target that is to ask for another model. Once saved so, it is tried.
 let mending = ''

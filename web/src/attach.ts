@@ -22,10 +22,9 @@ function decoded(bytes: ArrayBuffer) {
 // quoted is a text file as a part of a message: its name, and what it holds in a fence that
 // nothing in it can close.
 export async function quoted(file: File) {
-  if (file.size > MOST) throw new Error(`${file.name} is over 500 kB`)
-
-  const held = decoded(await file.arrayBuffer())
+  const held = decoded(await file.slice(0, MOST).arrayBuffer())
   if (held.includes('\0')) throw new Error(`${file.name} is not text, and only text is read here`)
+  if (file.size > MOST) throw new Error(`${file.name} is over 500 kB`)
 
   let fence = '```'
   while (held.includes(fence)) fence += '`'

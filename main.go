@@ -211,11 +211,14 @@ func run(log *slog.Logger) error {
 	}
 
 	failed := make(chan error, len(servers))
-	for _, srv := range servers {
+	for i, srv := range servers {
 		go func() {
-			if srv.TLSConfig != nil {
+			switch {
+			case srv.TLSConfig != nil:
 				failed <- srv.ListenAndServeTLS("", "")
-			} else {
+			case i == 0:
+				failed <- fmt.Errorf("%w (LISTEN sets the address, as in LISTEN=:8081)", srv.ListenAndServe())
+			default:
 				failed <- srv.ListenAndServe()
 			}
 		}()
@@ -244,12 +247,12 @@ func run(log *slog.Logger) error {
 
 	running := api.Running()
 	if len(running) > 0 {
-		log.Info("finishing what is being answered, for thirty seconds at most; Ctrl+C again ends it now",
+		log.Info("finishing what is being answered, for 25 seconds at most; Ctrl+C again ends it now",
 			"answers", len(running))
 	}
 
-	// Answers in flight get thirty seconds to finish.
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// Answers in flight get 25 seconds to finish: Coolify kills after thirty.
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 
 	for _, srv := range servers {
@@ -363,7 +366,8 @@ func lock(dir string) (*os.File, error) {
 
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		f.Close()
-		return nil, fmt.Errorf("%s is in use by another gyrouter", dir)
+		return nil, fmt.Errorf("%s is in use by another gyrouter: stop that one first "+
+			"(on Coolify, switch Consistent Container Names on)", dir)
 	}
 
 	return f, nil

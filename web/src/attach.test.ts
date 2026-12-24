@@ -23,6 +23,12 @@ test.each(files)('a text file in %s is read', async (_, bytes) => {
 test('what is not text is refused', async () => {
   const file = new File([new Uint8Array([0x89, 0x50, 0, 0xff])], 'a.png')
   await expect(quoted(file)).rejects.toThrow('not text')
+
+  const photo = new File([new Uint8Array(600_000)], 'a.jpg')
+  await expect(quoted(photo)).rejects.toThrow('not text')
+
+  const long = new File(['a'.repeat(600_000)], 'a.log')
+  await expect(quoted(long)).rejects.toThrow('over 500 kB')
 })
 
 const russian = [{ languages: ['ru-RU'] }, { languages: ['en-US', 'en', 'ru'] }]

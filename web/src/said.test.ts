@@ -145,3 +145,15 @@ test('calls are read from a stream that broke off, or does not count them', () =
     expect(answered(body).calls).toEqual([{ name: 'now', input: '{}' }])
   }
 })
+
+test('a transcription is read, whole or as a stream that ends by saying it all again', () => {
+  const stream = sse(
+    { type: 'transcript.text.delta', delta: 'Hello ' },
+    { type: 'transcript.text.delta', delta: 'there' },
+    { type: 'transcript.text.done', text: 'Hello there' }
+  )
+
+  for (const body of [JSON.stringify({ text: 'Hello there' }), stream]) {
+    expect(answered(body).text).toBe('Hello there')
+  }
+})

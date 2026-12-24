@@ -416,6 +416,12 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 		f.Class = route.Request
 	}
 
+	// Nor does the 404 of one that only chats, asked for an embedding or a picture.
+	if f != nil && f.Class == route.NotFound && c.ep.kind != c.ep.api &&
+		slices.Contains([]string{"", "chat"}, c.cfg.Kind(l.Model)) {
+		f.Class = route.Request
+	}
+
 	step.Ms = time.Since(began).Milliseconds()
 	if f != nil {
 		step.Class, step.Status, step.Note = f.Class, f.Status, f.Message
@@ -953,23 +959,24 @@ func (c *call) record(model string, status int, f *route.Failure) {
 // away is the target to look at where none was free: rather one that will not come back by
 // itself. The log shows the same one.
 func (c *call) away() (credential, upstream string) {
-	limits := []route.Class{route.Quota, route.RateLimit, route.Overloaded}
+	passing := []route.Class{"", route.Quota, route.RateLimit, route.Overloaded} // "" is busy
 
+	var found Step
 	for _, s := range c.trace {
-		if !s.Skipped || s.Class == "" {
+		if !s.Skipped {
 			continue
 		}
 
-		if !slices.Contains(limits, s.Class) {
+		if !slices.Contains(passing, s.Class) {
 			return s.ID, s.Upstream
 		}
 
-		if credential == "" {
-			credential, upstream = s.ID, s.Upstream
+		if found.ID == "" || found.Class == "" && s.Class != "" {
+			found = s
 		}
 	}
 
-	return credential, upstream
+	return found.ID, found.Upstream
 }
 
 // passedOver counts the targets that were cooling down when their turn came, ahead of the one

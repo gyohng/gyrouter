@@ -34,6 +34,7 @@ type Sent = { messages?: Block[]; input?: string | (string | Block)[]; prompt?: 
 // Event is a whole answer or one event of a stream.
 type Event = Response & {
   type?: string
+  text?: string // of a transcription
   stop_reason?: string | null
   choices?: Choice[]
   content?: Block[]
@@ -45,7 +46,7 @@ type Event = Response & {
 
 export type Call = { name: string; input: string }
 
-const WORDS = ['response.output_text.delta', 'response.refusal.delta']
+const WORDS = ['response.output_text.delta', 'response.refusal.delta', 'transcript.text.delta']
 const LIMITS = ['length', 'max_tokens', 'max_output_tokens']
 const CALLS = ['function_call', 'custom_tool_call']
 // A body too long to keep whole has its middle left out of the log.
@@ -162,6 +163,8 @@ export function answered(body = '') {
       else text += ' … '
       open = undefined
     }
+
+    if (!e.type) write(e.text)
 
     const choice = e.choices?.find(c => !c.index)
     const message = choice?.message ?? choice?.delta

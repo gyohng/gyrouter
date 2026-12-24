@@ -2,7 +2,7 @@ services:
   gyrouter:
     build: .
     restart: unless-stopped
-    stop_grace_period: 40s # streams in flight get thirty seconds to finish
+    stop_grace_period: 40s # streams in flight get 25 seconds to finish
     ports: ["8080:8080"] # with built-in TLS: "80:80" and "443:443" instead
     volumes: ["./data:/data"]
     extra_hosts: ["host.docker.internal:host-gateway"] # for a model server on this machine

@@ -65,6 +65,7 @@ func TestLog(t *testing.T) {
 			TTFT: 100, Duration: 600, Input: 10, Output: 20, CacheRead: 5, Reasoning: 4, Cost: 0.25,
 			Bodies: &Bodies{
 				Request:  []byte(`{"image":"` + media + `","headers":{"Authorization": "Bearer abc"}}`),
+				Received: []byte(`{"b64_json":"` + media + `"}`),
 				Response: []byte("data: hello\n\n"),
 			}},
 		{TS: at(1), Key: "k1", Model: "fast", Served: "glm/flash", Credential: "c1", Upstream: "glm-flash",
@@ -215,6 +216,10 @@ func TestLog(t *testing.T) {
 		want := `{"image":"<1600 bytes of base64>","headers":{"Authorization": "…"}}`
 		if string(b.Request) != want || string(b.Response) != "data: hello\n\n" || b.Sent != nil {
 			t.Errorf("kept %s, %q, %q", b.Request, b.Response, b.Sent)
+		}
+
+		if string(b.Received) != `{"b64_json":"<1600 bytes of base64>"}` {
+			t.Errorf("a picture that came is kept as %s", b.Received)
 		}
 
 		if b, err := s.Bodies(2); b != nil || err != nil {
