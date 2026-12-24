@@ -115,7 +115,7 @@ func TestCheck(t *testing.T) {
 		{"target is both", func(c *Config) {
 			c.Models[0].Targets[0].Use = "glm/glm-5.4"
 		}, "or another model"},
-		{"duplicate model", func(c *Config) { c.Models = append(c.Models, c.Models[0]) }, "twice"},
+		{"duplicate model", func(c *Config) { c.Models = append(c.Models, c.Models[0]) }, "already"},
 		{"model id with glob", func(c *Config) { c.Models[0].ID = "glm/*" }, "model id"},
 		{"cycle", func(c *Config) {
 			c.Models = append(c.Models,

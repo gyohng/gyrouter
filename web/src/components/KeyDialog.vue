@@ -145,7 +145,7 @@ const emit = defineEmits<{ done: []; made: [id: string]; copy: [Key] }>()
 const form = reactive(clone(props.item))
 watch(
   () => config.keys.find(k => k.id === props.item.id),
-  (now, was) => now && was && adopt(form, was, now)
+  (now, was) => now && was && !isSaving.value && adopt(form, was, now)
 )
 
 const isShown = ref(false),
@@ -165,6 +165,7 @@ void fetchSpent().then(
 
 async function store() {
   let id = ''
+  form.name = form.name.trim() || unused('Key', config.keys)
   isSaving.value = true
   const isSaved = await attempt(async () => (id = await save('keys', form)))
   isSaving.value = false
@@ -186,6 +187,6 @@ function keepKey() {
 async function drop() {
   const toll = async () => ` Every client using it is cut off.${await lastAsked('keys', [form.id])}`
 
-  if (await erase(form.name, () => remove('keys', form.id), toll)) emit('done')
+  if (await erase(props.item.name, () => remove('keys', form.id), toll)) emit('done')
 }
 </script>

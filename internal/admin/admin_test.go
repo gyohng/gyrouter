@@ -475,9 +475,9 @@ func TestEntities(t *testing.T) {
 		status             int
 		says               string
 	}{
-		{"POST", "/api/models", `[{"id":"glm/flash",` + target + `}]`, 400, "exists twice"},
+		{"POST", "/api/models", `[{"id":"glm/flash",` + target + `}]`, 400, `"glm/flash" already`},
 		{"POST", "/api/models", `[{"id":"half",` + target + `},{"id":"fast",` + target + `}]`, 400,
-			`"fast" exists twice`},
+			`"fast" already`},
 		{"DELETE", "/api/models", `["half"]`, 404, "not here any more"},
 		{"POST", "/api/models", `[{"id":"bad id",` + target + `}]`, 400, "a model id is a path"},
 		{"POST", "/api/models", `[{"id":"glm//flash",` + target + `}]`, 400, "one slash between names"},

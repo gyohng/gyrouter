@@ -476,7 +476,7 @@ watch(
   { immediate: true }
 )
 
-// Come back to, the page shows what was said elsewhere meanwhile. A chat being answered or
+// The page shows what was said elsewhere, as it is said or once it is come back to. A chat being answered or
 // changed here is left as it is.
 async function refresh() {
   await loadChats()
@@ -486,7 +486,8 @@ async function refresh() {
     there = chats.list.find(c => c.id === id)
   if (!updated || !there || there.updated === updated) return
 
-  const isOurs = () => isRunning.value || isDirecting.value || open.updated !== updated
+  const isWriting = () => isRunning.value || isDirecting.value || isEditing(open),
+    isOurs = () => isWriting() || open.updated !== updated
   if (isOurs()) return
 
   const grown = await openChat(id)
@@ -499,6 +500,10 @@ function wake() {
 
 document.addEventListener('visibilitychange', wake)
 watch(() => state.live, wake)
+watch(
+  () => state.chatted,
+  () => chats.running.size || wake() // an answer coming here is saved every few seconds
+)
 onUnmounted(() => document.removeEventListener('visibilitychange', wake))
 
 // Whichever way a chat is asked for, even the one already open, it takes over from the list.

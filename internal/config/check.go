@@ -83,7 +83,7 @@ func (c *Config) check() error {
 	for i := range c.Models {
 		m := &c.Models[i]
 		if c.models[m.ID] != nil {
-			return fmt.Errorf("model %q exists twice", m.ID)
+			return fmt.Errorf("there is a model %q already", m.ID)
 		}
 
 		c.models[m.ID] = m
@@ -289,7 +289,8 @@ func (c *Config) checkModel(m *Model) error {
 
 		switch {
 		case isUse == isCredential:
-			return fmt.Errorf("target %d has to be a credential with a model name, or another model", i+1)
+			return fmt.Errorf("target %d is not filled in: give it a credential and its name for the model, "+
+				"or another model", i+1)
 		case isUse && c.models[t.Use] == nil:
 			return fmt.Errorf("target %d uses model %q, which does not exist", i+1, t.Use)
 		case isCredential && c.credentials[t.Credential] == nil:

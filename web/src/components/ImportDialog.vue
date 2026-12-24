@@ -404,7 +404,7 @@ async function store() {
   const models = listed.value!.filter(l => ticked.value.includes(l.id)).flatMap(imported)
   const said = isStandIn.value
     ? `${count(models.length, 'model')} can use ${credentialName(credential.value)}`
-    : `${models.length} imported into ${folder.value || 'the top level'}`
+    : `${count(models.length, 'model')} imported${folder.value && ` into ${folder.value}`}`
 
   const isFirst = !config.models.length
 

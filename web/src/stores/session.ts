@@ -27,10 +27,15 @@ export async function enter() {
 
   const changed = (now: Partial<typeof state>) => void Object.assign(state, now)
   const on = { hello: greeted, requests: arrive, running: moved, state: changed }
-  const saved = () => void loadConfig()
+  const saved = () => void loadConfig(),
+    chatted = () => void state.chatted++
   const last = () => state.logged
 
-  listen({ on: { ...on, quota: told, config: saved, signin: signInEnded }, last, lost })
+  listen({
+    on: { ...on, quota: told, config: saved, chats: chatted, signin: signInEnded },
+    last,
+    lost,
+  })
 }
 
 let isBack = false, // the connection was lost, and made again

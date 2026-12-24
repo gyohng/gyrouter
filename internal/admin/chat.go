@@ -54,6 +54,8 @@ func (s *Server) saveChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.Events.Chats()
+
 	c.Turns, c.System = nil, ""
 	reply(w, http.StatusOK, c)
 }
@@ -70,6 +72,7 @@ func (s *Server) restoreChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.Events.Chats()
 	reply(w, http.StatusOK, struct{}{})
 }
 
@@ -79,5 +82,6 @@ func (s *Server) dropChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.Events.Chats()
 	reply(w, http.StatusOK, struct{}{})
 }

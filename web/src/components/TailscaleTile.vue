@@ -16,7 +16,7 @@
       q-btn(label="Turn on" color="dark" @click="turnOn")
     .lane(v-if="state.tailscale.kept")
       span.hint.grow It comes back as the node it was.
-      q-btn.small(text-color="negative" label="Forget" @click="forget")
+      q-btn.small(text-color="negative" label="Forget" :loading="isForgetting" @click="forget")
 
   .lane.dim(v-else-if="isWaiting")
     q-spinner(size="14px")
@@ -62,7 +62,7 @@
   .lane(v-if="state.tailscale.state !== 'off'")
     span.hint.grow Forgetting removes this node from your tailnet.
     q-btn.small(label="Turn off" @click="turnOff")
-    q-btn.small(text-color="negative" label="Forget" @click="forget")
+    q-btn.small(text-color="negative" label="Forget" :loading="isForgetting" @click="forget")
 </template>
 
 <script setup lang="ts">
@@ -107,6 +107,8 @@ const reach = computed(() => {
 
   return 'On: the internet reaches it with a key, and this page with the password'
 })
+
+const isForgetting = ref(false) // it can take a while where the control server is out of reach
 
 const hostname = ref(config.settings.tailscale.hostname || 'gyrouter')
 
@@ -157,10 +159,12 @@ function funnel(on: boolean) {
 async function forget() {
   if (!(await confirmed(`Remove this node from your tailnet?${toll()}`, 'Forget'))) return
 
+  isForgetting.value = true
   await act(async () => {
     const { heard } = await forgetTailscale()
     if (!heard) Notify.create({ message: UNHEARD, timeout: 15_000, multiLine: true })
   })
+  isForgetting.value = false
 }
 
 function copyLink() {

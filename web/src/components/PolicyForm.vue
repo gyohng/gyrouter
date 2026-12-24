@@ -272,6 +272,7 @@ function nameFor(strategy: string) {
 async function keep() {
   let id = '',
     chosen: string[] = []
+  form.name = form.name.trim() || nameFor(form.strategy)
 
   const send = async ({ models = [], ...sent }: typeof form) => {
     id = await save('policies', sent)

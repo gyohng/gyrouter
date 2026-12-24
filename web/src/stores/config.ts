@@ -641,8 +641,8 @@ export function goneWith(credential: string, models: string[] = []) {
 }
 
 // tollOf says what else goes with a credential or with models, which others lose a target, and
-// which keys their last model.
-export function tollOf(credential: string, models: string[] = []) {
+// which keys their last model. asked: when those that go with it were last asked for
+export function tollOf(credential: string, models: string[] = [], asked = '') {
   const gone = goneWith(credential, models)
   const isGone = (t: Target) => t.credential === credential || gone.has(t.use ?? '')
   const isOut = (t: Target): boolean =>
@@ -652,7 +652,7 @@ export function tollOf(credential: string, models: string[] = []) {
   const lost = [...gone].filter(id => !models.includes(id)),
     said = []
 
-  if (lost.length) said.push(` With no other target, these go too: ${some(lost)}.`)
+  if (lost.length) said.push(` With no other target, these go too: ${some(lost)}.${asked}`)
 
   const isSilent = (m: Model) => m.targets.every(isOut),
     silent = others.filter(isSilent).map(m => m.id),

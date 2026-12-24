@@ -511,8 +511,8 @@ async function keep(isSignInNext = false) {
   const { item } = props,
     isNewKey = !!item.id && form.key !== item.key,
     isMoved = !!item.id && (form.baseURL !== item.baseURL || form.command !== item.command),
-    isAltered = isMoved || SETTINGS.some(f => form[f] !== item[f]),
-    isMended = isNewKey || (cooling.value.length > 0 && isAltered)
+    isAltered = SETTINGS.some(f => form[f] !== item[f]),
+    isMended = isNewKey || isMoved || (cooling.value.length > 0 && isAltered)
 
   const send = async (sent: Credential) => (id = await save('credentials', sent))
   if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
@@ -585,7 +585,7 @@ async function drop() {
 
   const lost = [...goneWith(id)]
   const toll = async () =>
-    (lost.length ? await lastAsked('models', lost) : '') + own + tollOf(id) + tile
+    own + tollOf(id, [], lost.length ? await lastAsked('models', lost) : '') + tile
 
   const gone = returning(router, { id }, () => remove('credentials', id))
   if (await erase(name, gone, toll)) await leave(router, {})

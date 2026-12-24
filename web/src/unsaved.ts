@@ -1,4 +1,5 @@
 import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
+import { Notify } from 'quasar'
 import { attempt, confirmed } from '@/attempt'
 import { diff } from '@/diff'
 import { count } from '@/format'
@@ -21,8 +22,10 @@ function isGroup(v: unknown): v is Fields {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
+const TWICE = 'This was changed elsewhere too. Saving puts yours in its place.'
+
 // adopt brings a form up to date with a thing that was changed elsewhere, group by group. What
-// was edited in the form stays as it is.
+// was edited in the form stays as it is, and is told of where the two differ.
 export function adopt(copy: object, was: object, now: object) {
   const [mine, before, after] = [copy, was, now] as [Fields, Fields, Fields]
 
@@ -31,8 +34,9 @@ export function adopt(copy: object, was: object, now: object) {
 
     if (isGroup(mine[f]) && isGroup(before[f]) && isGroup(after[f]))
       adopt(mine[f], before[f], after[f])
-    else if (diff(before[f], mine[f]).length) continue
-    else if (f in after) mine[f] = clone(after[f])
+    else if (diff(before[f], mine[f]).length) {
+      if (diff(after[f], mine[f]).length) Notify.create({ message: TWICE, timeout: 10_000 })
+    } else if (f in after) mine[f] = clone(after[f])
     else delete mine[f]
   }
 }

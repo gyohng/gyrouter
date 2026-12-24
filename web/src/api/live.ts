@@ -19,6 +19,7 @@ type Handlers = {
   state: (changed: Partial<typeof state>) => void
   quota: (readings: Record<string, Reading>) => void
   config: () => void // it was saved, by this page or another
+  chats: () => void // so was one of them, or deleted
   signin: (ended: { credential: string; error: string }) => void
 }
 

@@ -90,7 +90,7 @@ import { attempt } from '@/attempt'
 import { diff } from '@/diff'
 import { erase } from '@/erase'
 import { typeOver } from '@/selection'
-import { clone, config, credentialOf, credentialsByName } from '@/stores/config'
+import { clone, config, credentialName, credentialOf, credentialsByName } from '@/stores/config'
 import { remove, save, some } from '@/stores/config'
 import type { Tracker } from '@/stores/config'
 import { kindFor, kindsFor, PASSING, readAgain } from '@/stores/quota'
@@ -106,7 +106,7 @@ const READING = '{"quotas": [{"name": "5 hours", "amount": 12, "limit": 100, "un
 const form = reactive(clone(props.item))
 watch(
   () => config.trackers.find(t => t.id === props.item.id),
-  (now, was) => now && was && adopt(form, was, now)
+  (now, was) => now && was && !isSaving.value && adopt(form, was, now)
 )
 
 const kinds = computed(() => kindsFor(credentialOf(form.credential)))
@@ -137,6 +137,7 @@ async function store() {
     void attempt(() => readAgain(id))
   }
 
+  form.name = form.name.trim() || `${credentialName(form.credential)} limits`
   isSaving.value = true
   const isSaved = await attempt(saved)
   isSaving.value = false
@@ -165,6 +166,6 @@ async function trackAll() {
 }
 
 async function drop() {
-  if (await erase(form.name, () => remove('trackers', form.id), '')) emit('done')
+  if (await erase(props.item.name, () => remove('trackers', form.id), '')) emit('done')
 }
 </script>
