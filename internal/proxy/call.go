@@ -21,6 +21,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
 	"github.com/gyohng/gyrouter/internal/effort"
+	"github.com/gyohng/gyrouter/internal/quirk"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/shallow"
 	"github.com/gyohng/gyrouter/internal/store"
@@ -510,8 +511,13 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 		return refusal("%s does not serve %s", cr.Name, c.ep.path)
 	}
 
+	// As the target has said before, or will below.
+	if to == dialect.Chat && c.s.known(target(l, to)).ByResponses && c.canRespond(cr) {
+		pipe, to = false, dialect.Responses
+	}
+
 	about := target(l, to)
-	know := c.s.known(about)
+	know, before := c.s.known(about), len(step.Learned)
 
 	for {
 		var (
@@ -535,7 +541,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 		}
 
 		f := c.post(ctx, l, out)
-		if len(step.Learned) > 0 && (f == nil || c.committed) {
+		if len(step.Learned) > before && (f == nil || c.committed) {
 			c.s.learn(about, know)
 			c.s.Log.Info("learned", "credential", cr.Name, "model", l.Target.Model, "dialect", to,
 				"lessons", strings.Join(step.Learned, "; "))
@@ -545,6 +551,15 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 		if f == nil || f.Class != route.Request || c.committed || len(step.Learned) == 3 ||
 			paths[to] == "" || out.fields == nil {
 			return f
+		}
+
+		if to == dialect.Chat && quirk.WantsResponses(f.Message) && c.canRespond(cr) {
+			told := c.s.known(about)
+			told.ByResponses = true
+			c.s.learn(about, told)
+			step.Learned = append(step.Learned, "byResponses: tools go over Responses")
+
+			return c.send(ctx, l, step)
 		}
 
 		next, lesson, ok := know.Teach(f.Message, out.fields)
@@ -671,6 +686,19 @@ func (c *call) spoken(cr *config.Credential) string {
 	}
 
 	return cmp.Or(last, refused)
+}
+
+// canRespond is whether a chat request with tools can be put to cr over Responses instead.
+func (c *call) canRespond(cr *config.Credential) bool {
+	req, err := c.request()
+	if err != nil || len(req.Tools) == 0 || len(req.Stop) > 0 ||
+		!slices.Contains(cr.APIs, dialect.Responses) {
+		return false
+	}
+
+	_, err = dialect.For(dialect.Responses).Render(req, dialect.Options{})
+
+	return err == nil
 }
 
 // piped is the client's body made ready for a target: the model renamed, fitted to what

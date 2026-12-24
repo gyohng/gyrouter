@@ -213,6 +213,27 @@ func TestTeach(t *testing.T) {
 				"with maximum length 40, but got a string with length 69 instead.",
 			learns: Learned{ShortCalls: true}, what: "shortCalls: tool call ids of nine characters",
 		},
+		{
+			name:      "the cap as deepseek gives it",
+			complaint: "Invalid max_tokens value, the valid range of max_tokens is [1, 8192]",
+			learns:    Learned{MaxOutput: 8192}, what: "cap 8192",
+		},
+		{
+			name:      "as qwen does",
+			complaint: "Range of max_tokens should be [1, 8192]",
+			learns:    Learned{MaxOutput: 8192}, what: "cap 8192",
+		},
+		{
+			name:      "as groq does",
+			complaint: "`max_tokens` must be less than or equal to `8192`, the maximum value",
+			learns:    Learned{MaxOutput: 8192}, what: "cap 8192",
+		},
+		{
+			name: "as openai does, which is no word against the name",
+			complaint: "Invalid 'max_completion_tokens': integer above maximum value. Expected a " +
+				"value <= 128000, but got 200000 instead.",
+			learns: Learned{MaxOutput: 128000}, what: "cap 128000",
+		},
 		{name: "what decides the answer is never dropped", complaint: "tools.0.strict: Extra inputs are not permitted"},
 		{name: "nor what a message says", complaint: "Invalid value: messages[0].content"},
 		{name: "nor is the model", complaint: "The model 'x' is not supported"},

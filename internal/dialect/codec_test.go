@@ -1356,6 +1356,17 @@ func TestCallIDs(t *testing.T) {
 func TestCallEdges(t *testing.T) {
 	r := &Request{Model: "m"}
 
+	same, err := For(Chat).Decode([]byte(`{"choices":[{"message":{"tool_calls":[` +
+		`{"function":{"name":"a","arguments":"{}"}},{"function":{"name":"b","arguments":"{}"}}]}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := string(For(Chat).Encode(r, same)); !strings.Contains(got, `"name":"a"`) ||
+		!strings.Contains(got, `"name":"b"`) {
+		t.Errorf("calls without ids run into one: %s", got)
+	}
+
 	whole, err := For(Chat).Decode([]byte(`{"choices":[{"message":{"tool_calls":[` +
 		`{"id":"c0","function":{"name":"a","arguments":"{}"}},` +
 		`{"id":"c1","function":{"name":"b","arguments":"{\"y\":2}"}}]}}]}`))
@@ -1435,5 +1446,70 @@ func TestCallEdges(t *testing.T) {
 	got := string(For(Messages).Encode(r, cut))
 	if !strings.Contains(got, `"stop_reason":"max_tokens"`) || strings.Contains(got, "tool_use") {
 		t.Errorf("a call cut short by the cap, whole: %s", got)
+	}
+}
+
+// What a client may keep in a conversation and an upstream would refuse it for, ever after.
+func TestMendedHistory(t *testing.T) {
+	for _, tt := range []struct{ name, from, body, chat, messages string }{
+		{
+			name: "a notice between a call and its result", from: Responses,
+			body: `{"input":[{"role":"user","content":"go"},` +
+				`{"type":"function_call","call_id":"c1","name":"f","arguments":"{}"},` +
+				`{"role":"developer","content":"Saved."},` +
+				`{"type":"function_call_output","call_id":"c1","output":"ok"}]}`,
+			chat: `[{"role":"user","content":"go"},{"role":"assistant","content":null,"tool_calls":[` +
+				`{"id":"c1","type":"function","function":{"name":"f","arguments":"{}"}}]},` +
+				`{"role":"tool","content":"ok","tool_call_id":"c1"},{"role":"system","content":"Saved."}]`,
+			messages: `{"type":"tool_result","tool_use_id":"c1","content":`,
+		},
+		{
+			name: "a turn stopped while thinking", from: Responses,
+			body: `{"input":[{"role":"user","content":"hi"},{"type":"reasoning","id":"r1",` +
+				`"summary":[{"type":"summary_text","text":"Hm."}]},{"role":"user","content":"stop"}]}`,
+			chat:     `[{"role":"user","content":"hi"},{"role":"user","content":"stop"}]`,
+			messages: `"stop"`,
+		},
+		{
+			name: "a blank reply", from: Chat,
+			body: `{"messages":[{"role":"user","content":"hi"},{"role":"assistant","content":"\n\n"},` +
+				`{"role":"user","content":"and?"}]}`,
+			chat: `[{"role":"user","content":"hi"},{"role":"assistant","content":"\n\n"},` +
+				`{"role":"user","content":"and?"}]`,
+			messages: `"and?"`,
+		},
+	} {
+		r, err := For(tt.from).Parse([]byte(tt.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		chat, _ := For(Chat).Render(r, Options{Model: "m", Compat: config.Compat{ReplayReasoning: true}})
+		if !strings.Contains(string(chat), `"messages":`+tt.chat) {
+			t.Errorf("%s: chat gets %s\nwant %s", tt.name, chat, tt.chat)
+		}
+
+		messages, _ := For(Messages).Render(r, Options{Model: "m"})
+		if got := string(messages); !strings.Contains(got, tt.messages) ||
+			strings.Contains(got, "is_error") || strings.Contains(got, `\n\n`) {
+			t.Errorf("%s: messages gets %s", tt.name, got)
+		}
+	}
+}
+
+func TestParameters(t *testing.T) {
+	for schema, want := range map[string]string{
+		`{}`:                `{"type":"object","properties":{}}`,
+		`{"type":"object"}`: `{"type":"object","properties":{}}`,
+		`{"type": "object", "properties": {"a": {}}}`: `{"type": "object", "properties": {"a": {}}}`,
+		`{"anyOf": [{"type":"object"}]}`:              `{"anyOf": [{"type":"object"}]}`,
+	} {
+		if got := string(Tool{Schema: jsontext.Value(schema)}.Parameters()); got != want {
+			t.Errorf("%s became %s", schema, got)
+		}
+	}
+
+	if got := string(Tool{}.Parameters()); got != `{"type":"object","properties":{}}` {
+		t.Errorf("none became %s", got)
 	}
 }

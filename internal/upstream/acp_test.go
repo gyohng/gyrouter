@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +22,14 @@ func fakeAgent(mode string) {
 		os.Exit(0)
 	}
 
+	for mode == "slow" {
+		time.Sleep(5 * time.Millisecond)
+
+		if _, err := os.Stat(os.Getenv("GO")); err == nil {
+			mode = "say"
+		}
+	}
+
 	if mode == "dies" {
 		fmt.Fprintln(os.Stderr, "not signed in")
 		os.Exit(1)
@@ -28,6 +38,7 @@ func fakeAgent(mode string) {
 	var (
 		in     = bufio.NewReader(os.Stdin)
 		models = map[string]string{}
+		count  int
 	)
 
 	for {
@@ -63,7 +74,12 @@ func fakeAgent(mode string) {
 				mode == "sees")
 
 		case "session/new":
-			id := fmt.Sprintf("s%d", len(models)+1)
+			if count++; len(models) > 0 {
+				fmt.Printf(`{"jsonrpc":"2.0","id":%s,"error":{"code":1,"message":"one is open"}}`+"\n", m.ID)
+				continue
+			}
+
+			id := fmt.Sprintf("s%d", count)
 			models[id] = ""
 
 			if mode == "options" {
@@ -72,6 +88,9 @@ func fakeAgent(mode string) {
 			}
 
 			answer(`{"sessionId":%q,"models":{"availableModels":[{"modelId":"m-1"}]}}`, id)
+
+		case "session/close":
+			delete(models, p.Session)
 
 		case "session/set_model", "session/set_config_option":
 			if mode == "picky" {
@@ -148,6 +167,37 @@ func TestACPEdited(t *testing.T) {
 			t.Errorf("after edit %d: %q, %v; want a fresh agent", i, got, err)
 		}
 	}
+}
+
+// An agent that is slow to start holds up nobody else's.
+func TestSlowAgent(t *testing.T) {
+	p := &Local{Dir: t.TempDir()}
+	t.Cleanup(p.Stop)
+
+	ready := filepath.Join(t.TempDir(), "ready")
+	slow := &config.Credential{ID: "c1", Method: "acp", Command: os.Args[0],
+		Env: "GY_FAKE=slow\nGO=" + ready}
+	quick := &config.Credential{ID: "c2", Method: "acp", Command: os.Args[0], Env: "GY_FAKE=say"}
+
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		if g, err := p.agent(slow); err != nil {
+			t.Error(err)
+		} else {
+			g.release()
+		}
+	})
+
+	time.Sleep(50 * time.Millisecond)
+
+	if _, err := asked(t, p, quick, hello, ""); err != nil {
+		t.Error(err)
+	}
+
+	if err := os.WriteFile(ready, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
 }
 
 // Once unlisten returns nothing more is told, not even what was being said then.

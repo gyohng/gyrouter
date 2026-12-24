@@ -29,6 +29,7 @@ export type Learned = {
   maxTokens?: string
   noDeveloper?: boolean
   shortCalls?: boolean
+  byResponses?: boolean
   freeTools?: boolean
   thoughts?: boolean
   drop?: string[]

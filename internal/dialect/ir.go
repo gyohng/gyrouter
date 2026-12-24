@@ -306,9 +306,7 @@ func (r *Request) settle() {
 
 		for _, b := range r.Messages[i].Blocks {
 			if b.Kind == "call" && !next.answers(b.Call.ID) {
-				missing = append(missing, Block{Kind: "result", Result: &Result{
-					ID: b.Call.ID, Blocks: []Block{text("no result was given")}, IsError: true,
-				}})
+				missing = append(missing, r.late(i+1, b.Call.ID))
 			}
 		}
 
@@ -327,6 +325,32 @@ func (r *Request) settle() {
 			next.Blocks = slices.Insert(next.Blocks, after, missing...)
 		}
 	}
+}
+
+// late takes a call's result out of the messages that follow, up to the next reply: Codex may
+// record a notice of its own before it. One that never came is written in as an error.
+func (r *Request) late(from int, id string) Block {
+	isIt := func(b Block) bool { return b.Kind == "result" && b.Result.ID == id }
+
+	for i := from; i < len(r.Messages) && r.Messages[i].Role != "assistant"; i++ {
+		m := &r.Messages[i]
+
+		at := slices.IndexFunc(m.Blocks, isIt)
+		if at < 0 {
+			continue
+		}
+
+		found := m.Blocks[at]
+		if m.Blocks = slices.Delete(m.Blocks, at, at+1); len(m.Blocks) == 0 {
+			r.Messages = slices.Delete(r.Messages, i, i+1)
+		}
+
+		return found
+	}
+
+	return Block{Kind: "result", Result: &Result{
+		ID: id, Blocks: []Block{text("no result was given")}, IsError: true,
+	}}
 }
 
 // errSeveral refuses a request for more than one answer, which only the pipe can carry.
@@ -466,15 +490,29 @@ func (r *Request) Unthought() bool {
 
 // Parameters is a tool's schema, which every dialect wants spelled out.
 func (t Tool) Parameters() jsontext.Value {
-	switch {
-	case t.Custom:
+	if t.Custom {
 		return freeText
-	case t.Schema == nil:
-		return jsontext.Value(`{"type":"object","properties":{}}`)
+	}
+
+	if t.Schema == nil {
+		return noParameters
+	}
+
+	o, err := shallow.Parse(t.Schema)
+
+	switch {
+	case err != nil:
+	case len(o.Keys()) == 0:
+		return noParameters
+	case o.Text("type") == "object" && !o.Has("properties"): // OpenAI refuses it so
+		o.Set("properties", jsontext.Value(`{}`))
+		return o.Bytes()
 	}
 
 	return t.Schema
 }
+
+var noParameters = jsontext.Value(`{"type":"object","properties":{}}`)
 
 // freeText is the schema a tool that takes free text gets where tools take JSON.
 var freeText = jsontext.Value(

@@ -430,9 +430,15 @@ func (responsesCodec) Render(r *Request, o Options) ([]byte, error) {
 	body.Instructions, _ = plain(r.System)
 
 	for _, t := range r.Tools {
+		// Left unsaid it is strict here, where every parameter is required, and is not elsewhere.
+		strict := t.Strict
+		if strict == nil && r.From != Responses {
+			strict = new(bool)
+		}
+
 		body.Tools = append(body.Tools, responsesTool{
 			Type: "function", Name: t.Name, Description: t.Description,
-			Parameters: t.Parameters(), Strict: t.Strict,
+			Parameters: t.Parameters(), Strict: strict,
 		})
 	}
 

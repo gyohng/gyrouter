@@ -20,15 +20,16 @@ type Learned struct {
 	Thinking    string   `json:"thinking,omitzero"`  // the spelling of effort it takes
 	MaxTokens   string   `json:"maxTokens,omitzero"` // the name it takes the output cap under
 	NoDeveloper bool     `json:"noDeveloper,omitzero"`
-	Signed      bool     `json:"signed,omitzero"`     // takes a tool call only with a proof
-	OneSampler  bool     `json:"oneSampler,omitzero"` // takes temperature or top_p, not both
-	ShortCalls  bool     `json:"shortCalls,omitzero"` // takes tool call ids of nine characters
-	FreeTools   bool     `json:"freeTools,omitzero"`  // thinks only when no tool is forced
-	Thoughts    bool     `json:"thoughts,omitzero"`   // wants thinking back with every reply
-	Drop        []string `json:"drop,omitempty"`      // top-level parameters it will not take
-	DropSaid    []string `json:"dropSaid,omitempty"`  // fields of a message it will not take
-	Levels      []string `json:"levels,omitempty"`    // the effort levels it has
-	MaxOutput   int      `json:"maxOutput,omitzero"`  // the most it will write
+	Signed      bool     `json:"signed,omitzero"`      // takes a tool call only with a proof
+	OneSampler  bool     `json:"oneSampler,omitzero"`  // takes temperature or top_p, not both
+	ShortCalls  bool     `json:"shortCalls,omitzero"`  // takes tool call ids of nine characters
+	ByResponses bool     `json:"byResponses,omitzero"` // takes tools over Responses, not chat
+	FreeTools   bool     `json:"freeTools,omitzero"`   // thinks only when no tool is forced
+	Thoughts    bool     `json:"thoughts,omitzero"`    // wants thinking back with every reply
+	Drop        []string `json:"drop,omitempty"`       // top-level parameters it will not take
+	DropSaid    []string `json:"dropSaid,omitempty"`   // fields of a message it will not take
+	Levels      []string `json:"levels,omitempty"`     // the effort levels it has
+	MaxOutput   int      `json:"maxOutput,omitzero"`   // the most it will write
 
 	// NoThinking strips thinking from the conversation. It is for the request in hand and
 	// never kept: the next conversation's thinking may well be this account's own.
@@ -74,6 +75,11 @@ func (l Learned) Teach(complaint string, sent *shallow.Object) (Learned, string,
 	return l, "", false
 }
 
+// WantsResponses tells a complaint that a model takes tools over Responses alone.
+func WantsResponses(complaint string) bool {
+	return byResponses.MatchString(strings.ToLower(complaint))
+}
+
 // A lesson changes l if the complaint is the kind it knows and teaches something new, and
 // names the change. They are tried in order, the particular before the general.
 var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
@@ -85,6 +91,22 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 		l.MaxTokens = "max_completion_tokens"
 
 		return "maxTokens: max_completion_tokens"
+	},
+
+	func(l *Learned, said string, _ *shallow.Object) string {
+		m := tooMany.FindStringSubmatch(said)
+		if m == nil || !strings.Contains(said, "max_") {
+			return ""
+		}
+
+		most, _ := strconv.Atoi(strings.Join(m[1:], ""))
+		if most <= 0 || most == l.MaxOutput {
+			return ""
+		}
+
+		l.MaxOutput = most
+
+		return fmt.Sprintf("cap %d", most)
 	},
 
 	func(l *Learned, said string, _ *shallow.Object) string {
@@ -176,22 +198,6 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 		l.NoDeveloper = true
 
 		return "noDeveloper"
-	},
-
-	func(l *Learned, said string, _ *shallow.Object) string {
-		m := tooMany.FindStringSubmatch(said)
-		if m == nil || !strings.Contains(said, "max_") {
-			return ""
-		}
-
-		most, _ := strconv.Atoi(strings.Join(m[1:], ""))
-		if most <= 0 || most == l.MaxOutput {
-			return ""
-		}
-
-		l.MaxOutput = most
-
-		return fmt.Sprintf("cap %d", most)
 	},
 
 	func(l *Learned, said string, _ *shallow.Object) string {
@@ -311,10 +317,11 @@ var (
 	wantsBudget = regexp.MustCompile(
 		`(adaptive|output_config)\W.*(unknown|unrecognized|not supported|not permitted|` +
 			`unexpected|does not match)|should be 'enabled' or 'disabled'`)
-	oneSampler = regexp.MustCompile(`temperature\W+and\W+top_p\W+cannot both be`)
-	freeTools  = regexp.MustCompile(`tool_choice.*thinking|thinking.*tool_choice`)
-	thoughts   = regexp.MustCompile(`reasoning_content.*(must be passed back|is missing)`)
-	longID     = regexp.MustCompile(
+	oneSampler  = regexp.MustCompile(`temperature\W+and\W+top_p\W+cannot both be`)
+	byResponses = regexp.MustCompile(`function tools.*/v1/responses`)
+	freeTools   = regexp.MustCompile(`tool_choice.*thinking|thinking.*tool_choice`)
+	thoughts    = regexp.MustCompile(`reasoning_content.*(must be passed back|is missing)`)
+	longID      = regexp.MustCompile(
 		`tool call id was .* with a length of 9|tool_call(_id|s\W+\d+\W+id)\W+string too long`)
 	noSignature  = regexp.MustCompile(`missing an? \W*thought_?signature`)
 	badSignature = regexp.MustCompile(
@@ -331,7 +338,9 @@ var (
 
 	// "max_tokens: 100000 > 64000, which is the maximum allowed number of output tokens"
 	tooMany = regexp.MustCompile(`tokens\W+\d+ > (\d+)|at most (\d+)|` +
-		`less than or equal to (\d+)|maximum (?:allowed )?(?:value )?(?:is|of) (\d+)`)
+		"less than or equal to [\"'`]?(\\d+)|" +
+		`range of max_\w+ (?:is|should be) \[\d+, ?(\d+)\]|expected a value <= (\d+)|` +
+		`maximum (?:allowed )?(?:value )?(?:is|of) (\d+)`)
 
 	ofMessage = []*regexp.Regexp{
 		regexp.MustCompile(`messages\W+\d+\W+(?:(?:assistant|user|system|tool)\W+)?([a-z_]+)`),

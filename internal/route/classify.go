@@ -47,12 +47,14 @@ var phrases = []struct {
 	class Class
 	says  []string
 }{
+	{RateLimit, []string{"not your usage limit"}},
 	{Quota, []string{
 		"insufficient quota", "exceeded your current quota", "quota exceeded", "credit balance",
 		"insufficient credit", "insufficient balance", "balance has run out", "balance exhausted",
-		"usage limit", "weekly limit", "monthly limit", "add credits", "余额", "额度",
+		"usage limit", "weekly limit", "monthly limit", "quota reached", "add credits", "余额", "额度",
 	}},
-	{RateLimit, []string{"rate limit", "too many requests", "resource exhausted", "限流"}},
+	{RateLimit, []string{"rate limit", "too many requests", "resource exhausted",
+		"resource has been exhausted", "限流"}},
 	{Overloaded, []string{"overloaded", "over capacity", "high demand", "server is busy"}},
 	{Auth, []string{
 		"not logged in", "not signed in", "please run /login", "authentication failed",
@@ -76,10 +78,11 @@ var itself = regexp.MustCompile(
 		`|not allowed to sample from this model`)
 
 // tooLong is how upstreams say that a conversation is more than the model takes: OpenAI,
-// Anthropic, Z.ai, Gemini, xAI, Kimi and llama.cpp.
+// Anthropic, Z.ai, Gemini, xAI, Kimi, llama.cpp, and the CLIs of Codex and Grok.
 var tooLong = regexp.MustCompile(`(?i)context.length.exceeded|maximum (context|prompt) length` +
 	`|prompt is too long|prompt exceeds max length|input token count.*exceeds` +
-	`|exceeds the (context window|available context size)|exceeded model token limit`)
+	`|exceeds the (context window|available context size)|exceeded model token limit` +
+	`|(out of room in|too large for) the model's context window`)
 
 // IsTooLong tells a request refused for its length.
 func (f *Failure) IsTooLong() bool { return f.Class == Request && tooLong.MatchString(f.Text()) }
@@ -92,6 +95,9 @@ func Classify(status int, h http.Header, body []byte, now time.Time) *Failure {
 	f.Class = byStatus(status, f.Type)
 	if c, ok := says(f.Text()); ok {
 		f.Class = c
+	}
+	if f.Class == Server && tooLong.MatchString(f.Text()) { // a CLI has no status to say it with
+		f.Class = Request
 	}
 	if itself.Match(body) {
 		f.Class = Request

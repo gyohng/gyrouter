@@ -190,6 +190,15 @@ stop end
 			want: "start\nerror \"You've hit your usage limit. Try again in 2 hours 5 minutes.\"\n",
 		},
 		{
+			name: "codex that lost its connection and found it", driver: "codex",
+			env:  "REPLAY=codex-again.jsonl",
+			want: "start\ntext \"Hello there, friend!\"",
+		},
+		{
+			name: "or did not", driver: "codex", env: "REPLAY=codex-lost.jsonl\nEXIT=1",
+			want: "start\nerror \"Reconnecting... 1/5\"\n",
+		},
+		{
 			name: "agy", driver: "agy", env: "REPLAY=agy.jsonl", effort: "low",
 			want: `start
 text "Hello there"
@@ -341,6 +350,18 @@ func TestEnvironment(t *testing.T) {
 	}
 	if !maps.Equal(windows, want) {
 		t.Errorf("windows = %v", windows)
+	}
+}
+
+// A limit that is only near says nothing of an error that has another cause.
+func TestNearLimit(t *testing.T) {
+	near := &turn{local: &Local{}, cr: &config.Credential{ID: "c1"}}
+	enveloped(near, []byte(`{"type":"rate_limit_event","rate_limit_info":{`+
+		`"status":"allowed_warning","resetsAt":4102444800}}`))
+
+	said := enveloped(near, []byte(`{"type":"result","is_error":true,"result":"Overloaded"}`))
+	if got := said[0].Err.Message; strings.Contains(got, "resets") {
+		t.Errorf("said %q", got)
 	}
 }
 

@@ -21,7 +21,7 @@ import (
 )
 
 // idle is how long an agent nobody asks is kept running. Stopping it also sheds the
-// sessions it has finished.
+// finished sessions of one that does not close them when told to.
 const idle = 10 * time.Minute
 
 // agent is one long-lived process that speaks the Agent Client Protocol on its stdio:
@@ -149,6 +149,7 @@ func (p *Local) acp(
 	if err := g.call(ctx, "session/new", place, &session); err != nil {
 		return err
 	}
+	defer g.tell("session/close", map[string]string{"sessionId": session.ID})
 
 	// A session offers its models one way or the other.
 	choose := map[string]any{"sessionId": session.ID, "modelId": a.Model}
@@ -260,6 +261,7 @@ func (p *Local) offered(ctx context.Context, cr *config.Credential) ([]Listed, e
 	if err := g.call(ctx, "session/new", place, &session); err != nil {
 		return nil, err
 	}
+	defer g.tell("session/close", map[string]string{"sessionId": session.ID})
 
 	var models []Listed
 	for _, m := range session.Models.Available {
@@ -279,13 +281,24 @@ func (p *Local) offered(ctx context.Context, cr *config.Credential) ([]Listed, e
 	return models, nil
 }
 
+// starting holds a credential's agent to one start at a time, while those of others go on.
+func (p *Local) starting(credential string) (done func()) {
+	mu, _ := p.starts.LoadOrStore(credential, &sync.Mutex{})
+	mu.(*sync.Mutex).Lock()
+
+	return mu.(*sync.Mutex).Unlock
+}
+
 // agent returns the credential's running agent, starting one when there is none.
 func (p *Local) agent(cr *config.Credential) (*agent, error) {
+	defer p.starting(cr.ID)()
+
 	p.mu.Lock()
-	defer p.mu.Unlock()
+	g := p.agents[cr.ID]
+	p.mu.Unlock()
 
 	// An agent started from settings since changed is left to finish and rest.
-	if g := p.agents[cr.ID]; g != nil && g.launch == launch(cr) {
+	if g != nil && g.launch == launch(cr) {
 		select {
 		case <-g.gone:
 		default:
@@ -298,13 +311,16 @@ func (p *Local) agent(cr *config.Credential) (*agent, error) {
 	if err != nil {
 		return nil, err
 	}
+	g.hold()
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
 
 	if p.agents == nil {
 		p.agents = map[string]*agent{}
 	}
 
 	p.agents[cr.ID] = g
-	g.hold()
 
 	return g, nil
 }
@@ -312,6 +328,8 @@ func (p *Local) agent(cr *config.Credential) (*agent, error) {
 // LetGo has the next request start its credential's agent anew: a running one keeps the login
 // it began with. What it is serving goes on.
 func (p *Local) LetGo(credential string) {
+	defer p.starting(credential)()
+
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -534,6 +552,17 @@ func (g *agent) send(m rpc) {
 func (g *agent) notify(method string, params any) {
 	p, _ := json.Marshal(params)
 	g.send(rpc{Method: method, Params: p})
+}
+
+// tell asks the agent for what needs no answer: it may well not know how.
+func (g *agent) tell(method string, params any) {
+	g.mu.Lock()
+	g.next++
+	id := g.next
+	g.mu.Unlock()
+
+	p, _ := json.Marshal(params)
+	g.send(rpc{ID: jsontext.Value(strconv.Itoa(id)), Method: method, Params: p})
 }
 
 // call asks the agent and waits for its answer, read into result when one is wanted.

@@ -468,6 +468,35 @@ func TestLearns(t *testing.T) {
 	})
 }
 
+// OpenAI's newer models take tools over Responses alone, which the same account speaks.
+func TestToolsByResponses(t *testing.T) {
+	const refusal = "Function tools with reasoning_effort are not supported for m in " +
+		"/v1/chat/completions. To use function tools, use /v1/responses."
+
+	moved := reply(200, hello[dialect.Responses].whole)
+
+	w := newWorld(t, only(dialect.Chat, dialect.Responses))
+	w.plays["a/m"] = []http.HandlerFunc{complains(refusal), moved, moved, w.hello("a")}
+
+	tools := `"tools":[{"type":"function","function":{"name":"f"}}],`
+	hi := `"messages":[{"role":"user","content":"hi"}]}`
+
+	for _, tt := range []struct{ body, path string }{
+		{`{"model":"one",` + tools + hi, "/v1/responses"},
+		{`{"model":"one",` + tools + hi, "/v1/responses"},
+		{`{"model":"one",` + hi, "/v1/chat/completions"},
+	} {
+		got := w.post("/v1/chat/completions", tt.body)
+		if got.status != 200 || !strings.Contains(got.body, `"choices"`) || w.last().path != tt.path {
+			t.Errorf("asked at %s, got %d %s", w.last().path, got.status, got.body)
+		}
+	}
+
+	if hits := w.hits(); hits != "a/m a/m a/m a/m" {
+		t.Errorf("asked [%s]", hits)
+	}
+}
+
 // A chat client that wrote reasoning the OpenRouter way reads it back under that name.
 func TestReasoningTwin(t *testing.T) {
 	w := newWorld(t, only(dialect.Messages))

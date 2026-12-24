@@ -586,7 +586,14 @@ func withExtra(body jsontext.Value, r *Request, dialect string) []byte {
 // and whatever else it holds follows them as the user's own.
 func chatTurn(m Message, o Options) []chatMessage {
 	if m.Role == "assistant" {
-		return []chatMessage{chatAssistant(m, o)}
+		said := chatAssistant(m, o)
+
+		// Stopped while it was still thinking: DeepSeek and Kimi refuse a reply with nothing in it.
+		if c := string(said.Content); len(said.ToolCalls) == 0 && (c == "null" || c == `""`) {
+			return nil
+		}
+
+		return []chatMessage{said}
 	}
 
 	var (

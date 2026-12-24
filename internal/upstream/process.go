@@ -29,9 +29,13 @@ type Local struct {
 	Sandbox string          // what the auto sandbox is on this machine; Check finds it
 	Homes   func() []string // the homes credentials were given by hand, to hide from one another
 
-	mu      sync.Mutex
-	agents  map[string]*agent // acp: the agent running for a credential
-	windows map[string]seen   // by credential
+	starts sync.Map // of *sync.Mutex by credential: held while its agent is started
+
+	mu     sync.Mutex
+	agents map[string]*agent // acp: the agent running for a credential
+
+	seeing  sync.Mutex
+	windows map[string]seen // by credential
 }
 
 // Ask is one request put to a process.
@@ -275,8 +279,8 @@ func (p *Local) saw(credential string, w map[string]Window) {
 		return
 	}
 
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	p.seeing.Lock()
+	defer p.seeing.Unlock()
 
 	if p.windows == nil {
 		p.windows = map[string]seen{}
@@ -287,8 +291,8 @@ func (p *Local) saw(credential string, w map[string]Window) {
 
 // Windows is what a credential's CLI last said of its limits, and when it said so.
 func (p *Local) Windows(credential string) (map[string]Window, time.Time) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	p.seeing.Lock()
+	defer p.seeing.Unlock()
 
 	return p.windows[credential].windows, p.windows[credential].at
 }

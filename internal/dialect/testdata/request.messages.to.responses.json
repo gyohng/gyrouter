@@ -103,7 +103,8 @@
 				"required": [
 					"city"
 				]
-			}
+			},
+			"strict": false
 		},
 		{
 			"type": "function",
@@ -111,7 +112,8 @@
 			"parameters": {
 				"type": "object",
 				"properties": {}
-			}
+			},
+			"strict": false
 		}
 	],
 	"tool_choice": "required",

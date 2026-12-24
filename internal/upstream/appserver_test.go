@@ -13,7 +13,7 @@ import (
 
 // fakeCodex speaks codex app-server on its stdio, a turn at a time.
 func fakeCodex(mode string) {
-	in := bufio.NewReader(os.Stdin)
+	in, isOpen := bufio.NewReader(os.Stdin), false
 
 	for {
 		line, err := in.ReadBytes('\n')
@@ -66,7 +66,14 @@ func fakeCodex(mode string) {
 				`{"model":"m-old","hidden":true}]}`)
 
 		case "thread/start":
-			answer(`{"thread":{"id":"t1"}}`)
+			if !isOpen { // it has no more to say while the last one is left with it
+				answer(`{"thread":{"id":"t1"}}`)
+			}
+
+			isOpen = true
+
+		case "thread/unsubscribe":
+			isOpen = false
 
 		case "turn/start":
 			answer(`{"turn":{"id":"u1"}}`)
@@ -122,6 +129,8 @@ func TestAppServer(t *testing.T) {
 				ID: "c1", Name: "Codex", Method: "acp", Driver: "codex", Command: os.Args[0],
 				Env: "GY_FAKE=" + c.mode,
 			}
+
+			asked(t, p, cr, hello, "high") // each has a thread of its own, let go of after
 
 			got, err := asked(t, p, cr, hello, "high")
 

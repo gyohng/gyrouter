@@ -100,7 +100,8 @@
 			"parameters": {
 				"type": "object",
 				"properties": {}
-			}
+			},
+			"strict": false
 		}
 	],
 	"tool_choice": {

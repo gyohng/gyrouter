@@ -124,6 +124,7 @@ type turn struct {
 	inner  dialect.Reader  // claude, grok: reads the stream inside their envelope
 	resets string          // claude: when the window that refused resets, in words
 	whole  map[string]bool // codex: the kinds a whole message went out in already
+	failed string          // codex: what went wrong last, which it may yet recover from
 	ended  bool            // the answer closed, or failed in the CLI's own words
 }
 
@@ -216,6 +217,9 @@ func (p *Local) cli(
 		return nil
 	case ctx.Err() != nil:
 		return ctx.Err()
+	case t.failed != "":
+		emit(dialect.Event{Kind: "error", Err: &dialect.Error{Message: t.failed}})
+		return nil
 	case err != nil:
 		return errors.New(said.failure(cr.Driver, err))
 	}
@@ -379,7 +383,7 @@ func enveloped(t *turn, line []byte) []dialect.Event {
 
 		t.local.saw(t.cr.ID, windows)
 
-		if l.Limit.Status != "allowed" && l.Limit.ResetsAt > 0 {
+		if l.Limit.Status == "rejected" && l.Limit.ResetsAt > 0 {
 			left := time.Until(time.Unix(l.Limit.ResetsAt, 0)).Round(time.Minute)
 			t.resets = fmt.Sprintf(" · resets in %s", left)
 		}
@@ -489,10 +493,11 @@ func codexRead(t *turn, line []byte) []dialect.Event {
 			{Kind: "stop", Stop: "end"},
 		}
 
-	case l.Type == "turn.failed", l.Type == "error":
-		message := l.Error.Message + l.Message
+	case l.Type == "error": // "Reconnecting... 1/5" is one too
+		t.failed = l.Message
 
-		return []dialect.Event{{Kind: "error", Err: &dialect.Error{Message: message}}}
+	case l.Type == "turn.failed":
+		return []dialect.Event{{Kind: "error", Err: &dialect.Error{Message: l.Error.Message}}}
 	}
 
 	return nil

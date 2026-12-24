@@ -488,7 +488,7 @@ func messagesContent(blocks []Block) ([]messagesBlock, error) {
 
 		switch b.Kind {
 		case "text":
-			if w.Text = b.Text; b.Text == "" {
+			if w.Text = b.Text; strings.TrimSpace(b.Text) == "" { // it takes no blank text
 				continue
 			}
 

@@ -330,6 +330,12 @@ func (chatCodec) Decode(body []byte) ([]Event, error) {
 	rd := &chatReader{started: true, calls: map[int]int{}, last: -1, live: -1}
 
 	events := []Event{{Kind: "start", ID: answer.ID, Model: answer.Model}}
+
+	// Each is a call of its own here, whatever its id or index says.
+	for i := range c.Message.ToolCalls {
+		c.Message.ToolCalls[i].Index = &i
+	}
+
 	events = append(events, rd.delta(c.Message)...)
 	events = append(events, rd.release()...)
 

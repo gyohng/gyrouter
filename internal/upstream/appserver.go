@@ -73,6 +73,8 @@ func (p *Local) thread(
 	}
 
 	id := started.Thread.ID
+	defer g.tell("thread/unsubscribe", map[string]string{"threadId": id})
+
 	stop := func(turn string) {
 		g.notify("turn/interrupt", map[string]string{"threadId": id, "turnId": turn})
 	}
