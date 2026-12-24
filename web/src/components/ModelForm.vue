@@ -209,6 +209,8 @@ q-form(
     :open="!!form.meta.extra"
   )
     JsonField(v-model="form.meta.extra")
+    template(#said)
+      span.chip(v-for="(_, k) in form.meta.extra" :key="k") {{ k }}
 
   section.sec(v-if="users.length")
     header

@@ -33,11 +33,7 @@ section.sec
       q-input.mono(v-model="form.command" outlined dense)
       span.hint {{ COMMAND[form.method] }}
 
-FoldSection(
-  title="Home, sandbox and limits"
-  :hint="set.length ? '' : 'None set.'"
-  :open="limiting"
-)
+FoldSection(title="Home, sandbox and limits" :open="limiting")
   .cols
     label.field
       span.label Home directory

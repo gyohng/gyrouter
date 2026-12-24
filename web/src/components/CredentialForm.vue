@@ -176,7 +176,6 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
     FoldSection(
       :key="`${isAtLimit} ${isAtProxy}`"
       title="Limits and proxy"
-      :hint="bounds.length ? '' : 'None set.'"
       :open="isAtLimit || isAtProxy"
     )
       .cols
@@ -223,7 +222,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
       template(#said)
         span.chip(v-for="k in extras" :key="k") {{ k }}
 
-    FoldSection(title="Quirks" :hint="set.length ? '' : 'None set.'")
+    FoldSection(title="Quirks")
       CompatFields(v-model="form.compat")
       template(#said)
         span.chip(v-for="q in set" :key="q") {{ q }}

@@ -9,7 +9,7 @@ section.sec(ref="section" :class="{ shut: !isOpen }")
       :aria-label="`${isOpen ? 'Hide' : 'Show'} ${title}`"
     )
     h2 {{ title }}
-    span.hint {{ hint }}
+    span.hint {{ isOpen || !$slots.said ? hint : 'None set.' }}
     .chips.push
       slot(v-if="!isOpen" name="said")
       slot(name="tool")
@@ -24,8 +24,8 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import { refused } from '@/refused'
 
-// A section of a form that can be folded away; `said` shows what it holds while it is,
-// and `tool` a button for it either way.
+// A section of a form that can be folded away; `said` shows what it holds while it is, in
+// chips, and `tool` a button for it either way.
 const props = defineProps<{ title: string; hint?: string; open?: boolean }>()
 
 const isOpen = ref(props.open)
@@ -49,7 +49,6 @@ header
   > .q-btn
     margin-left: -6px
 
-// what it holds says more than what it is for
 .shut header:has(.chips .chip) .hint
   display: none
 
