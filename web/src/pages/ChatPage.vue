@@ -164,7 +164,7 @@ q-page.page(@dragover="over" @drop="dropped")
             @keydown.meta.enter.prevent="send"
             @keydown.ctrl.enter.prevent="send"
             @keydown.up.exact="recall"
-            @keydown.esc="isRunning || unedit()"
+            @keydown.esc="isRunning || isRewritten() || unedit()"
           )
           .lane
             //- where it is tight, the name of the model needs the room
@@ -260,7 +260,7 @@ q-page.page(@dragover="over" @drop="dropped")
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { debounce, QInput, Screen } from 'quasar'
 import {
@@ -423,6 +423,15 @@ function deleted(e: unknown) {
 // There the keyboard would cover half of a chat that is opened to be read.
 const isTouch = matchMedia('(pointer: coarse)').matches
 
+// leave remembers how far the open chat was read, for when it is come back to.
+function leave() {
+  const { id } = chat.value
+  if (isAtEnd.value || !turns.value) chats.left.delete(id)
+  else chats.left.set(id, turns.value.scrollTop)
+}
+
+onBeforeUnmount(leave)
+
 // The chat the address names, or a new one.
 async function show(id?: string) {
   if (route.path !== '/chat' || id === chat.value.id) return
@@ -431,16 +440,16 @@ async function show(id?: string) {
   if (route.query.id !== id) return
   if (!next) return void router.replace({ query: {} })
 
-  const { left } = chats
-  chats.left = undefined
-
+  leave()
   chat.value = next
-  isAtEnd.value = !left || left.id !== id
+
+  const top = chats.left.get(next.id)
+  isAtEnd.value = top === undefined
   if (!isTouch || !next.turns.length) field.value?.focus()
 
-  if (!left || isAtEnd.value) return
+  if (top === undefined) return
   await nextTick()
-  turns.value!.scrollTop = left.top
+  turns.value!.scrollTop = top
 }
 
 watch(
@@ -556,7 +565,6 @@ watch(
 async function look(began: number) {
   await attempt(async () => {
     const { id } = await requestAt(began)
-    chats.left = { id: chat.value.id, top: turns.value!.scrollTop }
     await router.push({ path: '/log', query: { id } })
   })
 }
@@ -566,7 +574,11 @@ async function drop(id: string, title: string) {
     const restore = await dropChat(id)
 
     const isOpen = route.path === '/chat' && [chat.value.id, route.query.id].includes(id)
-    if (isOpen) void pick()
+    if (isOpen) {
+      const was = isListing.value
+      await pick()
+      isListing.value = was // the next may be deleted too
+    }
 
     return async () => {
       await restore()
@@ -593,6 +605,11 @@ function recall(e: KeyboardEvent) {
 
   e.preventDefault()
   edit()
+}
+
+// Esc is pressed by habit: what was written anew goes only by Cancel.
+function isRewritten() {
+  return isEditing(chat.value) && text.value !== chats.edits.get(chat.value.id)!.question
 }
 
 function unedit() {

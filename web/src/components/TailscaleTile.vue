@@ -107,11 +107,15 @@ function turnOn() {
   void act(() => setTailscale(set))
 }
 
-async function turnOff() {
+// Whether this page itself is open through the node.
+function isHere() {
   const { name, ip } = state.tailscale
-  const isHere = [name, name?.split('.')[0], ip].includes(location.hostname)
+  return [name, name?.split('.')[0], ip].includes(location.hostname)
+}
+
+async function turnOff() {
   const toll = 'This page is open through Tailscale and will lose its connection. Turn it off?'
-  if (isHere && !(await confirmed(toll, 'Turn off'))) return
+  if (isHere() && !(await confirmed(toll, 'Turn off'))) return
 
   void act(() => setTailscale({ ...config.settings.tailscale, enabled: false }))
 }
@@ -121,7 +125,9 @@ function funnel(on: boolean) {
 }
 
 async function forget() {
-  if (!(await confirmed('Remove this node from your tailnet?', 'Forget'))) return
+  const toll = isHere() ? ' This page is open through it and will lose its connection.' : ''
+  if (!(await confirmed(`Remove this node from your tailnet?${toll}`, 'Forget'))) return
+
   await act(forgetTailscale)
 }
 

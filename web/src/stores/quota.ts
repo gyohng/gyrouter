@@ -1,9 +1,10 @@
 import { reactive } from 'vue'
 import { api } from '@/api/http'
-import { span } from '@/format'
+import { due, span } from '@/format'
 import { isPast } from '@/pace'
 import { config, placeOf, save, type Credential, type Tracker } from '@/stores/config'
 import { credentialHealth, lastAnswer, now, when, type Health } from '@/stores/state'
+import { DAY } from '@/timeline'
 
 // One figure of an account: an amount used of a limit, or, with no limit, an amount by
 // itself — a balance, or what was spent.
@@ -89,10 +90,10 @@ const readings: Record<string, Reading> = {}, // by tracker
 
 export const quota = reactive({ readings, reading })
 
-// Reading a tracker is content with what the server has from the last minute; readAgain asks
-// its upstream now.
-export function readQuota(id: string) {
-  return read(id, () => api<Reading>(`/quota/${id}`))
+// Reading a tracker is content with what the server has from the last minute, and with a reading
+// under way; readAgain asks its upstream now.
+export async function readQuota(id: string) {
+  if (!quota.reading[id]) await read(id, () => api<Reading>(`/quota/${id}`))
 }
 
 export function readAgain(id: string) {
@@ -114,10 +115,15 @@ export function readWhen({ id, kind }: Tracker) {
   return last.error ? 'nothing read' : `from an answer ${when(last.at)}`
 }
 
+// resets says when a limit starts over: more than a day away, by its date.
+export function resets(at: number) {
+  const left = at - now.value
+  return left > DAY ? `resets ${due(at)}` : `resets in ${span(left)}`
+}
+
 // spentOf names the limits of a credential that are used up, and when they start over.
 export function spentOf(credential = '') {
-  const said = ({ name, resetAt }: Quota) =>
-    resetAt ? `${name} (resets in ${span(resetAt - now.value)})` : name
+  const said = ({ name, resetAt }: Quota) => (resetAt ? `${name} (${resets(resetAt)})` : name)
 
   const read = config.trackers
     .filter(t => t.credential === credential)

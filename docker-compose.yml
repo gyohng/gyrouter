@@ -7,4 +7,5 @@ services:
     volumes: ["./data:/data"]
     extra_hosts: ["host.docker.internal:host-gateway"] # for a model server on this machine
     environment:
-      GYROUTER_PASSWORD: ${GYROUTER_PASSWORD:?}
+      GYROUTER_PASSWORD: ${GYROUTER_PASSWORD:-}
+      # ACME_DOMAINS: llm.example.net # for built-in TLS, with the ports above

@@ -19,6 +19,13 @@ md.renderer.rules.image = (tokens, i) => {
   return `<a href="${md.utils.escapeHtml(src)}" target="_blank" rel="noopener noreferrer">${name}</a>`
 }
 
+// Code states its own direction, for dir=auto to go by the words around it.
+const code = md.renderer.rules.code_inline!
+md.renderer.rules.code_inline = (tokens, i, ...rest) => {
+  tokens[i]!.attrSet('dir', 'ltr')
+  return code(tokens, i, ...rest)
+}
+
 // Code under its language's name, with a button the page copies it by.
 md.renderer.rules.fence = (tokens, i) => {
   const { info, content } = tokens[i]!

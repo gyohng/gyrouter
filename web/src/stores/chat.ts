@@ -50,7 +50,7 @@ export const chats = reactive({
   picks: new Map(kept.picks), // the model to ask next, by chat, until it has answered
   edits: new Map(kept.edits), // whose draft is the last question, changed
   running: new Map<string, { chat: Chat; stop: AbortController }>(),
-  left: undefined as { id: string; top: number } | undefined, // where one was read, to look at its log
+  left: new Map<string, number>(), // how far down one was being read, by chat
 })
 
 export async function loadChats() {
@@ -257,7 +257,10 @@ export function takes({ others = [], at = 0, ...turn }: Turn): Turn[] {
 
 // flip shows another answer to the question, and the chat goes on from that one.
 export async function flip(chat: Chat, turn: Turn, at: number) {
-  const all = takes(turn)
+  const all = takes(turn),
+    { model = '', effort = '' } = all[at]!
+  if (turn === chat.turns.at(-1) && modelOf(model)) choose(chat, { model, effort })
+
   chat.turns.splice(chat.turns.indexOf(turn), 1, { ...all[at]!, others: all.toSpliced(at, 1), at })
 
   if (!chat.updated || chats.running.has(chat.id)) return
@@ -376,6 +379,7 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
   } catch (e) {
     if (isLeaving) turn.error = UNFINISHED
     else if (!stop.signal.aborted) turn.error = failure = (e as Error).message
+    else if (turn.text) turn.error = 'Stopped.'
   }
 
   clearInterval(timer)

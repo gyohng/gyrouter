@@ -39,7 +39,7 @@ Grok account has to sign in again.
 | `ACME_DOMAINS` | — | comma-separated; serves `:443` with Let's Encrypt certificates, `:80` redirects |
 | `ACME_EMAIL` | — | account contact |
 | `ACME_DIRECTORY` | Let's Encrypt | another CA's directory, such as Let's Encrypt's staging one |
-| `TS_AUTHKEY` | — | joins the tailnet with this key, with no link to open: for a headless server |
+| `TS_AUTHKEY` | — | joins the tailnet with this key instead of a link to open, once Tailscale is switched on |
 | `TS_CONTROL_URL` | Tailscale | another control server, such as Headscale |
 
 Everything else is set in the UI. Tailscale, Funnel included, is switched on from the
@@ -54,6 +54,10 @@ directory, and start it again. It takes `GYROUTER_PASSWORD`, or logs a new one, 
 GYROUTER_PASSWORD=change-me docker compose up -d
 ```
 
+The password is read on the first start only; without one, `docker compose logs` shows the one
+generated. To update, `git pull && docker compose up -d --build`. To back up, stop gyrouter and copy
+`data`: the config exported in the settings has no CLI logins, log or chats.
+
 The default image carries Node, git, tmux, bubblewrap and the Docker CLI for the CLI
 credentials. A credential's terminal types the vendor CLI's install where it is missing; it
 lands in `/data/npm`, so it survives a rebuild. `docker build --target slim` is a 40 MB image for a
@@ -61,13 +65,15 @@ router that only talks to HTTP APIs.
 
 A model server on the same machine, such as Ollama, is at `host.docker.internal` from inside the
 container. On Linux it has to listen on more than 127.0.0.1, and a plain `docker run` needs
-`--add-host host.docker.internal:host-gateway`.
+`--add-host host.docker.internal:host-gateway`. To the container that machine is another one: programs
+there always need a key, and the admin UI can be made private only from your tailnet.
 
 CLI credentials run sandboxed; the log says which sandbox was found at start:
 
 - **Landlock** needs nothing. On Docker Desktop for Mac it cannot see into a bind-mounted
   data directory, and gyrouter falls back to no sandbox there.
 - **bubblewrap** needs `--cap-add SYS_ADMIN --security-opt seccomp=unconfined`.
+- On a Mac outside Docker there is none.
 
 ## Coolify
 

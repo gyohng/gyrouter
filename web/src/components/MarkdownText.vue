@@ -123,9 +123,13 @@ function copyCode(e: MouseEvent) {
       border: 1px solid var(--line)
       border-radius: var(--radius)
       background: var(--white)
-      overflow: hidden
+      overflow: clip
 
+      // stays in sight, with its Copy, along a long file
       header
+        position: sticky
+        top: 0
+        background: var(--white)
         display: flex
         justify-content: space-between
         padding: 4px 12px

@@ -34,8 +34,10 @@ test('a month begins on its first', () => {
 })
 
 test('a new month has room for its name', () => {
-  const ticks = stretches(days('2026-11-30', '2026-12-29')).map(s => s.tick)
-  expect(ticks.slice(0, 6)).toEqual(['', 'Dec 1', '', '', '', '5'])
+  const ticks = (from: string, to: string) => stretches(days(from, to)).map(s => s.tick)
+
+  expect(ticks('2026-11-30', '2026-12-29').slice(0, 6)).toEqual(['', 'Dec 1', '', '', '', '5'])
+  expect(ticks('2026-11-28', '2026-12-27').slice(0, 6)).toEqual(['', '', '', 'Dec 1', '', ''])
 })
 
 test('a stretch is called by its hour, its day or its ends', () => {
