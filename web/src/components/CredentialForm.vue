@@ -15,7 +15,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep")
       )
       q-btn(v-else :icon="symOutlinedPlayArrow" label="Test" @click="testSaved")
       q-btn(v-if="isListless" :icon="symOutlinedAdd" label="Add model" @click="addModels")
-      q-btn(v-else :icon="symOutlinedDownload" label="Import" @click="addModels")
+      q-btn(v-else :icon="symOutlinedDownload" label="Import" @click="importSaved")
       q-btn(
         v-if="isProcess"
         :icon="symOutlinedTerminal"
@@ -401,6 +401,15 @@ onMounted(offerKey)
 function addModels() {
   if (isListless) void router.push(`/models?new=${props.item.id}`)
   else isImporting.value = true
+}
+
+// What is in the form is what is to be asked for its models, so it is saved first.
+async function importSaved() {
+  if (!changes.value.length) return addModels()
+  if (!(await editor.value!.validate())) return
+
+  isMending = true // the import follows the save
+  await keep()
 }
 
 onMounted(() => props.isNew && isListless && !isToSignIn && addModels())

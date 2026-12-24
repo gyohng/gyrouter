@@ -11,13 +11,13 @@ ol.trace
           b {{ s.credential }}
         |
         | {{ s.upstream }} was skipped: {{ whySkipped(s) }}
-      q-btn.small.push(v-close-popup v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
+      q-btn.small.push(v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
     div(v-else)
       .lane
         router-link.to(:to="{ path: '/credentials', query: { id: idOf(s) } }")
           b {{ s.credential }}
         span.dim {{ s.upstream }}
-        q-btn.small.push(v-close-popup v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
+        q-btn.small.push(v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
       .chips
         span.chip {{ s.class ? reason(s.class, s.note) : 'ok' }}
         //- an error inside an answer, whose status says it went well
@@ -34,7 +34,16 @@ ol.trace
 import SaidText from '@/components/SaidText.vue'
 import { secs } from '@/format'
 import { config, modelOf } from '@/stores/config'
-import { installing, isMissing, LIMITS, mending, reason, type Step } from '@/stores/state'
+import {
+  credentialHealth,
+  installing,
+  isMissing,
+  isOf,
+  LIMITS,
+  mending,
+  reason,
+  type Step,
+} from '@/stores/state'
 
 // The attempts a request took, in order: where each went and how it ended.
 defineProps<{ steps: Step[] }>()
@@ -44,18 +53,26 @@ function idOf({ id, credential }: Step) {
   return config.credentials.find(c => (id ? c.id === id : c.name === credential))?.id
 }
 
-// Where a failure that will not pass by itself is put right.
+// Where a failure that will not pass by itself is put right, while it still is to be.
 function fix(s: Step) {
   const id = idOf(s),
     { model } = s
 
-  if (id && isMissing(id, s.note ?? '')) return installing(id)
-  if (id && s.class === 'auth') return mending(id)
+  if (id && isShut(id)) {
+    if (isMissing(id, s.note ?? '')) return installing(id)
+    if (s.class === 'auth') return mending(id)
+  }
 
-  if (s.class === 'not_found' && modelOf(model)) {
-    const query = { model, target: `${id}/${s.upstream}` }
+  const target = `${id}/${s.upstream}`
+  if (s.class === 'not_found' && modelOf(model)?.targets.some(t => isOf(t, target))) {
+    const query = { model, target }
     return { label: 'Change the target', to: { path: '/models', query } }
   }
+}
+
+function isShut(id: string) {
+  const { state, cooling } = credentialHealth(id)
+  return state === 'out' || cooling?.class === 'auth'
 }
 
 // "10m0s" → "10m"

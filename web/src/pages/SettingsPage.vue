@@ -53,7 +53,7 @@ q-page.page
         #keep-requests.set
           span.name Keep requests for
           NumberInput.short(
-            v-model="form.log.days"
+            v-model.lazy="form.log.days"
             aria-label="Days"
             placeholder="all"
             suffix="days"
@@ -71,7 +71,7 @@ q-page.page
         #bodies-kept.set
           span.name Bodies kept
           NumberInput.short(
-            v-model="form.log.bodyRows"
+            v-model.lazy="form.log.bodyRows"
             aria-label="Requests"
             placeholder="all"
             suffix="requests"

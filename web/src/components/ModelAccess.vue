@@ -7,7 +7,6 @@
     unelevated
     toggle-color="white"
     toggle-text-color="dark"
-    @update:model-value="patterns = []"
   )
 
   template(v-if="access !== 'all'")
@@ -65,7 +64,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Screen } from 'quasar'
 import { symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { fits } from '@/find'
@@ -92,6 +91,13 @@ const choices = [
 
 const isDenial = (p: string) => p.startsWith('!')
 const access = ref(!patterns.value.length ? 'all' : patterns.value.every(isDenial) ? 'but' : 'only')
+
+// Each choice keeps its own patterns, to be there when one comes back to it.
+const left: Record<string, string[]> = {}
+watch(access, (now, was) => {
+  left[was] = patterns.value
+  patterns.value = left[now] ?? []
+})
 
 // The same without the ! that each has where they are what is denied.
 const named = computed({

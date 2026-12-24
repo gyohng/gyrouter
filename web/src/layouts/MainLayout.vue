@@ -116,17 +116,25 @@ function leaveSearch(e: KeyboardEvent, search: HTMLInputElement) {
   }
 }
 
+// The letter pressed with ⌘ or Ctrl: by the key's place where the layout has no Latin one.
+function chorded(e: KeyboardEvent) {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return ''
+  return (/^[a-z]$/i.test(e.key) ? e.key : e.code.replace('Key', '')).toLowerCase()
+}
+
 // ⌘K jumps anywhere; ⌘S saves what is open, a dialog before the page; ⌘Z presses Undo, while
 // it is offered; / goes to the page's search, or jumps where it has none. Ctrl stands in for ⌘
 // off a Mac.
 function shortcut(e: KeyboardEvent) {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+  const letter = chorded(e)
+
+  if (letter === 'k') {
     e.preventDefault()
     isJumping.value = !isJumping.value
     return
   }
 
-  if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+  if (letter === 's') {
     e.preventDefault()
 
     const submit = (within: string) =>
@@ -142,7 +150,7 @@ function shortcut(e: KeyboardEvent) {
   // In a field the typing goes first: what it holds, or what was cleared since the last Undo came.
   const undo = undos.at(-1)
   const isTyping = field && ((field as HTMLInputElement).value || typedAt === undo)
-  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'z' && undo && !isTyping) {
+  if (letter === 'z' && undo && !isTyping) {
     e.preventDefault()
     undo()
     return

@@ -105,7 +105,7 @@ q-form(:inert="isHeld" @submit="keep")
             autofocus
             outlined
             dense
-            @keydown.enter.prevent=""
+            @keydown.enter.prevent="turnFirst"
           )
           q-list(dense)
             q-item(
@@ -231,6 +231,15 @@ function isUser(m: Model) {
 }
 
 // turn puts a model on this policy, or back on the default one.
+// Enter takes the first found and makes way for the next search.
+function turnFirst() {
+  const [first] = found.value
+  if (!find.value || !first) return
+
+  if (!isUser(first)) turn(first)
+  find.value = ''
+}
+
 function turn(m: Model) {
   if (form.models) {
     const others = form.models.filter(id => id !== m.id)

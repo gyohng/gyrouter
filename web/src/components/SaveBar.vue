@@ -32,7 +32,7 @@ import {
 import { chord } from '@/chord'
 import type { Change } from '@/diff'
 import { count, masked } from '@/format'
-import { config, credentialName } from '@/stores/config'
+import { config, credentialName, type Target } from '@/stores/config'
 import { changes, discard, isStoring } from '@/unsaved'
 import { written } from '@/yaml'
 
@@ -49,6 +49,7 @@ function told({ path }: Change, v: unknown) {
   // the form shows these by name
   if (path.endsWith('credential')) return credentialName(v as string)
   if (path === 'policy') return config.policies.find(p => p.id === v)?.name ?? (v as string)
+  if (/^targets \d+$/.test(path)) return toldTarget(v as Target)
 
   if (typeof v === 'string') return v
   if (Array.isArray(v) && typeof v[0] !== 'object') return v.join(', ')
@@ -56,6 +57,10 @@ function told({ path }: Change, v: unknown) {
   // More than one line begins on a line of its own.
   const text = written(v)
   return text.includes('\n') ? `\n${text}` : text
+}
+
+function toldTarget({ use, credential, model }: Target) {
+  return use || [credentialName(credential ?? ''), model].filter(Boolean).join(' / ') || 'unset'
 }
 </script>
 

@@ -8,6 +8,7 @@ q-input.num(
   outlined
   dense
   @update:model-value="take"
+  @change="keep"
   @blur="empty"
 )
 </template>
@@ -19,7 +20,7 @@ import { ref, watch } from 'vue'
 // The text is the field's own while it says the number: "1." is on its way to 1.5. One that
 // says none leaves the number as it was.
 const props = defineProps<{ fraction?: boolean }>() // a price may have one, a count has not
-const model = defineModel<number>()
+const [model, { lazy }] = defineModel<number, 'lazy'>() // lazy: once it is left
 const text = ref(model.value ? String(model.value) : '')
 
 const TIMES: Record<string, number> = { k: 1e3, m: 1e6 }
@@ -53,6 +54,10 @@ function empty() {
 
 function take(v: string | number | null) {
   text.value = String(v ?? '')
+  if (!lazy) keep()
+}
+
+function keep() {
   if (isNumber(text.value)) model.value = said(text.value)
 }
 </script>

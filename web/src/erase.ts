@@ -20,7 +20,7 @@ export async function erase(
   told: string | (() => Promise<string>)
 ) {
   // The next one opens with its button under the cursor: a double click is not meant for it.
-  if (Date.now() - last < 1000) return false
+  if (Date.now() - last < 500) return false
   last = Infinity // until it is done
 
   const toll = typeof told === 'string' ? told : await told()

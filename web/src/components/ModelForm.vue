@@ -503,9 +503,9 @@ const editor = useTemplateRef<QForm>('editor')
 useAsked(() => (isTesting.value = true), 'test')
 
 async function test() {
-  if (!saved.value || isStoring.value || !(await editor.value!.validate())) return
+  if (isStoring.value || !(await editor.value!.validate())) return
 
-  if (!changes.value.length) {
+  if (saved.value && !changes.value.length) {
     isTesting.value = true
     return
   }
