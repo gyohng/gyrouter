@@ -38,4 +38,10 @@ func TestDescribed(t *testing.T) {
 	if !reflect.DeepEqual(got, want) || efforts["high"] == "" {
 		t.Errorf("a combo with a context of its own is %+v with %v", got, efforts)
 	}
+
+	long.Efforts = map[string]string{"max": "max"}
+
+	if got, efforts = c.Described(long); !reflect.DeepEqual(got, want) || len(efforts) != 1 || efforts["max"] == "" {
+		t.Errorf("a combo with efforts of its own is %+v with %v", got, efforts)
+	}
 }

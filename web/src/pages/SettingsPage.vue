@@ -194,7 +194,7 @@ const isChanging = ref(false),
   password = ref(''),
   here = ref<Instance>()
 
-const renews = { ACME: 'Renews by itself 30 days before.', Tailscale: 'Tailscale renews it.' }
+const renews = { ACME: 'Renews by itself.', Tailscale: 'Tailscale renews it.' }
 
 function validity({ until, by }: Cert) {
   if (!until) return 'None issued yet: the first visit over HTTPS asks for one.'

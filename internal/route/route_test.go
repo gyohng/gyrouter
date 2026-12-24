@@ -715,6 +715,16 @@ func TestAttempts(t *testing.T) {
 		t.Errorf("c, never tried, is left %d busy", n)
 	}
 
+	// Nor is a client told to give up, or to wait for a and b: asked again, c may answer.
+	f = newFixture(t)
+	f.fails["a/m"] = &Failure{Class: Quota}
+	f.fails["b/m"] = &Failure{Class: Quota}
+
+	if end := f.expect("brief", "a/m b/m", Quota); end.Lasting || end.Wait != time.Second {
+		t.Errorf("with c untried, lasting is %v and the wait %v", end.Lasting, end.Wait)
+	}
+	f.expect("brief", "c/m", "")
+
 	// A refusal does not count against the cap.
 	f = newFixture(t)
 	f.fails["a/m"] = &Failure{Class: Request}

@@ -472,7 +472,7 @@ void list()
 
 <style lang="sass" scoped>
 .found
-  height: clamp(308px, var(--all), 55vh)
+  height: clamp(224px, var(--all), 90vh - 400px)
   padding: 6px 10px
 
   .q-checkbox

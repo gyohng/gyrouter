@@ -16,21 +16,25 @@ func (c *Config) Kind(m *Model) string {
 }
 
 // Described is what there is to tell of a model: a combo that says nothing of itself but a
-// name is described as its first member, under its own name. A context or an output limit of its
-// own stands: it may have a member for what is too long for the first.
+// name is described as its first member, under its own name. A context, an output limit or
+// efforts of its own stand: it may have a member for what is too long for the first.
 func (c *Config) Described(m *Model) (Meta, map[string]string) {
-	own := m.Meta
+	own, efforts := m.Meta, m.Efforts
 
-	for m.Meta.isBlank() && len(m.Efforts) == 0 && m.Targets[0].Use != "" {
+	for m.Meta.isBlank() && m.Targets[0].Use != "" {
 		m = c.Model(m.Targets[0].Use)
 		own.Context = cmp.Or(own.Context, m.Meta.Context)
 		own.MaxOutput = cmp.Or(own.MaxOutput, m.Meta.MaxOutput)
+
+		if len(efforts) == 0 {
+			efforts = m.Efforts
+		}
 	}
 
 	meta := m.Meta
 	meta.Name, meta.Context, meta.MaxOutput = own.Name, own.Context, own.MaxOutput
 
-	return meta, m.Efforts
+	return meta, efforts
 }
 
 // isBlank reports whether there is nothing here but what Kind and Described see to. The admin form

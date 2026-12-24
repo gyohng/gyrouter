@@ -272,6 +272,7 @@ func (w *walk) goPast(l Leaf, why Class, left time.Duration) {
 // those should not bench an account — and reports whether the walk is over.
 func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	if w.most > 0 && w.spent >= w.most {
+		w.back, w.isBack = w.r.now(), true // this one may answer the next request
 		return false
 	}
 
