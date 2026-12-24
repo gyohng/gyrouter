@@ -100,6 +100,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
           spellcheck="false"
           outlined
           dense
+          @paste="fillIn"
         )
           template(#append)
             q-btn.icon.small(
@@ -130,6 +131,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
             placeholder="https://"
             outlined
             dense
+            @paste="fillIn"
           )
           span.hint(v-if="form.baseURL") Requests go to #[span.mono {{ whole }}]
         .field.span2
@@ -302,7 +304,9 @@ import { erase } from '@/erase'
 import { count } from '@/format'
 import { bringBack, park } from '@/park'
 import { cliOf } from '@/clis'
-import { baseOf, envOf, headersOf, hostOf, keyOf, known, TOKEN, type Preset } from '@/presets'
+import { wanted } from '@/paste'
+import { baseOf, envOf, fromURL, headersOf, hostOf, keyOf } from '@/presets'
+import { known, modelIn, TOKEN, type Preset } from '@/presets'
 import { leave, returning, useAsked } from '@/selection'
 import { lastAsked } from '@/stores/analytics'
 import {
@@ -577,6 +581,17 @@ async function keep(isSignInNext = false) {
   if (isSignInNext) return
   if (isMending) isImporting.value = true
   else if (isMended) test()
+}
+
+// A vendor's example, pasted into a field of a new credential, fills in the others as well.
+function fillIn(e: ClipboardEvent) {
+  const text = e.clipboardData?.getData('text').trim() ?? '',
+    said = !props.item.id && /\s/.test(text) && fromURL(text)
+  if (!said) return
+
+  e.preventDefault()
+  wanted.value = modelIn(text)
+  Object.assign(form, said, { name: form.name || said.name, key: said.key || form.key })
 }
 
 // One without a name is called by its address, and one that is goes on to be.

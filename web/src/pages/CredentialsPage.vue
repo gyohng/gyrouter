@@ -19,7 +19,7 @@ q-page.page
 
   .empty(v-if="!config.credentials.length && !editing")
     span A credential is one way to reach one account: an endpoint and its key, or a CLI and its login.
-    span.gt-sm Paste a key or a URL anywhere on this page, or start from a preset.
+    span.gt-sm Paste a key, a URL or a vendor's curl command here, or start from a preset.
     q-btn(color="dark" :icon="symOutlinedAdd" label="New credential" @click="isPicking = true")
 
   .split.picks(v-else :class="{ editing }")

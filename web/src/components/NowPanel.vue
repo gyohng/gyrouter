@@ -12,7 +12,7 @@ section.sec(v-if="!config.models.length")
         .hint
           | {{ s.how }}
           |
-          span.gt-sm(v-if="!next && !i") Paste a key or a URL anywhere on this page to begin.
+          span.gt-sm(v-if="!next && !i") Or paste a key, a URL or a curl command here.
       q-btn(v-if="i === next" color="dark" :label="s.what" :to="s.to")
   p.hint.moving(v-if="!next")
     | Moving in? #[router-link(to="/settings#import") Bring a 9router backup or another gyrouter's config].
