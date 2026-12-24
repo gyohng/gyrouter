@@ -186,6 +186,9 @@ export function forget(learned: string) {
   return api('/reset', { learned })
 }
 
+// What a running request that no account has yet is doing, as its policy has it.
+export const WAITS = 'waiting for a free account'
+
 export type Tried = { model: string } | { credential: string; upstream: string }
 
 // test asks even what is cooling down, when nothing else answers.

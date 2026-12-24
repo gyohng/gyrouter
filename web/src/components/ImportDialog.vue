@@ -142,7 +142,7 @@ import {
 import SaidText from '@/components/SaidText.vue'
 import { attempt } from '@/attempt'
 import { undoably } from '@/erase'
-import { fits } from '@/find'
+import { exactFirst, fits } from '@/find'
 import { count, short } from '@/format'
 import {
   addModels,
@@ -314,7 +314,7 @@ function tickFirst(e: KeyboardEvent) {
   if (!find.value) return
 
   e.preventDefault()
-  const [first] = fresh.value
+  const [first] = exactFirst(fresh.value, id => id, find.value)
   if (!first) return
 
   if (!ticked.value.includes(first)) ticked.value.push(first)

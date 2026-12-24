@@ -55,6 +55,7 @@ type call struct {
 	trace     []Step
 	last      string     // the target asked last
 	targets   int        // how many were asked, each once however often it was retried
+	leaf      route.Leaf // the target being asked, as the router books it
 	failed    route.Leaf // the target whose failure the client is told of, if nobody answers
 	refused   bool       // that one refused the request itself
 	committed bool       // the answer has started: it belongs to this client, whatever happens next
@@ -391,7 +392,7 @@ func (c *call) read() (string, error) {
 
 // attempt is one try at one target, with its line in the trace.
 func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
-	asked := l // as the router books it
+	c.leaf = l
 	l = c.leveled(l)
 	step := Step{
 		Model: l.Model.ID, ID: l.Credential.ID, Credential: l.Credential.Name,
@@ -421,13 +422,17 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	// is not known may not be there at all, unless it has answered before.
 	if f != nil && f.Class == route.NotFound && c.ep.kind != c.ep.api {
 		kind := c.cfg.Kind(l.Model)
-		if kind == "chat" || kind == "" && c.s.Router.HasAnswered(asked) {
+		if kind == "chat" || kind == "" && c.s.Router.HasAnswered(c.leaf) {
 			f.Class = route.Request
 		}
 	}
 
 	step.Ms = time.Since(began).Milliseconds()
 	if f != nil {
+		if ctx.Err() == nil {
+			c.s.asks(c.running, "", "") // it may have to wait for the next
+		}
+
 		step.Class, step.Status, step.Note = f.Class, f.Status, f.Message
 
 		// The connection was dropped here, which says nothing against the upstream.
@@ -810,6 +815,7 @@ func (c *call) commit(l route.Leaf, status int, contentType string) {
 
 	c.w.WriteHeader(status)
 	c.committed, c.served, c.first = true, l, time.Now()
+	c.s.Router.Answering(c.leaf)
 }
 
 // fail tells the client that no target answered, and returns the status it was told. The
@@ -950,7 +956,7 @@ func (c *call) record(model string, status int, f *route.Failure) {
 	if c.kept != nil {
 		c.kept.Received, c.kept.Response = c.received.Bytes(), c.response.Bytes()
 
-		if kind := c.w.Header().Get("Content-Type"); !textual(kind) {
+		if kind := c.w.Header().Get("Content-Type"); len(c.kept.Response) > 0 && !textual(kind) {
 			c.kept.Response = note(kind)
 		}
 

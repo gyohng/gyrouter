@@ -107,7 +107,7 @@ import { credentialName, keyName } from '@/stores/config'
 
 export type Figure = {
   name: string
-  of: (s: Sum) => number
+  of: (s: Sum) => number | undefined // where it is not known
   say: (s: Sum) => string
   note?: string // on the heading
 }
@@ -174,7 +174,7 @@ function sorted<T extends { name: string; sum: Sum }>(rows: T[]) {
     rows,
     order.value,
     r => r.name,
-    r => figure?.of(r.sum) ?? 0
+    r => figure?.of(r.sum)
   )
 }
 
@@ -208,7 +208,7 @@ function turned(isOpen: boolean) {
 
 // The tokens are written short, and whole when pointed at.
 function exact(f: Figure, s: Sum) {
-  return ['Tokens', 'Input', 'Output'].includes(f.name) ? whole(f.of(s)) : undefined
+  return ['Tokens', 'Input', 'Output'].includes(f.name) ? whole(f.of(s)!) : undefined
 }
 </script>
 

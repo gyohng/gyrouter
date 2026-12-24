@@ -123,6 +123,14 @@
         .hint.quoted(v-if="health[i].cooling")
           SaidText(:text="health[i].cooling!.message")
         .hint(v-if="spentOf(t.credential)") {{ spentOf(t.credential) }}
+      q-btn.icon.small.push(
+        v-if="t.credential"
+        flat
+        :icon="symOutlinedArrowForward"
+        :to="{ path: '/credentials', query: { id: t.credential } }"
+        :aria-label="`Open ${credentialName(t.credential)}`"
+        :title="`Open ${credentialName(t.credential)}`"
+      )
       q-btn.small.push(v-if="isRefused(t, health[i])" v-bind="cure(t, health[i])")
       q-btn.small.push(
         v-else-if="health[i].cooling"
@@ -211,6 +219,7 @@ import {
   kindsOf,
   modelOf,
   modelsByName,
+  newTarget,
   type Efforts,
   type Target,
 } from '@/stores/config'
@@ -308,6 +317,9 @@ async function known(id: string) {
 }
 
 // follow gives a target the settings that another account at the same place has for its model.
+const followed = new WeakMap<Target, string>()
+const settings = ({ extra, compat, efforts }: Target) => JSON.stringify([extra, compat, efforts])
+
 function follow(t: Target, name: string) {
   const own = credentialOf(t.credential)!
   const peer = targets.value.find(o => o.model === name && isPeer(own, credentialOf(o.credential)))
@@ -315,6 +327,7 @@ function follow(t: Target, name: string) {
 
   const { extra, compat, efforts } = clone(peer)
   Object.assign(t, { extra, compat, efforts })
+  followed.set(t, settings(t))
 }
 
 async function suggest(t: Target, typed: string, done: Done, abort: () => void) {
@@ -351,6 +364,10 @@ function family(t: Target): Efforts {
 // operator's own.
 function pick(t: Target, model: string) {
   if (model === t.model) return
+
+  // what came with another model goes with it, unless it was changed here
+  if (followed.get(t) === settings(t)) Object.assign(t, newTarget())
+  followed.delete(t)
 
   const said = (e: Efforts) => Object.entries(e).sort().join()
   const isOwn = isSet(t.efforts) && said(t.efforts) !== said(family(t))
@@ -565,6 +582,9 @@ function learnedBy(t: Target) {
   font-size: 12px
   line-height: 16px
   color: var(--ink-2)
+
+  > .push ~ .push
+    margin-left: 0
 
   // level with a button, which stands beside the first line
   > div

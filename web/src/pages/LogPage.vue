@@ -315,7 +315,7 @@ import { keyChoices, keyName, modelsByName } from '@/stores/config'
 import { follow, lapse } from '@/stores/arrivals'
 import { culprit } from '@/stores/log'
 import * as logs from '@/stores/log'
-import { CLASSES, nextStep, now, reason, state } from '@/stores/state'
+import { CLASSES, nextStep, now, reason, state, WAITS } from '@/stores/state'
 import type { Request } from '@/stores/log'
 import type { Running } from '@/stores/state'
 import { DAY, spanName } from '@/timeline'
@@ -325,8 +325,6 @@ const { log, rows, sums, ending } = logs
 
 const route = useRoute(),
   router = useRouter()
-
-const WAITS = 'waiting for a free account' // as its policy has it
 
 const windows = Object.keys(logs.WINDOWS).map(w => ({ label: w, value: w }))
 

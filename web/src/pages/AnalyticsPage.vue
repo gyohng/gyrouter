@@ -373,17 +373,15 @@ const FIGURES: Figure[] = [
   { name: 'Errors', of: s => s.errors / s.requests, say: s => share(s.errors, s.requests) },
   { name: 'Tokens', of: tokens, say: s => short(tokens(s)) },
   { name: 'Input', of: prompt, say: s => short(prompt(s)) },
-  { name: 'Cached %', of: s => s.cacheRead / (prompt(s) || 1), say: cached },
+  { name: 'Cached %', of: s => (prompt(s) ? s.cacheRead / prompt(s) : undefined), say: cached },
   { name: 'Output', of: s => s.output, say: s => short(s.output) },
   { name: 'Reasoning', of: s => s.reasoning, say: s => short(s.reasoning) },
   { name: 'Cost $', of: s => s.cost, say: s => dollars(s.cost, 2) },
-  { name: 'First byte', of: s => s.ttft, say: s => secs(s.ttft, 2) },
-  { name: 'Duration', of: s => s.duration, say: s => secs(s.duration) },
-  { name: 'Tok/s', of: s => s.speed, say: s => rate(s.speed) },
+  { name: 'First byte', of: s => s.ttft || undefined, say: s => secs(s.ttft, 2) },
+  { name: 'Duration', of: s => s.duration || undefined, say: s => secs(s.duration) },
+  { name: 'Tok/s', of: s => s.speed || undefined, say: s => rate(s.speed) },
   { name: 'Last used', of: s => s.last, say: s => ago(now.value - s.last), note: 'In this range' },
 ]
-
-const TIMED = ['First byte', 'Duration', 'Tok/s'] // at nought, nothing was answered
 
 const USED = ['Requests', 'Errors', 'Input', 'Cached %', 'Output', 'Tokens', 'Cost $', 'Last used']
 
@@ -695,10 +693,12 @@ const lines = computed(() => {
   if (['keys', 'pivot', 'flow'].includes(shownBy.value)) return pairs.value
 
   const figure = FIGURES.find(f => f.name === order.value.by)
-  const read = (g: (typeof groups.value)[number]) =>
-    figure!.of(g.sum) || (TIMED.includes(figure!.name) ? undefined : 0)
-
-  return arranged(groups.value, order.value, g => g.name, read)
+  return arranged(
+    groups.value,
+    order.value,
+    g => g.name,
+    g => figure!.of(g.sum)
+  )
 })
 
 // What the flow runs between. One picked narrows the page to it, and picked again no longer does.

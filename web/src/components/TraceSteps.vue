@@ -7,15 +7,17 @@ ol.trace
       SaidText(:text="s.note!")
     .lane.skipped(v-else-if="s.skipped")
       span
-        router-link.to(:to="{ path: '/credentials', query: { id: idOf(s) } }")
+        router-link.to(v-if="idOf(s)" :to="{ path: '/credentials', query: { id: idOf(s) } }")
           b {{ s.credential }}
+        b(v-else) {{ s.credential }}
         |
         | {{ s.upstream }} was skipped: {{ whySkipped(s) }}
       q-btn.small.push(v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
     div(v-else)
       .lane
-        router-link.to(:to="{ path: '/credentials', query: { id: idOf(s) } }")
+        router-link.to(v-if="idOf(s)" :to="{ path: '/credentials', query: { id: idOf(s) } }")
           b {{ s.credential }}
+        b(v-else) {{ s.credential }}
         span.dim {{ s.upstream }}
         q-btn.small.push(v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
       .chips
@@ -80,7 +82,10 @@ function fix(s: Step) {
     return { label: 'Change what it takes', to: { path: '/models', query: { model, takes: null } } }
 
   if (m && SILENT.test(s.note ?? ''))
-    return { label: 'Change the wait', to: { path: '/policies', query: { id: policyOf(m).id } } }
+    return {
+      label: 'Change the wait',
+      to: { path: '/policies', query: { id: policyOf(m).id }, hash: '#wait' },
+    }
 }
 
 function isShut(id: string) {

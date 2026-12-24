@@ -114,7 +114,7 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 	var deadline time.Time
 
 	for {
-		w.soonest, w.why, w.isPassing = time.Time{}, "", false
+		w.soonest, w.why, w.isPassing, w.isFull = time.Time{}, "", false, true
 		if w.model(ctx, m) {
 			return w.end
 		}
@@ -150,8 +150,11 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 	}
 
 	message := fmt.Sprintf("every upstream of %s is cooling down or busy", m.ID)
-	if w.soonest.IsZero() {
+	switch {
+	case w.soonest.IsZero():
 		message = fmt.Sprintf("every upstream of %s is parked", m.ID)
+	case w.isFull:
+		message = fmt.Sprintf("every account of %s is at its limit of concurrent requests", m.ID)
 	}
 
 	left := max(w.soonest.Sub(r.now()), time.Second).Round(time.Second)
@@ -201,6 +204,7 @@ type walk struct {
 	end     *Failure  // what stopped the walk; nil for an answer
 
 	isPassing bool // one that was skipped may be back by itself before long
+	isFull    bool // those skipped are only at their limits, and none is cooling
 
 	aside  []chan struct{} // probes the walk started beside it, closed as each ends
 	inline bool            // they have been waited for: a target still due is probed here
@@ -256,6 +260,7 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 		}
 
 		w.isPassing = w.isPassing || !why.isLasting
+		w.isFull = w.isFull && why.class == ""
 
 		w.goPast(l, why.class, until.Sub(w.r.now()))
 
@@ -553,6 +558,25 @@ func (w *walk) joined(ctx context.Context) bool {
 	w.aside, w.inline = nil, true
 
 	return true
+}
+
+// Answering is told as a leaf's answer begins, which ends the cooldown it was a probe of: others
+// need not wait for the last of a long answer.
+func (r *Router) Answering(l Leaf) {
+	isOver := false
+
+	r.mu.Lock()
+	for _, key := range []string{l.key(), l.Credential.ID} {
+		if c := r.cooling[key]; c != nil && c.probing {
+			delete(r.cooling, key)
+			isOver = true
+		}
+	}
+	r.mu.Unlock()
+
+	if isOver && r.Changed != nil {
+		r.Changed()
+	}
 }
 
 // give returns a leaf with how its attempt went.

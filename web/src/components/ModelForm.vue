@@ -89,7 +89,11 @@ q-form(
               :aria-label="targetHealth(l.target).text"
               role="img"
             )
-            | {{ credentialOf(l.target.credential)?.name }} #[span.dim → {{ l.target.model }}]
+            router-link.to(:to="{ path: '/credentials', query: { id: l.target.credential } }")
+              | {{ credentialOf(l.target.credential)?.name }}
+            |
+            |
+            span.dim → {{ l.target.model }}
             .hint(v-if="!isReady(targetHealth(l.target))") {{ targetHealth(l.target).text }}
           td
             ModelName(v-if="l.through" :id="l.through")

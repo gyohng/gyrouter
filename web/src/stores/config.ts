@@ -612,12 +612,11 @@ export function placeOf(baseURL: string) {
 
 // isPeer is whether two credentials are different accounts at the same place.
 export function isPeer(c: Credential, own?: Credential) {
-  return (
-    c.id !== own?.id &&
-    c.method === own?.method &&
-    placeOf(c.baseURL) === placeOf(own.baseURL) &&
-    c.command === own.command
-  )
+  if (!own || c.id === own.id) return false
+
+  // a CLI is the same program however it is run
+  const programOf = (c: Credential) => c.driver || `${c.method} ${c.command}`
+  return placeOf(c.baseURL) === placeOf(own.baseURL) && programOf(c) === programOf(own)
 }
 
 // peersOf is the peers of a credential that models already use.

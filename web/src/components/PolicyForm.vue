@@ -77,7 +77,7 @@ q-form(:inert="isHeld" @submit="keep")
         b Probe aside
         span.hint On, a tiny request checks a cooled target while the real one goes on to the next. Off, the real one tries it, and waits.
 
-  section.sec
+  section#wait.sec
     header
       h2 How long to wait
     .cols.c3.timing

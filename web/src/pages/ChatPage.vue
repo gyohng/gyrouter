@@ -66,6 +66,7 @@ q-page.page(@dragover="over" @drop="dropped")
             @read="isAtEnd = false"
             @flip="attempt(() => flip(chat, t, $event))"
           )
+            span(v-if="isWaiting && i === chat.turns.length - 1") {{ WAITS }}
             .push(v-if="!isAnswering(chat.id) || i < chat.turns.length - 1")
               q-btn.small(
                 v-if="isLast(i) && t.text && t.error && modelOf(chat.model)"
@@ -300,7 +301,7 @@ import { flip, goOn, isEditing, lastQuestion, loadChats, retry, say, stopChat } 
 import type { Chat, Found } from '@/stores/chat'
 import { LEVELS, modelOf, talks, told } from '@/stores/config'
 import { requestAt } from '@/stores/log'
-import { isReady, leaves, liftsAt, modelHealth, nextStep, now, state } from '@/stores/state'
+import { isReady, leaves, liftsAt, modelHealth, nextStep, now, state, WAITS } from '@/stores/state'
 import type { Health } from '@/stores/state'
 import { vWalk } from '@/walk'
 
@@ -411,6 +412,11 @@ const isFresh = computed(() => !chat.value.turns.length && !isOpening.value)
 function isLast(turn: number) {
   return turn === chat.value.turns.length - 1 && !isOpening.value && !isEditing(chat.value)
 }
+
+// A question may be waiting, as the policy has it, and not be thought about yet.
+const isWaiting = computed(() =>
+  state.running.some(r => r.session === chat.value.id && !r.credential)
+)
 
 // Why the model may not answer: what the target says that is likely to be back first, when none
 // is ready. While it answers here it may be busy with just that.

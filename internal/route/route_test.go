@@ -534,6 +534,30 @@ func TestOneRequestProbes(t *testing.T) {
 	f.expect("one", "a/m", "")
 }
 
+// TestAnswering is a probe whose answer has begun: the target is free before its end.
+func TestAnswering(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: RateLimit}
+	f.expect("one", "a/m b/m", "")
+
+	f.clock = f.clock.Add(3 * time.Second)
+	delete(f.fails, "a/m")
+
+	var during string
+
+	f.r.Walk(t.Context(), f.cfg, f.cfg.Model("one"), func() string { return "" },
+		func(ctx context.Context, l Leaf) *Failure {
+			f.r.Answering(l)
+			during, _ = f.ask("one")
+
+			return nil
+		}, nil)
+
+	if during != "a/m" {
+		t.Errorf("the second request tried [%s]", during)
+	}
+}
+
 // TestLateNews is what an attempt that was under way when a cooldown was booked says of it:
 // nothing new, whether it answers or fails. The cooldown stays, and ends when it was to.
 func TestLateNews(t *testing.T) {

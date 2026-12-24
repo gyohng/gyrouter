@@ -13,7 +13,8 @@ article.answer(v-else)
   MarkdownText(v-if="turn.text" :text="turn.text")
   .state(v-if="turn.error && !running")
     i.st.failed
-    span.said {{ turn.error }}
+    span.said
+      SaidText(:text="turn.error")
     q-btn.small(v-if="fix" v-bind="fix")
 
   //- every answer to the question, by its model and speed
@@ -49,6 +50,7 @@ import {
 } from '@quasar/extras/material-symbols-outlined'
 import MarkdownText from '@/components/MarkdownText.vue'
 import ModelName from '@/components/ModelName.vue'
+import SaidText from '@/components/SaidText.vue'
 import { rate, secs, whole } from '@/format'
 import { speed, takes, type Stats, type Turn } from '@/stores/chat'
 import { modelOf } from '@/stores/config'
