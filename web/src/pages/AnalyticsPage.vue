@@ -870,6 +870,10 @@ watch(metric, now => {
   if (now === 'speed') void load(!isReading.value && !failure.value)
 })
 watch([metric, by], () => (order.value = byMetric()))
+watch(figures, shown => {
+  const { by: name } = order.value
+  if (name && !shown.some(f => f.name === name)) order.value = byMetric()
+})
 
 // What was picked last may change, so an address that leaves it open is filled in.
 watch(view, query => void router.replace({ query }), { immediate: true })

@@ -762,6 +762,36 @@ func plainID(id string) string {
 	return standIn(id)
 }
 
+// shortName is a tool's name as chat takes it: at most 64 characters.
+func shortName(name string) string {
+	if len(name) <= 64 {
+		return name
+	}
+
+	return name[:47] + "_" + hashed(name)
+}
+
+// Mend makes a call by an upstream one for the client: a name that was shortened is whole again,
+// and an id that an earlier call of the conversation has, as Kimi's count from 0 in every answer,
+// gives way to a new one.
+func (r *Request) Mend(c *Call) {
+	for _, t := range r.Tools {
+		if shortName(t.Name) == c.Name {
+			c.Name = t.Name
+			break
+		}
+	}
+
+	for _, m := range r.Messages {
+		for _, b := range m.Blocks {
+			if b.Kind == "call" && plainID(b.Call.ID) == plainID(c.ID) {
+				c.ID = newID("call_")
+				return
+			}
+		}
+	}
+}
+
 // nineID is an id Mistral takes: nine letters and digits.
 func nineID(id string) string {
 	if len(id) == 9 && plainID(id) == id && !strings.ContainsAny(id, "_-") {

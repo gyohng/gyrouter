@@ -161,11 +161,17 @@ export default defineRouter(() => {
     return '/login'
   })
 
-  router.afterEach(async (to, _, failure) => {
+  router.afterEach(async (to, from, failure) => {
     // Going again to where one is counts as a failure, but may be a way back to that part.
     if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return
 
     remember(to)
+
+    // On a phone the page scrolls, and the next one would open as far down. Back and a reload keep
+    // their place.
+    const isNew = from.matched.length && to.path !== from.path && !window.history.state.forward
+    if (isNew) scrollTo(0, 0)
+
     if (!to.hash) return
 
     // A hash names a part of the page. The focus goes to the part and not to what is in it: the

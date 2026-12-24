@@ -51,6 +51,7 @@ q-page.page
           span.count {{ f.count }}
 
     section.pane.list(
+      ref="list"
       :class="{ ruled: hasPolicies, picking: picked.length }"
       aria-label="Models"
       @keydown.esc="isFinding ? showChosen() : (ticked = [])"
@@ -414,6 +415,19 @@ const folders = computed(() => {
 })
 
 const named = computed(() => modelsByName.value.filter(m => isNamed(m, find.value)))
+
+// What is found begins at the top, whichever scrolls: the list, or on a phone the page.
+const list = useTemplateRef('list')
+watch(
+  find,
+  typed => {
+    if (!typed) return
+
+    list.value?.scrollTo(0, 0)
+    scrollTo(0, 0)
+  },
+  { flush: 'post' }
+)
 
 function figure(m: Model, column: string) {
   const { context, price } = told(m)

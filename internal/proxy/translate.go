@@ -160,6 +160,9 @@ func (t *relay) take(events []dialect.Event, said []byte) *route.Failure {
 
 	for _, e := range events {
 		switch e.Kind {
+		case "call":
+			t.req.Mend(e.Call)
+
 		case "usage":
 			c.usage.Add(*e.Usage)
 

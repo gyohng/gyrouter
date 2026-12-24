@@ -27,16 +27,29 @@ export function useSelection<T extends { id: string }>(
   const drafts = ref(0)
   const touched = ref<string>() // the one that was edited last
 
+  const listed = () => all().filter(x => isListed(x.id))
+  let place = 0 // of the open one in the list
+
   const editing = computed(() => {
     if (draft.value) return draft.value
 
-    // With room for both panes, the first is open to begin with. Once edited it stays, though
-    // another comes before it or a tablet is turned upright.
+    // With room for both panes, the first is open to begin with, and the next in place of one
+    // that was deleted. Once edited it stays, though another comes before it or a tablet is
+    // turned upright.
     const named = (id: unknown) => all().find(x => x.id === id)
-    const first = opensFirst() ? all()[0] : undefined
+    const next = () => listed()[place] ?? listed().at(-1) ?? all()[0]
 
-    return named(route.query[param]) ?? named(touched.value) ?? first
+    return named(route.query[param]) ?? named(touched.value) ?? (opensFirst() ? next() : undefined)
   })
+
+  watch(folder, () => (place = 0), { flush: 'sync' }) // which opens its first
+  watch(
+    () => listed().findIndex(x => x.id === editing.value?.id),
+    at => {
+      if (at >= 0) place = at
+    },
+    { immediate: true, flush: 'sync' }
+  )
 
   // On a phone the list and the form take turns on one page: a form begins at its top, and the
   // list is come back to where it was left.

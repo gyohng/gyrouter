@@ -49,9 +49,10 @@ q-page.page
             th(scope="col" style="width: 112px") State
             th.r.gt-xs(scope="col" style="width: 64px") Used
         tbody(v-walk)
+          //- One that is renamed is another row, which v-walk brings into sight.
           tr(
             v-for="c in shown"
-            :key="c.id"
+            :key="`${c.id} ${c.name}`"
             :class="{ sel: c.id === editing?.id }"
             @click="select(c.id)"
           )

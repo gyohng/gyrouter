@@ -58,6 +58,7 @@ type messagesBlock struct {
 	ToolUseID string         `json:"tool_use_id,omitzero"` // tool_result
 	Content   jsontext.Value `json:"content,omitzero"`     // text or blocks
 	IsError   bool           `json:"is_error,omitzero"`
+	ToolName  string         `json:"tool_name,omitzero"` // tool_reference
 
 	CacheControl *cacheControl `json:"cache_control,omitzero"`
 
@@ -261,6 +262,8 @@ func messagesBlocks(content jsontext.Value, r *Request) []Block {
 		case "tool_addition", "tool_removal":
 			w.Tool.apply(r, w.Type == "tool_removal")
 			continue
+		case "tool_reference": // what Claude Code's own search for tools found
+			b.Kind, b.Text = "text", "The tool "+w.ToolName+" is ready to be called."
 		case "thinking":
 			b.Text = w.thought()
 			b.Signature, b.Origin = unproof(w.Signature, Messages)

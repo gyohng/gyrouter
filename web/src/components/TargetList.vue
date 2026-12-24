@@ -508,6 +508,7 @@ function lessons(l: Learned) {
     l.thinking && `thinking: ${l.thinking}`,
     l.maxTokens && `maxTokens: ${l.maxTokens}`,
     l.noDeveloper && 'noDeveloper',
+    l.systemFirst && "later system messages as the user's",
     l.shortCalls && 'short tool call ids',
     l.thoughts && 'thinking with every reply',
     l.byResponses && 'tools over Responses',

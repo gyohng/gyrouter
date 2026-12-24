@@ -209,6 +209,24 @@ func TestCompatOnThePipe(t *testing.T) {
 	}
 }
 
+// Qwen's templates take one system message, at the start, and Claude Code sends more later.
+func TestSystemFirst(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) { c.Credentials[0].APIs = []string{"chat"} })
+	w.plays["a/m"] = []http.HandlerFunc{
+		reply(400, `{"error":{"message":"System message must be at the beginning."}}`), w.hello("a"),
+	}
+
+	w.post("/v1/messages", `{"model":"one","max_tokens":9,"system":"S","messages":[`+
+		`{"role":"user","content":"hi"},{"role":"system","content":"agents: x"},`+
+		`{"role":"assistant","content":"yo"},{"role":"user","content":"go"}]}`)
+
+	want := `{"role":"system","content":"S"},{"role":"user","content":"hi"},` +
+		`{"role":"user","content":"agents: x"},{"role":"assistant"`
+	if sent := w.last().body; w.hits() != "a/m a/m" || !strings.Contains(sent, want) {
+		t.Errorf("upstream got %s\nwant         %s in it", sent, want)
+	}
+}
+
 func TestNoStreamUsage(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) { c.Credentials[0].Compat.NoStreamUsage = true })
 

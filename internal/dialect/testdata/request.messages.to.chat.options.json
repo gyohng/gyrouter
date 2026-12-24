@@ -77,6 +77,10 @@
 			"role": "user",
 			"content": [
 				{
+					"type": "text",
+					"text": "Returned by the tool call toolu_01:"
+				},
+				{
 					"type": "image_url",
 					"image_url": {
 						"url": "https://example.com/status.png"

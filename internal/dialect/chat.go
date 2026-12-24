@@ -532,7 +532,7 @@ func (chatCodec) Render(r *Request, o Options) ([]byte, error) {
 
 	for _, t := range r.Tools {
 		tool := chatTool{Type: "function"}
-		tool.Function.Name, tool.Function.Description = t.Name, t.Description
+		tool.Function.Name, tool.Function.Description = shortName(t.Name), t.Description
 		tool.Function.Parameters, tool.Function.Strict = t.Parameters(), t.Strict
 
 		if o.Compat.CacheControl {
@@ -545,7 +545,7 @@ func (chatCodec) Render(r *Request, o Options) ([]byte, error) {
 	switch r.Choice.Mode {
 	case "":
 	case "tool":
-		named := fmt.Sprintf(`{"type":"function","function":{"name":%s}}`, raw(r.Choice.Name))
+		named := fmt.Sprintf(`{"type":"function","function":{"name":%s}}`, raw(shortName(r.Choice.Name)))
 		body.ToolChoice = jsontext.Value(named)
 	default:
 		body.ToolChoice = r.Choice.Mode
@@ -607,7 +607,13 @@ func chatTurn(m Message, o Options) []chatMessage {
 			continue
 		}
 
+		id := shortID(b.Result.ID)
+
 		said, only := plain(b.Result.Said())
+		if !only && said == "" {
+			said = "What it returned follows, marked " + id + "."
+		}
+
 		content := raw(said)
 
 		if o.Compat.CacheControl && b.Cache != "" && said != "" {
@@ -615,11 +621,12 @@ func chatTurn(m Message, o Options) []chatMessage {
 		}
 
 		out = append(out, chatMessage{
-			Role: "tool", ToolCallID: shortID(b.Result.ID), Content: content,
+			Role: "tool", ToolCallID: id, Content: content,
 		})
 
 		// A tool message is text. What else a tool returned goes to the model as the user's.
 		if !only {
+			rest = append(rest, text("Returned by the tool call "+id+":"))
 			for _, inner := range b.Result.Blocks {
 				if inner.Kind != "text" {
 					rest = append(rest, inner)
@@ -659,7 +666,8 @@ func chatAssistant(m Message, o Options) chatMessage {
 		case "call":
 			call := chatCall{ID: shortID(b.Call.ID), Type: "function", Extra: sign}
 			sign = chatExtra{}
-			call.Function.Name, call.Function.Arguments = b.Call.Name, string(b.Call.Args)
+			call.Function.Name = shortName(b.Call.Name)
+			call.Function.Arguments = string(b.Call.Args)
 			out.ToolCalls = append(out.ToolCalls, call)
 		}
 	}

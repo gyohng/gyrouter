@@ -264,6 +264,64 @@ func TestSearchResult(t *testing.T) {
 	}
 }
 
+// What a tool returned is said to be of that call, where chat has it apart, or knows no such block.
+func TestResultsToChat(t *testing.T) {
+	const picture = `{"type":"image","source":{"type":"base64","media_type":"image/png","data":"aGk="}}`
+
+	r, err := For(Messages).Parse([]byte(`{"messages":[{"role":"user","content":"look"},` +
+		`{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"see","input":{}},` +
+		`{"type":"tool_use","id":"t2","name":"see","input":{}},{"type":"tool_use","id":"t3","name":"find","input":{}}]},` +
+		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":[` + picture + `]},` +
+		`{"type":"tool_result","tool_use_id":"t2","content":[` + picture + `]},{"type":"tool_result",` +
+		`"tool_use_id":"t3","content":[{"type":"tool_reference","tool_name":"mcp__a__b"}]}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sent, err := For(Chat).Render(r, Options{Model: "m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{
+		`"content":"What it returned follows, marked t1."`,
+		`{"type":"text","text":"Returned by the tool call t2:"},{"type":"image_url"`,
+		`"content":"The tool mcp__a__b is ready to be called."`,
+	} {
+		if !strings.Contains(string(sent), want) {
+			t.Errorf("sent %s\nwithout %s", sent, want)
+		}
+	}
+}
+
+// A call comes back by the name the client gave its tool, and by an id no other call has.
+func TestMend(t *testing.T) {
+	name := "mcp__plugin_company-workflows_atlassian-cloud__getConfluencePageDescendants"
+
+	r, err := For(Messages).Parse([]byte(`{"tools":[{"name":"` + name + `","input_schema":{}}],` +
+		`"tool_choice":{"type":"tool","name":"` + name + `"},"messages":[{"role":"user","content":"go"},` +
+		`{"role":"assistant","content":[{"type":"tool_use","id":"` + plainID("functions.Bash:0") + `","name":"` +
+		name + `","input":{}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sent, err := For(Chat).Render(r, Options{Model: "m"})
+	if short := shortName(name); err != nil || len(short) != 64 ||
+		strings.Contains(string(sent), name) || strings.Count(string(sent), short) != 3 {
+		t.Errorf("sent %s %v", sent, err)
+	}
+
+	again, other := &Call{ID: "functions.Bash:0", Name: shortName(name)}, &Call{ID: "functions.Bash:1", Name: "x"}
+	r.Mend(again)
+	r.Mend(other)
+
+	if again.Name != name || again.ID == "functions.Bash:0" ||
+		other.ID != "functions.Bash:1" || other.Name != "x" {
+		t.Errorf("mended to %+v and %+v", again, other)
+	}
+}
+
 // Mistral's models that reason answer in parts, and in text once a stream is past them.
 func TestMistralParts(t *testing.T) {
 	const (

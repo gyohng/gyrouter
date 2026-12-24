@@ -20,6 +20,7 @@ type Learned struct {
 	Thinking    string   `json:"thinking,omitzero"`  // the spelling of effort it takes
 	MaxTokens   string   `json:"maxTokens,omitzero"` // the name it takes the output cap under
 	NoDeveloper bool     `json:"noDeveloper,omitzero"`
+	SystemFirst bool     `json:"systemFirst,omitzero"` // takes a system message only at the start
 	Signed      bool     `json:"signed,omitzero"`      // takes a tool call only with a proof
 	OneSampler  bool     `json:"oneSampler,omitzero"`  // takes temperature or top_p, not both
 	ShortCalls  bool     `json:"shortCalls,omitzero"`  // takes tool call ids of nine characters
@@ -200,6 +201,17 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 		return "noDeveloper"
 	},
 
+	// The chat templates of Qwen say so.
+	func(l *Learned, said string, _ *shallow.Object) string {
+		if !systemFirst.MatchString(said) || l.SystemFirst {
+			return ""
+		}
+
+		l.SystemFirst = true
+
+		return "later system messages as the user's"
+	},
+
 	func(l *Learned, said string, _ *shallow.Object) string {
 		if !oneSampler.MatchString(said) || l.OneSampler {
 			return ""
@@ -317,6 +329,7 @@ var (
 	wantsBudget = regexp.MustCompile(
 		`(adaptive|output_config)\W.*(unknown|unrecognized|not supported|not permitted|` +
 			`unexpected|does not match)|should be 'enabled' or 'disabled'`)
+	systemFirst = regexp.MustCompile(`system message must be (at the beginning|first)`)
 	oneSampler  = regexp.MustCompile(`temperature\W+and\W+top_p\W+cannot both be`)
 	byResponses = regexp.MustCompile(`function tools.*/v1/responses`)
 	freeTools   = regexp.MustCompile(`tool_choice.*thinking|thinking.*tool_choice`)

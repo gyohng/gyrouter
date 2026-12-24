@@ -29,8 +29,8 @@ OpenAI-style and Anthropic-style clients alike.
 
 Coming from 9router, import its backup in the settings. Subscriptions that are
 reached through a CLI here, such as Claude and Codex, are left out and to be added as that; a
-Grok account has to sign in again. Its keys go on working: with 9router stopped and
-`LISTEN=:20128`, clients keep their address too.
+Grok account has to sign in again. The API keys of 9router go on working: with
+it stopped and `LISTEN=:20128`, clients keep their address too.
 
 | Variable | Default | |
 |---|---|---|

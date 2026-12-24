@@ -121,6 +121,10 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 			o.Set("messages", asSystem(o.Get("messages")))
 		}
 
+		if t.know.SystemFirst {
+			o.Set("messages", systemFirst(o.Get("messages")))
+		}
+
 		if len(t.know.DropSaid) > 0 {
 			o.Set("messages", without(o.Get("messages"), t.know.DropSaid))
 		}
@@ -207,6 +211,25 @@ func asSystem(messages jsontext.Value) jsontext.Value {
 		}
 
 		m.SetValue("role", "system")
+
+		return true
+	})
+}
+
+// systemFirst has the system messages of a chat body, all but one it begins with, say the same as
+// the user's, in their place.
+func systemFirst(messages jsontext.Value) jsontext.Value {
+	isFirst := true
+
+	return each(messages, func(m *shallow.Object) bool {
+		was, role := isFirst, m.Text("role")
+		isFirst = false
+
+		if was || role != "system" && role != "developer" {
+			return false
+		}
+
+		m.SetValue("role", "user")
 
 		return true
 	})

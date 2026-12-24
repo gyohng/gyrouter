@@ -79,6 +79,7 @@ q-page.page
           )
 
       .grow(
+        ref="list"
         :class="{ scroll: !isPhone }"
         @scroll="measure($event.target as Element)"
         @pointermove="aim"
@@ -285,7 +286,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Screen } from 'quasar'
 import {
@@ -695,12 +696,16 @@ async function older(_: number, done: () => void) {
   done()
 }
 
+const list = useTemplateRef('list')
+
 const summed = () => [log.window, log.span, log.key, log.model, log.credential, log.text],
   picked = () => [...summed(), log.outcome, log.error]
 
 watch(picked, (_, was) => {
   const isOwn = log.isFitting // the window was widened, and what is open stays
   log.isFitting &&= isAsAddressed() // not once a filter is set by hand
+  if (!isOwn) list.value?.scrollTo(0, 0)
+
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 
   logs.loadLog(isSummed)

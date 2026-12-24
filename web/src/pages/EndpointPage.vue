@@ -3,7 +3,7 @@ q-page.page
   PageBar(title="Endpoint")
     span.dim.ellipsis(v-if="state.started") {{ state.version }} · up {{ span(now - state.started) }}
 
-  .scroll.grow
+  .scroll.grow(ref="page")
     NowPanel(@read="day = $event")
     section.sec.top
       .stack
@@ -206,6 +206,10 @@ q-page.page
   )
 </template>
 
+<script lang="ts">
+let left = 0 // how far down the page was when it was last left
+</script>
+
 <script setup lang="ts">
 import {
   computed,
@@ -214,6 +218,8 @@ import {
   reactive,
   ref,
   shallowRef,
+  onBeforeUnmount,
+  onMounted,
   useTemplateRef,
   watch,
   watchEffect,
@@ -278,6 +284,18 @@ useAsked(id => {
 }, 'key')
 
 // The setup is folded away once there is a key, until something leads to it.
+// Back returns to the key whose requests were looked at.
+const page = useTemplateRef('page')
+onMounted(() => {
+  if (!history.state.forward) return
+
+  const to = left
+  requestAnimationFrame(() => page.value?.scrollTo(0, to)) // once it has its height
+})
+onBeforeUnmount(() => {
+  left = page.value!.scrollTop
+})
+
 const usage = useTemplateRef<InstanceType<typeof FoldSection>>('usage'),
   asks = ref(0)
 

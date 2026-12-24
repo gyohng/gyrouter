@@ -87,6 +87,11 @@ func TestTeach(t *testing.T) {
 			learns: Learned{NoDeveloper: true}, what: "noDeveloper",
 		},
 		{
+			name:      "a system message further on",
+			complaint: "System message must be at the beginning.",
+			learns:    Learned{SystemFirst: true}, what: "later system messages as the user's",
+		},
+		{
 			name: "a lower output cap, from anthropic",
 			complaint: "max_tokens: 100000 > 64000, which is the maximum allowed number of output " +
 				"tokens for claude-haiku-5-5",
