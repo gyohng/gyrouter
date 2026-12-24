@@ -945,7 +945,7 @@ watch(
   vertical-align: -1px
 
 .grid
-  min-width: 880px // what half of a wide screen has
+  min-width: 820px // a small tablet scrolls it
 
   &:not(.pivot) th:first-child
     width: 19%

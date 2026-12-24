@@ -140,7 +140,7 @@ q-page.page
               th.secret(scope="col") Key
               th.gt-xs(scope="col") May use
               th.gt-sm(v-if="hasNotes" scope="col" style="width: 12%") Note
-              th.gt-sm(scope="col" style="width: 200px") Last 24h
+              th.lately(scope="col" style="width: 200px") Last 24h
               th(scope="col" style="width: 68px") Enabled
               th.gt-xs(scope="col" style="width: 40px" aria-label="Edit")
           tbody
@@ -180,7 +180,7 @@ q-page.page
                     :title="spent && `Tokens, until ${due(spent.resets)}`"
                   ) {{ used(k) }}
               td.dim.gt-sm(v-if="hasNotes" :title="k.note") {{ k.note }}
-              td.own.gt-sm(@click.stop)
+              td.own.lately(@click.stop)
                 router-link(
                   v-if="uses.has(k.id)"
                   :to="`/log?window=24h&key=${k.id}`"
@@ -692,6 +692,11 @@ async function enable(k: Key, enabled: boolean) {
 @media (max-width: 760px), (pointer: coarse)
   .keys .secret
     width: 250px
+
+// what a key did gives way to what it may use
+@media (max-width: 880px)
+  .keys .lately
+    display: none
 
 // a name is what tells one key from another: it takes a second line
 @media (min-width: 600px)
