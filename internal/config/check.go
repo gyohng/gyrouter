@@ -347,14 +347,15 @@ func (c *Config) cycle() string {
 	return ""
 }
 
-// Pairs splits text into its non-empty lines, each cut at sep into a trimmed name and value.
+// Pairs splits text into its lines, each cut at sep into a trimmed name and value. Empty ones
+// and comments are passed over.
 // It reads a credential's headers ("Name: value") and environment ("KEY=value").
 func Pairs(text, sep string) ([][2]string, error) {
 	var out [][2]string
 
 	for line := range strings.Lines(text) {
 		line = strings.TrimSpace(line)
-		if line == "" {
+		if line == "" || line[0] == '#' {
 			continue
 		}
 

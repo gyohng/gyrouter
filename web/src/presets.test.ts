@@ -120,6 +120,8 @@ test('a key loses what was copied with it', () => {
 
 test('an environment loses what only a shell reads', () => {
   expect(envOf('export A = "b c"\nB=\'d\'\nC=say "e"')).toBe('A=b c\nB=d\nC=say "e"')
+  expect(envOf('export A="b"; export B=c;d')).toBe('A=b\nB=c;d')
+  expect(envOf('# mine\nset A=b\n$env:B = "c"\nset=d')).toBe('# mine\nA=b\nB=c\nset=d')
 })
 
 test('headers are taken from a curl command and from JSON', () => {

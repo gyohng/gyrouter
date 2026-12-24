@@ -397,7 +397,8 @@ export function keyOf(text: string) {
 // envOf is an environment as a process takes it, of lines that a shell would.
 export function envOf(text: string) {
   return text
-    .replace(/^\s*export\s+/gm, '')
+    .replace(/;[ \t]*(?=export\s)/g, '\n')
+    .replace(/^[ \t]*(export\s+|set\s+|\$env:)(?=\w+[ \t]*=)/gim, '')
     .replace(/^(\w+)[ \t]*=[ \t]*(["'])(.*)\2[ \t]*$/gm, '$1=$3')
 }
 

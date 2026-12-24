@@ -314,7 +314,7 @@ func TestEnvironment(t *testing.T) {
 	p := &Local{Dir: t.TempDir()}
 	cr := &config.Credential{
 		ID: "c1", Method: "cli", Command: replay(t), Driver: "claude",
-		Env: "REPLAY=claude.jsonl\nSTATE={dir}/state\n",
+		Env: "# made up\nREPLAY=claude.jsonl\nSTATE={dir}/state\n",
 	}
 
 	if _, err := asked(t, p, cr, hello, ""); err != nil {
