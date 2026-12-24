@@ -17,9 +17,12 @@ q-page.page
 
   .empty(v-if="!config.trackers.length")
     span A tracker shows what an account has left of its quota or balance.
+    template(v-if="readable.length")
+      span.hint These can be read as they are: {{ offered() }}.
+      q-btn(color="dark" :label="readyLabel" :loading="isStarting" @click="startAll")
     q-btn(
       v-if="config.credentials.length"
-      color="dark"
+      :color="readable.length ? undefined : 'dark'"
       :icon="symOutlinedAdd"
       label="Add tracker"
       @click="editing = blank()"
@@ -51,11 +54,13 @@ import { vDrag } from '@/drag'
 import { useAsked } from '@/selection'
 import { follow } from '@/stores/arrivals'
 import { config, reorder, type Tracker } from '@/stores/config'
-import { PASSING, quota, readAgain, readQuota, untracked } from '@/stores/quota'
+import { offered, PASSING, quota, readAgain, readQuota } from '@/stores/quota'
+import { trackAll, untracked } from '@/stores/quota'
 import { state } from '@/stores/state'
 
 const editing = ref<Tracker>(),
   isReading = ref(false),
+  isStarting = ref(false),
   width = ref(0)
 
 useAsked(() => {
@@ -64,6 +69,19 @@ useAsked(() => {
 
 // Each tile keeps to its column, however tall the others get as they are read.
 const columns = computed(() => Math.max(Math.floor((width.value - 24) / 336), 1))
+
+// The accounts whose limits can be read with nothing more to fill in.
+const readable = computed(untracked),
+  readyLabel = computed(() => {
+    const [first, ...others] = readable.value
+    return others.length ? `Track all ${others.length + 1}` : `Track ${first!.name}`
+  })
+
+async function startAll() {
+  isStarting.value = true
+  await attempt(trackAll)
+  isStarting.value = false
+}
 
 // A new tracker is for the first credential that has none, one that states its limits before
 // one that may not.

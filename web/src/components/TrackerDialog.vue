@@ -64,12 +64,8 @@ q-dialog(
           span This asks an endpoint outside the vendor's documentation. It can change without notice.
 
         .lane(v-if="isBusy || (!form.id && others.length > 1)")
-          p.hint.grow
-            | Or all at once: {{ some(others.map(c => c.name)) }}.
-            template(v-if="unofficial.length")
-              |
-              | For {{ some(unofficial) }} this asks undocumented endpoints.
-          q-btn.small(:label="`Track all ${others.length}`" :loading="isBusy" @click="trackAll")
+          p.hint.grow Or all at once: {{ offered() }}.
+          q-btn.small(:label="`Track all ${others.length}`" :loading="isBusy" @click="startAll")
 
       footer
         q-btn(v-if="form.id" flat text-color="negative" label="Delete" @click="drop")
@@ -91,10 +87,10 @@ import { diff } from '@/diff'
 import { erase } from '@/erase'
 import { typeOver } from '@/selection'
 import { clone, config, credentialName, credentialOf, credentialsByName } from '@/stores/config'
-import { remove, save, some } from '@/stores/config'
+import { remove, save } from '@/stores/config'
 import type { Tracker } from '@/stores/config'
 import { kindFor, kindsFor, PASSING, readAgain } from '@/stores/quota'
-import { track, UNOFFICIAL, untracked } from '@/stores/quota'
+import { offered, trackAll, UNOFFICIAL, untracked } from '@/stores/quota'
 import { adopt } from '@/unsaved'
 
 // The tracker to edit; one without an id is made.
@@ -147,20 +143,9 @@ async function store() {
 const others = computed(untracked),
   isBusy = ref(false)
 
-const unofficial = computed(() =>
-  others.value.filter(c => UNOFFICIAL.includes(kindFor(c))).map(c => c.name)
-)
-
-async function trackAll() {
+async function startAll() {
   isBusy.value = true
-
-  const isDone = await attempt(async () => {
-    for (const c of [...others.value]) {
-      const id = await track(c)
-      void attempt(() => readAgain(id))
-    }
-  })
-
+  const isDone = await attempt(trackAll)
   isBusy.value = false
   if (isDone) emit('done')
 }

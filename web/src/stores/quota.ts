@@ -1,8 +1,9 @@
 import { reactive } from 'vue'
 import { api } from '@/api/http'
+import { attempt } from '@/attempt'
 import { due, span } from '@/format'
 import { isPast } from '@/pace'
-import { config, placeOf, save, type Credential, type Tracker } from '@/stores/config'
+import { config, placeOf, save, some, type Credential, type Tracker } from '@/stores/config'
 import { credentialHealth, lastAnswer, now, when, type Health } from '@/stores/state'
 import { DAY } from '@/timeline'
 
@@ -77,6 +78,24 @@ export function untracked() {
 export function track(c: Credential) {
   const made = { id: '', name: `${c.name} limits`, credential: c.id, kind: kindFor(c) }
   return save('trackers', made)
+}
+
+// trackAll does so for each that is untracked, and reads them as they come.
+export async function trackAll() {
+  for (const c of untracked()) {
+    const id = await track(c)
+    void attempt(() => readAgain(id))
+  }
+}
+
+// The names of those it would track, and which of them it asks where no documentation says so.
+export function offered() {
+  const all = untracked(),
+    unofficial = all.filter(c => UNOFFICIAL.includes(kindFor(c))).map(c => c.name),
+    names = some(all.map(c => c.name))
+
+  if (!unofficial.length) return names
+  return `${names}. For ${some(unofficial)} this asks undocumented endpoints`
 }
 
 // These read what the answers passing through a credential state anyway, and ask nothing.
