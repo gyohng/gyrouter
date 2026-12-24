@@ -1,4 +1,4 @@
-import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { Notify } from 'quasar'
 import { attempt, confirmed } from '@/attempt'
 import { diff } from '@/diff'
@@ -12,8 +12,17 @@ const form = shallowRef<object>(),
 
 export const changes = computed(() => (form.value ? diff(saved.value, form.value) : []))
 
-// The fields whose text does not parse yet, and so is no change so far.
+// The fields whose text does not parse yet, and so is no change so far, and the dialogs that
+// were typed in.
 export const halfTyped = reactive(new Set<symbol>())
+
+// guard has a dialog count among what is unsaved for as long as something in it is.
+export function guard(isChanged: Ref<boolean>) {
+  const me = Symbol()
+
+  watch(isChanged, is => (is ? halfTyped.add(me) : halfTyped.delete(me)), { flush: 'sync' })
+  onUnmounted(() => halfTyped.delete(me))
+}
 
 export const unsaved = computed(() => changes.value.length + halfTyped.size)
 

@@ -225,6 +225,7 @@ func (n *Node) watch(ctx context.Context, srv *tsnet.Server, funnel bool) {
 
 	var (
 		cannotLogIn bool
+		refusal     string  // what the control server had against logging in
 		serving     *Status // what serving found out about HTTPS, once it has started
 	)
 
@@ -237,6 +238,10 @@ func (n *Node) watch(ctx context.Context, srv *tsnet.Server, funnel bool) {
 		if note.Health != nil {
 			w, ok := note.Health.Warnings[tsconst.HealthWarnableLoginState]
 			cannotLogIn = ok && w.Args[health.ArgError] != ""
+		}
+
+		if note.ErrMessage != nil {
+			refusal = *note.ErrMessage
 		}
 
 		st, err := lc.StatusWithoutPeers(ctx)
@@ -252,8 +257,14 @@ func (n *Node) watch(ctx context.Context, srv *tsnet.Server, funnel bool) {
 		case "NeedsLogin":
 			s.State, s.URL = "login", st.AuthURL
 
-			// No link, because the control server is out of reach: usually no internet.
-			if s.URL == "" && cannotLogIn {
+			// No link, because the control server is out of reach, usually for want of internet,
+			// or because it refused the key in TS_AUTHKEY.
+			switch {
+			case s.URL != "":
+				refusal = ""
+			case refusal != "":
+				s.State, s.Error = "error", "Tailscale refused the login: "+refusal
+			case cannotLogIn:
 				s.State = "offline"
 			}
 
@@ -264,7 +275,7 @@ func (n *Node) watch(ctx context.Context, srv *tsnet.Server, funnel bool) {
 		case "NeedsMachineAuth":
 			s.State = "approval"
 		case "Running":
-			s.State = "running"
+			s.State, refusal = "running", ""
 
 			if st.Self != nil {
 				s.Name = strings.TrimSuffix(st.Self.DNSName, ".")

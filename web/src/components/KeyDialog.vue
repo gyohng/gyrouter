@@ -2,8 +2,8 @@
 q-dialog(
   :model-value="true"
   :maximized="Screen.width <= 760"
-  :no-backdrop-dismiss="diff(item, form).length > 0"
-  :no-esc-dismiss="diff(item, form).length > 0"
+  :no-backdrop-dismiss="isChanged"
+  :no-esc-dismiss="isChanged"
   @hide="emit('done')"
 )
   .dialog
@@ -99,7 +99,7 @@ q-dialog(
           flat
           label="Log"
           aria-label="Its requests in the log"
-          :disable="diff(item, form).length > 0"
+          :disable="isChanged"
           :to="{ path: '/log', query: { key: form.id } }"
         )
         q-btn.icon(
@@ -116,7 +116,7 @@ q-dialog(
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { Screen } from 'quasar'
 import {
   symOutlinedClose,
@@ -135,7 +135,7 @@ import { clock, due, masked, short } from '@/format'
 import { typeOver } from '@/selection'
 import { fetchSpent, lastAsked } from '@/stores/analytics'
 import { clone, config, remove, save, unused, type Key } from '@/stores/config'
-import { adopt } from '@/unsaved'
+import { adopt, guard } from '@/unsaved'
 
 // The key to edit; one without an id is made. `made` tells of a new key, or a new value of one.
 // at: the limit it is opened for
@@ -149,7 +149,11 @@ watch(
 )
 
 const isShown = ref(false),
-  isSaving = ref(false)
+  isSaving = ref(false),
+  isDone = ref(false)
+
+const isChanged = computed(() => !isDone.value && diff(props.item, form).length > 0)
+guard(isChanged)
 
 // A help with the limit, which is done without where it cannot be had.
 const spent = ref(0),
@@ -171,6 +175,7 @@ async function store() {
   isSaving.value = false
   if (!isSaved) return
 
+  isDone.value = true
   if (!form.key) emit('made', id)
   emit('done')
 }

@@ -7,8 +7,13 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"testing"
+	"time"
 
 	"tailscale.com/ipn"
+	"tailscale.com/net/netns"
+	"tailscale.com/tailcfg"
+	"tailscale.com/tstest/integration/testcontrol"
+	"tailscale.com/types/logger"
 )
 
 func TestKept(t *testing.T) {
@@ -24,6 +29,44 @@ func TestKept(t *testing.T) {
 		if got := (&Node{Dir: tt.dir}).Status(); got != tt.want {
 			t.Errorf("%s: %+v, want %+v", tt.dir, got, tt.want)
 		}
+	}
+}
+
+// A key in TS_AUTHKEY that is not taken is told from a control server that is not there.
+func TestNoLogin(t *testing.T) {
+	netns.SetEnabled(false)
+	defer netns.SetEnabled(true)
+
+	control := httptest.NewServer(&testcontrol.Server{
+		RequireAuthKey: "good", DERPMap: new(tailcfg.DERPMap), Logf: logger.Discard,
+	})
+	defer control.Close()
+
+	t.Setenv("TS_AUTHKEY", "bad")
+
+	for _, tt := range []struct {
+		url  string
+		want Status
+	}{
+		{control.URL, Status{State: "error", Error: "Tailscale refused the login: invalid authkey"}},
+		{"http://127.0.0.1:9", Status{State: "offline"}},
+	} {
+		t.Setenv("TS_CONTROL_URL", tt.url)
+
+		told := make(chan Status, 99)
+		n := &Node{Dir: t.TempDir(), Changed: func(s Status) { told <- s }}
+		n.Start("gyrouter", false)
+
+		deadline := time.After(20 * time.Second)
+		for s := (Status{}); s != tt.want; {
+			select {
+			case s = <-told:
+			case <-deadline:
+				t.Fatalf("%s: it ends as %+v, not %+v", tt.url, s, tt.want)
+			}
+		}
+
+		n.Stop()
 	}
 }
 

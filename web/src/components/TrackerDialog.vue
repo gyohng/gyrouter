@@ -2,8 +2,8 @@
 q-dialog(
   :model-value="true"
   :maximized="Screen.width <= 760"
-  :no-backdrop-dismiss="diff(start, form).length > 0"
-  :no-esc-dismiss="diff(start, form).length > 0"
+  :no-backdrop-dismiss="isChanged"
+  :no-esc-dismiss="isChanged"
   @hide="emit('done')"
 )
   .dialog
@@ -91,7 +91,7 @@ import { remove, save } from '@/stores/config'
 import type { Tracker } from '@/stores/config'
 import { kindFor, kindsFor, PASSING, readAgain } from '@/stores/quota'
 import { offered, trackAll, UNOFFICIAL, untracked } from '@/stores/quota'
-import { adopt } from '@/unsaved'
+import { adopt, guard } from '@/unsaved'
 
 // The tracker to edit; one without an id is made.
 const props = defineProps<{ item: Tracker }>()
@@ -125,6 +125,9 @@ settle()
 
 const start = clone(form),
   isSaving = ref(false)
+
+const isChanged = computed(() => diff(start, form).length > 0)
+guard(isChanged)
 
 // What was saved is read at once: a tile with nothing on it says little.
 async function store() {
