@@ -325,15 +325,12 @@ export const failures = computed(() => cooling.value.filter(c => !isLimit(c)).le
 // The models nobody answers for.
 export const down = computed(() => [...new Set(cooling.value.flatMap(stranded))])
 
-// How many targets are in trouble. They cool while one still waits for its limit to lift; past
-// that they only wait to be asked.
+// How many targets are in trouble, and how many of them only wait for a limit to lift.
 export const tally = computed(() => {
-  const all = cooling.value.length,
-    isCooling = cooling.value.some(c => isLimit(c) && liftsAt(c) > now.value)
-  if (!isCooling) return `${all} failing`
-
+  const limited = cooling.value.length - failures.value
   const failing = failures.value && `${failures.value} failing`
-  return [failing, `${all - failures.value} cooling`].filter(Boolean).join(' · ')
+
+  return [failing, limited && `${limited} cooling`].filter(Boolean).join(' · ')
 })
 
 // The same in a word, for where there is no room: the worst of it.

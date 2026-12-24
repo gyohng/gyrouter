@@ -29,17 +29,24 @@ section.now(v-else)
       @hover="pointed = $event"
     )
 
-  .row(v-if="cooling.length > 1 || down.length")
+  //- The button is there for the keyboard; its click is the row's.
+  .row.fold(v-if="isMany" @click="isOpen = !isOpen")
+    q-btn.icon.small(
+      flat
+      :icon="isOpen ? symOutlinedKeyboardArrowDown : symOutlinedChevronRight"
+      :aria-expanded="isOpen"
+      :aria-label="`${isOpen ? 'Hide' : 'Show'} what does not answer`"
+    )
     .sum
-      b {{ tally }}
+      b {{ troubles }}
       LeftWithout(:models="down")
     q-btn.small(
       v-if="waiting.length > 1"
       label="Try all"
       :loading="isTryingAll"
-      @click="tryAgain(waiting)"
+      @click.stop="tryAgain(waiting)"
     )
-  .row(v-for="c in cooling" :key="c.key")
+  .row(v-for="c in isMany && !isOpen ? [] : cooling" :key="c.key")
     i.st(:class="cooled(c).state")
     router-link.ellipsis(:to="credential(c.key.split('/')[0]!)") {{ cooledName(c.key) }}
     .dim
@@ -57,7 +64,7 @@ section.now(v-else)
         @click="tryAgain([c.key])"
       )
 
-  .row(v-for="c in signedOut" :key="c.id")
+  .row(v-for="c in isMany && !isOpen ? [] : signedOut" :key="c.id")
     i.st.out
     router-link.ellipsis(:to="credential(c.id)") {{ c.name }}
     span.dim Signed out
@@ -69,7 +76,11 @@ section.now(v-else)
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { symOutlinedCheck } from '@quasar/extras/material-symbols-outlined'
+import {
+  symOutlinedCheck,
+  symOutlinedChevronRight,
+  symOutlinedKeyboardArrowDown,
+} from '@quasar/extras/material-symbols-outlined'
 import LeftWithout from '@/components/LeftWithout.vue'
 import ParkButton from '@/components/ParkButton.vue'
 import SaidText from '@/components/SaidText.vue'
@@ -127,6 +138,17 @@ const signedOut = computed(() => {
   const isOut = (id: string) => credentialHealth(id).state === 'out' && !refused.includes(id)
 
   return config.credentials.filter(c => !c.parked && isOut(c.id))
+})
+
+// More than one are summed up in a line, the keys below still in sight, until it is opened.
+const isMany = computed(
+  () => cooling.value.length + signedOut.value.length > 1 || down.value.length > 0
+)
+const isOpen = ref(false)
+
+const troubles = computed(() => {
+  const out = signedOut.value.length
+  return [tally.value, out && `${out} signed out`].filter(Boolean).join(' · ')
 })
 
 // The last day, hour by hour.
@@ -263,11 +285,19 @@ onUnmounted(follow(arrived))
   border-top: 1px solid var(--line)
 
   > .sum
-    grid-column: 1 / 4
+    grid-column: 2 / 4
 
   > .q-btn, > .does
     grid-column: -2
     justify-self: end
+
+// The arrow stands over the marks of the rows it opens.
+.fold
+  cursor: pointer
+
+  > .q-btn.icon
+    grid-column: 1
+    justify-self: center
 
 .steps
   display: grid
@@ -309,7 +339,7 @@ onUnmounted(follow(arrived))
     padding-block: 7px
 
     > .sum
-      grid-column: 1 / 3
+      grid-column: 2 / 3
 
     > .q-btn, > .does
       grid-row: 1

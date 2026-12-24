@@ -415,7 +415,8 @@ async function store() {
   if (!isStored) return
 
   if (!isStandIn.value) emit('imported', into)
-  if (isFirst && !isGone.value) void router.push('/') // where the snippet to paste is
+  const setup = { path: '/', query: { client: null } } // with the snippet to paste
+  if (isFirst && !isGone.value) void router.push(setup)
   emit('done', '')
 }
 

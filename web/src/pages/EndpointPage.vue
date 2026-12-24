@@ -31,9 +31,14 @@ q-page.page
         p.hint Each works with any kind of client, with or without #[span.mono /v1] at the end.
       TailscaleTile(v-if="isWide")
 
-    section.sec(v-if="config.models.length" ref="usage")
-      header
-        h2 Use it
+    FoldSection(
+      v-if="config.models.length"
+      ref="usage"
+      :key="asks"
+      title="Use it"
+      hint="How to set up Claude Code, Codex and other clients."
+      :open="asks > 0"
+    )
       .cols.use
         label.field(v-if="keys.length")
           span.label Key
@@ -222,6 +227,7 @@ import {
   symOutlinedVisibility,
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
+import FoldSection from '@/components/FoldSection.vue'
 import KeyDialog from '@/components/KeyDialog.vue'
 import NowPanel from '@/components/NowPanel.vue'
 import TailscaleTile from '@/components/TailscaleTile.vue'
@@ -270,13 +276,20 @@ useAsked(id => {
   else gone()
 }, 'key')
 
-const usage = useTemplateRef<HTMLElement>('usage')
+// The setup is folded away until something leads to it.
+const usage = useTemplateRef<InstanceType<typeof FoldSection>>('usage'),
+  asks = ref(0)
+
+function unfold() {
+  asks.value++
+  void nextTick(() => (usage.value?.$el as HTMLElement).scrollIntoView({ block: 'nearest' }))
+}
 
 useAsked(name => {
-  if (!clients.some(c => c.name === name)) return gone()
+  if (name && !clients.some(c => c.name === name)) return gone()
 
-  client.value = name
-  void nextTick(() => usage.value?.scrollIntoView({ block: 'nearest' }))
+  if (name) client.value = name
+  unfold()
 }, 'client')
 
 // Tailscale sits beside the URLs where there is room, and after what is needed more often
@@ -479,7 +492,10 @@ async function offer(id: string) {
   }
 
   const withSetup = async () => {
-    if (await choose()) await copySnippet()
+    if (!(await choose())) return
+
+    unfold() // where it tells whether the client got through
+    await copySnippet()
   }
 
   if (await choose()) tellOf(id, { label: 'With its setup', color: 'white', handler: withSetup })
