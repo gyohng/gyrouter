@@ -295,8 +295,9 @@ const keeping = computed(() => {
 
 const question = computed(() => asked(bodies.value?.request))
 
+// A client that left before it was given anything has still been answered, as far as it goes.
 const words = computed(() => {
-  const answer = answered(bodies.value?.response)
+  const answer = answered(bodies.value?.response || bodies.value?.received)
 
   return answer.text || answer.calls.length || answer.isShort
     ? { asked: question.value, ...answer }
@@ -351,9 +352,10 @@ async function load() {
   if (!got) return
 
   // Of a failure, what the upstream said comes first, or what gyrouter did in its place.
-  if (props.row.error) tab.value = got.received ? 'received' : 'response'
+  const { error } = props.row
+  if (error) tab.value = got.received ? 'received' : 'response'
   bodies.value = got
-  if (!props.row.error && words.value) tab.value = 'words'
+  if ((!error || error === 'cancelled') && words.value) tab.value = 'words'
 
   const part = picked.value
   if (part && (part === 'words' ? words.value : got[part])) tab.value = part
