@@ -61,8 +61,8 @@ const WORDS: Record<string, string> = {
   '/quota': 'limits balance credits',
   '/settings': 'version listeners tls https certificates',
   '/about': 'version build author copyright github',
-  '/models': 'folder combo',
-  '/credentials': 'accounts providers connections subscription',
+  '/models': 'folder combo combine discover effort thinking context price',
+  '/credentials': 'accounts providers connections subscription test proxy headers sandbox',
   '/policies': 'fallback routing load balancing retry timeout cooldown',
   '/chat': 'conversation playground',
 }
@@ -77,7 +77,7 @@ const PARTS = [
   ['/settings', 'Require a key', 'require-key', ''],
   ['/settings', 'Keep the admin UI private', 'private', ''],
   ['/settings', 'Public URL', 'public-url', 'address domain'],
-  ['/settings', 'Keep requests for', 'keep-requests', 'log days history retention'],
+  ['/settings', 'Keep requests for', 'keep-requests', 'log days history retention delete disk'],
   ['/settings', 'Keep bodies', 'keep-bodies', 'log'],
   ['/settings', 'Bodies kept', 'bodies-kept', 'log'],
   ['/settings', 'Export the config', 'export', 'backup download'],
@@ -138,7 +138,7 @@ const places = computed(() => [
     '/credentials?new',
     `account provider subscription sign in login ${vendors}`
   ),
-  made('New key', '/?new', 'virtual budget rate limit'),
+  made('New key', '/?new', 'virtual budget rate limit user allow'),
   made('New policy', '/policies?new', strategies.map(s => s.name.toLowerCase()).join(' ')),
   made('Add tracker', '/quota?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page', words: WORDS[p.to] })),
