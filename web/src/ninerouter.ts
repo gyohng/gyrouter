@@ -75,6 +75,9 @@ const PRESETS: Record<string, string> = {
   'grok-cli': 'Grok',
 }
 
+// What its own pages call the models of a few of them by.
+const LONG: Record<string, string> = { ds: 'deepseek', gcli: 'grok-cli' }
+
 const KINDS: Record<string, string> = { embedding: 'embedding', stt: 'transcription' }
 
 const presets = groups.flatMap(g => g.presets),
@@ -160,8 +163,9 @@ export function fromNineRouter(b: Backup, file: ConfigFile) {
   }
 
   const served = (ref: string) => {
-    const at = ref.indexOf('/')
-    const ids = byPrefix.get(ref.slice(0, at))
+    const at = ref.indexOf('/'),
+      by = ref.slice(0, at)
+    const ids = byPrefix.get(by) ?? byPrefix.get(LONG[by] ?? '')
     if (!ids) return
 
     const model = ref.slice(at + 1)

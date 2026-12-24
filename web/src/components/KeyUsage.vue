@@ -225,7 +225,7 @@ function exact(f: Figure, s: Sum) {
 
 <style lang="sass" scoped>
 .grid.pick
-  min-width: 740px
+  min-width: 680px
 
   th:first-child
     width: 24%

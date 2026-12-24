@@ -111,7 +111,7 @@ func TestKeyOffLogged(t *testing.T) {
 	w := newWorld(t, nil)
 
 	for _, key := range []string{"gy-wrong", "gy-off"} {
-		w.post("/v1/chat/completions", ask, "Authorization", "Bearer "+key)
+		w.post("/v1/chat/completions", `{"model":"one(high)"}`, "Authorization", "Bearer "+key)
 	}
 
 	row := w.logged(1)[0]

@@ -62,9 +62,9 @@ const WORDS: Record<string, string> = {
   '/settings': 'version listeners tls https certificates',
   '/about': 'version build author copyright github',
   '/models': 'folder combo',
-  '/credentials': 'accounts providers subscription',
-  '/policies': 'fallback load balancing retry timeout cooldown',
-  '/chat': 'conversation',
+  '/credentials': 'accounts providers connections subscription',
+  '/policies': 'fallback routing load balancing retry timeout cooldown',
+  '/chat': 'conversation playground',
 }
 
 const presets = groups.flatMap(g => g.presets),
@@ -131,14 +131,14 @@ function strategyName(id: string) {
 
 const places = computed(() => [
   made('New chat', '/chat'),
-  made('New model', '/models?new', 'combo'),
+  made('New model', '/models?new', 'combo alias'),
   made('Import models', '/models?import'),
   made(
     'New credential',
     '/credentials?new',
     `account provider subscription sign in login ${vendors}`
   ),
-  made('New key', '/?new'),
+  made('New key', '/?new', 'virtual budget rate limit'),
   made('New policy', '/policies?new', strategies.map(s => s.name.toLowerCase()).join(' ')),
   made('Add tracker', '/quota?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page', words: WORDS[p.to] })),
@@ -158,7 +158,14 @@ const places = computed(() => [
   ...keysByName.value.flatMap(({ id, name, note }) => {
     const about = note.toLowerCase()
     return [
-      place('/', 'Key', name, 'key', id, `limits models access rate daily disable ${about}`),
+      place(
+        '/',
+        'Key',
+        name,
+        'key',
+        id,
+        `limits models access rate daily disable virtual budget ${about}`
+      ),
       place('/log', 'Key, its requests', name, 'key', id, `log ${about}`),
       place('/analytics', 'Key, its usage', name, 'key', id, `tokens cost ${about}`),
     ]

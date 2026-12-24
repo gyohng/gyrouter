@@ -14,6 +14,7 @@ import (
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
+	"github.com/gyohng/gyrouter/internal/effort"
 	"github.com/gyohng/gyrouter/internal/quirk"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
@@ -82,10 +83,11 @@ var endpoints = []endpoint{
 }
 
 // Routes registers the API on mux. Tools disagree about whether a base URL ends in /v1, so
-// every path is served with the prefix, without it, and with it twice. pages answers a
-// browser that opens /models, the one path the API shares with the admin UI.
+// every path is served with the prefix, without it, with it twice, and under /api as OpenRouter
+// has it. pages answers a browser that opens /models, the one path the API shares with the admin
+// UI.
 func (s *Server) Routes(mux *http.ServeMux, pages http.Handler) {
-	for _, prefix := range []string{"", "/v1", "/v1/v1"} {
+	for _, prefix := range []string{"", "/v1", "/v1/v1", "/api/v1"} {
 		for _, ep := range endpoints {
 			mux.HandleFunc("POST "+prefix+ep.path, s.serve(ep))
 		}
@@ -214,7 +216,9 @@ func unauthorized(w http.ResponseWriter, r *http.Request, ep endpoint, cfg *conf
 // use alike, so a key cannot probe the catalogue. It names what was perhaps meant.
 func noModel(cfg *config.Config, k *config.Key, id string) *route.Failure {
 	hint := "GET /v1/models lists those there are"
-	if near := similar(cfg, k, id); len(near) > 0 {
+	base, _ := effort.Named(id)
+
+	if near := similar(cfg, k, base); len(near) > 0 {
 		hint = "did you mean " + strings.Join(near, " or ") + "?"
 	}
 

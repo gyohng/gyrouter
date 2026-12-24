@@ -3,6 +3,12 @@ router-view
 </template>
 
 <script setup lang="ts">
+import { QSelect, Screen } from 'quasar'
+
+// Quasar takes a tablet for a phone, and would open the shortest list as a sheet over the page.
+const { behavior } = (QSelect as unknown as { props: { behavior: { default: unknown } } }).props
+behavior.default = () => (Screen.width > 760 ? 'menu' : 'default')
+
 // Enter, Esc and the arrows are the input method's while a word in Japanese or Chinese is being
 // typed. Safari says so of the Enter that ends it by 229 alone.
 window.addEventListener(

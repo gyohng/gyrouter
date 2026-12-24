@@ -178,7 +178,7 @@ function narrow() {
   if (Screen.width <= 760) lane.value!.scrollIntoView()
 }
 
-const ROW = Screen.width > 760 ? 28 : 36 // px, room for a thumb
+const ROW = Screen.width > 760 && !matchMedia('(pointer: coarse)').matches ? 28 : 36 // px, room for a thumb
 
 const router = useRouter()
 

@@ -118,7 +118,7 @@ const lines = computed(() =>
 
 <style lang="sass" scoped>
 .grid
-  min-width: 580px
+  min-width: 500px
   table-layout: auto // no heading is cut, sorted by or not
   margin-top: 12px
 

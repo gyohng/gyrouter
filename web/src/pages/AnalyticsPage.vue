@@ -391,13 +391,17 @@ const USED = ['Requests', 'Errors', 'Input', 'Cached %', 'Output', 'Tokens', 'Co
 const CHARTED = { requests: 'Requests', tokens: 'Tokens', cost: 'Cost $', speed: 'Tok/s' }
 
 // There is room for ten: a chart of tokens has their total here in place of the first byte. A
-// phone shows three without scrolling, what the chart is of before the others.
+// phone shows three without scrolling, what the chart is of before the others. On an upright
+// tablet the tokens of a key are not told apart.
 const figures = computed(() => {
   const spared = ['Last used', metric.value === 'tokens' ? 'First byte' : 'Tokens']
   if (!all.value.reasoning) spared.push('Reasoning')
 
+  const isUpright = Screen.width > 760 && Screen.width <= 940,
+    used = USED.filter(name => !(isUpright && ['Input', 'Output'].includes(name)))
+
   const isShown = (name: string) =>
-    by.value === 'keys' ? USED.includes(name) : !spared.includes(name)
+    by.value === 'keys' ? used.includes(name) : !spared.includes(name)
 
   const shown = FIGURES.filter(f => isShown(f.name))
   if (Screen.width > 760) return shown

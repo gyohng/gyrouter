@@ -105,6 +105,19 @@ test('another account from a second backup serves the models that are here', () 
   expect(glm.targets).toHaveLength(4)
 })
 
+test('models named by a short name of 9router come along', () => {
+  const file = empty()
+  const deepseek = { provider: 'deepseek', authType: 'apikey', isActive: true, apiKey: 'k' },
+    grok = { provider: 'grok-cli', authType: 'oauth', isActive: true }
+  const customModels = [{ providerAlias: 'gcli', id: 'grok-4', type: 'llm', name: 'Grok 4' }],
+    combos = [{ name: 'deep', models: ['ds/deepseek-chat'] }]
+
+  fromNineRouter({ ...backup, providerConnections: [deepseek, grok], customModels, combos }, file)
+
+  expect(file.models.map(m => m.id)).toContain('gcli/grok-4')
+  expect(file.models.map(m => m.id)).toContain('ds/deepseek-chat')
+})
+
 test('two accounts that sign in are two, though they look alike', () => {
   const file = empty()
   const grok = { provider: 'grok-cli', authType: 'oauth', isActive: true }

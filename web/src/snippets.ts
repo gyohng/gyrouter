@@ -55,7 +55,7 @@ export const clients: { name: string; minds?: boolean; note?: string; snippet: S
     // the model of the conversation.
     name: 'Claude Code',
     minds: true,
-    note: 'This lasts as long as the terminal. To keep it, put the export lines in ~/.zshrc or ~/.bashrc, and start claude with the same --model.',
+    note: 'This lasts as long as the terminal. To keep it, put the export lines in ~/.zshrc or ~/.bashrc, and start claude with the same --model. If env in ~/.claude/settings.json names another router, change it there: it wins over these lines.',
     snippet: (base, key, [{ id, context }]) => `export ANTHROPIC_BASE_URL=${base}
 export ANTHROPIC_AUTH_TOKEN=${key}
 export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1

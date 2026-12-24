@@ -138,7 +138,12 @@ func (s *Server) turnedOff(ep endpoint, w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	c.record(cut(name), http.StatusUnauthorized, &route.Failure{
+	base, _ := effort.Named(name)
+	if m := cmp.Or(c.cfg.Model(name), c.cfg.Model(base)); m != nil {
+		base = m.ID
+	}
+
+	c.record(cut(base), http.StatusUnauthorized, &route.Failure{
 		Class: route.Auth, Error: dialect.Error{Code: "key_off", Message: keyOff},
 	})
 }

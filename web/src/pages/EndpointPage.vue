@@ -634,8 +634,10 @@ async function enable(k: Key, enabled: boolean) {
   .use
     grid-template-columns: minmax(0, 1fr)
 
+// its buttons are larger for a finger
+@media (max-width: 760px), (pointer: coarse)
   .keys .secret
-    width: 250px // its buttons are larger here
+    width: 250px
 
 // a name is what tells one key from another: it takes a second line
 @media (min-width: 600px)
