@@ -478,6 +478,9 @@ async function begin(t: Target) {
 
   lay(form.meta, given.meta, fresh.meta)
   lay(form, { efforts: given.efforts }, { efforts: fresh.efforts })
+
+  // Levels of its own would stand in the way of the model's, where they are the same.
+  if (JSON.stringify(t.efforts) === JSON.stringify(form.efforts)) t.efforts = {}
   given = clone(fresh)
 }
 

@@ -431,9 +431,13 @@ export function isUnproxied(said: string) {
   return said.includes('the proxy does not work, ')
 }
 
+// Whether a CLI said that its login is missing or has run out.
+const isLoginRefused = (said: string) =>
+  /not (logged|signed) in|please sign in|sign in again|authentication required/i.test(said)
+
 // amends is what puts right a credential that said this.
 export function amends(id: string, said: string) {
-  if (isKeyRefused(said)) return mending(id)
+  if (isKeyRefused(said) || isLoginRefused(said)) return mending(id)
   if (isMissing(id, said)) return installing(id)
   if (isUnproxied(said)) return { label: 'Change the proxy', to: `/credentials?id=${id}&proxy` }
   return isAstray(said) ? readdressing(id) : undefined

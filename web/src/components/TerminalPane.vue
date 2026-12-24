@@ -9,8 +9,8 @@ section.sec(ref="pane")
       | &nbsp;Shift+Tab leaves it.
     .lane.push
       q-btn.small(
-        v-if="cli && !isTyping"
-        label="Sign in"
+        v-if="cli"
+        :label="isTyping ? 'Start over' : 'Sign in'"
         title="Starts afresh, with the command that signs in typed"
         @click="emit('login')"
       )
