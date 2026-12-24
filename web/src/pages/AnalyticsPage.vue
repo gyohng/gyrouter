@@ -196,7 +196,7 @@ q-page.page
             td
               i.key(:class="colour(g.id)")
               ModelName(v-if="by === 'model'" :id="g.id")
-              template(v-else) {{ g.name }}
+              span(v-else :title="g.name") {{ g.name }}
             td.r(v-for="f in figures" :key="f.name")
               router-link.to(
                 v-if="f.name === 'Errors' && g.sum.errors && g.id && by in DRILL"

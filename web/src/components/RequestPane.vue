@@ -37,6 +37,11 @@ section.sec(v-if="row.trace?.length")
         @click="editing = key"
       )
       q-btn.small(
+        v-if="key && !key.enabled && row.error === 'key_off'"
+        label="Switch it on"
+        @click="enable(key)"
+      )
+      q-btn.small(
         v-if="key && isDenied"
         :label="allowed ? 'Allow this model' : 'Change the key'"
         :title="allowed && `Lets ${key.name} use ${row.model}`"
@@ -128,14 +133,14 @@ import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/materia
 import KeyDialog from '@/components/KeyDialog.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
 import { allow } from '@/allow'
-import { copy } from '@/attempt'
+import { attempt, copy } from '@/attempt'
 import { useOffer } from '@/offer'
 import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
 import { prompt } from '@/stores/analytics'
 import { draftChat } from '@/stores/chat'
 import { allowing, allows, config, hasPrice, isPaid, isParked } from '@/stores/config'
-import { keyName, modelOf, type Key } from '@/stores/config'
+import { keyName, modelOf, save, type Key } from '@/stores/config'
 import { bodiesOf, culprit, ending, log, type Bodies, type Request } from '@/stores/log'
 import { LIMITS, reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
@@ -185,6 +190,10 @@ const limit = computed(() => {
   if (props.row.error !== 'key_limit') return
   return props.row.trace?.[0]?.note?.endsWith('a minute') ? 'rate' : 'daily'
 })
+
+function enable(k: Key) {
+  void attempt(() => save('keys', { ...k, enabled: true }), `${k.name} is on`)
+}
 
 // Its key may not use the model to this day.
 const isDenied = computed(() => {

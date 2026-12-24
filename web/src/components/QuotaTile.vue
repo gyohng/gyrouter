@@ -9,7 +9,7 @@ article.box.tile(:id="tracker.id" :style="{ gridRow: `span ${height + 16}` }")
       aria-hidden="false"
       :aria-label="`Move ${tracker.name}: drag it, or use the arrow keys`"
     )
-    h3.ellipsis {{ tracker.name }}
+    h3.ellipsis(:title="tracker.name") {{ tracker.name }}
     span.chip(v-if="reading?.plan") {{ reading.plan }}
     q-btn.icon.small.push(flat :icon="symOutlinedEdit" aria-label="Edit" @click="emit('edit')")
     q-btn.icon.small(

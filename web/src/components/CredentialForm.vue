@@ -59,7 +59,7 @@ q-form(:inert="isHeld" @submit="keep")
   section.sec(v-if="!isProcess")
     header
       h2 Connection
-      span.hint(v-if="form.preset") Started from the {{ form.preset }} preset. Everything it filled stays editable.
+      span.hint(v-if="form.preset && !item.id") Started from the {{ form.preset }} preset. Everything it filled stays editable.
     .cols.connection
       label.field
         span.label Name
@@ -201,7 +201,7 @@ q-form(:inert="isHeld" @submit="keep")
       template(#said)
         span.chip(v-for="k in extras" :key="k") {{ k }}
 
-    FoldSection(title="Quirks" :hint="`${set.length} of 10 set`")
+    FoldSection(title="Quirks" :hint="set.length ? '' : 'None set.'")
       .lane(v-if="preset")
         q-btn.small(:label="`Use the settings for ${preset.name}`" @click="settleAs(preset)")
         span.hint What is known to work with this endpoint.

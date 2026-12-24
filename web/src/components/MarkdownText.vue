@@ -82,7 +82,7 @@ function copyCode(e: MouseEvent) {
       line-height: 24px
 
     ul, ol
-      padding-left: 24px
+      padding-inline-start: 24px
 
     li, li > p, li > ul, li > ol
       margin-block: 4px
@@ -95,8 +95,8 @@ function copyCode(e: MouseEvent) {
 
     blockquote
       margin-inline: 0
-      padding-left: 12px
-      border-left: 2px solid var(--line-strong)
+      padding-inline-start: 12px
+      border-inline-start: 2px solid var(--line-strong)
       color: var(--ink-2)
 
     hr

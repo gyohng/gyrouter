@@ -128,7 +128,7 @@ q-page.page
           tbody
             tr(v-for="k in keysByName" :key="k.id" @click="edit(k)")
               td
-                b {{ k.name }}
+                b(:title="k.name") {{ k.name }}
                 .spent.lt-sm(v-if="isSpent(k)") {{ used(k) }}
               td.own(@click.stop)
                 .lane
@@ -512,6 +512,10 @@ async function enable(k: Key, enabled: boolean) {
 </script>
 
 <style lang="sass" scoped>
+// a key to a whole folder names every model in it
+.code
+  max-height: 360px
+
 .top
   grid-template-columns: minmax(0, 1fr) minmax(0, 440px)
   gap: 16px 32px

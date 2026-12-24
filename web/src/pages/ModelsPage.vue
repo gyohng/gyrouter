@@ -190,7 +190,7 @@ q-page.page
               v-model="order"
               name="$ per 1M"
               title="In / out, per million tokens. Sorted by the two together."
-              style="width: 106px"
+              style="width: 124px"
             )
         tbody(v-walk)
           tr(
@@ -227,7 +227,7 @@ q-page.page
                 )
             td(v-if="hasPolicies") {{ policyOf(m).name }}
             td.r.gt-xs.context {{ short(told(m).context) }}
-            td.r.gt-xs.price {{ price(m) }}
+            td.r.gt-xs.price {{ priced(m) }}
       .empty(v-if="find && !shown.length")
         | Nothing by that name{{ folder ? ` in ${folder}` : '' }}.
         q-btn(v-if="named.length" label="Look in all folders" @click="folder = null")
@@ -274,7 +274,7 @@ import SortHead from '@/components/SortHead.vue'
 import { asked, attempt } from '@/attempt'
 import { erase, tell, undoably, type Back } from '@/erase'
 import { fits } from '@/find'
-import { count, short } from '@/format'
+import { count, price, short } from '@/format'
 import { arranged, type Order } from '@/order'
 import { folder, useAsked, useSelection } from '@/selection'
 import { lastAsked } from '@/stores/analytics'
@@ -587,9 +587,9 @@ async function drop(ids: string[], what: string) {
   if (await erase(what, () => removeModels(ids), toll)) ticked.value = []
 }
 
-function price(m: Model) {
+function priced(m: Model) {
   const { input, output } = told(m).price
-  return input || output ? `${input.toFixed(2)} / ${output.toFixed(2)}` : '–'
+  return input || output ? `${price(input)} / ${price(output)}` : '–'
 }
 </script>
 

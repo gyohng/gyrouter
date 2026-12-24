@@ -152,6 +152,7 @@ q-page.page(@dragover="over" @drop="dropped")
             type="textarea"
             placeholder="Ask anything"
             aria-label="Message"
+            dir="auto"
             autocapitalize="sentences"
             :input-style="{ maxHeight: '40vh' }"
             autogrow
@@ -762,6 +763,16 @@ nav .head
 
     &:is(:hover, [aria-current], :focus-within) .when
       visibility: hidden
+
+// Retry names the model, whose id can be wider than a phone
+.push .q-btn
+  flex: 0 1 auto
+  white-space: normal
+  overflow-wrap: anywhere
+  line-height: 16px
+
+  :deep(.q-btn__content)
+    flex-wrap: nowrap
 
 .talk
   display: flex

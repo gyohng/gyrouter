@@ -1,6 +1,6 @@
 <template lang="pug">
 .asked(v-if="turn.role === 'user'" ref="question")
-  div(:class="{ folded: isLong && !isWhole }") {{ turn.text }}
+  div(dir="auto" :class="{ folded: isLong && !isWhole }") {{ turn.text }}
   button.thinking(v-if="isLong" type="button" :aria-expanded="isWhole" @click="unfold")
     | {{ isWhole ? 'Show less' : 'Show all' }}
 article.answer(v-else)
@@ -26,7 +26,7 @@ article.answer(v-else)
       :aria-pressed="i === at"
       @click="i === at || emit('flip', i)"
     )
-      | {{ t.model }}
+      span.ellipsis(:title="t.model") {{ t.model }}
       span.fast(v-if="t.stats") {{ pace(t.stats) }}
 
   footer.hint
@@ -170,6 +170,9 @@ const counted = computed(() => {
 .said
   white-space: pre-wrap
   overflow-wrap: anywhere
+
+.chip
+  max-width: 100%
 
 .fast
   margin-left: 6px

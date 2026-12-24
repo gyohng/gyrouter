@@ -59,7 +59,7 @@ q-page.page
             td
               .lane
                 i.st(:class="isAsked(c) ? 'busy turning' : accountHealth(c.id).state")
-                span.ellipsis {{ c.name }}
+                span.ellipsis(:title="c.name") {{ c.name }}
             td.at.dim.ellipsis.gt-xs(:title="c.command || c.baseURL") {{ c.command || hostOf(c.baseURL) }}
             td(:title="`${accountHealth(c.id).text}\n${spentOf(c.id)}`.trim()")
               | {{ brief(c) }}

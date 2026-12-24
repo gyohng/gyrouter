@@ -101,12 +101,15 @@ export function spanName({ from, to }: { from: number; to: number }) {
   return `${day.format(from)} – ${day.format(to - 1)}`
 }
 
-// A label under some stretches: every fourth hour, every fifth day, and each new month.
+// A label under some stretches: every fourth hour, every fifth day, and each new month, which
+// needs the room of the days beside it.
 function tick(t: number, i: number, span: Span) {
   const d = new Date(t)
   const isLong = span.to - span.from > 10 * DAY
 
   if (span.size < DAY) return d.getHours() % 4 ? '' : `${d.getHours()}:00`
   if (i === 0 || d.getDate() === 1) return day.format(t)
-  return isLong && i % 5 ? '' : String(d.getDate())
+
+  const isBeside = new Date(t + 2 * DAY).getDate() <= 4
+  return isLong && (i % 5 || isBeside) ? '' : String(d.getDate())
 }

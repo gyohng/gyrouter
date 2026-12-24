@@ -46,6 +46,8 @@ export function blocks(text: string) {
     depth = 0
 
   tokens.forEach((t, i) => {
+    if (!depth && t.nesting === 1) t.attrSet('dir', 'auto') // Arabic and Hebrew begin at the right
+
     depth += t.nesting
     if (depth > 0) return
 

@@ -1,6 +1,6 @@
 <template lang="pug">
 button.chip.big(type="button" :class="model ? 'on' : 'off'")
-  | {{ model ? chosen : label }}
+  span.ellipsis(:title="model ? chosen : undefined") {{ model ? chosen : label }}
   q-icon(:name="symOutlinedKeyboardArrowDown" size="14px")
   FindMenu(
     :choices="choices"
@@ -49,3 +49,8 @@ const chosen = computed(() => {
   return listed?.label ?? said(model.value)
 })
 </script>
+
+<style lang="sass" scoped>
+.chip
+  max-width: 100%
+</style>

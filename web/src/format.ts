@@ -73,9 +73,15 @@ export function money(usd: number) {
   return `$${fixed(usd, usd < 0.01 ? 4 : 2)}`
 }
 
-// 17 of 1284 → "1.3%"
+// 17 of 1284 → "1.3%", and "<0.1%" for less than shows
 export function share(part: number, all: number) {
-  return `${((part / (all || 1)) * 100).toFixed(1)}%`
+  const percent = (part / (all || 1)) * 100
+  return percent > 0 && percent < 0.05 ? '<0.1%' : `${percent.toFixed(1)}%`
+}
+
+// 0.075 → "0.075", 3 → "3.00": dollars for a million tokens
+export function price(usd: number) {
+  return usd.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 }
 
 // 120 against 100 → "+20%", 88 → "−12%", and 420 → "×4.2"

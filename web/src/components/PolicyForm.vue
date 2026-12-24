@@ -23,9 +23,6 @@ q-form(:inert="isHeld" @submit="keep")
       )
 
   section.sec
-    header
-      h2 Strategy
-      span.hint Which target a request tries first. If it fails, the next ones in the list follow, skipping any that are cooling down.
     label.field.name
       span.label Name
       q-input(
@@ -35,6 +32,9 @@ q-form(:inert="isHeld" @submit="keep")
         dense
         @focus="!item.id && form.name === item.name && typeOver($event)"
       )
+    header
+      h2 Strategy
+      span.hint Which target a request tries first. If it fails, the next ones in the list follow, skipping any that are cooling down.
     .cols.c3
       label.box.tile.pick(
         v-for="s in strategies"

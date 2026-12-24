@@ -3,11 +3,8 @@ q-page.page
   PageBar(title="Log")
     .figs(:class="{ stale: isOld }")
       span
-        b {{ whole(all.requests) }}
-        | {{ all.requests === 1 ? 'request' : 'requests' }}
-      span
-        b {{ whole(all.errors) }}
-        | {{ all.errors === 1 ? 'error' : 'errors' }} · {{ share(all.errors, all.requests) }}
+        b {{ share(all.errors, all.requests) }}
+        | errors
       span.gt-sm
         b {{ short(prompt(all)) }}
         | in
@@ -148,11 +145,14 @@ q-page.page
                 td
                   i.st.busy.turning
                 td {{ moment(r.ts) }}
-                td {{ keyName(r.key) }}
+                td(:title="keyName(r.key)") {{ keyName(r.key) }}
                 td
                   ModelName(:id="r.model")
                 td
-                  .via(v-if="r.credential" :title="r.upstream")
+                  .via(
+                    v-if="r.credential"
+                    :title="`${credentialName(r.credential)} → ${r.upstream}`"
+                  )
                     b {{ credentialName(r.credential) }}
                     span {{ r.upstream }}
                 td.spare {{ r.api }}
@@ -181,11 +181,11 @@ q-page.page
                 td
                   i.st(:class="ending(r)")
                 td {{ moment(r.ts) }}
-                td {{ keyName(r.key) }}
+                td(:title="keyName(r.key)") {{ keyName(r.key) }}
                 td
                   ModelName(:id="r.model")
                 td
-                  .via(:title="where(r).upstream")
+                  .via(:title="Object.values(where(r)).filter(Boolean).join(' → ')")
                     b(v-if="where(r).credential") {{ where(r).credential }}
                     span(v-if="where(r).upstream && !failure(r)") {{ where(r).upstream }}
                     em(v-if="failure(r)") {{ failure(r) }}
@@ -460,7 +460,7 @@ const canOpen = computed(() => {
 function open() {
   const from = log.from + pointed.value! * log.size
   const span = `${from}-${from + log.size}`
-  void router.push({ query: { ...route.query, window: log.window, span } })
+  void router.push({ query: { window: log.window, ...route.query, span } })
 }
 
 const keys = keyChoices,
@@ -548,9 +548,10 @@ watch(
 
 async function select(id?: number) {
   const set = ADDRESSED.filter(f => log[f]).map(f => [f, log[f]]),
-    query = Object.fromEntries(set) as Record<string, string>
+    isPlain = !set.length && log.window === '1h'
 
-  if (!log.span && (set.length || log.window !== '1h')) query.window = log.window
+  // The window stays beside a stretch, to go back to; and first, as leave compares addresses.
+  const query = { ...(!isPlain && { window: log.window }), ...Object.fromEntries(set) }
 
   if (!id && route.query.id) return leave(router, query)
 
@@ -585,7 +586,7 @@ function clear() {
 
 // Closed, a request leaves the keyboard on its row.
 function close() {
-  document.querySelector<HTMLElement>('.log .sel')?.focus()
+  document.querySelector<HTMLElement>('.log .sel')?.focus({ preventScroll: true })
   void select()
 }
 
@@ -638,7 +639,7 @@ watch(picked, (_, was) => {
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 
   logs.loadLog(isSummed)
-  const isSame = route.query.window === (log.span ? undefined : log.window)
+  const isSame = route.query.window === log.window
   if (isSame && isAsAddressed()) return // gone to, with what it opens
   if (isOwn) return void select(Number(route.query.id) || undefined)
   void select(isNarrow.value ? undefined : selected.value?.id) // there it hides the list

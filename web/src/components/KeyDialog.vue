@@ -53,10 +53,11 @@ q-dialog(
               q-btn.icon.small(
                 flat
                 :icon="symOutlinedRefresh"
+                title="Regenerate"
                 aria-label="Regenerate"
                 @click="form.key = ''"
               )
-          span.hint Regenerating cuts off every client still using the old key.
+          span.hint(v-if="!form.key") Saving cuts off every client still using the old key.
 
         ModelAccess(v-model="form.models")
 

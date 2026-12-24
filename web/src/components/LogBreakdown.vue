@@ -57,7 +57,7 @@ function rows(of: Sum[], last: (s: Sum, all: number) => string) {
     id: s.group[0]!,
     requests: s.requests,
     last: last(s, all),
-    width: share(s.requests, of[0]!.requests),
+    width: `${(s.requests / of[0]!.requests) * 100}%`,
   }))
 }
 

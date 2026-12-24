@@ -232,7 +232,7 @@ import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt, copy } from '@/attempt'
 import { chord } from '@/chord'
 import { erase } from '@/erase'
-import { short } from '@/format'
+import { price, short } from '@/format'
 import { leave, returning } from '@/selection'
 import { strategies, type Strategy } from '@/strategies'
 import { lastAsked } from '@/stores/analytics'
@@ -518,12 +518,12 @@ const reports = computed(() => {
 
 // What the closed metadata says.
 const said = computed(() => {
-  const { context, price, reasoning, tools } = form.meta
-  const { input, output } = price
+  const { context, reasoning, tools } = form.meta
+  const { input, output } = form.meta.price
   const list: string[] = []
 
   if (context) list.push(`${short(context)} context`)
-  if (input || output) list.push(`$${input.toFixed(2)} / $${output.toFixed(2)}`)
+  if (input || output) list.push(`$${price(input)} / $${price(output)}`)
   if (reasoning) list.push('reasoning')
   if (tools) list.push('tools')
   if (form.hidden) list.push('hidden')
