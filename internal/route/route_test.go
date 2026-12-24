@@ -293,7 +293,7 @@ func TestRefusalCoolsNothing(t *testing.T) {
 
 func TestAuthCoolsTheCredential(t *testing.T) {
 	f := newFixture(t)
-	f.fails["a/m"] = &Failure{Class: Auth, Status: 401, Error: dialect.Error{Message: "bad key"}}
+	f.fails["a/m"] = &Failure{Class: Auth, Status: 401, Error: dialect.Error{Message: "bad key."}}
 
 	f.expect("one", "a/m b/m", "")
 
@@ -301,7 +301,7 @@ func TestAuthCoolsTheCredential(t *testing.T) {
 	if end.Code != "all_targets_cooling" || end.Wait != 5*time.Minute {
 		t.Errorf("got %q, back in %v", end.Code, end.Wait)
 	}
-	if !strings.HasSuffix(end.Message, "tried again in 5m0s, having said: bad key") {
+	if end.Message != "other cannot answer now: bad key; it is tried again in 5m0s" {
 		t.Errorf("said %q", end.Message)
 	}
 }

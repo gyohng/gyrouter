@@ -149,17 +149,17 @@ func (w *walk) run(ctx context.Context, m *config.Model) *Failure {
 		}
 	}
 
+	left := max(w.soonest.Sub(r.now()), time.Second).Round(time.Second)
+
 	message := fmt.Sprintf("every upstream of %s is cooling down or busy", m.ID)
 	switch {
 	case w.soonest.IsZero():
 		message = fmt.Sprintf("every upstream of %s is parked", m.ID)
 	case w.isFull:
 		message = fmt.Sprintf("every account of %s is at its limit of concurrent requests", m.ID)
-	}
-
-	left := max(w.soonest.Sub(r.now()), time.Second).Round(time.Second)
-	if w.why != "" {
-		message += fmt.Sprintf("; the first is tried again in %s, having said: %s", left, w.why)
+	case w.why != "":
+		why := strings.TrimRight(w.why, ". \n")
+		message = fmt.Sprintf("%s cannot answer now: %s; it is tried again in %s", m.ID, why, left)
 	}
 
 	f := Failure{Class: RateLimit, Lasting: !w.isPassing, Error: dialect.Error{
