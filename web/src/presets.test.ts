@@ -91,6 +91,33 @@ test('an address is known in the line it was copied with', () => {
     expect(fromURL(said)?.preset).toBe('DeepSeek')
 })
 
+test('an example starts its credential, with the key that is in it', () => {
+  const key = 'sk-0123456789abcdefghij'
+  const start = (text: string) => {
+    const c = fromURL(text)
+    return c && [c.name, c.apis[0], c.key]
+  }
+
+  const curl = `curl https://api.deepseek.com/chat/completions \\
+    -H "Authorization: Bearer ${key}" -d '{"model": "deepseek-chat", "max_tokens": 4096}'`
+  expect(start(curl)).toEqual(['DeepSeek', 'chat', key])
+  expect(start(curl.replace(key, 'YOUR_API_KEY_GOES_HERE'))).toEqual(['DeepSeek', 'chat', ''])
+  expect(start(curl.replace(key, '$DEEPSEEK_API_KEY'))).toEqual(['DeepSeek', 'chat', ''])
+
+  const messages = `curl -X POST 'https://a.example/v1/messages' --header 'x-api-key: ${key}'`
+  expect(start(messages)).toEqual(['a.example', 'messages', key])
+
+  const python = `client = OpenAI(\n  api_key="${key}",\n  base_url="https://api.x.ai/v1",\n)`
+  expect(start(python)?.slice(1)).toEqual([fromURL('https://api.x.ai/v1')!.apis[0], key])
+
+  const env = `OPENAI_API_KEY=${key}\nOPENAI_BASE_URL=https://a.example/v1`
+  expect(start(env)).toEqual(['a.example', 'chat', key])
+  expect(start(`https://a.example/v1\n${key}`)).toEqual(['a.example', 'chat', key])
+
+  expect(start('Read https://a.example/docs/v1 first')).toBeUndefined()
+  expect(start('two words')).toBeUndefined()
+})
+
 test('a base URL is made whole, and rid of what gyrouter adds', () => {
   const cases = {
     '': '',

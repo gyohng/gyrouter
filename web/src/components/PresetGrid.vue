@@ -9,7 +9,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
     .body
       q-input(
         v-model="find"
-        placeholder="Find, or paste a key or URL"
+        placeholder="Find, or paste a key, URL or curl command"
         outlined
         dense
         autofocus
@@ -128,7 +128,7 @@ function paste(e: ClipboardEvent) {
 function take(text: string) {
   const pointed = pointedAt(text)
   if (pointed) {
-    emit('pick', { ...pointed, key: key.value })
+    emit('pick', { ...pointed, key: pointed.key || key.value })
     return true
   }
 

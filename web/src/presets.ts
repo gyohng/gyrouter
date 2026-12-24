@@ -330,6 +330,8 @@ function reached(url: string) {
 // Without a scheme a port or a path tells it from a name: spark:8000, api.example.com/v1.
 export function fromURL(text: string): Credential | undefined {
   const said = bared(text)
+  if (/\s/.test(said)) return fromExample(text)
+
   let address = said
   if (/^[\w.-]+:\d+(\/|$)/.test(said)) address = `http://${said}`
   else if (/^[\w-]+(\.[\w-]+)+\//.test(said)) address = `https://${said}`
@@ -348,7 +350,8 @@ export function fromURL(text: string): Credential | undefined {
       .find(p => {
         const known = p.baseURL!,
           place = (url: string) => placeOf(asLocal(url))
-        return path ? known === place(baseURL) : new URL(known).origin === place(origin)
+        const isWhole = path.length > end.length
+        return isWhole ? known === place(baseURL) : new URL(known).origin === place(origin)
       })
 
   // at the host that was given, which may be another of the preset's
@@ -362,6 +365,23 @@ export function fromURL(text: string): Credential | undefined {
     apis: [api ?? (path.includes('/anthropic') ? 'messages' : 'chat')],
     baseURL: reached(baseURL),
   }
+}
+
+// In a vendor's example: an address that is called or named as the URL, and a key by its name, or
+// alone on its line. A key has a digit, which YOUR_API_KEY_GOES_HERE has not.
+const CALLED = /https?:\/\/[^\s"'`\\]+\/(completions|responses|messages)\b/,
+  NAMED = /(?<=url["']?\s*[:=]\s*["']?)https?:\/\/[^\s"'`\\,;]+/i,
+  ALONE = /^\s*https?:\/\/\S+\s*$/m,
+  KEY =
+    /(?:bearer\s+|(?:key|token)["']?\s*[:=]\s*["']?|^\s*(?=[\w.-]+\s*$))(?=[\w.-]*\d)([\w.-]{20,})/im
+
+// fromExample is the credential of a curl command, a few lines of code or an .env.
+function fromExample(text: string) {
+  const key = KEY.exec(text)?.[1] ?? '',
+    [address] = CALLED.exec(text) ?? NAMED.exec(text) ?? ((key && ALONE.exec(text)) || []),
+    c = address && fromURL(address)
+
+  return c ? { ...c, key } : undefined
 }
 
 // bared is an address without what came along when it was copied: the variable it was in, quotes,
