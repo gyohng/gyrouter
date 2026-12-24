@@ -116,8 +116,17 @@ const stop = follow(rows => {
   for (const t of config.trackers.filter(isAsked)) readSoon(t.id)
 })
 
+// Looked at again, it shows what is left now, whatever was used elsewhere meanwhile.
+function wake() {
+  if (document.hidden) return
+  for (const t of config.trackers) void readQuota(t.id).catch(() => {})
+}
+
+document.addEventListener('visibilitychange', wake)
+
 onUnmounted(() => {
   stop()
+  document.removeEventListener('visibilitychange', wake)
   for (const timer of due.values()) clearTimeout(timer)
 })
 </script>

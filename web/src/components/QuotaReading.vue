@@ -59,12 +59,13 @@ import { symOutlinedBlock } from '@quasar/extras/material-symbols-outlined'
 import SaidText from '@/components/SaidText.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
-import { short, span, whole } from '@/format'
+import { due, short, span, whole } from '@/format'
 import { isPast, paceOf } from '@/pace'
 import { canAsk, retrying, tryAgain } from '@/retry'
 import { usedAt, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, type Quota } from '@/stores/quota'
 import { amends, cooled, coolingOf, lastAnswer, now } from '@/stores/state'
+import { DAY } from '@/timeline'
 
 // The figures one tracker last read of its account, or why there are none.
 const props = defineProps<{ tracker: Tracker }>()
@@ -120,7 +121,9 @@ function amount(n: number, unit: string) {
 }
 
 function figure(q: Quota) {
-  if (q.limit) return `${used(q)}%`
+  const isBare = q.unit === '%' && q.amount < q.limit // with nothing after it to tell of what
+  if (q.limit) return `${used(q)}%${isBare ? ' used' : ''}`
+
   return isMoney(q.unit) ? amount(q.amount, q.unit) : `${amount(q.amount, q.unit)} ${q.unit}`
 }
 
@@ -136,7 +139,8 @@ function rest(q: Quota) {
 
   if (isCounted) said.push(`${amount(q.amount, q.unit)} of ${amount(q.limit, q.unit)}`)
   if (q.limit && q.amount >= q.limit) said.push('spent')
-  if (left > 0) said.push(`resets in ${span(left)}`)
+  if (left > DAY) said.push(`resets ${due(q.resetAt!)}`)
+  else if (left > 0) said.push(`resets in ${span(left)}`)
 
   return said.map(s => ` · ${s}`).join('')
 }

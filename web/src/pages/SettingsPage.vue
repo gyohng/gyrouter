@@ -261,10 +261,23 @@ async function store() {
     isDue = false
 
     const sent = clone(form)
+    if (!(await isMeant(sent))) {
+      takeBack(sent)
+      continue
+    }
+
     if (!(await attempt(() => keep(sent), 'Saved'))) takeBack(sent)
   }
 
   isStoring = false
+}
+
+// Kept for less long, requests are gone within the hour, and their costs with them.
+async function isMeant({ log: { days } }: Settings) {
+  const had = config.settings.log.days
+  if (days <= 0 || (had > 0 && days >= had)) return true
+
+  return confirmed(`Delete the requests older than ${count(days, 'day')}?`, 'Delete')
 }
 
 // What was refused goes back as it was; what was changed since stays.

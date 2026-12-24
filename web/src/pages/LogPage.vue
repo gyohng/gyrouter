@@ -558,6 +558,7 @@ async function select(id?: number) {
   // Over the list, a request is a step, and Back returns from it.
   const to = { query: { ...query, ...(id && { id }) } }
   const isStep = id && isNarrow.value && !route.query.id
+  if (isStep) await router.replace({ query }) // as leave will look for it
   await (isStep ? router.push(to) : router.replace(to))
 }
 

@@ -33,6 +33,11 @@ test('a month begins on its first', () => {
   now.value = was
 })
 
+test('a new month has room for its name', () => {
+  const ticks = stretches(days('2026-11-30', '2026-12-29')).map(s => s.tick)
+  expect(ticks.slice(0, 6)).toEqual(['', 'Dec 1', '', '', '', '5'])
+})
+
 test('a stretch is called by its hour, its day or its ends', () => {
   const at = (time: string) => new Date(`2026-12-${time}`).getTime()
   const name = (from: string, to: string) => spanName({ from: at(from), to: at(to) })

@@ -108,8 +108,10 @@ function tick(t: number, i: number, span: Span) {
   const isLong = span.to - span.from > 10 * DAY
 
   if (span.size < DAY) return d.getHours() % 4 ? '' : `${d.getHours()}:00`
-  if (i === 0 || d.getDate() === 1) return day.format(t)
 
-  const isBeside = new Date(t + 2 * DAY).getDate() <= 4
-  return isLong && (i % 5 || isBeside) ? '' : String(d.getDate())
+  const soon = new Date(t + 2 * DAY).getDate(),
+    isFirst = i === 0 && !(isLong && soon <= 2)
+  if (isFirst || d.getDate() === 1) return day.format(t)
+
+  return isLong && (i % 5 || soon <= 4) ? '' : String(d.getDate())
 }

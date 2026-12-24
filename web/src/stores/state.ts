@@ -329,9 +329,20 @@ export function credentialHealth(id: string): Health {
 
 // When a credential last answered, in unix ms, or 0.
 export function lastAnswer(id: string) {
-  const answers = Object.entries(state.answered).filter(([key]) => key.startsWith(`${id}/`))
-  return Math.max(0, ...answers.map(([, at]) => Date.parse(at)))
+  return lastAnswers.value.get(id) ?? 0
 }
+
+// Gone through once for all credentials: every request answered changes it.
+const lastAnswers = computed(() => {
+  const last = new Map<string, number>()
+
+  for (const [key, at] of Object.entries(state.answered)) {
+    const id = key.split('/')[0]!
+    last.set(id, Math.max(last.get(id) ?? 0, Date.parse(at)))
+  }
+
+  return last
+})
 
 // The account itself is shut out, and waiting will not help.
 export function isRefused(t: Target, { state, cooling }: Health) {
@@ -405,9 +416,15 @@ export function isOf(t: Target, key: string) {
   return after === undefined ? before === key : key.startsWith(before) && key.endsWith(after)
 }
 
+// Only a family has to be looked for among all there are.
 function answeredAt(t: Target) {
+  if (!t.model?.includes('{effort}')) {
+    const at = state.answered[`${t.credential}/${t.model}`]
+    return at ? Date.parse(at) : 0
+  }
+
   const times = Object.entries(state.answered).filter(([key]) => isOf(t, key))
-  return Math.max(0, ...times.map(([, time]) => new Date(time).getTime()))
+  return Math.max(0, ...times.map(([, time]) => Date.parse(time)))
 }
 
 export function targetHealth(t: Target): Health {

@@ -107,7 +107,12 @@ function turnOn() {
   void act(() => setTailscale(set))
 }
 
-function turnOff() {
+async function turnOff() {
+  const { name, ip } = state.tailscale
+  const isHere = [name, name?.split('.')[0], ip].includes(location.hostname)
+  const toll = 'This page is open through Tailscale and will lose its connection. Turn it off?'
+  if (isHere && !(await confirmed(toll, 'Turn off'))) return
+
   void act(() => setTailscale({ ...config.settings.tailscale, enabled: false }))
 }
 

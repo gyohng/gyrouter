@@ -111,7 +111,7 @@ section.bodies(v-else)
       @click="copy(shown, tab === 'words' ? 'Answer' : 'Body')"
     )
   template(v-if="tab === 'words' && words")
-    p.asked(v-if="words.asked") {{ words.asked }}
+    p.asked(v-if="words.asked" dir="auto") {{ words.asked }}
     MarkdownText(v-if="words.text" :text="words.text")
     p.call(v-for="(c, i) in words.calls" :key="i")
       b {{ c.name }}

@@ -109,6 +109,11 @@ function copyCode(e: MouseEvent) {
       background: var(--well)
       font: 12.5px/1 var(--mono)
 
+    // among words written from the right as well
+    .fence, pre, code
+      direction: ltr
+      unicode-bidi: isolate
+
     pre code
       padding: 0
       background: none
@@ -153,9 +158,10 @@ function copyCode(e: MouseEvent) {
       line-height: 20px
 
     th, td
-      padding: 5px 16px 5px 0
+      padding: 5px 0
+      padding-inline-end: 16px
       border-bottom: 1px solid var(--line)
-      text-align: left
+      text-align: start
       vertical-align: top
       overflow-wrap: normal
 

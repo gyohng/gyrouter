@@ -33,7 +33,7 @@ md.renderer.rules.fence = (tokens, i) => {
 }
 
 // Wide tables scroll by themselves.
-md.renderer.rules.table_open = () => '<div class="scroll"><table>'
+md.renderer.rules.table_open = () => '<div class="scroll" dir="auto"><table>'
 md.renderer.rules.table_close = () => '</table></div>'
 
 // blocks renders every paragraph, list, table and so on by itself. Each is one element.
