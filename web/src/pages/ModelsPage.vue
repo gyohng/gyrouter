@@ -69,11 +69,10 @@ q-page.page
             |
             span.said selected
         q-btn(label="Targets")
-          q-menu
+          q-menu(ref="targetsMenu")
             q-list(dense)
               q-item(
                 v-if="picked.length > 1"
-                v-close-popup
                 clickable
                 title="One new model that tries these in turn, in the order they were ticked"
                 @click="combine"
@@ -308,7 +307,7 @@ q-page.page
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Notify, Screen, type QInput } from 'quasar'
+import { Notify, Screen, type QInput, type QMenu } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedArrowBack,
@@ -626,10 +625,14 @@ function untick(ids: string[]) {
   ticked.value = ticked.value.filter(id => !ids.includes(id))
 }
 
+const targetsMenu = useTemplateRef<QMenu>('targetsMenu')
+
 async function combine() {
   const ids = ticked.value.filter(id => picked.value.includes(id)),
     targets = ids.map(use => ({ ...newTarget(), use }))
 
+  // An open menu takes the focus back from the form
+  targetsMenu.value?.hide()
   if (await start({ ...newModel(), targets })) untick(ids)
 }
 
