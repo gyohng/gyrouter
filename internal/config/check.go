@@ -131,6 +131,10 @@ func (cr *Credential) check() error {
 		return errors.New("needs an id")
 	}
 
+	if cr.Auth == "oauth" && cr.Method != "http" {
+		return errors.New("only an HTTP credential signs in with an account: a CLI has a login of its own")
+	}
+
 	switch cr.Method {
 	case "http":
 		if len(cr.APIs) == 0 {

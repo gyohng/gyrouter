@@ -73,13 +73,24 @@ var token = regexp.MustCompile(`(?i)("(?:authorization(?:_token)?|x-api-key)"\s*
 // tidy is a body made fit to keep: media replaced by its length, tokens masked, and the
 // whole clipped.
 func tidy(b []byte) []byte {
-	b = token.ReplaceAll(withoutMedia(b), []byte("${1}…"))
+	b = withoutMedia(b)
 
 	var c Clip
-	c.Write(b)
+
+	// Looking for tokens is slow, so of a long body only the ends are searched, each as far
+	// again as is kept of it: a token that lies across the cut is seen whole.
+	if between := len(b) - 4*half; between > 0 {
+		c.Write(masked(b[:2*half]))
+		c.n += between
+		b = b[2*half+between:]
+	}
+
+	c.Write(masked(b))
 
 	return c.Bytes()
 }
+
+func masked(b []byte) []byte { return token.ReplaceAll(b, []byte("${1}…")) }
 
 var base64 = func() (is [256]bool) {
 	for _, c := range "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-" {

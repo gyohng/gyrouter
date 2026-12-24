@@ -361,6 +361,24 @@ func TestClip(t *testing.T) {
 	}
 }
 
+func TestTidyLongBody(t *testing.T) {
+	const field = `"authorization": "`
+	secret := strings.Repeat("secret-", 40)
+
+	// The token lies across the place where the kept tail begins.
+	after := strings.Repeat("a b ", half/4-20)
+	body := field + secret + `"` + strings.Repeat("c d ", 3*half) + field + secret + `"` + after
+
+	got := string(tidy([]byte(body)))
+	if strings.Contains(got, "secret") || !strings.HasPrefix(got, field+`…"`) {
+		t.Errorf("a token was kept: %q", got[:60])
+	}
+
+	if !strings.HasSuffix(got, after) || !strings.Contains(got, " bytes …\n") || len(got) > 2*half+40 {
+		t.Errorf("%d bytes were kept of %d", len(got), len(body))
+	}
+}
+
 func TestLearned(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir)

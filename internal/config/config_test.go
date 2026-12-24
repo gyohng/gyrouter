@@ -126,6 +126,10 @@ func TestCheck(t *testing.T) {
 		{"cli without driver", func(c *Config) {
 			c.Credentials[0] = Credential{ID: "c1", Method: "cli", Command: "claude"}
 		}, "driver"},
+		{"cli that signs in with an account", func(c *Config) {
+			c.Credentials[0] = Credential{ID: "c1", Method: "cli", Driver: "claude", Command: "claude",
+				Auth: "oauth"}
+		}, "login of its own"},
 		{"docker without image", func(c *Config) {
 			c.Credentials[0] = Credential{ID: "c1", Method: "script", Command: "x", Sandbox: "docker"}
 		}, "image"},
