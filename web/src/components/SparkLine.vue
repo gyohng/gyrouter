@@ -76,8 +76,10 @@ const shown = computed(() => {
   return v === undefined ? props.value : props.format(v)
 })
 
+// A single one stands at the end, as the newest does.
 function x(i: number) {
-  return (i * 150) / (props.points.length - 1)
+  const last = props.points.length - 1
+  return last ? (i * 150) / last : 150
 }
 
 function y(v: number) {

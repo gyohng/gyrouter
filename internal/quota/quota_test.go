@@ -207,6 +207,16 @@ func TestHeaders(t *testing.T) {
 			"Requests per minute 1/30 requests @0; Requests per day 400/14400 requests @1797793200500; " +
 				"Tokens per hour 1000/9000 tokens @0",
 		},
+		{
+			"the reset a Unix time, or a nought",
+			map[string]string{
+				"x-ratelimit-limit-requests": "120", "x-ratelimit-remaining-requests": "119",
+				"x-ratelimit-reset-requests":       "0",
+				"x-ratelimit-limit-tokens-per-day": "9000", "x-ratelimit-remaining-tokens-per-day": "0",
+				"x-ratelimit-reset-tokens-per-day": "1797793200",
+			},
+			"Requests 1/120 requests @0; Tokens per day 9000/9000 tokens @1797793200000",
+		},
 	}
 
 	for _, tt := range tests {

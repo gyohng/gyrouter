@@ -615,8 +615,8 @@ func (r *Router) settle(l Leaf, cl *claim, f *Failure) bool {
 	}
 
 	// However far off the upstream says its reset is, look again after the probe interval:
-	// resets happen early.
-	c.until = now.Add(min(wait, probe))
+	// resets happen early. By the clock on the wall: the monotonic one stops while a laptop sleeps.
+	c.until = now.Add(min(wait, probe)).Round(0)
 
 	return true
 }

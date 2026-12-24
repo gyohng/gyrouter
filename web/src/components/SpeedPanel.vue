@@ -71,9 +71,10 @@ const ENOUGH = 10
 const picked = ref(''),
   order = ref<Order>({ by: 'Answers', isUp: false })
 
+// One that was picked may have no answers in another range, or be of another kind.
 const shown = computed(() => {
-  if (!picked.value) return props.points
-  return props.points.filter(p => props.group(p) === picked.value)
+  const own = props.points.filter(p => props.group(p) === picked.value)
+  return own.length ? own : props.points
 })
 
 // The map and every group's spread are drawn over the same bands, so the shapes compare.

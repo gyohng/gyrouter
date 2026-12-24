@@ -8,6 +8,10 @@ afterAll(() => void (process.env.TZ = zone))
 
 const days = (from: string, to: string) => spanOf('custom', { from, to })
 
+test('a range that ends before it starts is its first day', () => {
+  expect(days('2026-12-22', '2026-12-20')).toEqual(days('2026-12-22', '2026-12-22'))
+})
+
 test('a day is whole where the clocks change', () => {
   expect(stretches(days('2026-03-29', '2026-03-29'))).toHaveLength(23)
   expect(stretches(days('2026-10-25', '2026-10-25'))).toHaveLength(25)

@@ -10,7 +10,7 @@ q-page.page
         color="dark"
         :icon="symOutlinedDownload"
         label="Import from a credential"
-        @click="isImporting = true"
+        @click="bringIn"
       )
       q-btn(:icon="symOutlinedAdd" label="New model" @click="start(newModel())")
     q-btn(v-else color="dark" label="Add a credential" to="/credentials?new")
@@ -156,12 +156,7 @@ q-page.page
           aria-label="Discover all"
           @click="learn(shown.map(m => m.id))"
         )
-        q-btn(
-          v-if="!chosen.length"
-          :icon="symOutlinedDownload"
-          label="Import"
-          @click="isImporting = true"
-        )
+        q-btn(v-if="!chosen.length" :icon="symOutlinedDownload" label="Import" @click="bringIn")
         q-btn(
           v-if="!chosen.length"
           :icon="symOutlinedAdd"
@@ -372,7 +367,13 @@ const isImporting = ref(false),
 
 const LEARN = 'fill in what is missing: context, prices, efforts and the rest'
 
-useAsked(() => (isImporting.value = true), 'import')
+useAsked(bringIn, 'import')
+
+// There has to be an account to ask for its models.
+function bringIn() {
+  if (config.credentials.length) isImporting.value = true
+  else void router.push('/credentials?new')
+}
 
 const folders = computed(() => {
   const paths = [...new Set(config.models.map(m => folderOf(m.id)))].sort(byName)
@@ -387,10 +388,6 @@ const folders = computed(() => {
 const named = computed(() => {
   return modelsByName.value.filter(m => fits(`${m.id} ${aliases(m)}`, find.value))
 })
-
-// A model that is come to is not to be hidden by an earlier search.
-const come = modelOf(editing.value?.id)
-if (route.query.model && come && !named.value.includes(come)) find.value = ''
 
 function figure(m: Model, column: string) {
   const { context, price } = told(m)
@@ -456,6 +453,9 @@ watch(
   () => route.query.model,
   id => {
     if (id && folder.value !== null && !isIn(folder.value, String(id))) folder.value = null
+
+    const come = modelOf(String(id ?? ''))
+    if (come && !named.value.includes(come)) find.value = ''
   },
   { immediate: true }
 )

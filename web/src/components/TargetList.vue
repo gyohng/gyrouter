@@ -29,7 +29,7 @@
           options-dense
           outlined
           dense
-          @filter="(typed, done) => done(() => (sought = typed === t.use ? '' : typed))"
+          @filter="(typed, done) => seek(typed === t.use ? '' : typed, done)"
         )
         q-btn.icon.small(
           flat
@@ -261,6 +261,14 @@ const early = new Set<Target>() // named before their list came
 const offered = new Set<Target>() // given a credential, and not yet asked for a model
 
 const opened = ref('') // the name in the field when it was entered: no search, the list is whole
+
+// Enter takes the first found.
+function seek(typed: string, done: Done) {
+  done(
+    () => (sought.value = typed),
+    field => typed && field.setOptionIndex(0)
+  )
+}
 
 // A list that did not come is asked for again.
 function enter(t: Target) {

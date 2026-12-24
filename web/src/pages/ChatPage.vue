@@ -91,7 +91,7 @@ q-page.page(@dragover="over" @drop="dropped")
               )
                 ModelMenu(:models="talks" @pick="askOf")
               q-btn.small(
-                v-if="isLast(i)"
+                v-if="isLast(i) && models.length"
                 flat
                 :icon="symOutlinedEdit"
                 label="Edit"

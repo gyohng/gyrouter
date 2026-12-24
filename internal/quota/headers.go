@@ -85,20 +85,25 @@ func limits(last seen) Reading {
 
 var periods = map[string]time.Duration{"minute": time.Minute, "hour": time.Hour, "day": 24 * time.Hour}
 
-// per splits the window off what a limit counts: tokens-day is tokens per day.
+// per splits the window off what a limit counts: tokens-day and tokens-per-day are tokens per day.
 func per(what string) (base, period string) {
 	i := strings.LastIndex(what, "-")
 	if i < 0 || periods[what[i+1:]] == 0 {
 		return what, ""
 	}
 
-	return what[:i], what[i+1:]
+	return strings.TrimSuffix(what[:i], "-per"), what[i+1:]
 }
 
-// resetAt reads when a limit resets: a time, a length of time like 6m0s, or seconds.
+// resetAt reads when a limit resets: a time, also in Unix seconds, a length of time like 6m0s, or
+// seconds. A nought says nothing of it.
 func resetAt(v string, from time.Time) int64 {
 	if at, err := time.Parse(time.RFC3339, v); err == nil {
 		return at.UnixMilli()
+	}
+
+	if n, err := strconv.ParseFloat(v, 64); err == nil && n > 1e9 {
+		return int64(n * 1000)
 	}
 
 	d, err := time.ParseDuration(v)
@@ -106,7 +111,7 @@ func resetAt(v string, from time.Time) int64 {
 		d, err = time.ParseDuration(v + "s")
 	}
 
-	if err != nil {
+	if err != nil || d == 0 {
 		return 0
 	}
 

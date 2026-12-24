@@ -47,7 +47,7 @@ const bands = computed(() => {
 })
 
 const cols = computed(() => {
-  const start = props.stretches[0]!.t
+  const start = props.stretches[0]?.t ?? 0 // none, while a date is being typed
   const byStretch = grouped(props.points, p => Math.floor((p.ts - start) / props.size))
 
   return props.stretches.map((s, i) => {

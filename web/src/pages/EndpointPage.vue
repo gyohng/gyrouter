@@ -74,7 +74,9 @@ q-page.page
           @click="copySnippet"
         )
       pre.code {{ snippet(masked(secret)) }}
-      p.hint(v-if="!copied")
+      p.hint(v-if="!model")
+        | {{ key ? `${key.name} may use no chat model that is here.` : 'There is no chat model here yet.' }}
+      p.hint(v-else-if="!copied")
         | Copy fills in the whole key.
       p.hint.lane(v-else role="status")
         i.st(:class="heard ? ending(heard) : 'busy'")
