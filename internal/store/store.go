@@ -77,6 +77,10 @@ type Store struct {
 	log     *slog.Logger
 	written func([]Request)
 
+	// Failing, when not nil, is told that Failure changed.
+	Failing func()
+	failure atomic.Value // a string
+
 	queue   chan Request
 	stop    chan struct{}
 	done    chan struct{}
@@ -124,6 +128,8 @@ func Open(dir string, log *slog.Logger, written func([]Request)) (*Store, error)
 		w: w, r: r, log: log, written: written,
 		queue: make(chan Request, 4096), stop: make(chan struct{}), done: make(chan struct{}),
 	}
+
+	s.failure.Store("")
 
 	go s.write()
 
@@ -202,9 +208,17 @@ func (s *Store) flush(batch []Request) {
 		}
 	}
 
-	err := s.insert(batch)
+	err, failure := s.insert(batch), ""
 	if err != nil {
 		s.log.Error("the log was not written", "rows", len(batch), "err", err)
+		failure = err.Error()
+	}
+
+	if s.failure.Swap(failure) != failure && s.Failing != nil {
+		s.Failing()
+	}
+
+	if err != nil {
 		return
 	}
 
@@ -212,6 +226,9 @@ func (s *Store) flush(batch []Request) {
 		s.written(batch)
 	}
 }
+
+// Failure is why the last requests are not in the log; empty while they are.
+func (s *Store) Failure() string { return s.failure.Load().(string) }
 
 func (s *Store) insert(batch []Request) error {
 	tx, err := s.w.Begin()

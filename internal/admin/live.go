@@ -53,6 +53,7 @@ type State struct {
 	Learned  map[string]quirk.Learned `json:"learned"`  // by target
 	Sandbox  string                   `json:"sandbox"`  // what auto means on this machine
 	Logged   int64                    `json:"logged"`   // the id of the request logged last
+	Unlogged string                   `json:"unlogged"` // why the requests since are not; empty while they are
 
 	Tailscale tailnet.Status `json:"tailscale"`
 	Domains   []string       `json:"domains"`  // served over built-in TLS
@@ -67,7 +68,7 @@ func (s *Server) now() (State, error) {
 		Version: s.Version, Started: started.UnixMilli(),
 		Cooling: route.Asked(s.Config.Snapshot(), cooling),
 		Running: s.Proxy.Running(), Answered: answered, Learned: s.Proxy.Learned(),
-		Sandbox: s.Proxy.Local.Sandbox, Logged: logged,
+		Sandbox: s.Proxy.Local.Sandbox, Logged: logged, Unlogged: s.Store.Failure(),
 		Tailscale: s.Tailnet.Status(), Domains: s.Domains, InDocker: inDocker(),
 	}, err
 }

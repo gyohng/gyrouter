@@ -78,6 +78,9 @@ q-page.page
             @click="pause"
           )
 
+      .note.q-mx-md.q-my-sm(v-if="state.unlogged" role="alert")
+        q-icon(:name="symOutlinedBlock")
+        | New requests are not being logged, nor counted against a key's daily limit: {{ state.unlogged }}
       .grow(
         ref="list"
         :class="{ scroll: !isPhone }"
@@ -296,6 +299,7 @@ import {
   symOutlinedPause,
   symOutlinedPlayArrow,
   symOutlinedSearch,
+  symOutlinedBlock,
   symOutlinedStop,
 } from '@quasar/extras/material-symbols-outlined'
 import FilterChip from '@/components/FilterChip.vue'

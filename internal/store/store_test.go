@@ -271,6 +271,28 @@ func TestLog(t *testing.T) {
 	})
 }
 
+// A log that cannot be written says why, until it can.
+func TestFailure(t *testing.T) {
+	s := open(t, t.TempDir())
+	defer s.Close()
+
+	told := make(chan string, 9)
+	s.Failing = func() { told <- s.Failure() }
+
+	for _, tt := range []struct{ pragma, want string }{
+		{"PRAGMA query_only = 1", "readonly"}, {"PRAGMA query_only = 0", ""},
+	} {
+		if _, err := s.w.Exec(tt.pragma); err != nil {
+			t.Fatal(err)
+		}
+		s.Add(Request{Model: "one", Trace: jsontext.Value("[]")})
+
+		if said := <-told; !strings.Contains(said, tt.want) || (said == "") != (tt.want == "") {
+			t.Errorf("after %s it says %q", tt.pragma, said)
+		}
+	}
+}
+
 func TestBodyRows(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir)

@@ -120,6 +120,7 @@ export const state = reactive({
   domains: [] as string[], // served over built-in TLS
   inDocker: false, // this machine is host.docker.internal
   logged: 0, // the id of the last request this page knows of
+  unlogged: '', // why the requests since are not in the log; empty while they are
   chatted: 0, // how many times a chat was saved or deleted, here or elsewhere
 })
 

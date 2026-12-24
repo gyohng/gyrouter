@@ -108,6 +108,7 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer kept.Close()
+	kept.Failing = func() { events.State("unlogged", func() any { return kept.Failure() }) }
 
 	go sweep(kept, cfg, log)
 
