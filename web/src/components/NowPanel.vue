@@ -116,9 +116,13 @@ const emit = defineEmits<{ read: [Sum[]] }>()
 // Zeros would only stand between a first import and its snippet.
 const isAnswered = computed(() => Object.keys(state.answered).length > 0)
 
-const signedOut = computed(() =>
-  config.credentials.filter(c => !c.parked && credentialHealth(c.id).state === 'out')
-)
+// One that was refused is among the cooling already, with the same remedy.
+const signedOut = computed(() => {
+  const refused = state.cooling.filter(k => k.class === 'auth').map(k => k.key)
+  const isOut = (id: string) => credentialHealth(id).state === 'out' && !refused.includes(id)
+
+  return config.credentials.filter(c => !c.parked && isOut(c.id))
+})
 
 // The last day, hour by hour.
 const day = computed<Cut>(() => ({ span: spanOf('24h'), by: ['key'] }))

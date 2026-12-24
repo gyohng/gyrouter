@@ -26,30 +26,16 @@ a.cooling(
           :loading="isTryingAll"
           @click="tryAgain(waiting)"
         )
-      .row(v-for="c in state.cooling" :key="c.key")
-        i.st(:class="cooled(c).state")
-        .grow
-          router-link.ellipsis(v-close-popup :to="`/credentials?id=${c.key.split('/')[0]}`") {{ cooledName(c.key) }}
-          .dim {{ cooled(c).text }}
-          .hint(v-if="c.class === 'quota'") {{ spentOf(c.key.split('/')[0]) }}
-          .hint.quoted
-            SaidText(:text="c.message")
-        q-btn.small(v-if="remedy(c)" v-close-popup v-bind="remedy(c)")
-        q-btn.small(
-          v-else
-          :label="canAsk(c.key) ? 'Try now' : 'Reset'"
-          :loading="retrying.has(c.key)"
-          @click="tryAgain([c.key])"
-        )
+      CoolingRow(v-for="c in state.cooling" :key="c.key" :c="c")
+        router-link.ellipsis(v-close-popup :to="`/credentials?id=${c.key.split('/')[0]}`") {{ cooledName(c.key) }}
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import SaidText from '@/components/SaidText.vue'
-import { canAsk, isTryingAll, retrying, tryAgain } from '@/retry'
-import { spentOf } from '@/stores/quota'
+import CoolingRow from '@/components/CoolingRow.vue'
+import { isTryingAll, tryAgain } from '@/retry'
 import { hasDrawer } from '@/stores/session'
-import { cooled, cooledName, failures, remedy, state, troubled } from '@/stores/state'
+import { cooledName, failures, remedy, state, troubled } from '@/stores/state'
 
 const isOpen = ref(false)
 
@@ -76,18 +62,4 @@ watch(
     align-items: center
     min-height: 28px
     margin-bottom: 8px
-
-.row
-  display: flex
-  align-items: center
-  gap: 10px
-  padding: 8px 0
-  border-top: 1px solid var(--line)
-
-  .st
-    align-self: flex-start
-    margin-top: 5px
-
-  .dim
-    font-size: 12px
 </style>

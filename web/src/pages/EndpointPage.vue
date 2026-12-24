@@ -183,7 +183,14 @@ q-page.page
       TailscaleTile
 
   //- a key just made is the one the snippet is for: Copy is all that is left
-  KeyDialog(v-if="editing" :key="editing.id" :item="editing" @made="offer" @done="editing = null")
+  KeyDialog(
+    v-if="editing"
+    :key="editing.id"
+    :item="editing"
+    @made="offer"
+    @copy="edit"
+    @done="editing = null"
+  )
 </template>
 
 <script setup lang="ts">
@@ -252,15 +259,21 @@ function isLocal(url: string) {
   return /^https?:\/\/(localhost|127\.|\[::1\])/.test(url)
 }
 
+// The public URL the settings name, or else the domains built-in TLS serves.
+const publics = computed(() => {
+  const said = config.settings.publicURL.replace(/\/+$/, '')
+  return said ? [said] : state.domains.map(d => `https://${d}`)
+})
+
 const urls = computed(() => {
   const here = isLocal(location.origin) ? 'This machine only' : 'How this browser got here'
   const rows = [{ name: 'This page', url: location.origin, reach: here }]
 
-  // The public URL the settings name, or else the domains built-in TLS serves.
-  const said = config.settings.publicURL.replace(/\/+$/, '')
-  const reach = said ? 'The public URL in the settings' : 'Built-in TLS, certificate by ACME'
+  const reach = config.settings.publicURL
+    ? 'The public URL in the settings'
+    : 'Built-in TLS, certificate by ACME'
 
-  for (const url of said ? [said] : state.domains.map(d => `https://${d}`)) {
+  for (const url of publics.value) {
     if (url !== location.origin) rows.push({ name: 'Public', url, reach })
   }
 
@@ -292,8 +305,8 @@ function search(typed: string, done: (change: () => void) => void) {
   done(() => (find.value = typed === model.value ? '' : typed))
 }
 
-// The snippet is for another machine: any URL but this page's, where there is one.
-const base = computed(() => (urls.value[1] ?? urls.value[0]!).url)
+// The snippet is for another machine: the public URL, or else any but this page's.
+const base = computed(() => publics.value[0] ?? (urls.value[1] ?? urls.value[0]!).url)
 // where alone that URL is of use, if it is not everywhere
 const bound = computed(() => {
   if (isLocal(base.value)) return 'on this machine only'

@@ -36,6 +36,7 @@ type Failure struct {
 	Status int           // the upstream's; 0 when it never answered
 	Wait   time.Duration // when the upstream said to come back; 0 when it did not say
 	Final  bool          // part of an answer already reached the client: nobody else can take over
+	Silent bool          // the upstream had all the time the policy gives and said nothing
 
 	dialect.Error
 }

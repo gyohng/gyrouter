@@ -436,10 +436,10 @@ export async function alias(id: string, of: string) {
   return undoable(await api('/alias', { id, of }))
 }
 
-// A model goes by what it is shown as, what its targets are asked for and how it is marked, too.
+// A model goes by what it is shown as, what its targets are and how it is marked, too.
 export function aliases({ id, meta, targets }: Model) {
   const mark = targets.some(t => t.use) ? 'combo' : config.kinds[id]
-  return [meta.name, mark, ...targets.map(t => t.model)].join(' ')
+  return [meta.name, mark, ...targets.map(t => t.use ?? t.model)].join(' ')
 }
 
 // asks finds a model's target for an upstream's model by a credential.
@@ -641,6 +641,12 @@ export function tollOf(credential: string, models: string[] = []) {
   const keys = left.length ? config.keys.filter(isStranded).map(k => k.name) : []
 
   if (keys.length) said.push(` These keys are left with no model: ${some(keys)}.`)
+
+  // named one by one, it is missed; by a folder or a pattern, it is one of many
+  const isMissed = (k: Key) => !keys.includes(k.name) && k.models.some(p => gone.has(p))
+  const missing = left.length ? config.keys.filter(isMissed).map(k => k.name) : []
+  if (missing.length) said.push(` These keys lose a model: ${some(missing)}.`)
+
   return said.join('')
 }
 

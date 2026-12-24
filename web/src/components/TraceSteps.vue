@@ -71,6 +71,7 @@ function whySkipped(s: Step) {
 function glyph(s: Step) {
   if (s.skipped) return 'untried'
   if (!s.class) return 'healthy'
+  if (s.class === 'cancelled') return 'out'
   return LIMITS.includes(s.class) ? 'cooling' : 'failed'
 }
 </script>

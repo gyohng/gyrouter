@@ -99,6 +99,14 @@ q-dialog(
           aria-label="Its requests in the log"
           :to="{ path: '/log', query: { key: form.id } }"
         )
+        q-btn.icon(
+          v-if="form.id"
+          flat
+          :icon="symOutlinedFileCopy"
+          title="Duplicate: a new key with the same models and limits"
+          aria-label="Duplicate"
+          @click="emit('copy', another())"
+        )
         q-space
         q-btn(v-close-popup label="Cancel")
         q-btn(type="submit" color="dark" label="Save" :loading="isSaving")
@@ -110,6 +118,7 @@ import { Screen } from 'quasar'
 import {
   symOutlinedClose,
   symOutlinedContentCopy,
+  symOutlinedFileCopy,
   symOutlinedRefresh,
   symOutlinedVisibility,
   symOutlinedVisibilityOff,
@@ -122,13 +131,13 @@ import { erase } from '@/erase'
 import { clock, due, masked, short } from '@/format'
 import { typeOver } from '@/selection'
 import { fetchSpent, lastAsked } from '@/stores/analytics'
-import { clone, config, remove, save, type Key } from '@/stores/config'
+import { clone, config, remove, save, unused, type Key } from '@/stores/config'
 import { adopt } from '@/unsaved'
 
 // The key to edit; one without an id is made. `made` tells of a new key, or a new value of one.
 // at: the limit it is opened for
 const props = defineProps<{ item: Key; at?: 'rate' | 'daily' }>()
-const emit = defineEmits<{ done: []; made: [id: string] }>()
+const emit = defineEmits<{ done: []; made: [id: string]; copy: [Key] }>()
 
 const form = reactive(clone(props.item))
 watch(
@@ -160,6 +169,11 @@ async function store() {
 
   if (!form.key) emit('made', id)
   emit('done')
+}
+
+function another() {
+  const name = unused(form.name, config.keys)
+  return { ...clone(form), id: '', key: '', note: '', enabled: true, name }
 }
 
 function keepKey() {

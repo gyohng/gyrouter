@@ -264,7 +264,7 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 	for n := 0; ; n++ {
 		f = w.try(ctx, l)
 
-		passing := f != nil && !f.Final && (f.Class == Server || f.Class == Network)
+		passing := f != nil && !f.Final && !f.Silent && (f.Class == Server || f.Class == Network)
 		if !passing || n >= l.Policy.Retries || !sleep(ctx, 250*time.Millisecond<<n) {
 			break
 		}

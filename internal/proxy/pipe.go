@@ -36,8 +36,9 @@ func (w *watch) lost(err error) *route.Failure {
 	}
 
 	return &route.Failure{
-		Class: route.Network,
-		Error: dialect.Error{Type: "api_error", Message: message},
+		Class:  route.Network,
+		Silent: w.silent.Load(),
+		Error:  dialect.Error{Type: "api_error", Message: message},
 	}
 }
 

@@ -558,11 +558,15 @@ func TestRetarget(t *testing.T) {
 		t.Errorf("undone: %s", got)
 	}
 
-	d.ok("POST", "/api/models", fmt.Sprintf(`[{"id":"three","meta":{"context":100,"price":{"input":1}},"targets":[%s]},
+	d.ok("POST", "/api/models", fmt.Sprintf(`[{"id":"three","meta":{"name":"Old","context":100,"price":{"input":1}},"targets":[%s]},
 		{"id":"four","meta":{"context":100,"price":{"input":7}},"targets":[%s]}]`, of(a, "old"), of(a, "old")), nil)
 
 	d.ok("POST", "/api/retarget", fmt.Sprintf(`{"credentials":[%q],"from":"old","to":"new",
-		"was":{"meta":{"context":100,"price":{"input":1}}},"now":{"meta":{"context":200,"tools":true,"input":["image"],"price":{"input":2}}}}`, a), nil)
+		"was":{"meta":{"name":"Old","context":100,"price":{"input":1}}},"now":{"meta":{"name":"New","context":200,"tools":true,"input":["image"],"price":{"input":2}}}}`, a), nil)
+
+	if m := d.s.Config.Snapshot(); m.Model("three").Meta.Name != "New" || m.Model("four").Meta.Name != "" {
+		t.Error("a name follows where it was the same, and only there")
+	}
 
 	for id, want := range map[string]float64{"three": 2, "four": 7} {
 		m := d.s.Config.Snapshot().Model(id)

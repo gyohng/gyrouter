@@ -20,6 +20,12 @@ template(v-else-if="reading?.error")
     b {{ refused.text }}.
     |
     | The upstream said: “#[SaidText(:text="refused.message")]”
+  q-btn.small.push(
+    v-if="cooling.length"
+    :label="cooling.some(c => canAsk(c.key)) ? 'Try now' : 'Reset'"
+    :loading="cooling.some(c => retrying.has(c.key))"
+    @click="tryAgain(cooling.map(c => c.key))"
+  )
 
 .quota(v-for="{ q, pace } in quotas" :key="q.name")
   span {{ q.name }}
@@ -55,9 +61,10 @@ import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
 import { short, span, whole } from '@/format'
 import { isPast, paceOf } from '@/pace'
+import { canAsk, retrying, tryAgain } from '@/retry'
 import { usedAt, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, type Quota } from '@/stores/quota'
-import { amends, cooled, now, state } from '@/stores/state'
+import { amends, cooled, coolingOf, now } from '@/stores/state'
 
 // The figures one tracker last read of its account, or why there are none.
 const props = defineProps<{ tracker: Tracker }>()
@@ -85,13 +92,12 @@ const over = computed(() => {
 
 // A limit no figure shows still shows in how the upstream answers:
 // the credential is cooling for its quota, or the tracker's own check was refused for it.
+const cooling = computed(() => coolingOf(props.tracker.credential).filter(c => c.class === 'quota'))
 const refused = computed(() => {
-  const id = props.tracker.credential
-  const isOurs = (key: string) => key === id || key.startsWith(`${id}/`)
-  const cooling = state.cooling.find(c => c.class === 'quota' && isOurs(c.key))
+  const [first] = cooling.value
   const said = reading.value?.refused
 
-  if (cooling) return { text: cooled(cooling).text, message: cooling.message }
+  if (first) return { text: cooled(first).text, message: first.message }
   return said ? { text: 'Out of quota', message: said } : undefined
 })
 
@@ -146,6 +152,9 @@ function level(q: Quota) {
 
   .q-icon
     color: var(--cooling)
+
+  .q-btn
+    align-self: center
 
 .quota
   display: grid

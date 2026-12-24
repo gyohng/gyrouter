@@ -952,6 +952,7 @@ func TestSilence(t *testing.T) {
 	impatient := func(c *config.Config) {
 		c.Policies[0].FirstByte = config.Duration(50 * time.Millisecond)
 		c.Policies[0].Idle = config.Duration(50 * time.Millisecond)
+		c.Policies[0].Retries = 1
 	}
 
 	hang := func(rw http.ResponseWriter, r *http.Request) { <-r.Context().Done() }
@@ -1037,6 +1038,10 @@ func TestClientLeaves(t *testing.T) {
 
 	if hits := w.hits(); hits != "a/m" {
 		t.Errorf("after the client left, asked [%s]", hits)
+	}
+
+	if step := w.logged(1)[0].Trace; !strings.Contains(string(step), `"class":"cancelled"`) {
+		t.Errorf("the trace blames the upstream: %s", step)
 	}
 
 	// Nobody was benched for it.

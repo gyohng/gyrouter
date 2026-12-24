@@ -487,8 +487,11 @@ func (s *Server) retarget(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// follow gives a model the figures of the one that went first, where it had the same before.
+// follow gives a model the name and figures of the one that went first, where it had the same before.
 func follow(m, was, now *config.Model) {
+	if m.Meta.Name == was.Meta.Name {
+		m.Meta.Name = now.Meta.Name
+	}
 	if m.Meta.Price == was.Meta.Price {
 		m.Meta.Price = now.Meta.Price
 	}

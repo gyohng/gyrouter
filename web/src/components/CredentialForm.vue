@@ -4,7 +4,7 @@ q-form(:inert="isHeld" @submit="keep")
     h3 {{ item.name || 'New credential' }}
     template(v-if="item.id")
       i.st(:class="health.state")
-      span.dim {{ health.text }}
+      span.dim(v-if="!cooling.length") {{ health.text }}
 
     .lane.push(v-if="item.id")
       q-btn(
@@ -49,6 +49,11 @@ q-form(:inert="isHeld" @submit="keep")
         aria-label="Delete"
         @click="drop"
       )
+
+  section.sec(v-if="cooling.length")
+    div
+      CoolingRow(v-for="c in cooling" :key="c.key" :c="c")
+        b {{ c.key.slice(item.id.length + 1) || 'Every model' }}
 
   ProcessFields(v-if="isProcess" :model-value="form")
   section.sec(v-if="!isProcess")
@@ -107,10 +112,6 @@ q-form(:inert="isHeld" @submit="keep")
               aria-label="Copy"
               @click="copy(form.key, 'Key')"
             )
-        span.hint(v-if="isRefused")
-          | Refused by the upstream:
-          |
-          SaidText(:text="health.cooling!.message")
 
   //- What shapes an HTTP request means nothing to a process.
   template(v-if="!isProcess")
@@ -265,6 +266,7 @@ import {
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
 import AccountQuota from '@/components/AccountQuota.vue'
+import CoolingRow from '@/components/CoolingRow.vue'
 import CompatFields from '@/components/CompatFields.vue'
 import ExtraFields from '@/components/ExtraFields.vue'
 import FoldSection from '@/components/FoldSection.vue'
@@ -272,7 +274,6 @@ import ImportDialog from '@/components/ImportDialog.vue'
 import ModelChips from '@/components/ModelChips.vue'
 import NumberInput from '@/components/NumberInput.vue'
 import ProcessFields from '@/components/ProcessFields.vue'
-import SaidText from '@/components/SaidText.vue'
 import SaveBar from '@/components/SaveBar.vue'
 import SignInDialog from '@/components/SignInDialog.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
@@ -298,7 +299,7 @@ import {
 } from '@/stores/config'
 import { accountHealth, rereadOf } from '@/stores/quota'
 import { signing } from '@/stores/signin'
-import { isKeyRefused, reset } from '@/stores/state'
+import { coolingOf, isKeyRefused, reset } from '@/stores/state'
 import { changes, discard, edit, isHeld, store } from '@/unsaved'
 
 // The terminal brings its emulator along, so it is fetched when first opened.
@@ -339,6 +340,9 @@ const isShown = ref(false),
   logins = ref(0),
   isSigningIn = ref(props.isNew && isSignedOut),
   trial = ref<{ credential: string; upstream: string } | null>(null)
+
+// What fails of it, each with its remedy.
+const cooling = computed(() => (health.value.cooling ? coolingOf(props.item.id) : []))
 
 const isSignedIn = computed(() => !!props.item.oauth?.expires)
 const health = computed(() => accountHealth(props.item.id))
@@ -449,17 +453,19 @@ async function keep() {
 
   const { item } = props,
     isNewKey = !!item.id && form.key !== item.key,
-    isMoved = !!item.id && (form.baseURL !== item.baseURL || form.command !== item.command)
+    isMoved = !!item.id && (form.baseURL !== item.baseURL || form.command !== item.command),
+    isAltered = isMoved || form.proxy !== item.proxy || form.headers !== item.headers,
+    isMended = isNewKey || (cooling.value.length > 0 && isAltered)
 
   const send = async (sent: Credential) => (id = await save('credentials', sent))
   if (!(await store(form, props.item.id, send, `${form.name} saved`))) return
 
   emit('saved', id)
   if (isNewKey || isMoved) rereadOf(id)
-  if (isNewKey && !(await attempt(() => reset(id)))) return
+  if (isMended && !(await attempt(() => reset(id)))) return
 
   if (isMending) isImporting.value = true
-  else if (isNewKey) test()
+  else if (isMended) test()
 }
 
 // One that is called by its address goes on to be.
@@ -471,9 +477,13 @@ function follow() {
   if (form.name === name && name === hostOf(baseURL)) form.name = unused(now, config.credentials)
 }
 
+// The copy of a signed-in account is for another one, not signed in yet.
 function another() {
-  const { credentials } = config
-  return { ...clone(form), id: '', name: unused(form.name, credentials), parked: false }
+  const name = unused(form.name, config.credentials)
+  const made = { ...clone(form), id: '', name, parked: false }
+  delete made.oauth?.expires
+
+  return made
 }
 
 // The quirks become the preset's; extra JSON already written here stays.

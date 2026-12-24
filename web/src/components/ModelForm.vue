@@ -397,7 +397,13 @@ async function begin(t: Target) {
   isAsking.value = true
   // One its upstream does not list is described by hand.
   const ask = () => upstreamModel(credential!, model!).catch(() => undefined),
-    found = isBack ? undefined : await ask()
+    named = () => upstreamModel(first!.credential!, first!.model!).catch(() => undefined),
+    hadName = !isNew && !isSame && !!first?.credential && !!first.model && !!fresh.meta.name
+
+  const [found, was] = await Promise.all([
+    isBack ? undefined : ask(),
+    hadName ? named() : undefined,
+  ])
 
   if (mine !== turn) return // another was picked meanwhile, and is asked about by itself
   isAsking.value = false
@@ -405,6 +411,7 @@ async function begin(t: Target) {
 
   // Another model's price is not this one's, known or not.
   if (!isSame) fresh.meta.price = newModel().meta.price
+  if (was?.name === fresh.meta.name) fresh.meta.name = ''
 
   if (found) {
     // Only the catalogue says what a model takes, and it leaves out what one cannot do.

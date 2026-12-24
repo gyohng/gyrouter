@@ -374,6 +374,11 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	if f != nil {
 		step.Class, step.Status, step.Note = f.Class, f.Status, f.Message
 
+		// The connection was dropped here, which says nothing against the upstream.
+		if f.Class == route.Network && errors.Is(ctx.Err(), context.Canceled) {
+			step.Class, step.Note = route.Cancelled, ""
+		}
+
 		if f.Wait > 0 {
 			step.Wait = f.Wait.Round(time.Second).String()
 		}

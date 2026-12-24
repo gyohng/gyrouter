@@ -250,11 +250,13 @@ const REASONS: Record<string, string> = {
 
 export const CLASSES = Object.keys(REASONS)
 
-const ABSENT = / is not installed: /
+const ABSENT = / is not installed: /,
+  SILENT = / went silent$/
 
 // said: what it said of itself, where that is known
 export function reason(kind: string, said = '') {
-  return ABSENT.test(said) ? 'Not installed' : (REASONS[kind] ?? kind)
+  if (ABSENT.test(said)) return 'Not installed'
+  return SILENT.test(said) ? 'Timed out' : (REASONS[kind] ?? kind)
 }
 
 // "<credential>/<upstream model>", or a whole credential
@@ -300,13 +302,18 @@ function working(credential: string): Health {
   return { state: 'healthy', text: n ? `Healthy, ${n} in flight` : 'Healthy' }
 }
 
+// What is cooling down of a credential: all of it, or models it is asked for.
+export function coolingOf(id: string) {
+  return state.cooling.filter(c => c.key === id || c.key.startsWith(`${id}/`))
+}
+
 export function credentialHealth(id: string): Health {
   const c = credentialOf(id)
   if (c?.parked) return { state: 'out', text: 'Parked' }
   if (c?.auth === 'oauth' && !c.oauth?.expires) return { state: 'out', text: 'Signed out' }
 
-  const own = state.cooling.find(c => c.key === id)
-  const cooling = own ?? state.cooling.find(c => c.key.startsWith(`${id}/`))
+  const all = coolingOf(id)
+  const cooling = all.find(c => c.key === id) ?? all[0]
 
   if (cooling) return cooled(cooling)
 
