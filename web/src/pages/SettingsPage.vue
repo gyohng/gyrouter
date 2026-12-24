@@ -3,7 +3,7 @@ q-page.page
   PageBar(title="Settings")
     span.dim.ellipsis Saved as you change them
 
-  q-form.split.stacked(@submit="store")
+  q-form.split.stacked(@submit="store" @keydown.meta.s="settle" @keydown.ctrl.s="settle")
     section.pane(aria-label="Settings" @change="store")
       section.sec
         header
@@ -235,6 +235,11 @@ function forget() {
 // The snippets put their own path after it, and want it whole.
 function completed(address: string) {
   return baseOf(address).replace(/(\/v1)?\/*$/, '')
+}
+
+// A field is saved when it is left.
+function settle(e: KeyboardEvent) {
+  ;(e.target as HTMLElement).blur()
 }
 
 async function keep(settings: Settings) {

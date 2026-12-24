@@ -39,7 +39,9 @@ async function again(key: string) {
 
 function outcome(key: string, { status, ms, trace }: Trial) {
   if (status === 200) return `${cooledName(key)} answered in ${secs(ms)}`
-  return `${cooledName(key)} did not answer: ${reason(trace.at(-1)?.class ?? 'server').toLowerCase()}`
+
+  const last = trace.at(-1)
+  return `${cooledName(key)} did not answer: ${reason(last?.class ?? 'server', last?.note).toLowerCase()}`
 }
 
 // tryAgain asks each now, and says in one line how it went. The rows tell the rest: one that

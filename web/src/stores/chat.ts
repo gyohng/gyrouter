@@ -327,6 +327,9 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
     return
   }
 
+  // A phone that locks itself would cut the answer off.
+  const awake = navigator.wakeLock?.request('screen').catch(() => undefined)
+
   try {
     if (isEdited) {
       old = chat.turns.splice(lastQuestion(chat))
@@ -371,6 +374,7 @@ async function answer(chat: Chat, question?: Turn, isEdited = false) {
   }
 
   clearInterval(timer)
+  void awake?.then(lock => lock?.release())
   await saved
 
   // The answer there was gives way only to another, not to a piece of one; thinking alone, to

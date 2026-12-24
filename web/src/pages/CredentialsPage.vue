@@ -65,7 +65,7 @@ q-page.page
               | {{ brief(c) }}
             td.r.gt-xs {{ usersOf(c.id).length }}
       .empty(v-if="config.credentials.length && !shown.length")
-        | {{ find ? 'Nothing by that name.' : 'None needs a look now.' }}
+        | {{ !find ? 'None needs a look now.' : isAiling ? 'None by that name needs a look.' : 'Nothing by that name.' }}
 
     section.pane(aria-label="Credential")
       q-btn.icon.back(

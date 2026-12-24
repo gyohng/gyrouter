@@ -227,7 +227,7 @@ import { attempt, copy } from '@/attempt'
 import { chord } from '@/chord'
 import { erase } from '@/erase'
 import { short } from '@/format'
-import { leave } from '@/selection'
+import { leave, returning } from '@/selection'
 import { strategies, type Strategy } from '@/strategies'
 import { lastAsked } from '@/stores/analytics'
 import {
@@ -398,7 +398,9 @@ async function begin(t: Target) {
   // One its upstream does not list is described by hand.
   const ask = () => upstreamModel(credential!, model!).catch(() => undefined),
     named = () => upstreamModel(first!.credential!, first!.model!).catch(() => undefined),
-    hadName = !isNew && !isSame && !!first?.credential && !!first.model && !!fresh.meta.name
+    // an old account that does not answer would only keep the new one waiting
+    isThere = !!first?.credential && targetHealth(first).cooling?.class !== 'network',
+    hadName = !isNew && !isSame && isThere && !!first.model && !!fresh.meta.name
 
   const [found, was] = await Promise.all([
     isBack ? undefined : ask(),
@@ -555,7 +557,14 @@ async function drop() {
   const { id } = props.item
   const toll = async () => (await lastAsked('models', [id])) + tollOf('', [id])
 
-  if (await erase(id, () => removeModels([id]), toll)) await leave(router, {})
+  if (
+    await erase(
+      id,
+      returning(router, { model: id }, () => removeModels([id])),
+      toll
+    )
+  )
+    await leave(router, {})
 }
 </script>
 

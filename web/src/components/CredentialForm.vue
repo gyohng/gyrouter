@@ -283,7 +283,7 @@ import { count } from '@/format'
 import { bringBack, park } from '@/park'
 import { cliOf } from '@/clis'
 import { baseOf, hostOf, keyOf, known, type Preset } from '@/presets'
-import { leave, useAsked } from '@/selection'
+import { leave, returning, useAsked } from '@/selection'
 import {
   clone,
   config,
@@ -507,8 +507,8 @@ async function drop() {
     own = key ? ' Its key goes with it.' : '',
     tile = config.trackers.some(t => t.credential === id) ? ' Its quota tile goes too.' : ''
 
-  if (await erase(name, () => remove('credentials', id), own + tollOf(id) + tile))
-    await leave(router, {})
+  const gone = returning(router, { id }, () => remove('credentials', id))
+  if (await erase(name, gone, own + tollOf(id) + tile)) await leave(router, {})
 }
 </script>
 

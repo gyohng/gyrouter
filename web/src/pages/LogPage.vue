@@ -113,10 +113,12 @@ q-page.page
                 ModelName.grow(:id="r.model")
                 span.dim {{ moment(r.ts) }}
               .lane.hint
-                span.grow.ellipsis {{ told(r) }}
+                .lane.grow
+                  span.ellipsis {{ told(r) }}
+                  span.why(v-if="failure(r)") {{ failure(r) }}
                 span.n {{ secs(r.duration) }}
                 span.n(v-if="r.speed") {{ rate(r.speed) }}/s
-                span.n {{ dollars(r.cost) }}
+                span.n(v-if="r.cost || !failure(r)") {{ dollars(r.cost) }}
 
           table.grid.dense.pick.log(v-else)
             thead
@@ -479,7 +481,7 @@ function isMarked(r: Request) {
 }
 
 function told(r: Request) {
-  return [keyName(r.key), where(r).credential, failure(r)].filter(Boolean).join(' · ')
+  return [keyName(r.key), where(r).credential].filter(Boolean).join(' · ')
 }
 
 // A bar grows by the square root of the time, so that tenths of a second and minutes both
@@ -786,6 +788,11 @@ onUnmounted(() => window.removeEventListener('keydown', step))
     font-size: 12.5px
     line-height: 16px
     color: var(--ink-2)
+
+  // the names give way, and what went wrong does not
+  .why
+    flex: none
+    color: var(--failed)
 
 .rail
   display: flex

@@ -1,5 +1,10 @@
 <template lang="pug">
-q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done')")
+q-dialog(
+  :model-value="true"
+  :maximized="Screen.width <= 760"
+  :no-backdrop-dismiss="diff(start, form).length > 0"
+  @hide="emit('done')"
+)
   .dialog
     q-form(@submit="store")
       header
@@ -69,7 +74,7 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" @hide="emit('done'
         q-btn(v-if="form.id" flat text-color="negative" label="Delete" @click="drop")
         q-space
         q-btn(v-close-popup label="Cancel")
-        q-btn(type="submit" color="dark" label="Save" :disable="isBusy")
+        q-btn(type="submit" color="dark" label="Save" :disable="isBusy" :loading="isSaving")
 </template>
 
 <script setup lang="ts">
@@ -81,6 +86,7 @@ import {
   symOutlinedWarning,
 } from '@quasar/extras/material-symbols-outlined'
 import { attempt } from '@/attempt'
+import { diff } from '@/diff'
 import { erase } from '@/erase'
 import { typeOver } from '@/selection'
 import { clone, config, credentialOf, credentialsByName } from '@/stores/config'
@@ -120,6 +126,9 @@ function settle() {
 
 settle()
 
+const start = clone(form),
+  isSaving = ref(false)
+
 // What was saved is read at once: a tile with nothing on it says little.
 async function store() {
   const saved = async () => {
@@ -127,7 +136,10 @@ async function store() {
     void attempt(() => readAgain(id))
   }
 
-  if (await attempt(saved)) emit('done')
+  isSaving.value = true
+  const isSaved = await attempt(saved)
+  isSaving.value = false
+  if (isSaved) emit('done')
 }
 
 const others = computed(untracked),

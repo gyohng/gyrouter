@@ -155,7 +155,7 @@ q-page.page(@dragover="over" @drop="dropped")
             autocapitalize="sentences"
             :input-style="{ maxHeight: '40vh' }"
             autogrow
-            autofocus
+            :autofocus="!isTouch || !route.query.id"
             borderless
             dense
             @paste="paste"
@@ -414,6 +414,9 @@ function deleted(e: unknown) {
   gone()
 }
 
+// There the keyboard would cover half of a chat that is opened to be read.
+const isTouch = matchMedia('(pointer: coarse)').matches
+
 // The chat the address names, or a new one.
 async function show(id?: string) {
   if (route.path !== '/chat' || id === chat.value.id) return
@@ -427,7 +430,7 @@ async function show(id?: string) {
 
   chat.value = next
   isAtEnd.value = !left || left.id !== id
-  field.value?.focus()
+  if (!isTouch || !next.turns.length) field.value?.focus()
 
   if (!left || isAtEnd.value) return
   await nextTick()
@@ -595,7 +598,7 @@ function unedit() {
 
 // On a phone it breaks the line: there is no Shift+Enter there, and the arrow sends.
 function enter(e: KeyboardEvent) {
-  if (matchMedia('(pointer: coarse)').matches) return
+  if (isTouch) return
 
   e.preventDefault()
   send()

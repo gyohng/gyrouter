@@ -2,6 +2,7 @@
 q-dialog(
   :model-value="true"
   :maximized="Screen.width <= 760"
+  :no-backdrop-dismiss="ticked.length > 0"
   @before-hide="isGone = true"
   @hide="emit('done', from === credential ? refusal : '')"
 )
@@ -59,6 +60,7 @@ q-dialog(
               dense
               @update:model-value="chosen = undefined"
               @keydown.enter="tickFirst"
+              @keydown.esc="clearFind"
             )
               template(#prepend)
                 q-icon(:name="symOutlinedSearch")
@@ -208,6 +210,14 @@ const missing = computed(() => {
 
   return [...names].filter(name => !listed.value!.some(l => bare(l.id) === bare(name)))
 })
+
+// Esc clears a search before it closes the dialog.
+function clearFind(e: KeyboardEvent) {
+  if (!find.value) return
+
+  e.stopPropagation()
+  find.value = ''
+}
 
 // Google lists its names after models/, and Ollama with the :latest that nobody types.
 function bare(name: string) {

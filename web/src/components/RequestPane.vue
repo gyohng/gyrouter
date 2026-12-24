@@ -54,7 +54,14 @@ section.sec(v-if="row.trace?.length")
       )
   TraceSteps(:steps="row.trace")
 
-KeyDialog(v-if="editing" :item="editing" :at="limit" @done="editing = undefined")
+KeyDialog(
+  v-if="editing"
+  :key="editing.id"
+  :item="editing"
+  :at="limit"
+  @copy="editing = $event"
+  @done="editing = undefined"
+)
 
 section.sec(v-if="isCounted")
   h2 Tokens and cost
@@ -108,6 +115,9 @@ section.bodies(v-else)
       | {{ words.text ? 'It stops here' : 'It ended before it said anything' }}: the limit on output tokens was reached.
   pre.code(v-else-if="shown") {{ shown }}
   p.dim(v-else-if="bodies") Nothing was sent here.
+  .lane(v-else-if="failure")
+    span.dim {{ failure }}
+    q-btn.small(label="Try again" @click="load")
 </template>
 
 <script setup lang="ts">
@@ -116,7 +126,7 @@ import { useRouter } from 'vue-router'
 import { symOutlinedClose, symOutlinedContentCopy } from '@quasar/extras/material-symbols-outlined'
 import KeyDialog from '@/components/KeyDialog.vue'
 import TraceSteps from '@/components/TraceSteps.vue'
-import { attempt, copy } from '@/attempt'
+import { copy } from '@/attempt'
 import { undoably } from '@/erase'
 import { moment, dollars, rate, secs, whole } from '@/format'
 import { answered, asked } from '@/said'
@@ -289,8 +299,12 @@ const curl = computed(() => {
   return `curl ${location.origin}${path} ${auth} ${type} -d '${body.replaceAll("'", "'\\''")}'`
 })
 
+const failure = ref('') // why its content did not come
+
 async function load() {
-  const got = await bodiesOf(props.row.id)
+  failure.value = ''
+  const got = await bodiesOf(props.row.id).catch(e => void (failure.value = (e as Error).message))
+  if (!got) return
 
   // Of a failure, what the upstream said comes first, or what gyrouter did in its place.
   if (props.row.error) tab.value = got.received ? 'received' : 'response'
@@ -298,7 +312,7 @@ async function load() {
   if (!props.row.error && words.value) tab.value = 'words'
 }
 
-void attempt(load)
+void load()
 </script>
 
 <style lang="sass" scoped>

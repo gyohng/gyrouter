@@ -1,7 +1,8 @@
 import { computed, nextTick, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw, type Router } from 'vue-router'
 import { Notify, Screen } from 'quasar'
-import { changes, discards, mayLeave } from '@/unsaved'
+import type { Back } from '@/erase'
+import { changes, discards, mayLeave, unsaved } from '@/unsaved'
 
 // The folder open on the Models page, kept for coming back to: null is every folder, '' the
 // top level.
@@ -129,6 +130,29 @@ export function gone() {
 export async function leave(router: Router, query: LocationQueryRaw) {
   if (history.state.back === router.resolve({ query }).fullPath) router.back()
   else await router.replace({ query })
+}
+
+// returning has the Undo of a deletion open again what was open, unless something else was
+// turned to since. On a phone it is back in the list, which is on show.
+export function returning(
+  router: Router,
+  named: Record<string, string>,
+  drop: () => Promise<Back>
+) {
+  const { path } = router.currentRoute.value,
+    [param] = Object.keys(named)
+
+  return async () => {
+    const back = await drop()
+
+    return async () => {
+      await back()
+
+      const at = router.currentRoute.value,
+        isElsewhere = at.path !== path || !!at.query[param!] || unsaved.value > 0
+      if (!isElsewhere && Screen.width > 1000) await router.replace({ query: named })
+    }
+  }
 }
 
 // ?new in the address, as the jump list sends it, begins a new one once; another word begins

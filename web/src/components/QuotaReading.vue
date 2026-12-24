@@ -64,7 +64,7 @@ import { isPast, paceOf } from '@/pace'
 import { canAsk, retrying, tryAgain } from '@/retry'
 import { usedAt, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, type Quota } from '@/stores/quota'
-import { amends, cooled, coolingOf, now } from '@/stores/state'
+import { amends, cooled, coolingOf, lastAnswer, now } from '@/stores/state'
 
 // The figures one tracker last read of its account, or why there are none.
 const props = defineProps<{ tracker: Tracker }>()
@@ -95,10 +95,11 @@ const over = computed(() => {
 const cooling = computed(() => coolingOf(props.tracker.credential).filter(c => c.class === 'quota'))
 const refused = computed(() => {
   const [first] = cooling.value
-  const said = reading.value?.refused
+  const { refused: said, at = 0 } = reading.value ?? {}
 
   if (first) return { text: cooled(first).text, message: first.message }
-  return said ? { text: 'Out of quota', message: said } : undefined
+  const isStill = said && lastAnswer(props.tracker.credential) < at // or it has answered since
+  return isStill ? { text: 'Out of quota', message: said } : undefined
 })
 
 function reread() {

@@ -134,7 +134,7 @@ import { attempt } from '@/attempt'
 import { millis } from '@/cooldown'
 import { erase } from '@/erase'
 import { count } from '@/format'
-import { leave, typeOver } from '@/selection'
+import { leave, returning, typeOver } from '@/selection'
 import { strategies } from '@/strategies'
 import {
   assign,
@@ -266,7 +266,14 @@ async function drop() {
     n = config.models.filter(m => m.policy === id).length,
     toll = n ? ` ${count(n, 'model')} on it will go back to the default policy.` : ''
 
-  if (await erase(name, () => remove('policies', id), toll)) await leave(router, {})
+  if (
+    await erase(
+      name,
+      returning(router, { id }, () => remove('policies', id)),
+      toll
+    )
+  )
+    await leave(router, {})
 }
 </script>
 

@@ -8,7 +8,7 @@ template(v-for="p in parts" :key="p.title")
     h2 {{ p.title }}
     span.r {{ p.isBad ? 'Errors' : 'Requests' }}
     span.r {{ p.last }}
-  .share.pick(v-for="r in p.rows" :key="r.id" @click="log[p.filter] = r.id")
+  .share.pick(v-for="r in p.rows" :key="r.id" @click="narrow(p.filter, r.id)")
     ModelName(v-if="p.filter === 'model'" :id="r.id")
     span.ellipsis(v-else) {{ p.filter === 'key' ? keyName(r.id) : reason(r.id) }}
     span.r {{ whole(r.requests) }}
@@ -22,6 +22,7 @@ template(v-for="p in parts" :key="p.title")
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import ModelName from '@/components/ModelName.vue'
 import { dollars, share, whole } from '@/format'
 import { split, type Sum } from '@/stores/analytics'
@@ -30,7 +31,15 @@ import { fixed, log, sums } from '@/stores/log'
 import { reason } from '@/stores/state'
 import { spanName } from '@/timeline'
 
+const route = useRoute(),
+  router = useRouter()
+
 const span = computed(fixed)
+
+// A step, so that Back returns from it.
+function narrow(filter: 'model' | 'key' | 'error', id: string) {
+  void router.push({ query: { ...route.query, window: log.window, [filter]: id } })
+}
 
 // What the window's traffic was made of, while no request is open; or its failures, where
 // only those are listed.

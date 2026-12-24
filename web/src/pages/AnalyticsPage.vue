@@ -229,7 +229,13 @@ q-page.page
         q-btn(v-else-if="range !== '30d'" label="Look back 30d" @click="range = '30d'")
         q-btn(v-if="isFiltered" label="Clear the filters" @click="clear")
 
-  KeyDialog(v-if="editing" :item="editing" @done="editing = undefined")
+  KeyDialog(
+    v-if="editing"
+    :key="editing.id"
+    :item="editing"
+    @copy="editing = $event"
+    @done="editing = undefined"
+  )
 </template>
 
 <script setup lang="ts">
