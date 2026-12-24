@@ -82,16 +82,12 @@ var endpoints = []endpoint{
 	{"/audio/translations", "audio", dialect.Chat, dialect.Chat},
 }
 
-// Routes registers the API on mux. Tools disagree about whether a base URL ends in /v1, so
-// every path is served with the prefix, without it, with it twice, and under /api as OpenRouter
-// has it. pages answers a browser that opens /models, the one path the API shares with the admin
-// UI.
+// Routes registers the API on mux, and pages for what is not of it. A tool adds its path to
+// whatever base URL it was given: with /v1 at its end or without, or with the whole path of an
+// endpoint. So an endpoint is known by how the address ends. A browser that opens /models, the
+// one path the API shares with the admin UI, gets its page.
 func (s *Server) Routes(mux *http.ServeMux, pages http.Handler) {
 	for _, prefix := range []string{"", "/v1", "/v1/v1", "/api/v1"} {
-		for _, ep := range endpoints {
-			mux.HandleFunc("POST "+prefix+ep.path, s.serve(ep))
-		}
-
 		models := http.HandlerFunc(s.models)
 		if prefix == "" {
 			models = func(w http.ResponseWriter, r *http.Request) {
@@ -108,9 +104,24 @@ func (s *Server) Routes(mux *http.ServeMux, pages http.Handler) {
 		mux.Handle("GET "+prefix+"/models/{id...}", models)
 	}
 
-	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		path, isPost := strings.TrimRight(r.URL.Path, "/"), r.Method == http.MethodPost
+		at := slices.IndexFunc(endpoints, func(ep endpoint) bool {
+			return strings.HasSuffix(path, ep.path)
+		})
+
+		if isPost && at >= 0 {
+			s.serve(endpoints[at])(w, r)
+			return
+		}
+
+		if !isPost && !strings.HasPrefix(path+"/", "/v1/") {
+			pages.ServeHTTP(w, r)
+			return
+		}
+
 		said := "there is no " + r.Method + " " + r.URL.Path + " here"
-		if r.URL.Path == "/v1/" { // looked at in a browser, to see whether it is right
+		if path == "/v1" { // looked at in a browser, to see whether it is right
 			said = "this is the base URL of gyrouter's API: it goes into your client, with your API key"
 		}
 
@@ -121,10 +132,17 @@ func (s *Server) Routes(mux *http.ServeMux, pages http.Handler) {
 var anonymous = &config.Key{ID: "anonymous", Name: "anonymous", Enabled: true}
 
 // secret is the API key a request carries. Both headers are read on every endpoint: Anthropic
-// clients send the second.
+// clients send the second. Some send the key in the first by itself.
 func secret(r *http.Request) string {
-	if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
+	auth := r.Header.Get("Authorization")
+
+	scheme, bearer, hasScheme := strings.Cut(auth, " ")
+	if hasScheme && strings.EqualFold(scheme, "Bearer") {
 		return bearer
+	}
+
+	if auth != "" && !hasScheme {
+		return auth
 	}
 
 	return r.Header.Get("x-api-key")
@@ -198,7 +216,7 @@ const keyOff = "this API key is turned off"
 
 // unauthorized tells apart what is mended in the client and what in the admin.
 func unauthorized(w http.ResponseWriter, r *http.Request, ep endpoint, cfg *config.Config) {
-	message := "there is no such API key here"
+	message := "there is no such API key here: it takes one from gyrouter's own Endpoint page"
 
 	switch sent := secret(r); {
 	case sent == "":

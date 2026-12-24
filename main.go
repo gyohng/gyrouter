@@ -193,7 +193,6 @@ func run(log *slog.Logger) error {
 	})
 	api.Routes(mux, pages)
 	ui.Routes(mux)
-	mux.Handle("/", pages)
 
 	servers := listeners(mux, domains, filepath.Join(dir, "acme"))
 	servers[0].RegisterOnShutdown(events.Close)
