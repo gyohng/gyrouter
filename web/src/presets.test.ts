@@ -117,6 +117,22 @@ test('an example starts its credential, with the key that is in it', () => {
   expect([curl, python].map(modelIn)).toEqual(['deepseek-chat', ''])
   expect(modelIn('model="a/b:free", max_tokens=4')).toBe('a/b:free')
 
+  const claude = `ANTHROPIC_BASE_URL=https://api.minimax.io/anthropic\nANTHROPIC_AUTH_TOKEN=${key}`
+  expect(start(claude)).toEqual(['MiniMax', 'messages', key])
+  expect(
+    start(`curl https://api.groq.com/openai/v1/models -H "Authorization: Bearer ${key}"`)
+  ).toEqual(['Groq', 'chat', key])
+
+  const deployed = 'https://me.openai.azure.com/openai/deployments/gpt',
+    azure = `curl "${deployed}/chat/completions?api-version=2024-10-21" -H "api-key: ${key}"`
+  expect(fromURL(azure)).toMatchObject({
+    baseURL: `${deployed}?api-version=2024-10-21`,
+    headers: 'api-key: {key}',
+  })
+
+  const plan = 'curl https://api.anthropic.com/v1/messages -H "Authorization: Bearer sk-ant-oat01-'
+  expect(start(`${plan}${key}"`)).toEqual(['Anthropic', 'messages', ''])
+
   expect(start('Read https://a.example/docs/v1 first')).toBeUndefined()
   expect(start('two words')).toBeUndefined()
 })

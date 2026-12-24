@@ -338,9 +338,10 @@ export function fromURL(text: string): Credential | undefined {
 
   if (!/^https?:/.test(address) || !URL.canParse(address)) return
 
-  const { origin, hostname, pathname } = new URL(address),
+  const { origin, hostname, pathname, search } = new URL(address),
     asLocal = (url: string) => (HERE.test(hostname) ? url.replace(hostname, 'localhost') : url),
-    path = pathname.replace(/(\/models)?\/*$/, ''),
+    root = pathname.replace(/(\/models|\/embeddings)?\/*$/, ''),
+    path = root.replace(/\/anthropic$/, '$&/v1'), // Claude Code adds that itself
     [api, end = ''] = Object.entries(REQUESTS).find(([, end]) => path.endsWith(end)) ?? [],
     baseURL = origin + (pathname === '/' ? '/v1' : path.slice(0, path.length - end.length))
 
@@ -363,25 +364,27 @@ export function fromURL(text: string): Credential | undefined {
     ...fresh(all.find(p => p.baseURL === '')!),
     name: unused(hostOf(address), config.credentials),
     apis: [api ?? (path.includes('/anthropic') ? 'messages' : 'chat')],
-    baseURL: reached(baseURL),
+    baseURL: reached(baseURL) + (search.startsWith('?api-version=') ? search : ''), // Azure's
   }
 }
 
-// In a vendor's example: an address that is called or named as the URL, and a key by its name, or
-// alone on its line. A key has a digit, which YOUR_API_KEY_GOES_HERE has not.
-const CALLED = /https?:\/\/[^\s"'`\\]+\/(completions|responses|messages)\b/,
+// In a vendor's example: an address that is called or named as the URL, or any beside a key; and a
+// key by its name, or alone on its line. A key has a digit, which YOUR_API_KEY_GOES_HERE has not.
+// The token of a Claude subscription is for its CLI alone.
+const CALLED = /https?:\/\/[^\s"'`\\]+\/(completions|responses|messages)\b(\?[^\s"'`\\]+)?/,
   NAMED = /(?<=url["']?\s*[:=]\s*["']?)https?:\/\/[^\s"'`\\,;]+/i,
-  ALONE = /^\s*https?:\/\/\S+\s*$/m,
+  ANY = /https?:\/\/[^\s"'`\\,;]+/,
   KEY =
-    /(?:bearer\s+|(?:key|token)["']?\s*[:=]\s*["']?|^\s*(?=[\w.-]+\s*$))(?=[\w.-]*\d)([\w.-]{20,})/im
+    /(?:bearer\s+|(?:key|token)["']?\s*[:=]\s*["']?|^\s*(?=[\w.-]+\s*$))(?=[\w.-]*\d)(?!sk-ant-oat)([\w.-]{20,})/im
 
 // fromExample is the credential of a curl command, a few lines of code or an .env.
 function fromExample(text: string) {
   const key = KEY.exec(text)?.[1] ?? '',
-    [address] = CALLED.exec(text) ?? NAMED.exec(text) ?? ((key && ALONE.exec(text)) || []),
-    c = address && fromURL(address)
+    [address] = CALLED.exec(text) ?? NAMED.exec(text) ?? ((key && ANY.exec(text)) || []),
+    c = address ? fromURL(address) : undefined
 
-  return c ? { ...c, key } : undefined
+  const isAzure = /(?<!x-)api-key["']?:/i.test(text)
+  return c && { ...c, key, ...(isAzure && { headers: 'api-key: {key}' }) }
 }
 
 // modelIn is the model an example asks for.
