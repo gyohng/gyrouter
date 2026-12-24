@@ -169,7 +169,7 @@ q-page.page
         tbody
           tr(v-for="m in models" :key="m.id")
             td
-              ModelName(:id="m.id")
+              ModelName(:id="m.id" :title="m.id")
             td.r(v-for="k in groups" :key="k.id" :class="heat(cell(m.id, k.id))")
               router-link.to(
                 v-if="cells.has(`${m.id} ${k.id}`)"
@@ -198,11 +198,11 @@ q-page.page
             v-for="g in lines"
             :key="g.id"
             :class="{ pick: g.id && by in DRILL }"
-            @click="drill(g.id)"
+            @click="$event.detail > 1 || drill(g.id)"
           )
             td
               i.key(:class="colour(g.id)")
-              ModelName(v-if="by === 'model'" :id="g.id")
+              ModelName(v-if="by === 'model'" :id="g.id" :title="g.id")
               span(v-else :title="g.name") {{ g.name }}
             td.r(v-for="f in figures" :key="f.name")
               router-link.to(

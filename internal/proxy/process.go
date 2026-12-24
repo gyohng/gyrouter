@@ -116,7 +116,7 @@ func (c *call) asked(ctx context.Context, l route.Leaf, step *Step) *route.Failu
 	case errors.As(err, &unfit):
 		return refusal("%v", err)
 	case ctx.Err() != nil:
-		failed = quiet.lost(cutShort)
+		return c.cutOff(false, quiet)
 	default:
 		failed = route.Classify(http.StatusOK, nil, []byte(err.Error()), time.Now())
 	}

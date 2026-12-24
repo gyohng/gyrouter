@@ -25,7 +25,7 @@ q-layout(view="lHh LpR lFf")
         q-icon(:name="sym.symOutlinedSearch")
         | Jump
       CoolingMenu
-      a.live(href="/log" title="The log" @click.prevent="router.push('/log')")
+      a.live(href="/log" title="The log" @click.exact.prevent="router.push('/log')")
         i.st(:class="pulse.glyph")
         | {{ pulse.label }}
       a(href="/login" @click.prevent="leave")
@@ -116,6 +116,12 @@ function leaveSearch(e: KeyboardEvent, search: HTMLInputElement) {
   }
 }
 
+// The Settings save a field as it is left.
+function retouch(field: HTMLElement | null) {
+  field?.blur()
+  field?.focus()
+}
+
 // The letter pressed with ⌘ or Ctrl: by the key's place where the layout has no Latin one.
 function chorded(e: KeyboardEvent) {
   if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return ''
@@ -142,7 +148,7 @@ function shortcut(e: KeyboardEvent) {
 
     const save = submit('.q-dialog') ?? submit('.q-page')
     if (save) save.click()
-    else (document.activeElement as HTMLElement | null)?.blur() // Settings saves a field as it is left
+    else retouch(document.activeElement as HTMLElement | null)
     return
   }
 

@@ -147,7 +147,7 @@ q-page.page
                 td {{ moment(r.ts) }}
                 td(:title="keyName(r.key)") {{ keyName(r.key) }}
                 td
-                  ModelName(:id="r.model")
+                  ModelName(:id="r.model" :title="r.model")
                 td
                   .via(
                     v-if="r.credential"
@@ -183,7 +183,7 @@ q-page.page
                 td {{ moment(r.ts) }}
                 td(:title="keyName(r.key)") {{ keyName(r.key) }}
                 td
-                  ModelName(:id="r.model")
+                  ModelName(:id="r.model" :title="r.model")
                 td
                   .via(:title="Object.values(where(r)).filter(Boolean).join(' → ')")
                     b(v-if="where(r).credential") {{ where(r).credential }}

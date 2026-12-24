@@ -47,6 +47,7 @@ type Server struct {
 	runs    sync.Mutex
 	running map[int64]*Running
 	next    int64
+	closing bool
 
 	holds sync.Mutex
 	held  map[string]hold // by "<key>/<response id>"

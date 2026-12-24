@@ -379,7 +379,7 @@ async function discover() {
   const isChanged = () => JSON.stringify(form) !== was
 
   if ((await attempt(learn)) && !isChanged()) {
-    Notify.create({ message: 'Nothing new: it is all here' })
+    Notify.create({ message: 'Nothing new is known of it' })
   }
 }
 

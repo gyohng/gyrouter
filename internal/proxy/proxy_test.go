@@ -1130,6 +1130,20 @@ func TestStop(t *testing.T) {
 	}
 }
 
+func TestClose(t *testing.T) {
+	w := newWorld(t, nil)
+
+	w.plays["a/m"] = []http.HandlerFunc{func(rw http.ResponseWriter, r *http.Request) {
+		w.s.Close()
+		<-r.Context().Done()
+	}}
+
+	got := w.post("/v1/chat/completions", ask)
+	if got.status != 503 || !strings.Contains(got.body, "stopped by gyrouter") {
+		t.Errorf("the client got %d %s", got.status, got.body)
+	}
+}
+
 func TestStopMidway(t *testing.T) {
 	w := newWorld(t, nil)
 

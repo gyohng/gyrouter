@@ -144,7 +144,7 @@ func (s *Server) standing() []step {
 }
 
 var (
-	errMissing = errors.New("there is no such thing")
+	errMissing = errors.New("that is not here any more")
 	errLate    = errors.New("something else was changed since: it can no longer be undone")
 	errOrder   = errors.New("an order names every one, once")
 )

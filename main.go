@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -241,9 +242,10 @@ func run(log *slog.Logger) error {
 
 	signal.Stop(stop) // a second Ctrl+C ends it at once
 
-	if n := len(api.Running()); n > 0 {
+	running := api.Running()
+	if len(running) > 0 {
 		log.Info("finishing what is being answered, for thirty seconds at most; Ctrl+C again ends it now",
-			"answers", n)
+			"answers", len(running))
 	}
 
 	// Answers in flight get thirty seconds to finish.
@@ -256,23 +258,28 @@ func run(log *slog.Logger) error {
 		}
 	}
 
-	// The servers know nothing of the answers over Tailscale. What does not finish is stopped, for
-	// the log to have it.
-	drain(ctx, api)
-	for _, r := range api.Running() {
-		api.Stop(r.ID)
+	// The servers know nothing of the answers over Tailscale, where new requests still come in.
+	// What does not finish is stopped, for the log to have it; a CLI may take two seconds to quit.
+	if n := len(running); n > 0 {
+		drain(ctx, api, running[n-1].ID)
 	}
+	api.Close()
 
-	last, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	last, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
-	drain(last, api)
+	drain(last, api, math.MaxInt64)
 
 	return kept.State(limits.Stated(cfg.Snapshot().Trackers))
 }
 
-// drain waits until nothing is being answered, or ctx is over.
-func drain(ctx context.Context, api *proxy.Server) {
-	for len(api.Running()) > 0 && ctx.Err() == nil {
+// drain waits until every request up to newest is answered, or ctx is over.
+func drain(ctx context.Context, api *proxy.Server, newest int64) {
+	for ctx.Err() == nil {
+		running := api.Running() // the oldest first
+		if len(running) == 0 || running[0].ID > newest {
+			return
+		}
+
 		time.Sleep(50 * time.Millisecond)
 	}
 }

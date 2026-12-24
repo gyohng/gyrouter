@@ -134,6 +134,9 @@
         @click="tryAgain([keyOf(t)])"
       )
 
+    .why(v-else-if="t.credential && !t.model && refusals.has(t.credential)")
+      .hint Its models could not be listed, so type the name. {{ refusals.get(t.credential) }}
+
     .more(v-if="open.has(t)")
       //- What shapes an HTTP request means nothing to a process.
       template(v-if="credentialOf(t.credential)?.method === 'http'")
@@ -245,6 +248,7 @@ const others = computed(() => modelsByName.value.map(m => m.id).filter(id => id 
 
 // What each credential's upstream says it has, asked once for as long as this list lives.
 const lists = new Map<string, Listed[]>()
+const refusals = reactive(new Map<string, string>())
 const early = new Set<Target>() // named before their list came
 
 const offered = new Set<Target>() // given a credential, and not yet asked for a model
@@ -255,7 +259,11 @@ type Done = (apply: () => void, then?: (field: QSelect) => void) => void
 
 async function known(id: string) {
   if (!lists.has(id)) {
-    lists.set(id, await upstreamModels(id).catch(() => []))
+    const none = (e: Error) => {
+      refusals.set(id, e.message)
+      return []
+    }
+    lists.set(id, await upstreamModels(id).catch(none))
 
     for (const e of early) {
       if (e.credential !== id) continue

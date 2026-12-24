@@ -791,6 +791,9 @@ func (c *call) fail(f *route.Failure) int {
 		}
 
 		status, f.Message = 499, errStopped.Error()
+		if c.s.isClosing() {
+			status = http.StatusServiceUnavailable // which a client tries again
+		}
 
 	case route.RateLimit, route.Quota:
 		status, kind = http.StatusTooManyRequests, "rate_limit_error"

@@ -312,6 +312,15 @@ function holding({ credentials, models, keys }: Partial<Holding>) {
   return each.filter(Boolean).join(', ') || 'nothing'
 }
 
+// The parser's own words would show a piece of the file, which can be a key.
+function readable(text: string) {
+  try {
+    return read(text)
+  } catch {
+    return {}
+  }
+}
+
 // The file says itself whether it is a config, to replace this one, or a backup to add to it.
 async function bring(e: Event) {
   const input = e.target as HTMLInputElement
@@ -321,11 +330,14 @@ async function bring(e: Event) {
 
   let theirs: Theirs = {}
   const opened = async () => {
-    theirs = (read(await chosen.text()) ?? {}) as typeof theirs
+    const text = await chosen.text()
+    theirs = (readable(text) ?? {}) as typeof theirs
     const { credentials, models, keys, policies, providerConnections } = theirs
 
     if (!credentials && !models && !keys && !policies && !providerConnections)
-      throw new Error(`${chosen.name} is neither a config of gyrouter's nor a 9router backup`)
+      throw new Error(
+        `${chosen.name} is damaged, or neither a config of gyrouter's nor a 9router backup`
+      )
   }
   if (!(await attempt(opened))) return
 

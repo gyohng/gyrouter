@@ -108,6 +108,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep")
               @click="isShown = !isShown"
             )
             q-btn.icon.small(
+              v-if="form.key"
               flat
               :icon="symOutlinedContentCopy"
               aria-label="Copy"

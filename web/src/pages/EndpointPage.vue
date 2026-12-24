@@ -124,7 +124,7 @@ q-page.page
               th.gt-sm(v-if="hasNotes" scope="col" style="width: 12%") Note
               th.gt-sm(scope="col" style="width: 200px") Last 24h
               th(scope="col" style="width: 68px") Enabled
-              th.gt-xs(scope="col" style="width: 5%" aria-label="Edit")
+              th.gt-xs(scope="col" style="width: 40px" aria-label="Edit")
           tbody
             tr(v-for="k in keysByName" :key="k.id" @click="edit(k)")
               td

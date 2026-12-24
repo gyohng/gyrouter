@@ -49,8 +49,9 @@ function press(e: PointerEvent) {
   touched = e.pointerType === 'touch' ? e.timeStamp : Infinity
 }
 
+// The second click of a double one would open what the first led to.
 function open(e: MouseEvent, t: number) {
-  if (e.timeStamp - touched < HOLD) emit('open', t)
+  if (e.detail < 2 && e.timeStamp - touched < HOLD) emit('open', t)
 }
 
 // The scale ends on a round figure that quarters well.

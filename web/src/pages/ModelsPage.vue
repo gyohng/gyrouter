@@ -248,7 +248,7 @@ q-page.page
                   size="30px"
                 )
               .lane
-                ModelName(:id="m.id")
+                ModelName(:id="m.id" :title="m.id")
                 span.chip(v-if="m.targets.some(t => t.use)") combo
                 span.chip(v-else-if="(config.kinds[m.id] ?? 'chat') !== 'chat'") {{ config.kinds[m.id] }}
             td

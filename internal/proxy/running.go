@@ -82,6 +82,24 @@ func (s *Server) Running() []Running {
 	return all
 }
 
+// Close cancels all that is running, for gyrouter to go down.
+func (s *Server) Close() {
+	s.runs.Lock()
+	defer s.runs.Unlock()
+
+	s.closing = true
+	for _, r := range s.running {
+		r.stop()
+	}
+}
+
+func (s *Server) isClosing() bool {
+	s.runs.Lock()
+	defer s.runs.Unlock()
+
+	return s.closing
+}
+
 // Stop cancels a running request; one that has ended already is left as it is.
 func (s *Server) Stop(id int64) {
 	s.runs.Lock()

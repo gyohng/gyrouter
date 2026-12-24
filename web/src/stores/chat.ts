@@ -218,8 +218,10 @@ async function keepAnswer(chat: Chat) {
     try {
       return await keep(chat)
     } catch (e) {
-      if (e instanceof Refused || isLeaving || i === 45 || !chats.running.has(chat.id)) throw e
+      if (e instanceof Refused || isLeaving || i === 45) throw e
+
       await new Promise(done => setTimeout(done, 2000))
+      if (!chats.running.has(chat.id)) return // deleted meanwhile
     }
   }
 }

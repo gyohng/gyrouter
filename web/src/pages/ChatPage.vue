@@ -22,7 +22,8 @@ q-page.page(@dragover="over" @drop="dropped")
           :key="c.id"
           :aria-current="c.id === draftID() || undefined"
           :title="c.title"
-          @click="pick(c.id, c.found)"
+          :href="`/chat?id=${c.id}`"
+          @click.exact.prevent="pick(c.id, c.found)"
         )
           i.st.busy(v-if="chats.running.has(c.id)")
           span.grow
@@ -33,7 +34,7 @@ q-page.page(@dragover="over" @drop="dropped")
             flat
             :icon="symOutlinedDelete"
             :aria-label="`Delete ${c.title}`"
-            @click.stop="drop(c.id, c.title)"
+            @click.stop.prevent="drop(c.id, c.title)"
           )
       .empty(v-if="!chats.list.length && chats.failure")
         | {{ chats.failure }}

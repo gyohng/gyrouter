@@ -13,6 +13,28 @@ window.addEventListener(
   { capture: true }
 )
 
+// Text dragged over in a row is to be copied: letting go of it does not open the row.
+let from = 0
+window.addEventListener('pointerdown', e => (from = e.clientX), { capture: true })
+window.addEventListener(
+  'click',
+  e => {
+    const isDrag = e.detail > 0 && Math.abs(e.clientX - from) > 4
+    const isRow = e.target instanceof Element && e.target.closest('tr')
+    if (isDrag && isRow && getSelection()?.type === 'Range') e.stopPropagation()
+  },
+  { capture: true }
+)
+
+// A button that is only an icon tells its name when pointed at, as it is at that moment.
+document.addEventListener('pointerover', e => {
+  const button = (e.target as Element).closest<HTMLElement>('.q-btn.icon[aria-label]')
+  if (!button || button.title) return
+
+  button.title = button.ariaLabel!
+  button.addEventListener('pointerleave', () => button.removeAttribute('title'), { once: true })
+})
+
 // What is typed here is ids, addresses, keys and searches, which a phone would capitalize and
 // correct. A field for prose says so by an autocapitalize of its own. Safari picks its keyboard
 // before it tells of the focus, so a field is told as it appears.
