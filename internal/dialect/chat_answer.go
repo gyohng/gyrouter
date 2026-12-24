@@ -264,12 +264,7 @@ func (rd *chatReader) release() []Event {
 
 // event is a proof an upstream sent in OpenRouter's form.
 func (p chatProof) event() (Event, bool) {
-	origin := Chat
-	for dialect, format := range proofFormats {
-		if p.Format == format {
-			origin = dialect
-		}
-	}
+	origin := p.origin()
 
 	switch {
 	case p.Type == "reasoning.encrypted" && origin == Messages:

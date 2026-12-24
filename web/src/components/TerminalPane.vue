@@ -3,14 +3,14 @@ section.sec(ref="pane")
   header
     h2 Terminal
     span.hint(v-if="isTyping")
-      | Press Enter to {{ isInstalled ? '' : 'install it and' }} sign in. This closes once you are signed in. The shell is not sandboxed.
+      | Press Enter to {{ aim }}. This closes once that is done. The shell is not sandboxed.
     span.hint(v-else)
       | A shell with this credential's home and environment. It is not sandboxed.
       template(v-if="cli") &nbsp;#[span.mono {{ cli.login }}] signs in.
       | &nbsp;Shift+Tab leaves it.
     .lane.push
       q-btn.small(
-        v-if="cli && !isTyping"
+        v-if="cli?.install && !isTyping"
         label="Update"
         title="Types the command that installs its latest version, for every credential"
         @click="update"
@@ -35,9 +35,15 @@ import { shell } from '@/api/terminal'
 import type { Cli } from '@/clis'
 
 // Where the operator signs a credential's CLI in, or installs one.
-// typing: signing in is wanted now.
-const props = defineProps<{ credential: string; cli?: Cli; typing?: boolean }>()
-const emit = defineEmits<{ done: []; signed: [] }>()
+// typing: signing in is wanted now. hasToken: its environment has a token, so that a CLI only
+// has to be installed.
+const props = defineProps<{
+  credential: string
+  cli?: Cli
+  typing?: boolean
+  hasToken?: boolean
+}>()
+const emit = defineEmits<{ done: []; signed: [byLogin: boolean] }>()
 
 const pane = useTemplateRef<HTMLElement>('pane'),
   screen = useTemplateRef<HTMLElement>('screen'),
@@ -45,6 +51,11 @@ const pane = useTemplateRef<HTMLElement>('pane'),
 
 // The command that signs in is typed for them, and the one that installs what is missing.
 const isTyping = computed(() => !!props.cli && (props.typing || !isInstalled.value))
+const isLogin = computed(() => isInstalled.value || !props.hasToken)
+
+const aim = computed(() =>
+  [!isInstalled.value && 'install it', isLogin.value && 'sign in'].filter(Boolean).join(' and ')
+)
 
 const tokens = getComputedStyle(document.documentElement)
 const token = (name: string) => tokens.getPropertyValue(name).trim()
@@ -115,12 +126,13 @@ onMounted(() => {
     // Once the shell has said something, it is there to be typed to.
     // It ends by itself after a login that went well.
     const { install, login } = props.cli!
-    send(typed.encode(`${isInstalled.value ? '' : `${install} && `}${login} && exit`))
+    const steps = [!isInstalled.value && install, isLogin.value && login, 'exit']
+    send(typed.encode(steps.filter(Boolean).join(' && ')))
     isTyped = true
   }
 
   socket.onclose = e => {
-    if (isTyping.value && e.code === 1000) emit('signed')
+    if (isTyping.value && e.code === 1000) emit('signed', isLogin.value)
     else term.write('\r\nThe shell has ended.\r\n')
   }
 })

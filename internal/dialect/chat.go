@@ -73,6 +73,17 @@ var proofFormats = map[string]string{
 	Messages: "anthropic-claude-v1", Responses: "openai-responses-v1",
 }
 
+// origin is the dialect a proof came from.
+func (p chatProof) origin() string {
+	for dialect, format := range proofFormats {
+		if p.Format == format {
+			return dialect
+		}
+	}
+
+	return Chat
+}
+
 type chatPart struct {
 	Type         string         `json:"type"`
 	Text         string         `json:"text,omitzero"`
@@ -306,12 +317,7 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 				result.Cache, said[n-1].Cache = said[n-1].Cache, ""
 			}
 
-			// Results that follow one another are one turn.
-			if n := len(r.Messages); n > 0 && r.Messages[n-1].isResults() {
-				r.Messages[n-1].Blocks = append(r.Messages[n-1].Blocks, result)
-			} else {
-				r.Messages = append(r.Messages, Message{Role: "user", Blocks: []Block{result}})
-			}
+			r.addResult(result)
 
 		default:
 			said := chatBlocks(m.Content)
@@ -324,6 +330,16 @@ func (chatCodec) Parse(body []byte) (*Request, error) {
 	r.settle()
 
 	return r, nil
+}
+
+// addResult adds the result of a tool call. Those that follow one another are one turn.
+func (r *Request) addResult(result Block) {
+	if n := len(r.Messages); n > 0 && r.Messages[n-1].isResults() {
+		r.Messages[n-1].Blocks = append(r.Messages[n-1].Blocks, result)
+		return
+	}
+
+	r.Messages = append(r.Messages, Message{Role: "user", Blocks: []Block{result}})
 }
 
 func (m Message) isResults() bool {
@@ -392,12 +408,7 @@ func (m chatMessage) blocks() []Block {
 	said := m.thought()
 
 	for _, p := range m.ReasoningDetails {
-		origin := Chat
-		for dialect, format := range proofFormats {
-			if p.Format == format {
-				origin = dialect
-			}
-		}
+		origin := p.origin()
 
 		switch {
 		case p.Type == "reasoning.encrypted" && origin == Messages:

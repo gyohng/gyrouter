@@ -272,7 +272,7 @@ func TestAnswered(t *testing.T) {
 
 	f.expect("one", "a/m b/m", "")
 
-	_, _, answered := f.r.State()
+	_, answered := f.r.State()
 	if len(answered) != 1 || !answered["b/m"].Equal(f.clock) {
 		t.Fatalf("answered %v; want b/m at %v alone", answered, f.clock)
 	}
@@ -324,12 +324,12 @@ func TestRestore(t *testing.T) {
 	before.fails["a/m"] = &Failure{Class: Quota, Message: "balance has run out"}
 	before.expect("one", "a/m b/m", "")
 
-	cooling, _, answered := before.r.State()
+	cooling, answered := before.r.State()
 
 	f := newFixture(t)
 	f.r.Restore(cooling, answered)
 
-	if _, _, got := f.r.State(); !got["b/m"].Equal(before.clock) {
+	if _, got := f.r.State(); !got["b/m"].Equal(before.clock) {
 		t.Errorf("answered before the restart: %v", got)
 	}
 
@@ -338,7 +338,7 @@ func TestRestore(t *testing.T) {
 	f.clock = f.clock.Add(5 * time.Minute)
 	f.expect("one", "a/m", "") // probed, and it answered
 
-	if cooling, _, _ := f.r.State(); len(cooling) != 0 {
+	if cooling, _ := f.r.State(); len(cooling) != 0 {
 		t.Errorf("still cooling: %+v", cooling)
 	}
 }

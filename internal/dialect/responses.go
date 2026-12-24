@@ -322,12 +322,7 @@ func (r *Request) items(input jsontext.Value) error {
 		case "function_call_output", "custom_tool_call_output":
 			result := Block{Kind: "result"}
 			result.Result = &Result{ID: it.CallID, Blocks: responsesBlocks(it.Output)}
-
-			if n := len(r.Messages); n > 0 && r.Messages[n-1].isResults() {
-				r.Messages[n-1].Blocks = append(r.Messages[n-1].Blocks, result)
-			} else {
-				r.Messages = append(r.Messages, Message{Role: "user", Blocks: []Block{result}})
-			}
+			r.addResult(result)
 
 		case "tool_search_output", "additional_tools":
 			r.declare("", it.Tools)

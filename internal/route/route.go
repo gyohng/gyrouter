@@ -631,9 +631,8 @@ type Cooling struct {
 	Reset   time.Time `json:"reset,omitzero"` // when the upstream said its limit lifts
 }
 
-// State is what is cooling down, how many requests each credential has in flight, and when
-// each target last answered.
-func (r *Router) State() (cooling []Cooling, busy map[string]int, answered map[string]time.Time) {
+// State is what is cooling down, and when each target last answered.
+func (r *Router) State() (cooling []Cooling, answered map[string]time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -643,7 +642,7 @@ func (r *Router) State() (cooling []Cooling, busy map[string]int, answered map[s
 
 	slices.SortFunc(cooling, func(a, b Cooling) int { return strings.Compare(a.Key, b.Key) })
 
-	return cooling, maps.Clone(r.busy), maps.Clone(r.answered)
+	return cooling, maps.Clone(r.answered)
 }
 
 // Asked is the cooldowns of what is still asked. A target that was parked or deleted under a

@@ -230,8 +230,9 @@ q-form(:inert="isHeld" @submit="keep")
     :credential="item.id"
     :cli="cli"
     :typing="isSigningUp"
+    :has-token="hasToken"
     @done="isAtTerminal = false"
-    @signed="signedIn"
+    @signed="loggedIn"
   )
 
   SaveBar(:is-new="!item.id")
@@ -341,7 +342,10 @@ const isSignedOut = props.item.auth === 'oauth' && !props.item.oauth?.expires
 // A script or a terminal program has no list of models: one is named by hand.
 const isListless = ['script', 'tmux'].includes(props.item.method)
 
-const isToSignIn = !!cli.value && !props.item.env.includes(`${TOKEN}=`)
+const isToken = (line: string) => line.startsWith(`${TOKEN}=`)
+const hasToken = computed(() => props.item.env.split('\n').some(isToken))
+
+const isToSignIn = !!cli.value && !hasToken.value
 
 const isShown = ref(false),
   isImporting = ref(props.isNew && !isToSignIn && !isSignedOut && !isListless),
@@ -398,7 +402,7 @@ function addModels() {
   else isImporting.value = true
 }
 
-onMounted(() => props.isNew && isListless && addModels())
+onMounted(() => props.isNew && isListless && !isToSignIn && addModels())
 
 useAsked(() => void nextTick(() => keyField.value?.select()), 'key')
 
@@ -426,6 +430,17 @@ function signIn() {
   isSigningUp.value = !!cli.value
   isAtTerminal.value = true
   logins.value++ // a terminal already open starts afresh, to have the login typed
+}
+
+// A token in the environment would be taken before the login just made.
+async function loggedIn(byLogin: boolean) {
+  if (byLogin && hasToken.value) {
+    const env = props.item.env.split('\n').filter(line => !isToken(line))
+    const isSaved = await attempt(() => save('credentials', { ...props.item, env: env.join('\n') }))
+    if (!isSaved) return
+  }
+
+  await signedIn()
 }
 
 async function signedIn() {

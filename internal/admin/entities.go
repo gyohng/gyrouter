@@ -76,7 +76,7 @@ func (s *Server) change(w http.ResponseWriter, saved any, edit func(c *config.Co
 // release ends the cooldowns of accounts that are gone or parked, and of targets no model has.
 func (s *Server) release() {
 	now := s.Config.Snapshot()
-	cooling, _, _ := s.Router.State()
+	cooling, _ := s.Router.State()
 
 	for _, c := range cooling {
 		if !now.Asks(c.Key) {

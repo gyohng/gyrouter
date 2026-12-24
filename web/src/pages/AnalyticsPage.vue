@@ -560,7 +560,7 @@ const breadth = computed(() => {
   return { name, all, table: Math.max(isNarrow ? 0 : 950, least) }
 })
 
-// The models keyName use the costs leave out, the most used first. A price counts from when it is
+// The models whose use the costs leave out, the most used first. A price counts from when it is
 // set, and is that of the model that answered.
 const uncounted = computed(() => {
   const isPriceless = ({ uncosted, group: [, , account, , served] }: Sum) =>

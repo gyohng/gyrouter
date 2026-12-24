@@ -302,7 +302,8 @@ const urls = computed(() => {
   if (ts.state === 'running') {
     const url = `${ts.https ? 'https' : 'http'}://${ts.name}`
     const through = ts.funnel ? 'Your tailnet and, by Funnel, the internet' : 'Your tailnet only'
-    rows.push({ name: 'Tailnet', url, reach: through })
+    if (url === location.origin) rows[0]!.reach = through
+    else rows.push({ name: 'Tailnet', url, reach: through })
   }
 
   return rows
@@ -326,8 +327,12 @@ function search(typed: string, done: (change: () => void) => void) {
   done(() => (find.value = typed === model.value ? '' : typed))
 }
 
-// The snippet is for another machine: the public URL, or else any but this page's.
-const base = computed(() => publics.value[0] ?? (urls.value[1] ?? urls.value[0]!).url)
+// The snippet is for another machine: the public URL, or this page's where a proxy gave it a
+// certificate, or else any but this page's.
+const isSecure = location.protocol === 'https:'
+const base = computed(
+  () => publics.value[0] ?? (isSecure ? location.origin : (urls.value[1] ?? urls.value[0]!).url)
+)
 // where alone that URL is of use, if it is not everywhere
 const bound = computed(() => {
   if (isLocal(base.value)) return 'on this machine only'
@@ -478,7 +483,7 @@ async function copySnippet() {
     if (!isMade) return
   }
 
-  if (!(await copy(snippet(secret.value), 'Snippet'))) return
+  if (!(await copy(snippet(secret.value), `Setup for ${client.value}`))) return
 
   copied.value = keyID.value
   heard.value = undefined

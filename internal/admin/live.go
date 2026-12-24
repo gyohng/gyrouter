@@ -60,7 +60,7 @@ type State struct {
 }
 
 func (s *Server) now() (State, error) {
-	cooling, _, answered := s.Router.State()
+	cooling, answered := s.Router.State()
 	logged, err := s.Store.Last()
 
 	return State{

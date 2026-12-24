@@ -71,16 +71,15 @@ ${context ? `model_context_window = ${context}\n` : ''}model_provider = "gyroute
 [model_providers.gyrouter]
 name = "gyrouter"
 base_url = "${base}/v1"
-env_key = "GYROUTER_API_KEY"
+experimental_bearer_token = "${key}"
 wire_api = "responses"
 EOF
-export GYROUTER_API_KEY=${key}
 codex --profile gyrouter`,
   },
   {
     name: 'opencode',
     minds: true,
-    snippet: (base, key, models) => `// opencode.json
+    snippet: (base, key, models) => `// ~/.config/opencode/opencode.json
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "gyrouter/${models[0].id}",
@@ -132,5 +131,11 @@ print(reply.choices[0].message.content)`,
   -H "Authorization: Bearer ${key}" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "${id}", "messages": ${HELLO}}'`,
+  },
+  {
+    name: 'Other apps',
+    snippet: (base, key, models) => `Base URL: ${base}/v1
+API key: ${key}
+Model: ${models.map(m => m.id).join(', ')}`,
   },
 ]

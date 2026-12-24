@@ -9,10 +9,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -275,33 +277,7 @@ func (s *Store) Sweep(days, bodyRows int) error {
 // Learned is everything the upstreams have taught, by target:
 // "<credential id>/<upstream model>/<dialect>".
 func (s *Store) Learned() (map[string]quirk.Learned, error) {
-	rows, err := s.r.Query(`SELECT target, fixes FROM learned`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	all := map[string]quirk.Learned{}
-
-	for rows.Next() {
-		var (
-			target string
-			fixes  []byte
-			l      quirk.Learned
-		)
-
-		if err := rows.Scan(&target, &fixes); err != nil {
-			return nil, err
-		}
-
-		if err := json.Unmarshal(fixes, &l); err != nil {
-			return nil, fmt.Errorf("learned about %s: %w", target, err)
-		}
-
-		all[target] = l
-	}
-
-	return all, rows.Err()
+	return kept[quirk.Learned](s.r, `SELECT target, fixes FROM learned`)
 }
 
 func (s *Store) Learn(target string, l quirk.Learned) error {
@@ -324,59 +300,20 @@ func (s *Store) Forget(target string) error {
 
 // Cooling is what the router was leaving alone when it last said.
 func (s *Store) Cooling() ([]route.Cooling, error) {
-	rows, err := s.r.Query(`SELECT state FROM cooling`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
+	all, err := kept[route.Cooling](s.r, `SELECT key, state FROM cooling`)
 
-	var all []route.Cooling
-
-	for rows.Next() {
-		var (
-			state []byte
-			c     route.Cooling
-		)
-
-		if err := rows.Scan(&state); err != nil {
-			return nil, err
-		}
-
-		if err := json.Unmarshal(state, &c); err != nil {
-			return nil, fmt.Errorf("cooling: %w", err)
-		}
-
-		all = append(all, c)
-	}
-
-	return all, rows.Err()
+	return slices.Collect(maps.Values(all)), err
 }
 
 // Cool keeps what the router is leaving alone, so that a restart does not forget an
 // account that is out of quota.
 func (s *Store) Cool(all []route.Cooling) error {
-	tx, err := s.w.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	if _, err := tx.Exec(`DELETE FROM cooling`); err != nil {
-		return err
-	}
-
+	byKey := map[string]route.Cooling{}
 	for _, c := range all {
-		state, err := json.Marshal(c)
-		if err != nil {
-			return err
-		}
-
-		if _, err := tx.Exec(`INSERT INTO cooling VALUES (?1, CAST(?2 AS TEXT))`, c.Key, state); err != nil {
-			return err
-		}
+		byKey[c.Key] = c
 	}
 
-	return tx.Commit()
+	return replace(s.w, "cooling", byKey)
 }
 
 // Stated is what the upstreams' answers had said of their limits when gyrouter stopped.
@@ -411,23 +348,60 @@ func (s *Store) Stated() (map[string]quota.Reading, error) {
 }
 
 func (s *Store) State(all map[string]quota.Reading) error {
-	tx, err := s.w.Begin()
+	return replace(s.w, "stated", all)
+}
+
+// kept reads a table of keys and what is kept as JSON under each.
+func kept[T any](db *sql.DB, query string) (map[string]T, error) {
+	rows, err := db.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	all := map[string]T{}
+
+	for rows.Next() {
+		var (
+			key  string
+			text []byte
+			v    T
+		)
+
+		if err := rows.Scan(&key, &text); err != nil {
+			return nil, err
+		}
+
+		if err := json.Unmarshal(text, &v); err != nil {
+			return nil, fmt.Errorf("what is kept of %s: %w", key, err)
+		}
+
+		all[key] = v
+	}
+
+	return all, rows.Err()
+}
+
+// replace writes such a table anew.
+func replace[T any](db *sql.DB, table string, all map[string]T) error {
+	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
-	if _, err := tx.Exec(`DELETE FROM stated`); err != nil {
+	if _, err := tx.Exec(`DELETE FROM ` + table); err != nil {
 		return err
 	}
 
-	for source, r := range all {
-		said, err := json.Marshal(r)
+	for key, v := range all {
+		text, err := json.Marshal(v)
 		if err != nil {
 			return err
 		}
 
-		if _, err := tx.Exec(`INSERT INTO stated VALUES (?1, CAST(?2 AS TEXT))`, source, said); err != nil {
+		_, err = tx.Exec(`INSERT INTO `+table+` VALUES (?1, CAST(?2 AS TEXT))`, key, text)
+		if err != nil {
 			return err
 		}
 	}

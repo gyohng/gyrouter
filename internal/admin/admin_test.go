@@ -104,7 +104,7 @@ func newDesk(t *testing.T) *desk {
 	router := route.New()
 	router.Changed = func() {
 		events.State("cooling", func() any {
-			cooling, _, _ := router.State()
+			cooling, _ := router.State()
 			return cooling
 		})
 	}
@@ -401,7 +401,7 @@ func TestDeletes(t *testing.T) {
 	d.ok("DELETE", "/api/policies/"+p.ID, "", nil)
 	d.ok("DELETE", "/api/credentials/"+a, "", nil)
 
-	if cooling, _, _ := d.s.Router.State(); len(cooling) != 1 || cooling[0].Key != b {
+	if cooling, _ := d.s.Router.State(); len(cooling) != 1 || cooling[0].Key != b {
 		t.Errorf("cooling after the deletion: %+v", cooling)
 	}
 
@@ -437,7 +437,7 @@ func TestCooldownOfDroppedTarget(t *testing.T) {
 	}{{"one", 1}, {"two", 0}} {
 		d.ok("DELETE", "/api/models", fmt.Sprintf("[%q]", step.model), nil)
 
-		if cooling, _, _ := d.s.Router.State(); len(cooling) != step.left {
+		if cooling, _ := d.s.Router.State(); len(cooling) != step.left {
 			t.Errorf("without %s, cooling is %+v", step.model, cooling)
 		}
 	}

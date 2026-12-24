@@ -114,7 +114,7 @@ func run(log *slog.Logger) error {
 		defer keeping.Unlock()
 
 		asked := func() []route.Cooling {
-			cooling, _, _ := router.State()
+			cooling, _ := router.State()
 			return route.Asked(cfg.Snapshot(), cooling)
 		}
 

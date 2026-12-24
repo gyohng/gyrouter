@@ -29,10 +29,13 @@ const CLIS: Record<string, Cli> = {
   },
 }
 
-// One given by its path signs in by that path.
+// One given by its path signs in by that path, and is not ours to install.
 export function cliOf({ command }: Credential): Cli | undefined {
   const path = command.split(' ')[0]!,
     cli = CLIS[path.slice(path.lastIndexOf('/') + 1)]
 
-  return cli && { ...cli, login: path + cli.login.slice(cli.login.indexOf(' ')) }
+  if (!cli) return
+
+  const login = path + cli.login.slice(cli.login.indexOf(' '))
+  return { login, install: path.includes('/') ? '' : cli.install }
 }

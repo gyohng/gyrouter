@@ -84,17 +84,6 @@ func (rd *responsesReader) Read(f Frame) []Event {
 		return rd.closed(at, ev.Item)
 
 	case "response.completed", "response.incomplete":
-		stop := "end"
-
-		switch d := ev.Response.IncompleteDetails; {
-		case d != nil && d.Reason == "content_filter":
-			stop = "filter"
-		case d != nil:
-			stop = "length"
-		case len(rd.calls) > 0:
-			stop = "tool"
-		}
-
 		// Azure may state the encrypted content of its reasoning only here.
 		var events []Event
 		for _, it := range ev.Response.Output {
@@ -103,7 +92,7 @@ func (rd *responsesReader) Read(f Frame) []Event {
 			}
 		}
 
-		events = append(events, Event{Kind: "stop", Stop: stop})
+		events = append(events, Event{Kind: "stop", Stop: rd.stop(ev)})
 		if g := lookResponses(f); g.Usage != nil {
 			events = append(events, Event{Kind: "usage", Usage: g.Usage})
 		}
@@ -203,24 +192,27 @@ func (responsesCodec) Decode(body []byte) ([]Event, error) {
 		events = append(events, rd.closed(i, it)...)
 	}
 
-	stop := "end"
-
-	switch d := answer.Response.IncompleteDetails; {
-	case d != nil && d.Reason == "content_filter":
-		stop = "filter"
-	case d != nil:
-		stop = "length"
-	case len(rd.calls) > 0:
-		stop = "tool"
-	}
-
-	events = append(events, Event{Kind: "stop", Stop: stop})
+	events = append(events, Event{Kind: "stop", Stop: rd.stop(answer)})
 
 	if g := LookBody(Responses, body); g.Usage != nil {
 		events = append(events, Event{Kind: "usage", Usage: g.Usage})
 	}
 
 	return events, nil
+}
+
+// stop is why the answer ended.
+func (rd *responsesReader) stop(ev responsesEvent) string {
+	switch d := ev.Response.IncompleteDetails; {
+	case d != nil && d.Reason == "content_filter":
+		return "filter"
+	case d != nil:
+		return "length"
+	case len(rd.calls) > 0:
+		return "tool"
+	}
+
+	return "end"
 }
 
 // responsesWriter writes an answer as Responses events. The format repeats itself: every
