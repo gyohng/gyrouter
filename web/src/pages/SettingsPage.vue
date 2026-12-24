@@ -162,7 +162,7 @@ q-page.page
             span.hint Every other session is signed out. This one stays.
         footer
           q-btn(v-close-popup label="Cancel")
-          q-btn(type="submit" color="dark" label="Change" :disable="!password")
+          q-btn(type="submit" color="dark" label="Change" :disable="!password" :loading="isSaving")
 </template>
 
 <script setup lang="ts">
@@ -197,6 +197,7 @@ const file = useTemplateRef('file')
 const form = reactive(clone(config.settings))
 
 const isChanging = ref(false),
+  isSaving = ref(false),
   isShown = ref(false), // the new password, as it is typed
   password = ref(''),
   here = ref<Instance>()
@@ -290,10 +291,14 @@ function takeBack(sent: Settings) {
 }
 
 async function change() {
-  const changed = () => saveSettings(config.settings, password.value)
-  if (!(await attempt(changed, 'Password changed'))) return
+  isSaving.value = true
+  const isChanged = await attempt(
+    () => saveSettings(config.settings, password.value),
+    'Password changed'
+  )
+  isSaving.value = false
 
-  isChanging.value = false
+  if (isChanged) isChanging.value = false
 }
 
 type Holding = Record<'credentials' | 'models' | 'keys' | 'policies', unknown[] | null>
@@ -377,6 +382,14 @@ async function load() {
 }
 
 void attempt(load)
+
+// Opened while the server was away, the page has none of it yet.
+watch(
+  () => state.live,
+  isLive => {
+    if (isLive && !here.value) void attempt(load)
+  }
+)
 </script>
 
 <style lang="sass" scoped>

@@ -498,7 +498,9 @@ const listening = follow(rows => {
 onUnmounted(listening)
 
 function outcome(r: Request) {
-  if (r.error) return `It got through, but the answer failed: ${reason(r.error)}.`
+  const note = r.trace.findLast(s => s.class === r.error)?.note
+  if (r.error) return `It got through, but the answer failed: ${reason(r.error, note)}.`
+
   return `It works: ${r.served} answered in ${secs(r.duration)}.`
 }
 

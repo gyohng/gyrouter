@@ -56,6 +56,7 @@ var phrases = []struct {
 	{Overloaded, []string{"overloaded", "over capacity", "high demand", "server is busy"}},
 	{Auth, []string{
 		"not logged in", "not signed in", "please run /login", "authentication failed",
+		"sign in again",                      // Codex, whose login has run out
 		"is not installed: it is on no path", // a CLI that is to be, before it is signed in
 	}},
 	{NotFound, []string{

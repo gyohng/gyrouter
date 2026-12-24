@@ -29,6 +29,10 @@ const CLIS: Record<string, Cli> = {
   },
 }
 
-export function cliOf({ command }: Credential) {
-  return CLIS[command.split(' ')[0]!]
+// One given by its path signs in by that path.
+export function cliOf({ command }: Credential): Cli | undefined {
+  const path = command.split(' ')[0]!,
+    cli = CLIS[path.slice(path.lastIndexOf('/') + 1)]
+
+  return cli && { ...cli, login: path + cli.login.slice(cli.login.indexOf(' ')) }
 }

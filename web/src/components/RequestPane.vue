@@ -236,10 +236,11 @@ const facts = computed(() => {
 })
 
 const verdict = computed(() => {
-  const { status, error, attempts } = props.row
+  const { status, error, attempts, trace } = props.row,
+    note = trace.findLast(s => s.class === error)?.note
 
   if (error === 'cancelled') return 'The client left, or it was stopped here'
-  if (error) return `${reason(error)} · ${status}`
+  if (error) return `${reason(error, note)} · ${status}`
   return attempts > 1 ? `${status} after falling back` : `${status} answered`
 })
 

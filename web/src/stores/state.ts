@@ -101,7 +101,7 @@ const learned: Record<string, Learned> = {}, // by "<credential>/<upstream model
   tailscale: Tailnet = { state: 'off' }
 
 export const state = reactive({
-  live: false,
+  live: true, // until a connection fails
   version: '',
   started: 0,
   cooling: [] as Cooling[],

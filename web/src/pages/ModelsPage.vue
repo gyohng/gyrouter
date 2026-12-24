@@ -480,10 +480,11 @@ function openFolder(path: string) {
   if (open && !isIn(path, open.id) && !unsaved.value) void select()
 }
 
-// What was imported is shown, whatever the list was cut to.
+// What was imported is shown, whatever the list was cut to. Into the top level, it may have come
+// with folders of its own.
 function showFolder(path: string) {
   find.value = ''
-  if (folders.value.some(f => f.path === path)) openFolder(path)
+  if (path && folders.value.some(f => f.path === path)) openFolder(path)
   else {
     folder.value = null
     find.value = path && `${path}/` // it holds only folders, and is not among them

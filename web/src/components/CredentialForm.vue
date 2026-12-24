@@ -13,8 +13,9 @@ q-form(:inert="isHeld" @submit="keep")
         label="Unpark"
         @click="bringBack(item)"
       )
-      q-btn(v-else :icon="symOutlinedPlayArrow" label="Test" @click="test")
-      q-btn(:icon="symOutlinedDownload" label="Import" @click="isImporting = true")
+      q-btn(v-else :icon="symOutlinedPlayArrow" label="Test" @click="testSaved")
+      q-btn(v-if="isListless" :icon="symOutlinedAdd" label="Add model" @click="addModels")
+      q-btn(v-else :icon="symOutlinedDownload" label="Import" @click="addModels")
       q-btn(
         v-if="isProcess"
         :icon="symOutlinedTerminal"
@@ -253,6 +254,7 @@ import {
 import { useRouter } from 'vue-router'
 import type { QInput } from 'quasar'
 import {
+  symOutlinedAdd,
   symOutlinedContentCopy,
   symOutlinedDelete,
   symOutlinedDownload,
@@ -282,7 +284,7 @@ import { erase } from '@/erase'
 import { count } from '@/format'
 import { bringBack, park } from '@/park'
 import { cliOf } from '@/clis'
-import { baseOf, hostOf, keyOf, known, type Preset } from '@/presets'
+import { baseOf, hostOf, keyOf, known, TOKEN, type Preset } from '@/presets'
 import { leave, returning, useAsked } from '@/selection'
 import {
   clone,
@@ -320,6 +322,9 @@ const HEADERS = 'One Name: value per line, sent on every request. {key} and {mod
   EXTRA = "Merged into the outgoing body. A value overrides the client's; null removes the field.",
   SIGN_IN = 'Where the account is signed in to, by a code taken to a browser. A preset fills these.'
 
+// Any of these, changed, may be what mends it.
+const SETTINGS = ['proxy', 'headers', 'env', 'dir', 'driver', 'ready', 'sandbox', 'image'] as const
+
 // The credential to edit; one without an id is made. The form is its own copy from then on.
 // isNew: it was just made. What comes next is its models, once it is signed in where it has to be.
 const props = defineProps<{ item: Credential; isNew?: boolean }>()
@@ -333,9 +338,14 @@ const cli = computed(() => (isProcess.value ? cliOf(props.item) : undefined))
 
 const isSignedOut = props.item.auth === 'oauth' && !props.item.oauth?.expires
 
+// A script or a terminal program has no list of models: one is named by hand.
+const isListless = ['script', 'tmux'].includes(props.item.method)
+
+const isToSignIn = !!cli.value && !props.item.env.includes(`${TOKEN}=`)
+
 const isShown = ref(false),
-  isImporting = ref(props.isNew && !cli.value && !isSignedOut),
-  isAtTerminal = ref(props.isNew && !!cli.value),
+  isImporting = ref(props.isNew && !isToSignIn && !isSignedOut && !isListless),
+  isAtTerminal = ref(props.isNew && isToSignIn),
   isSigningUp = ref(isAtTerminal.value), // the login is typed when it is what was asked for
   logins = ref(0),
   isSigningIn = ref(props.isNew && isSignedOut),
@@ -383,6 +393,13 @@ function offerKey() {
 
 onMounted(offerKey)
 
+function addModels() {
+  if (isListless) void router.push(`/models?new=${props.item.id}`)
+  else isImporting.value = true
+}
+
+onMounted(() => props.isNew && isListless && addModels())
+
 useAsked(() => void nextTick(() => keyField.value?.select()), 'key')
 
 // ?address in the address, where nothing was found at the one it has.
@@ -417,7 +434,7 @@ async function signedIn() {
 
   if (!(await attempt(() => reset(props.item.id)))) return
 
-  if (isMending || !users.value.length) isImporting.value = true
+  if (isMending || !users.value.length) addModels()
   else test()
 }
 
@@ -454,7 +471,7 @@ async function keep() {
   const { item } = props,
     isNewKey = !!item.id && form.key !== item.key,
     isMoved = !!item.id && (form.baseURL !== item.baseURL || form.command !== item.command),
-    isAltered = isMoved || form.proxy !== item.proxy || form.headers !== item.headers,
+    isAltered = isMoved || SETTINGS.some(f => form[f] !== item[f]),
     isMended = isNewKey || (cooling.value.length > 0 && isAltered)
 
   const send = async (sent: Credential) => (id = await save('credentials', sent))
@@ -498,6 +515,12 @@ function test() {
   if (props.item.parked) return
 
   trial.value = { credential: props.item.id, upstream: usedAt(props.item.id) }
+}
+
+// What was put right in the form is what is to be tried. A new key is tested as it is saved.
+async function testSaved() {
+  if (changes.value.length) await keep()
+  if (!changes.value.length && !trial.value && !isImporting.value) test()
 }
 
 const users = computed(() => usersOf(props.item.id))

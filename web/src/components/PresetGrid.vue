@@ -46,7 +46,7 @@ import { Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { fits } from '@/find'
 import { pasted } from '@/paste'
-import { fresh, fromURL, groups, isHost, isKey, ownerOf, type Preset } from '@/presets'
+import { fresh, fromURL, groups, isHost, isKey, ownerOf, TOKEN, type Preset } from '@/presets'
 import type { Credential } from '@/stores/config'
 
 const emit = defineEmits<{ pick: [Credential]; done: [] }>()
@@ -102,7 +102,12 @@ function enter() {
 }
 
 function pick(p: Preset) {
-  emit('pick', { ...fresh(p), key: takesKey(p) ? key.value : '' })
+  const isToken = !takesKey(p) && p.keys?.test(key.value) // made by the CLI, for the CLI
+  emit('pick', {
+    ...fresh(p),
+    key: takesKey(p) ? key.value : '',
+    ...(isToken && { env: `${TOKEN}=${key.value}` }),
+  })
 }
 
 function takesKey(p: Preset) {

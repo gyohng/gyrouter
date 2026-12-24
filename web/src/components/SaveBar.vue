@@ -7,7 +7,13 @@
 
   .lane.push
     q-btn(v-if="changes.length" label="Discard" @click="discard")
-    q-btn(type="submit" color="dark" label="Save" :title="chord('S')" :loading="isBusy")
+    q-btn(
+      type="submit"
+      color="dark"
+      label="Save"
+      :title="chord('S')"
+      :loading="isBusy || isStoring"
+    )
 
   dl(v-if="isOpen && changes.length")
     template(v-for="c in changes" :key="c.path")
@@ -26,7 +32,7 @@ import {
 import { chord } from '@/chord'
 import type { Change } from '@/diff'
 import { count, masked } from '@/format'
-import { changes, discard } from '@/unsaved'
+import { changes, discard, isStoring } from '@/unsaved'
 import { written } from '@/yaml'
 
 // The foot of an editor's form: there while something is not saved, and what that is.

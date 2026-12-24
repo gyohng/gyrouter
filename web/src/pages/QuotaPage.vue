@@ -41,7 +41,7 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { symOutlinedAdd, symOutlinedRefresh } from '@quasar/extras/material-symbols-outlined'
 import PageBar from '@/components/PageBar.vue'
 import QuotaTile from '@/components/QuotaTile.vue'
@@ -52,6 +52,7 @@ import { useAsked } from '@/selection'
 import { follow } from '@/stores/arrivals'
 import { config, reorder, type Tracker } from '@/stores/config'
 import { PASSING, quota, readAgain, readQuota, untracked } from '@/stores/quota'
+import { state } from '@/stores/state'
 
 const editing = ref<Tracker>(),
   isReading = ref(false),
@@ -118,11 +119,12 @@ const stop = follow(rows => {
 
 // Looked at again, it shows what is left now, whatever was used elsewhere meanwhile.
 function wake() {
-  if (document.hidden) return
+  if (document.hidden || !state.live) return
   for (const t of config.trackers) void readQuota(t.id).catch(() => {})
 }
 
 document.addEventListener('visibilitychange', wake)
+watch(() => state.live, wake)
 
 onUnmounted(() => {
   stop()

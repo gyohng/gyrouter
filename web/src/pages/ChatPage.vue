@@ -297,7 +297,7 @@ import { flip, goOn, isEditing, lastQuestion, loadChats, retry, say, stopChat } 
 import type { Chat, Found } from '@/stores/chat'
 import { isParked, LEVELS, modelOf, talks } from '@/stores/config'
 import { requestAt } from '@/stores/log'
-import { isReady, modelHealth, nextStep, now, targetHealth } from '@/stores/state'
+import { isReady, modelHealth, nextStep, now, state, targetHealth } from '@/stores/state'
 import { vWalk } from '@/walk'
 
 const route = useRoute(),
@@ -418,6 +418,7 @@ watch(
 function deleted(e: unknown) {
   if (!(e instanceof Refused) || e.status !== 404) throw e
   gone()
+  void loadChats().catch(() => {}) // its row goes too
 }
 
 // There the keyboard would cover half of a chat that is opened to be read.
@@ -461,6 +462,31 @@ watch(
   },
   { immediate: true }
 )
+
+// Come back to, the page shows what was said elsewhere meanwhile. A chat being answered or
+// changed here is left as it is.
+async function refresh() {
+  await loadChats()
+
+  const open = chat.value,
+    { id, updated } = open,
+    there = chats.list.find(c => c.id === id)
+  if (!updated || !there || there.updated === updated) return
+
+  const isOurs = () => isRunning.value || isDirecting.value || open.updated !== updated
+  if (isOurs()) return
+
+  const grown = await openChat(id)
+  if (chat.value === open && !isOurs()) chat.value = grown
+}
+
+function wake() {
+  if (!document.hidden && state.live) void refresh().catch(() => {})
+}
+
+document.addEventListener('visibilitychange', wake)
+watch(() => state.live, wake)
+onUnmounted(() => document.removeEventListener('visibilitychange', wake))
 
 // Whichever way a chat is asked for, even the one already open, it takes over from the list.
 onUnmounted(router.afterEach(() => (isListing.value = false)))

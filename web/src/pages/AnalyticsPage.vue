@@ -127,7 +127,7 @@ q-page.page
       p.hint(v-if="metric === 'cost' && covered")
         | {{ money(covered) }} of this was answered by subscriptions, at list prices.
       p.hint(v-if="metric !== 'speed' && members.length > 1")
-        | Answered by {{ members.map(m => `${m.name} ${say(pick(m.sum))}`).join(', ') }}.
+        | Answered by {{ members.map(m => `${m.name} (${figure(m.sum)})`).join(', ') }}.
       p.hint(v-if="isCut")
         | Requests are kept for
         |
@@ -529,6 +529,11 @@ const members = computed(() => {
   const list = split(own, s => s.group[4]!).sort((a, b) => pick(b) - pick(a))
   return list.map(sum => ({ name: sum.group[0]!, sum }))
 })
+
+// Beside a name, a cost has to look like one.
+function figure(s: Sum) {
+  return metric.value === 'cost' ? money(s.cost) : say(pick(s))
+}
 
 const isCut = computed(() => {
   const { days } = config.settings.log

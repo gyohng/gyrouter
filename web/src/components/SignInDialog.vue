@@ -37,18 +37,24 @@ q-dialog(:model-value="true" @hide="emit('done')")
             dd {{ signing.device.url }}
             dt Code expires in
             dd {{ span(signing.device.expires - now) }}
-          .lane.dim
+          .dim(v-if="isOut") The code has run out.
+          .lane.dim(v-else)
             q-spinner(size="14px")
             | Waiting for the sign-in.
 
-      .lane(v-if="signing.isOver")
-        i.st(:class="signing.failure ? 'failed' : 'healthy'")
-        b {{ signing.failure ? 'Not signed in' : 'Signed in' }}
-        span.dim {{ signing.failure || 'The token renews itself from here on.' }}
+      .lane(v-if="signing.failure")
+        i.st.failed
+        b Not signed in
+        span.dim {{ signing.failure }}
 
     footer
-      q-btn(v-if="refusal || signing.failure" color="dark" label="Try again" @click="begin")
-      q-btn(v-close-popup :label="signing.isOver ? 'Done' : 'Close'")
+      q-btn(
+        v-if="refusal || signing.failure || isOut"
+        color="dark"
+        label="Try again"
+        @click="begin"
+      )
+      q-btn(v-close-popup label="Close")
 </template>
 
 <script setup lang="ts">
@@ -74,6 +80,17 @@ const emit = defineEmits<{ done: [] }>()
 const refusal = ref('')
 
 const page = computed(() => signing.device!.link ?? signing.device!.url)
+
+// Nor may the server tell of its end: it has been started again, or was out of reach just then.
+const isOut = computed(
+  () => !!signing.device && !signing.isOver && now.value > signing.device.expires
+)
+
+// Signed in, there is nothing left to read here.
+watch(
+  () => signing.isOver && !signing.failure,
+  isIn => isIn && emit('done')
+)
 
 function copyCode() {
   void copy(signing.device!.code, 'Code')

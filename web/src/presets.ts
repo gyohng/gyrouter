@@ -381,6 +381,9 @@ export function keyOf(text: string) {
 }
 
 // fresh is the credential a preset starts.
+// The variable Claude Code takes the token of its setup-token from.
+export const TOKEN = 'CLAUDE_CODE_OAUTH_TOKEN'
+
 export function fresh(p: Preset): Credential {
   return {
     ...newCredential(),

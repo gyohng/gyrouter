@@ -45,7 +45,7 @@ export function edit<T extends object>(item: () => T) {
   saved.value = clone(item())
 
   watch(item, (now, was) => {
-    if (form.value !== copy || isStoring || !diff(was, now).length) return
+    if (form.value !== copy || isStoring.value || !diff(was, now).length) return
     adopt(copy, was, now)
     saved.value = clone(now)
   })
@@ -61,7 +61,7 @@ export function edit<T extends object>(item: () => T) {
 // held: what was typed into it would be lost.
 export const isHeld = ref(false)
 
-let isStoring = false // what comes back then is the form's own
+export const isStoring = ref(false) // what comes back then is the form's own
 
 // store saves a form's thing by way of send, and answers whether it went through. What is
 // typed meanwhile stays unsaved.
@@ -77,9 +77,9 @@ export async function store<T extends { id: string }>(
     isRemade = !was || sent.id !== was
   if (isRemade) isHeld.value = true
 
-  isStoring = true
+  isStoring.value = true
   const isStored = await attempt(() => send(sent), done)
-  isStoring = false
+  isStoring.value = false
   if (isRemade) isHeld.value = false
 
   if (isStored && form.value === copy) saved.value = sent
