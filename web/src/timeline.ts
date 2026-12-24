@@ -23,7 +23,8 @@ export type Span = { from: number; to: number; size: number }
 export type Stretch = { t: number; title: string; tick: string }
 
 const day = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }),
-  weekday = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' })
+  weekday = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' }),
+  clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 // The quarter of an hour it is: in any time zone, hours and days begin with one.
 const QUARTER = HOUR / 4
@@ -39,7 +40,7 @@ export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
       last = new Date(`${custom.to}T00:00`),
       to = last.setDate(last.getDate() + 1)
 
-    return { from, to, size: to - from > 2 * DAY + HOUR ? DAY : HOUR }
+    return dated(from, to)
   }
 
   const midnight = new Date(at).setHours(0, 0, 0, 0),
@@ -49,10 +50,15 @@ export function spanOf(range: Range, custom = { from: '', to: '' }): Span {
   if (range === '24h') return { from: hour - 23 * HOUR, to: hour + HOUR, size: HOUR }
   if (range === '7d') return { from: midnight - 6 * DAY, to: next, size: DAY }
   if (range === '30d') return { from: midnight - 29 * DAY, to: next, size: DAY }
-  if (range === 'month') return { from: new Date(midnight).setDate(1), to: next, size: DAY }
+  if (range === 'month') return dated(new Date(midnight).setDate(1), next)
 
   const hours = Math.floor((at - midnight) / HOUR) + 1
   return { from: midnight, to: midnight + hours * HOUR, size: HOUR }
+}
+
+// A day or two are told by the hour.
+function dated(from: number, to: number): Span {
+  return { from, to, size: to - from > 2 * DAY + HOUR ? DAY : HOUR }
 }
 
 // As much of the time before a span as has passed of the span itself, starting as many whole
@@ -86,7 +92,12 @@ function title(t: number, size: number) {
 
 // What a stretch of time is called: a day or an hour by its own name, others by their ends.
 export function spanName({ from, to }: { from: number; to: number }) {
-  if (to - from <= DAY + HOUR) return title((from + to) / 2, to - from > HOUR ? DAY : HOUR)
+  const long = to - from
+
+  if (long === HOUR) return title(from, HOUR)
+  if (Math.abs(long - DAY) <= HOUR) return title((from + to) / 2, DAY)
+  if (long < DAY) return `${weekday.format(from)}, ${clock.format(from)} – ${clock.format(to)}`
+
   return `${day.format(from)} – ${day.format(to - 1)}`
 }
 

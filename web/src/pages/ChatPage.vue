@@ -290,7 +290,7 @@ import PageBar from '@/components/PageBar.vue'
 import { erase } from '@/erase'
 import { fits } from '@/find'
 import { ago } from '@/format'
-import { gone } from '@/selection'
+import { gone, useAsked } from '@/selection'
 import { chats, choose, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
 import { flip, goOn, isEditing, lastQuestion, loadChats, retry, say, stopChat } from '@/stores/chat'
 import type { Chat, Found } from '@/stores/chat'
@@ -313,6 +313,11 @@ const chat = ref<Chat>(newChat(models.value[0])),
 const turns = ref<HTMLElement>(),
   field = ref<QInput>(),
   chooser = ref<HTMLInputElement>()
+
+useAsked(what => {
+  seek.value = what
+  isListing.value = true
+}, 'find')
 
 // What the chats say is searched by the server, a moment after the last key.
 const found = ref({ typed: '', places: [] as Found[], error: '' })

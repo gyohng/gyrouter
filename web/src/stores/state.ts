@@ -397,6 +397,18 @@ export function isReady({ state }: Health) {
   return state === 'healthy' || state === 'untried'
 }
 
+// isOf is whether a key, "<credential>/<upstream model>", is a target's. A request names the one
+// of a family that it asked.
+export function isOf(t: Target, key: string) {
+  const [before, after] = `${t.credential}/${t.model}`.split('{effort}') as [string, string?]
+  return after === undefined ? before === key : key.startsWith(before) && key.endsWith(after)
+}
+
+function answeredAt(t: Target) {
+  const times = Object.entries(state.answered).filter(([key]) => isOf(t, key))
+  return Math.max(0, ...times.map(([, time]) => new Date(time).getTime()))
+}
+
 export function targetHealth(t: Target): Health {
   if (t.parked) return { state: 'out', text: 'Parked' }
   if (isParked(t)) return { state: 'out', text: 'Its account is parked' }
@@ -407,7 +419,7 @@ export function targetHealth(t: Target): Health {
   if (cooling) return cooled(cooling)
 
   const health = working(t.credential!),
-    at = state.answered[key]
+    at = answeredAt(t)
 
   if (at) return { ...health, text: `${health.text}, answered ${when(at)}` }
   return health.state === 'healthy' ? { state: 'untried', text: 'No answer yet' } : health

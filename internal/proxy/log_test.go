@@ -117,21 +117,21 @@ func TestLogged(t *testing.T) {
 	}
 }
 
-// A model's one account that is waited for has not fallen back.
+// An account that is waited for has not fallen back, whatever cools behind it.
 func TestLoggedAfterWait(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) {
-		c.Models[0].Targets = c.Models[0].Targets[:1]
 		c.Policies[0].Wait = config.Duration(5 * time.Second)
 	})
 
-	limited := reply(429, `{"error":{"message":"Rate limit reached"}}`, "Retry-After", "1")
-	w.plays["a/m"] = []http.HandlerFunc{limited}
+	const said = `{"error":{"message":"Rate limit reached"}}`
+	w.plays["a/m"] = []http.HandlerFunc{reply(429, said, "Retry-After", "1")}
+	w.plays["b/m"] = []http.HandlerFunc{reply(429, said, "Retry-After", "60")}
 	w.post("/v1/chat/completions", ask)
 
 	delete(w.plays, "a/m")
 	w.post("/v1/chat/completions", ask)
 
-	if row := w.logged(2)[0]; row.Status != 200 || row.Attempts != 1 {
+	if row := w.logged(2)[0]; row.Credential != "a" || row.Attempts != 1 {
 		t.Errorf("logged as %+v", row)
 	}
 }

@@ -277,6 +277,7 @@ import {
   isPaid,
   keyChoices,
   keyName,
+  modelOf,
   modelsByName,
   type Key,
 } from '@/stores/config'
@@ -534,7 +535,9 @@ const breadth = computed(() => {
 // The models keyName use the costs leave out, the most used first. A price counts from when it is
 // set, and is that of the model that answered.
 const uncounted = computed(() => {
-  const free = sums.value.filter(s => s.uncosted && isPaid(s.group[2]!, s.group[4]!))
+  const isPriceless = ({ uncosted, group: [, , account, , served] }: Sum) =>
+    uncosted && modelOf(served) && isPaid(account!, served!)
+  const free = sums.value.filter(s => isPriceless(s))
   const list = split(free, s => s.group[4]!)
 
   return list.sort((a, b) => tokens(b) - tokens(a)).map(s => s.group[0]!)

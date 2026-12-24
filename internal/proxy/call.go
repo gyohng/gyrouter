@@ -856,13 +856,16 @@ func (c *call) record(model string, status int, f *route.Failure) {
 	c.s.Store.Add(row)
 }
 
-// passedOver counts the targets that were cooling down when their turn came, but for the one
-// that was waited for and answered after all.
+// passedOver counts the targets that were cooling down when their turn came, ahead of the one
+// that answered: that one may have been waited for.
 func (c *call) passedOver() int {
 	n := 0
 	for _, s := range c.trace {
-		isServed := s.Credential == c.served.Credential.Name && s.Upstream == c.served.Target.Model
-		if s.Skipped && s.Class != "" && !isServed {
+		if s.Credential == c.served.Credential.Name && s.Upstream == c.served.Target.Model {
+			break
+		}
+
+		if s.Skipped && s.Class != "" {
 			n++
 		}
 	}

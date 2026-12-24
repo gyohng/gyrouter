@@ -54,7 +54,7 @@ func defaults() *Config {
 		Settings: Settings{
 			RequireKey: true,
 			Tailscale:  Tailscale{Hostname: "gyrouter"},
-			Log:        Log{Bodies: true, Days: 30, BodyRows: 2000},
+			Log:        Log{Bodies: true, Days: 70, BodyRows: 2000},
 		},
 		Policies: []Policy{{
 			ID:        DefaultPolicy,

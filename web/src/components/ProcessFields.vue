@@ -71,6 +71,9 @@ FoldSection(title="Home, sandbox and limits" :hint="set.length ? '' : 'None set.
       span.label Concurrent requests
       NumberInput.short(v-model="form.limit")
       span.hint 0 is unlimited.
+    .field
+      q-toggle(v-model="form.shared" label="Limits are the account's" dense)
+      span.hint For an account whose models share one quota: a refusal of one cools them all.
   template(#said)
     span.chip(v-for="s in set" :key="s") {{ s }}
 </template>
@@ -121,13 +124,14 @@ const started = computed(() => {
 
 // What the closed section says.
 const set = computed(() => {
-  const { dir, env, sandbox, limit } = form.value
+  const { dir, env, sandbox, limit, shared } = form.value
   const list: string[] = []
 
   if (dir) list.push('home')
   if (env) list.push('environment')
   if (sandbox) list.push(`sandbox: ${sandbox}`)
   if (limit) list.push(`${limit} at once`)
+  if (shared) list.push("limits are the account's")
 
   return list
 })

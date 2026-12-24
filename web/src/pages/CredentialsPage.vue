@@ -117,8 +117,14 @@ const find = ref(''),
 useAsked(() => (isPicking.value = true))
 usePaste(() => (isPicking.value = true))
 
+// By name, by where it points, or by how its key ends, as a provider tells it.
+function isSought(c: Credential) {
+  const isKeyed = find.value.length >= 4 && c.key.endsWith(find.value)
+  return isKeyed || fits(`${c.name} ${c.command || hostOf(c.baseURL)}`, find.value)
+}
+
 const shown = computed(() => {
-  const named = credentialsByName.value.filter(c => fits(c.name, find.value))
+  const named = credentialsByName.value.filter(isSought)
 
   return isAiling.value ? named.filter(isUnwell) : named
 })

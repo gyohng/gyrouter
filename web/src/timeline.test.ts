@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { now } from '@/stores/state'
-import { middle, spanOf, stretches } from '@/timeline'
+import { middle, spanName, spanOf, stretches } from '@/timeline'
 
 const zone = process.env.TZ ?? ''
 beforeAll(() => void (process.env.TZ = 'Europe/London'))
@@ -27,7 +27,20 @@ test('a month begins on its first', () => {
 
   expect(stretches(spanOf('month'))).toHaveLength(31 + 1) // the hour the clocks went back
   expect(spanOf('month').from).toBe(new Date('2026-10-01T00:00').getTime())
+
+  now.value = new Date('2026-11-01T09:00').getTime()
+  expect(stretches(spanOf('month'))).toHaveLength(24)
   now.value = was
+})
+
+test('a stretch is called by its hour, its day or its ends', () => {
+  const at = (time: string) => new Date(`2026-12-${time}`).getTime()
+  const name = (from: string, to: string) => spanName({ from: at(from), to: at(to) })
+
+  expect(name('15T14:00', '15T15:00')).toBe('Tue, Dec 15, 14:00')
+  expect(name('15T06:00', '15T12:00')).toBe('Tue, Dec 15, 06:00 – 12:00')
+  expect(name('15T00:00', '16T00:00')).toBe('Tue, Dec 15')
+  expect(name('15T00:00', '18T00:00')).toBe('Dec 15 – Dec 17')
 })
 
 test('a bar belongs to its day after the clocks change', () => {

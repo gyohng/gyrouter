@@ -139,7 +139,14 @@ func run(log *slog.Logger) error {
 	}
 	limits.Restore(stated)
 
-	tokens := &upstream.Tokens{Config: cfg, Log: log, Ended: events.SignIn}
+	tokens := &upstream.Tokens{Config: cfg, Log: log}
+	tokens.Ended = func(credential, failure string) {
+		if failure == "" {
+			router.Reset(credential) // it was refused for the old sign-in
+		}
+
+		events.SignIn(credential, failure)
+	}
 	go tokens.Keep(context.Background())
 
 	api := &proxy.Server{

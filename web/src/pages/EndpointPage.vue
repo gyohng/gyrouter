@@ -31,7 +31,7 @@ q-page.page
         p.hint Each works with any kind of client, with or without #[span.mono /v1] at the end.
       TailscaleTile(v-if="isWide")
 
-    section.sec(v-if="config.models.length")
+    section.sec(v-if="config.models.length" ref="usage")
       header
         h2 Use it
       .cols.use
@@ -194,7 +194,17 @@ q-page.page
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
+import {
+  computed,
+  nextTick,
+  onUnmounted,
+  reactive,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+  watchEffect,
+} from 'vue'
 import { Screen } from 'quasar'
 import {
   symOutlinedAdd,
@@ -251,6 +261,15 @@ useAsked(id => {
   if (key) edit(key)
   else gone()
 }, 'key')
+
+const usage = useTemplateRef<HTMLElement>('usage')
+
+useAsked(name => {
+  if (!clients.some(c => c.name === name)) return gone()
+
+  client.value = name
+  void nextTick(() => usage.value?.scrollIntoView({ block: 'nearest' }))
+}, 'client')
 
 // Tailscale sits beside the URLs where there is room, and after what is needed more often
 // where there is not.

@@ -203,6 +203,7 @@ import { accountHealth, spentOf } from '@/stores/quota'
 import {
   cooledName,
   forget,
+  isOf,
   isRefused,
   state,
   targetHealth,
@@ -226,13 +227,7 @@ const emit = defineEmits<{
 useAsked(key => void change(key), 'target')
 
 async function change(key: string) {
-  // A request names the one of a family that it asked.
-  const isIt = (t: Target) => {
-    const [before, after] = `${t.credential}/${t.model}`.split('{effort}') as [string, string?]
-    return after === undefined ? before === key : key.startsWith(before) && key.endsWith(after)
-  }
-
-  const t = targets.value.find(isIt)
+  const t = targets.value.find(t => isOf(t, key))
   if (!t) return
 
   emit('mending', keyOf(t))

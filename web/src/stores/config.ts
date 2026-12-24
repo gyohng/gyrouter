@@ -668,13 +668,13 @@ export function canTry(m: Model) {
   return ['', 'chat', 'embedding'].includes(config.kinds[m.id] ?? '')
 }
 
-// The name of a model at a credential's upstream that a model here uses and that can be tried,
-// or '' for none.
+// The name of a model at a credential's upstream that a model here uses, not parked, and that can
+// be tried, or '' for none.
 export function usedAt(credential: string) {
   const used = usersOf(credential)
     .filter(canTry)
     .flatMap(m => m.targets)
-  return used.find(t => t.credential === credential)?.model ?? ''
+  return used.find(t => t.credential === credential && !t.parked)?.model ?? ''
 }
 
 // The kinds of request a credential can be sent, each with extra JSON of its own.

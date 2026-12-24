@@ -54,7 +54,7 @@ type Place = { label: string; hint: string; to: string; icon: string; words?: st
 
 // What a page is looked for by, besides its name.
 const WORDS: Record<string, string> = {
-  '/': `base url snippet api keys client setup ${clients.map(c => c.name.toLowerCase()).join(' ')}`,
+  '/': `base url snippet api keys client setup`,
   '/log': 'requests history',
   '/analytics': 'cost spend usage tokens speed',
   '/quota': 'limits balance credits',
@@ -130,6 +130,9 @@ const places = computed(() => [
   made('Add tracker', '/quota?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page', words: WORDS[p.to] })),
   place('/log', 'Log', 'Failed requests', 'outcome', 'failed', 'errors failing failures'),
+  ...(config.models.length ? clients : []).map(({ name }) =>
+    place('/', 'Snippet', name, 'client', name, 'setup config')
+  ),
   ...modelsByName.value.map(m =>
     place('/models', 'Model', m.id, 'model', m.id, aliases(m).toLowerCase())
   ),
@@ -157,9 +160,12 @@ const lately = computed(() => {
   return known.filter(p => p && p.to !== now) as Place[]
 })
 
-// What is typed may be an error, an address or anything else the log has.
-function logged(text: string) {
-  return place('/log', 'Log', `Search the log for “${text}”`, 'text', text)
+// What is typed may be an error, an address or anything else the log has, or said in a chat.
+function within(text: string) {
+  const log = place('/log', 'Log', `Search the log for “${text}”`, 'text', text),
+    said = place('/chat', 'Chat', `Search the chats for “${text}”`, 'find', text)
+
+  return chats.list.length ? [log, said] : [log]
 }
 
 // Every word typed is somewhere in the name, in what it is or in what else it is looked for by.
@@ -177,7 +183,7 @@ const shown = computed(() => {
   }
 
   const found = places.value.filter(o => rank(o) >= 0)
-  return [...found.sort((a, b) => rank(a) - rank(b)).slice(0, 40), logged(find.value.trim())]
+  return [...found.sort((a, b) => rank(a) - rank(b)).slice(0, 40), ...within(find.value.trim())]
 })
 
 // The chats may come late: what is lit stays lit as they move it down.

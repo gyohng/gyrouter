@@ -34,7 +34,9 @@ q-page.page
           v-bind="t"
           :at="pointed"
           :when="when"
+          :class="{ opens: canOpen }"
           @hover="pointed = $event"
+          @click="canOpen && open()"
         )
 
       .tools
@@ -445,6 +447,14 @@ const when = computed(() => {
   return isLong.value ? day(t) : clock(t).slice(0, 5)
 })
 
+// A stretch of half a minute is as close as it gets.
+const canOpen = computed(() => pointed.value !== undefined && log.size >= 60_000)
+
+function open() {
+  const from = log.from + pointed.value! * log.size
+  log.span = `${from}-${from + log.size}`
+}
+
 const keys = keyChoices,
   models = computed(() => modelsByName.value.map(m => ({ value: m.id, label: m.id }))),
   credentials = computed(() => credentialsByName.value.map(c => ({ value: c.id, label: c.name }))),
@@ -511,7 +521,7 @@ function readAddress() {
   if (String(asked) in logs.WINDOWS) log.window = asked as typeof log.window
   else if (ADDRESSED.some(f => log[f])) log.window = '7d'
 
-  log.isFitting = !asked && !ADDRESSED.some(f => log[f])
+  log.isFitting = !asked && !log.span
 }
 
 readAddress()
@@ -610,7 +620,7 @@ const summed = () => [log.window, log.span, log.key, log.model, log.credential, 
 
 watch(picked, (_, was) => {
   const isOwn = log.isFitting // the window was widened, and what is open stays
-  log.isFitting = false
+  log.isFitting &&= isAsAddressed() // not once a filter is set by hand
   const isSummed = !log.failure && summed().every((v, i) => v === was[i])
 
   logs.loadLog(isSummed)
@@ -682,6 +692,9 @@ onUnmounted(() => {
   display: grid
   grid-template-columns: repeat(4, minmax(0, 1fr))
   border-bottom: 1px solid var(--line)
+
+.opens
+  cursor: pointer
 
 .tools
   flex: none

@@ -7,12 +7,19 @@ section.sec(ref="pane")
     span.hint(v-else)
       | A shell with this credential's home and environment. It is not sandboxed.
       template(v-if="cli") &nbsp;#[span.mono {{ cli.login }}] signs in.
-    q-btn.icon.small.push(
-      flat
-      :icon="symOutlinedClose"
-      aria-label="Close the terminal"
-      @click="emit('done')"
-    )
+    .lane.push
+      q-btn.small(
+        v-if="cli && !isTyping"
+        label="Update"
+        title="Types the command that installs its latest version, for every credential"
+        @click="update"
+      )
+      q-btn.icon.small(
+        flat
+        :icon="symOutlinedClose"
+        aria-label="Close the terminal"
+        @click="emit('done')"
+      )
   .box.screen(ref="screen")
 </template>
 
@@ -68,6 +75,12 @@ const fit = new FitAddon(),
 
 function send(data: string | Uint8Array<ArrayBuffer>) {
   if (socket.readyState === WebSocket.OPEN) socket.send(data)
+}
+
+// Enter is left to them.
+function update() {
+  send(typed.encode(props.cli!.install))
+  term.focus()
 }
 
 onMounted(() => {
