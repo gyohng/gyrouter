@@ -23,11 +23,12 @@ go build -o gyrouter .
 GYROUTER_PASSWORD=change-me ./gyrouter
 ```
 
-Open http://localhost:8080, add a credential and import its models. The Endpoint page makes the
-key and has a snippet for each client. The address works with or without `/v1` on the end, for
+Open http://localhost:8080 and paste what you have: a key, a URL, a vendor's curl command or an
+`.env` with the keys of several. Each becomes a credential, and its models are there to import; or
+start from a preset. The Endpoint page then makes the key and has a snippet for each client. The address works with or without `/v1` on the end, for
 OpenAI-style and Anthropic-style clients alike.
 
-Coming from 9router, import its backup in the settings. Subscriptions that are
+Coming from 9router, drop its backup on that first page. Subscriptions that are
 reached through a CLI here, such as Claude and Codex, are left out and to be added as that; a
 Grok account has to sign in again. The API keys of 9router go on working: with
 it stopped and `LISTEN=:20128`, clients keep their address too.
