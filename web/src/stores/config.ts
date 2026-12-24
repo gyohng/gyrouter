@@ -226,9 +226,13 @@ export function folderFor(credential: string, near?: string | null) {
   if (last) return last.id.slice(0, -ownOf(last).length - 1)
 
   const name = credentialOf(credential)?.name ?? ''
-  return name
+  const plain = name
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .normalize('NFD')
+    .replace(/([a-z])\p{M}+/gu, '$1') // no accents
+  return plain
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '')
 }
 

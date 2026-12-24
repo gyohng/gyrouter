@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // Chat is a session of the admin's own chat page. Its turns are the page's business and are
@@ -56,7 +58,7 @@ type Found struct {
 func (s *Store) FindChats(typed string) ([]Found, error) {
 	all := []Found{}
 
-	words := strings.Fields(strings.ToLower(typed))
+	words := strings.Fields(plain(typed))
 	if len(words) == 0 {
 		return all, nil
 	}
@@ -92,9 +94,25 @@ func (s *Store) FindChats(typed string) ([]Found, error) {
 	return all, rows.Err()
 }
 
+// plain is a text to search in: in lower case and without accents, letter for letter.
+func plain(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < utf8.RuneSelf {
+			return r
+		}
+
+		d := []rune(norm.NFD.String(string(r)))
+		if len(d) > 1 && unicode.Is(unicode.M, d[1]) {
+			return d[0]
+		}
+
+		return r
+	}, strings.ToLower(s))
+}
+
 // around cuts from a text that has all the words the piece where the longest stands.
 func around(text string, words []string) (string, bool) {
-	lower, longest := strings.ToLower(text), ""
+	lower, longest := plain(text), ""
 
 	for _, w := range words {
 		if !strings.Contains(lower, w) {
@@ -106,7 +124,7 @@ func around(text string, words []string) (string, bool) {
 		}
 	}
 
-	// Lowering may change a letter's bytes, but not the count of letters.
+	// A plain letter may have other bytes, but the count of letters is the same.
 	before, _, _ := strings.Cut(lower, longest)
 	at := utf8.RuneCountInString(before)
 	letters := []rune(text)

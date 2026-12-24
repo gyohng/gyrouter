@@ -103,7 +103,7 @@ watch(access, (now, was) => {
 const named = computed({
   get: () => patterns.value.map(p => (access.value === 'but' ? p.replace(/^!/, '') : p)),
   set: list => {
-    const each = new Set(list.flatMap(p => p.split(/,?\s+/)).filter(Boolean)) // of a list pasted
+    const each = new Set(list.flatMap(p => p.split(/[,\s]+/)).filter(Boolean)) // of a list pasted
     patterns.value = [...each].map(p => (access.value === 'but' ? `!${p.replace(/^!/, '')}` : p))
   },
 })

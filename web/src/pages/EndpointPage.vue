@@ -608,6 +608,14 @@ async function enable(k: Key, enabled: boolean) {
   .keys .secret
     width: 250px // its buttons are larger here
 
+// a name is what tells one key from another: it takes a second line
+@media (min-width: 600px)
+  .keys td:first-child
+    padding-block: 5px
+    line-height: 16px
+    white-space: normal
+    overflow-wrap: anywhere
+
 @media (max-width: 599px)
   .keys
     table-layout: auto

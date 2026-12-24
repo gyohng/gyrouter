@@ -26,13 +26,19 @@ const text = ref(model.value ? String(model.value) : '')
 const TIMES: Record<string, number> = { k: 1e3, m: 1e6 }
 
 // "200k" and "1.5M" are numbers too, as they are written everywhere else here, and so are the
-// "$0.30" and "200,000" of a price list. In a price a comma may be a decimal one.
-function said(s: string) {
-  const plain = props.fraction
-    ? s.trim().replace(/^\$\s*/, '')
-    : s.trim().replace(/^[1-9]\d{0,2}(,\d{3})+$/, n => n.replaceAll(',', ''))
+// "$0.30" and "200,000" of a price list. Much of the world writes 200.000 and 0,30: a price has a
+// comma for its point where it cannot be of thousands.
+function count(s: string) {
+  return s.trim().replace(/^[1-9]\d{0,2}([.,\s]\d{3})+$/, n => n.replace(/\D/g, ''))
+}
 
-  const [, digits, unit] = /^(.*?)\s*([km]?)$/i.exec(plain)!
+function price(s: string) {
+  const plain = s.trim().replace(/^\$\s*/, '')
+  return plain.replace(/^(0,\d+|\d+,\d{1,2})$/, n => n.replace(',', '.'))
+}
+
+function said(s: string) {
+  const [, digits, unit] = /^(.*?)\s*([km]?)$/i.exec(props.fraction ? price(s) : count(s))!
   if (!unit) return Number(digits)
 
   return digits ? Math.round(Number(digits) * TIMES[unit.toLowerCase()]!) : NaN // 4.1M is whole

@@ -382,6 +382,31 @@ func TestStated(t *testing.T) {
 	}
 }
 
+func TestFindChats(t *testing.T) {
+	s := open(t, t.TempDir())
+
+	turns := []byte(`[{"text":"Hi"},{"text":"И вот ещё résumé"}]`)
+	if err := s.SaveChat(Chat{ID: "a", Turns: turns}); err != nil {
+		t.Fatal(err)
+	}
+
+	for typed, want := range map[string]string{
+		"еще":        "И вот ещё résumé",
+		"ЕЩЁ resume": "И вот ещё résumé",
+		"hi":         "Hi",
+		"nothing":    "",
+	} {
+		got, err := s.FindChats(typed)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if want == "" && len(got) > 0 || want != "" && (len(got) != 1 || got[0].Text != want) {
+			t.Errorf("%s: found %+v, want %q", typed, got, want)
+		}
+	}
+}
+
 func TestChats(t *testing.T) {
 	s := open(t, t.TempDir())
 

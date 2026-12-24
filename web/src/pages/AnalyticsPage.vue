@@ -888,7 +888,7 @@ watch(
   vertical-align: -1px
 
 .grid
-  min-width: 950px // what a tablet has on its side
+  min-width: 880px // what half of a wide screen has
 
   &:not(.pivot) th:first-child
     width: 19%
@@ -907,6 +907,9 @@ watch(
 
 // a name takes a second line where its column is narrow
 @media (max-width: 1199px)
+  .grid:not(.pivot) th:first-child
+    width: 17%
+
   .grid tbody td:first-child
     padding-block: 5px
     line-height: 16px
@@ -954,6 +957,6 @@ watch(
     margin-left: 0
 
   // three figures beside it are in view, and an arrow at the last of them
-  .grid:not(.pivot) th:first-child
-    width: 17%
+  .grid
+    min-width: 950px
 </style>

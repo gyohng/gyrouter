@@ -137,6 +137,7 @@ q-page.page(@dragover="over" @drop="dropped")
           type="textarea"
           label="System prompt"
           placeholder="How the model should behave in this chat"
+          dir="auto"
           autocapitalize="sentences"
           :input-style="{ maxHeight: '25vh' }"
           :disable="isOpening"
