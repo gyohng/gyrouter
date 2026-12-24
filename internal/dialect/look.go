@@ -78,8 +78,8 @@ func lookChat(f Frame, committed bool) Glance {
 			g.Usage = c.Usage.usage()
 		}
 
-		g.End = g.End || c.FinishReason != nil
-		g.Output = g.Output || c.FinishReason != nil || c.Text != "" || says(c.Delta)
+		g.End = g.End || isEnd(c.FinishReason)
+		g.Output = g.Output || isEnd(c.FinishReason) || c.Text != "" || says(c.Delta)
 	}
 
 	return g

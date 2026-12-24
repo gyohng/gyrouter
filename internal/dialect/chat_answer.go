@@ -54,11 +54,31 @@ var chatStops = map[string]string{
 	"content_filter": "filter",
 }
 
+// broke is what an upstream's reason to stop says of an answer it could not finish. The others
+// gyrouter does not know are taken for an end.
+func broke(reason *string) *Error {
+	if !isEnd(reason) {
+		return nil
+	}
+
+	switch r := *reason; {
+	case r == "insufficient_system_resource", r == "error",
+		strings.Contains(r, "MALFORMED_FUNCTION_CALL"):
+		return &Error{Type: "api_error", Message: "the upstream broke off its answer: " + r}
+	}
+
+	return nil
+}
+
+// isEnd is whether a reason to stop is one. Some send an empty one all along.
+func isEnd(reason *string) bool { return reason != nil && *reason != "" }
+
 type chatReader struct {
 	plain   bool // thinking came in a field of its own, and its details only repeat it
 	started bool
-	calls   map[int]bool // the tool calls seen, by the index the upstream gives them
-	last    int          // the call a delta without an index belongs to
+	ids     []string    // of the tool calls seen, as the upstream gave them
+	calls   map[int]int // which of them is open at each index the upstream uses
+	last    int         // the index a delta without one belongs to
 
 	// The first call streams; the later ones are held, whole, until the answer stops. An
 	// upstream may interleave the arguments of parallel calls, and no stream gyrouter
@@ -70,7 +90,7 @@ type chatReader struct {
 }
 
 func (chatCodec) Reader() Reader {
-	return &chatReader{calls: map[int]bool{}, last: -1, live: -1}
+	return &chatReader{calls: map[int]int{}, last: -1, live: -1}
 }
 
 func (rd *chatReader) Read(f Frame) []Event {
@@ -111,7 +131,11 @@ func (rd *chatReader) Read(f Frame) []Event {
 			events = append(events, rd.delta(d)...)
 		}
 
-		if c.FinishReason != nil {
+		if err := broke(c.FinishReason); err != nil {
+			return append(events, Event{Kind: "error", Err: err})
+		}
+
+		if isEnd(c.FinishReason) {
 			events = append(events, rd.release()...)
 			events = append(events, Event{Kind: "stop", Stop: rd.stop(chatStops[*c.FinishReason])})
 		}
@@ -162,27 +186,37 @@ func (rd *chatReader) delta(d *chatMessage) []Event {
 
 		var said []Event
 
-		if !rd.calls[rd.last] {
-			rd.calls[rd.last] = true
+		// Some give every call the same index, and only its id and name say that it is another.
+		n, isOpen := rd.calls[rd.last]
+		isOther := isOpen && c.Function.Name != "" && c.ID != "" && c.ID != rd.ids[n]
+
+		if !isOpen || isOther {
+			n = len(rd.ids)
+			rd.ids, rd.calls[rd.last] = append(rd.ids, c.ID), n
 
 			if s := c.Extra.Google.Signature; s != "" {
 				said = append(said, Event{Kind: "signature", Text: s, Origin: Google})
 			}
 
+			id := c.ID
+			if id == "" {
+				id = newID("call_")
+			}
+
 			said = append(said, Event{
-				Kind: "call", Index: rd.last, Call: &Call{ID: c.ID, Name: c.Function.Name},
+				Kind: "call", Index: n, Call: &Call{ID: id, Name: c.Function.Name},
 			})
 		}
 
 		if c.Function.Arguments != "" {
-			said = append(said, Event{Kind: "args", Index: rd.last, Text: c.Function.Arguments})
+			said = append(said, Event{Kind: "args", Index: n, Text: c.Function.Arguments})
 		}
 
 		if rd.live < 0 {
-			rd.live = rd.last
+			rd.live = n
 		}
 
-		if rd.last == rd.live {
+		if n == rd.live {
 			events = append(events, said...)
 		} else {
 			rd.held = append(rd.held, said...)
@@ -224,7 +258,7 @@ func chatSaid(content jsontext.Value) []Event {
 func (rd *chatReader) stop(said string) string {
 	rd.stopped = true
 
-	if stop := cmp.Or(said, "end"); stop != "end" || len(rd.calls) == 0 {
+	if stop := cmp.Or(said, "end"); stop != "end" || len(rd.ids) == 0 {
 		return stop
 	}
 
@@ -289,7 +323,11 @@ func (chatCodec) Decode(body []byte) ([]Event, error) {
 		return nil, errors.New("the upstream's answer has no message")
 	}
 
-	rd := &chatReader{started: true, calls: map[int]bool{}, last: -1, live: -1}
+	if err := broke(c.FinishReason); err != nil {
+		return nil, errors.New(err.Message)
+	}
+
+	rd := &chatReader{started: true, calls: map[int]int{}, last: -1, live: -1}
 
 	events := []Event{{Kind: "start", ID: answer.ID, Model: answer.Model}}
 	events = append(events, rd.delta(c.Message)...)
@@ -300,7 +338,7 @@ func (chatCodec) Decode(body []byte) ([]Event, error) {
 		stop = cmp.Or(chatStops[*c.FinishReason], "end")
 	}
 
-	if len(rd.calls) > 0 && stop == "end" {
+	if len(rd.ids) > 0 && stop == "end" {
 		stop = "tool"
 	}
 

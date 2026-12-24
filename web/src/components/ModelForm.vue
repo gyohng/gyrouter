@@ -1,5 +1,11 @@
 <template lang="pug">
-q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.enter="test")
+q-form(
+  ref="editor"
+  :inert="isHeld"
+  @submit="keep()"
+  @keydown.meta.enter="test"
+  @keydown.ctrl.enter="test"
+)
   header.head
     button.id(v-if="!isNew" type="button" title="Copy the id" @click="copy(item.id, 'Model id')")
       ModelName(:id="item.id")
@@ -9,7 +15,13 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
     span.dim(v-if="saved") {{ modelHealth(saved).text }}
 
     .lane.push(v-if="saved")
-      q-btn(:icon="symOutlinedPlayArrow" label="Test" :title="chord('↩')" @click="test")
+      q-btn(
+        :icon="symOutlinedPlayArrow"
+        label="Test"
+        :title="chord('↩')"
+        :loading="isAsking || isStoring"
+        @click="test"
+      )
       q-btn.icon(
         flat
         :icon="symOutlinedReceiptLong"
@@ -203,7 +215,7 @@ q-form(:inert="isHeld" @submit="keep" @keydown.meta.enter="test" @keydown.ctrl.e
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Notify, type QBtn } from 'quasar'
+import { Notify, type QBtn, type QForm } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedArrowForward,
@@ -268,7 +280,7 @@ const MEDIA = [
 // is gone before it could say what it became.
 // folder: the one on show, where a new model is filed to begin with
 const props = defineProps<{ item: Model; folder?: string }>()
-const emit = defineEmits<{ save: [Model]; copy: [Model] }>()
+const emit = defineEmits<{ save: [form: Model, isTried: boolean]; copy: [Model] }>()
 const router = useRouter()
 
 // ?fallback in the address, as a request that failed has it, starts with another target.
@@ -448,7 +460,7 @@ function lay<T extends object>(over: T, was: Partial<T>, now: Partial<T>) {
   }
 }
 
-async function keep() {
+async function keep(isTried = false) {
   if (isAsking.value || isHeld.value) return
 
   if (unmade.value) {
@@ -458,7 +470,7 @@ async function keep() {
     if (!isMade) return
   }
 
-  emit('save', form)
+  emit('save', form, isTried)
 }
 
 // The new policy differs from the one the model was on by its strategy alone. A copy may have
@@ -471,26 +483,16 @@ async function makePolicy() {
 }
 
 // What is in the form is what is to be tried, so it is saved first. The page does the saving, and
-// a save that was refused leaves its changes.
-let isAwaited = false
+// asks for the test by ?test: a renamed model has another form by then.
+const editor = useTemplateRef<QForm>('editor')
+useAsked(() => (isTesting.value = true), 'test')
 
 async function test() {
-  if (!saved.value) return
-  if (!changes.value.length) {
-    isTesting.value = true
-    return
-  }
+  if (!saved.value || isStoring.value || !(await editor.value!.validate())) return
 
-  await keep()
-  isAwaited = isStoring.value
+  if (changes.value.length) await keep(true)
+  else isTesting.value = true
 }
-
-watch(isStoring, isOn => {
-  if (isOn || !isAwaited) return
-
-  isAwaited = false
-  isTesting.value = !changes.value.length
-})
 
 const saved = computed(() => modelOf(props.item.id))
 // A copy has it all but a name.

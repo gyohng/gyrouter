@@ -39,6 +39,7 @@ export type Learned = {
 
 export type Step = {
   model: string
+  id?: string // of the credential, where the log is new enough to have it
   credential: string
   upstream: string
   via?: string

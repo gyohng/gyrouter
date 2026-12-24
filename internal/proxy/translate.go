@@ -168,6 +168,7 @@ func (t *relay) take(events []dialect.Event, said []byte) *route.Failure {
 
 		case "error":
 			f := route.Classify(t.res.StatusCode, t.res.Header, said, time.Now())
+			f.Error = *e.Err
 
 			if c.committed {
 				f.Final = true

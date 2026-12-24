@@ -738,6 +738,19 @@ func (s *Server) replace(w http.ResponseWriter, r *http.Request) {
 		next.Settings.Password, next.Settings.Secret = c.Settings.Password, c.Settings.Secret
 		next.Settings.Tailscale = c.Settings.Tailscale
 
+		// Tokens are renewed all along, and those of an older file may be good no longer.
+		for _, now := range next.Credentials {
+			i := slices.IndexFunc(c.Credentials, func(cr config.Credential) bool { return cr.ID == now.ID })
+			if i < 0 || now.OAuth == nil || c.Credentials[i].OAuth == nil {
+				continue
+			}
+
+			if had := c.Credentials[i].OAuth; had.Expires.After(now.OAuth.Expires) {
+				now.OAuth.Access, now.OAuth.Refresh, now.OAuth.Expires =
+					had.Access, had.Refresh, had.Expires
+			}
+		}
+
 		// The log goes on naming what was here.
 		gone := map[string]string{}
 		for _, cr := range c.Credentials {

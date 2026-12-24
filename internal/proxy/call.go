@@ -95,6 +95,7 @@ func note(contentType string) []byte {
 // Step is one attempt in a request's trace.
 type Step struct {
 	Model      string      `json:"model"`
+	ID         string      `json:"id,omitzero"` // of the credential, which may be renamed
 	Credential string      `json:"credential"`
 	Upstream   string      `json:"upstream"`
 	Via        string      `json:"via,omitzero"` // the dialect it was translated into
@@ -381,7 +382,10 @@ func (c *call) read() (string, error) {
 // attempt is one try at one target, with its line in the trace.
 func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	l = c.leveled(l)
-	step := Step{Model: l.Model.ID, Credential: l.Credential.Name, Upstream: l.Target.Model}
+	step := Step{
+		Model: l.Model.ID, ID: l.Credential.ID, Credential: l.Credential.Name,
+		Upstream: l.Target.Model,
+	}
 	began := time.Now()
 	c.s.asks(c.running, l.Credential.ID, l.Target.Model)
 
@@ -435,8 +439,8 @@ func (c *call) pass(l route.Leaf, why route.Class, left time.Duration) {
 
 	l = c.leveled(l)
 	step := Step{
-		Model: l.Model.ID, Credential: l.Credential.Name, Upstream: l.Target.Model,
-		Skipped: true, Class: why,
+		Model: l.Model.ID, ID: l.Credential.ID, Credential: l.Credential.Name,
+		Upstream: l.Target.Model, Skipped: true, Class: why,
 	}
 	if left >= time.Second {
 		step.Wait = left.Round(time.Second).String()

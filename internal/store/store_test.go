@@ -272,6 +272,29 @@ func TestBodyRows(t *testing.T) {
 	}
 }
 
+// TestShrink checks that the disk gets back what was swept.
+func TestShrink(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+
+	for range 50 {
+		body := bytes.Repeat([]byte("a"), 50_000)
+		s.Add(Request{Trace: jsontext.Value(`[]`), Bodies: &Bodies{Request: body}})
+	}
+
+	s = written(t, s, dir)
+
+	if err := s.Sweep(0, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"gyrouter.db", "gyrouter.db-wal"} {
+		if f, err := os.Stat(filepath.Join(dir, name)); err != nil || f.Size() > 500_000 {
+			t.Errorf("%s after the sweep: %v, %v", name, f, err)
+		}
+	}
+}
+
 func TestClip(t *testing.T) {
 	var c Clip
 

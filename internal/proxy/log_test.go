@@ -72,7 +72,7 @@ func TestLogged(t *testing.T) {
 	}
 
 	// The next request goes past the one that cools down, and says so.
-	past := `[{"model":"one","credential":"account a","upstream":"m","skipped":true,"class":"rate_limit","wait":"45s"`
+	past := `[{"model":"one","id":"a","credential":"account a","upstream":"m","skipped":true,"class":"rate_limit","wait":"45s"`
 	if !strings.HasPrefix(string(streamed.Trace), past) {
 		t.Errorf("the trace does not begin with who was skipped: %s", streamed.Trace)
 	}

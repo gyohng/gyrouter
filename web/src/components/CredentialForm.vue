@@ -1,5 +1,5 @@
 <template lang="pug">
-q-form(:inert="isHeld" @submit="keep")
+q-form(ref="editor" :inert="isHeld" @submit="keep")
   header.head
     h3 {{ item.name || 'New credential' }}
     template(v-if="item.id")
@@ -254,7 +254,7 @@ import {
   watch,
 } from 'vue'
 import { useRouter } from 'vue-router'
-import type { QInput } from 'quasar'
+import type { QForm, QInput } from 'quasar'
 import {
   symOutlinedAdd,
   symOutlinedContentCopy,
@@ -510,11 +510,17 @@ function follow() {
   if (form.name === name && name === hostOf(baseURL)) form.name = unused(now, config.credentials)
 }
 
-// The copy of a signed-in account is for another one, not signed in yet.
+// The copy of a signed-in account is for another one, not signed in yet. A CLI's login is in its
+// home, or a token in its environment.
 function another() {
   const name = unused(form.name, config.credentials)
   const made = { ...clone(form), id: '', name, parked: false }
   delete made.oauth?.expires
+
+  if (cli.value) {
+    const env = made.env.split('\n').filter(line => !isToken(line))
+    Object.assign(made, { env: env.join('\n'), dir: '' })
+  }
 
   return made
 }
@@ -534,7 +540,11 @@ function test() {
 }
 
 // What was put right in the form is what is to be tried. A new key is tested as it is saved.
+const editor = useTemplateRef<QForm>('editor')
+
 async function testSaved() {
+  if (!(await editor.value!.validate())) return
+
   if (changes.value.length) await keep()
   if (!changes.value.length && !trial.value && !isImporting.value) test()
 }

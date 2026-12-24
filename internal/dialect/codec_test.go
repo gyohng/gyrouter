@@ -1211,8 +1211,6 @@ func gist(events []Event) string {
 	return fmt.Sprintf("said %q\nthought %q\ncalled %q\nstopped %s", said, thought, calls, stop)
 }
 
-// TestInterleavedCalls reads parallel calls whose arguments an upstream interleaves: the
-// first streams, the second is told whole before the stop.
 // Claude may refuse with nothing said, which no client may take for an answer.
 func TestRefusal(t *testing.T) {
 	const answer = `{"type":"message","role":"assistant","content":[],"stop_reason":"refusal"}`
@@ -1242,39 +1240,98 @@ func TestRefusal(t *testing.T) {
 	}
 }
 
-func TestInterleavedCalls(t *testing.T) {
-	chunks := []string{
-		`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c0","function":{"name":"a","arguments":"{\"x\":"}}]}}]}`,
-		`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"c1","function":{"name":"b","arguments":"{\"y\":"}}]}}]}`,
-		`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"1}"}}]}}]}`,
-		`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"2}"}}]}}]}`,
-		`{"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`,
+// TestParallelCalls reads parallel calls whose arguments an upstream interleaves, or that all have
+// one index: the first streams, the second is told whole before the stop. An empty reason to
+// stop is none.
+func TestParallelCalls(t *testing.T) {
+	const want = `call a|args 0 {"x":|args 0 1}|call b|args 1 {"y":2}|stop tool`
+
+	calls := func(s string) string {
+		return `{"choices":[{"index":0,"finish_reason":"","delta":{"tool_calls":[` + s + `]}}]}`
 	}
 
-	rd := For(Chat).Reader()
+	for name, chunks := range map[string][]string{
+		"interleaved": {
+			calls(`{"index":0,"id":"c0","function":{"name":"a","arguments":"{\"x\":"}}`),
+			calls(`{"index":1,"id":"c1","function":{"name":"b","arguments":"{\"y\":"}}`),
+			calls(`{"index":0,"function":{"arguments":"1}"}}`),
+			calls(`{"index":1,"function":{"arguments":"2}"}}`),
+		},
+		"all at 0": {
+			calls(`{"index":0,"id":"c0","function":{"name":"a","arguments":"{\"x\":"}}`),
+			calls(`{"index":0,"id":"c0","function":{"arguments":"1}"}}`),
+			calls(`{"index":0,"id":"c1","function":{"name":"b","arguments":"{\"y\":2}"}}`),
+		},
+	} {
+		rd := For(Chat).Reader()
+		var got []string
 
-	var got []string
-	for _, c := range chunks {
-		for _, e := range rd.Read(Frame{Data: []byte(c)}) {
-			switch e.Kind {
-			case "call":
-				got = append(got, "call "+e.Call.Name)
-			case "args":
-				got = append(got, fmt.Sprintf("args %d %s", e.Index, e.Text))
-			case "stop":
-				got = append(got, "stop "+e.Stop)
+		for _, c := range append(chunks, `{"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`) {
+			for _, e := range rd.Read(Frame{Data: []byte(c)}) {
+				switch e.Kind {
+				case "call":
+					got = append(got, "call "+e.Call.Name)
+				case "args":
+					got = append(got, fmt.Sprintf("args %d %s", e.Index, e.Text))
+				case "stop":
+					got = append(got, "stop "+e.Stop)
+				}
+			}
+		}
+
+		if strings.Join(got, "|") != want {
+			t.Errorf("%s:\ngot  %s\nwant %s", name, strings.Join(got, "|"), want)
+		}
+	}
+}
+
+// TestBrokenOff checks that an answer its upstream could not finish is not taken for a whole one.
+func TestBrokenOff(t *testing.T) {
+	const cut = `"finish_reason":"insufficient_system_resource"}]}`
+
+	events := For(Chat).Reader().Read(Frame{Data: []byte(`{"choices":[{"index":0,"delta":{},` + cut)})
+	if last := events[len(events)-1]; last.Kind != "error" {
+		t.Errorf("streamed, it ends with %+v", last)
+	}
+
+	if _, err := For(Chat).Decode([]byte(`{"choices":[{"message":{"content":"Hel"},` + cut)); err == nil {
+		t.Error("whole, it is taken for an answer")
+	}
+}
+
+// TestTwoMessages checks that two messages of one Responses answer do not run together.
+func TestTwoMessages(t *testing.T) {
+	rd := For(Responses).Reader()
+
+	var streamed string
+	for i, s := range []string{"Looking.", "Done."} {
+		for _, frame := range []string{
+			fmt.Sprintf(`{"type":"response.output_item.added","output_index":%d,"item":{"type":"message"}}`, i),
+			fmt.Sprintf(`{"type":"response.output_text.delta","output_index":%d,"delta":%q}`, i, s),
+		} {
+			for _, e := range rd.Read(Frame{Data: []byte(frame)}) {
+				streamed += e.Text
 			}
 		}
 	}
 
-	want := `call a|args 0 {"x":|args 0 1}|call b|args 1 {"y":2}|stop tool`
-	if strings.Join(got, "|") != want {
-		t.Errorf("got  %s\nwant %s", strings.Join(got, "|"), want)
+	events, err := For(Responses).Decode([]byte(`{"output":[` +
+		`{"type":"message","content":[{"type":"output_text","text":"Looking."}]},` +
+		`{"type":"message","content":[{"type":"output_text","text":"Done."}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var whole string
+	for _, e := range events {
+		whole += e.Text
+	}
+
+	if want := "Looking.\n\nDone."; streamed != want || whole != want {
+		t.Errorf("streamed %q, whole %q", streamed, whole)
 	}
 }
 
-// TestCallEdges are tool calls at the edges of what upstreams send: more than one in a
-// whole answer, a stream that ends with no reason given, and a call with no arguments.
 // TestCallIDs checks that a call Kimi made reaches a client under an id Claude takes back.
 func TestCallIDs(t *testing.T) {
 	const kimis = "functions.read:0"
@@ -1294,6 +1351,8 @@ func TestCallIDs(t *testing.T) {
 	}
 }
 
+// TestCallEdges are tool calls at the edges of what upstreams send: more than one in a
+// whole answer, a stream that ends with no reason given, and a call with no arguments.
 func TestCallEdges(t *testing.T) {
 	r := &Request{Model: "m"}
 

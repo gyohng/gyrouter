@@ -289,7 +289,7 @@ q-page.page
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Notify, Screen, type QInput } from 'quasar'
 import {
   symOutlinedAdd,
@@ -346,7 +346,8 @@ import { offerSwap } from '@/swap'
 import { discard, isHeld, mayLeave, store, unsaved } from '@/unsaved'
 import { vWalk } from '@/walk'
 
-const route = useRoute()
+const route = useRoute(),
+  router = useRouter()
 
 // Those of the folder come first, for the first to be open beside it.
 const outward = computed(() => {
@@ -491,7 +492,7 @@ function showFolder(path: string) {
   }
 }
 
-async function keep(form: Model) {
+async function keep(form: Model, isTried: boolean) {
   const { id } = form,
     was = modelOf(editing.value?.id)?.id ?? '',
     before = clone(editing.value!)
@@ -501,6 +502,7 @@ async function keep(form: Model) {
   if (was) offerSwap(before, modelOf(id)!)
   if (was && was !== id) void offerName(was, id)
   await select(id)
+  if (isTried && !unsaved.value) await router.replace({ query: { model: id, test: null } })
 }
 
 // Clients that ask for a renamed model by the name it had are refused.

@@ -7,14 +7,14 @@ ol.trace
       SaidText(:text="s.note!")
     .lane.skipped(v-else-if="s.skipped")
       span
-        router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
+        router-link.to(:to="{ path: '/credentials', query: { id: idOf(s) } }")
           b {{ s.credential }}
         |
         | {{ s.upstream }} was skipped: {{ whySkipped(s) }}
       q-btn.small.push(v-close-popup v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
     div(v-else)
       .lane
-        router-link.to(:to="{ path: '/credentials', query: { id: idOf(s.credential) } }")
+        router-link.to(:to="{ path: '/credentials', query: { id: idOf(s) } }")
           b {{ s.credential }}
         span.dim {{ s.upstream }}
         q-btn.small.push(v-close-popup v-if="fix(s)" :label="fix(s)!.label" :to="fix(s)!.to")
@@ -39,14 +39,14 @@ import { installing, isMissing, LIMITS, mending, reason, type Step } from '@/sto
 // The attempts a request took, in order: where each went and how it ended.
 defineProps<{ steps: Step[] }>()
 
-// A step names its credential, as it was called then.
-function idOf(name: string) {
-  return config.credentials.find(c => c.name === name)?.id
+// A step names its credential as it was called then.
+function idOf({ id, credential }: Step) {
+  return config.credentials.find(c => (id ? c.id === id : c.name === credential))?.id
 }
 
 // Where a failure that will not pass by itself is put right.
 function fix(s: Step) {
-  const id = idOf(s.credential),
+  const id = idOf(s),
     { model } = s
 
   if (id && isMissing(id, s.note ?? '')) return installing(id)

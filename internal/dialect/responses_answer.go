@@ -31,6 +31,7 @@ type responsesReader struct {
 	calls  map[int]int  // output index → which tool call
 	argued map[int]bool // calls whose arguments arrived as deltas
 	bare   []string     // reasoning items that came without their encrypted content
+	said   bool         // a message came, and no call since
 }
 
 func (responsesCodec) Reader() Reader {
@@ -106,10 +107,21 @@ func (rd *responsesReader) Read(f Frame) []Event {
 // opened is what the arrival of an output item says. A custom tool takes free text; it
 // leaves here as a call with one string argument, input, which the text is streamed into.
 func (rd *responsesReader) opened(at int, it responsesItem) []Event {
+	// Two messages of one answer are apart here, and one text for most clients.
+	if it.Type == "message" {
+		isSecond := rd.said
+		rd.said = true
+
+		if isSecond {
+			return []Event{{Kind: "text", Text: "\n\n"}}
+		}
+	}
+
 	if it.Type != "function_call" && it.Type != "custom_tool_call" {
 		return nil
 	}
 
+	rd.said = false
 	n := len(rd.calls)
 	rd.calls[at] = n
 
@@ -167,6 +179,8 @@ func (responsesCodec) Decode(body []byte) ([]Event, error) {
 	events := []Event{{Kind: "start", ID: answer.Response.ID, Model: answer.Response.Model}}
 
 	for i, it := range answer.Response.Output {
+		events = append(events, rd.opened(i, it)...)
+
 		switch it.Type {
 		case "message":
 			for _, b := range responsesBlocks(it.Content) {
@@ -188,7 +202,6 @@ func (responsesCodec) Decode(body []byte) ([]Event, error) {
 			}
 		}
 
-		events = append(events, rd.opened(i, it)...)
 		events = append(events, rd.closed(i, it)...)
 	}
 
@@ -365,9 +378,12 @@ func (w *responsesWriter) Write(e Event) []byte {
 	case "args":
 		w.said.WriteString(e.Text)
 
-		// Free text arrives wrapped in JSON, and is passed on once it can be unwrapped.
+		// Free text arrives wrapped in JSON, and is passed on once it can be unwrapped. Until then
+		// a client that hears nothing for minutes would give up.
 		if w.item["type"] == "function_call" {
 			part("response.function_call_arguments.delta", map[string]any{"delta": e.Text})
+		} else {
+			part("response.custom_tool_call_input.delta", map[string]any{"delta": ""})
 		}
 	}
 

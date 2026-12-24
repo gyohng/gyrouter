@@ -274,9 +274,13 @@ async function store() {
 }
 
 // Kept for less long, requests are gone within the hour, and their costs with them.
-async function isMeant({ log: { days } }: Settings) {
+function isShorter(days: number) {
   const had = config.settings.log.days
-  if (days <= 0 || (had > 0 && days >= had)) return true
+  return days > 0 && (had <= 0 || days < had)
+}
+
+async function isMeant({ log: { days } }: Settings) {
+  if (!isShorter(days)) return true
 
   return confirmed(`Delete the requests older than ${count(days, 'day')}?`, 'Delete')
 }
@@ -303,6 +307,8 @@ async function change() {
 
 type Holding = Record<'credentials' | 'models' | 'keys' | 'policies', unknown[] | null>
 
+type Theirs = Partial<Holding & Backup & { settings: Partial<Settings> }>
+
 // What a config holds, in a few words.
 function holding({ credentials, models, keys }: Partial<Holding>) {
   const n = (what: string, list?: unknown[] | null) => list?.length && count(list.length, what)
@@ -318,7 +324,7 @@ async function bring(e: Event) {
 
   input.value = '' // the same file can be chosen again
 
-  let theirs: Partial<Holding & Backup> = {}
+  let theirs: Theirs = {}
   const opened = async () => {
     theirs = (read(await chosen.text()) ?? {}) as typeof theirs
     const { credentials, models, keys, policies, providerConnections } = theirs
@@ -332,8 +338,11 @@ async function bring(e: Event) {
   else await replace(theirs, chosen.name)
 }
 
-async function replace(theirs: Partial<Holding>, name: string) {
-  const question = `Replace the config here (${holding(config)}) with ${name} (${holding(theirs)})?`
+async function replace(theirs: Theirs, name: string) {
+  const days = theirs.settings?.log?.days ?? 0,
+    toll = isShorter(days) ? ` Requests older than ${count(days, 'day')} are deleted.` : ''
+
+  const question = `Replace the config here (${holding(config)}) with ${name} (${holding(theirs)})?${toll}`
   const isEmpty = !config.credentials.length && !config.models.length && !config.keys.length
   if (!isEmpty && !(await confirmed(question, 'Replace'))) return
 

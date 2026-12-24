@@ -270,6 +270,25 @@ func (s *Store) Sweep(days, bodyRows int) error {
 
 	_, err = s.w.Exec(`DELETE FROM bodies WHERE id NOT IN (SELECT id FROM requests)
 		OR id <= (SELECT id FROM bodies ORDER BY id DESC LIMIT 1 OFFSET ?)`, bodyRows)
+	if err != nil {
+		return err
+	}
+
+	return s.shrink()
+}
+
+// shrink gives the disk back what was deleted, once that is most of the file: SQLite keeps it to
+// be written over.
+func (s *Store) shrink() error {
+	var free, all int
+	err := s.w.QueryRow(`SELECT * FROM pragma_freelist_count, pragma_page_count`).Scan(&free, &all)
+	if err != nil || free*2 < all {
+		return err
+	}
+
+	// The whole of what stays is copied aside, which is not to be done in memory.
+	_, err = s.w.Exec(`PRAGMA temp_store = FILE; VACUUM; PRAGMA wal_checkpoint(TRUNCATE)`)
+	_, _ = s.w.Exec(`PRAGMA temp_store = MEMORY`)
 
 	return err
 }
