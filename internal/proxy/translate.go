@@ -113,6 +113,10 @@ func (c *call) relay(
 			return route.Classify(res.StatusCode, res.Header, body, time.Now())
 		}
 
+		if f := unanswered(out.via, res, body); f != nil {
+			return f
+		}
+
 		events, err := upstream.Decode(body)
 		if err != nil {
 			return &route.Failure{

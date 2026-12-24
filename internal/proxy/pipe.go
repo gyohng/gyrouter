@@ -149,6 +149,10 @@ func (c *call) pipeWhole(l route.Leaf, res *http.Response, quiet *watch) *route.
 		return route.Classify(res.StatusCode, res.Header, body, time.Now())
 	}
 
+	if f := unanswered(c.ep.kind, res, body); f != nil {
+		return f
+	}
+
 	if g.Usage != nil {
 		c.usage.Add(*g.Usage)
 	}

@@ -686,9 +686,18 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 
 	media, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 
-	if media == "text/html" {
-		if f := webPage(res); f != nil {
-			return f
+	// Some send an answer under the name of plain text or of a page.
+	if media != "application/json" && media != "text/event-stream" {
+		head := beginning(res)
+
+		switch {
+		case media == "text/html" && bytes.HasPrefix(head, []byte("<")):
+			return webPage(res)
+		case !slices.Contains(answering, c.ep.kind):
+		case bytes.HasPrefix(head, []byte("data:")), bytes.HasPrefix(head, []byte("event:")):
+			media = "text/event-stream"
+		default:
+			media = "application/json"
 		}
 	}
 
@@ -706,28 +715,57 @@ func (c *call) post(ctx context.Context, l route.Leaf, out outgoing) *route.Fail
 	return c.pipeBytes(l, res, quiet)
 }
 
-// webPage is the failure of an upstream that sent a page where a model's answer belongs: its
-// address leads to a site, or something in between has stepped in. Some send JSON by that name.
-func webPage(res *http.Response) *route.Failure {
+// answering are the kinds whose whole answers have what was asked for in a list by one of these
+// names.
+var (
+	answering = []string{"chat", "completions", "messages", "responses", "embeddings"}
+	answers   = []string{"choices", "content", "output", "data"}
+)
+
+// beginning is how an answer starts, once it does. All of it is still there to be read.
+func beginning(res *http.Response) []byte {
 	body := bufio.NewReader(res.Body)
 	res.Body = struct {
 		io.Reader
 		io.Closer
 	}{body, res.Body}
 
-	_, _ = body.Peek(1) // waits for the first of it
+	_, _ = body.Peek(1)
 	head, _ := body.Peek(body.Buffered())
-	if !bytes.HasPrefix(bytes.TrimSpace(head), []byte("<")) {
-		return nil
-	}
 
-	said, _ := io.ReadAll(io.LimitReader(body, 64<<10))
+	return bytes.TrimSpace(head)
+}
+
+// webPage is the failure of an upstream that sent a page where a model's answer belongs: its
+// address leads to a site, or something in between has stepped in.
+func webPage(res *http.Response) *route.Failure {
+	said, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 	message := "a web page came in place of an answer: " + dialect.ParseError(said).Message
 
 	return &route.Failure{
 		Class: route.Server, Status: res.StatusCode,
 		Error: dialect.Error{Type: "api_error", Message: message},
 	}
+}
+
+// unanswered is the failure of an upstream whose whole answer has none in it. Some say what went
+// wrong in such a one, with the status it should have had as a code: {"code":401,"msg":"…"}.
+func unanswered(kind string, res *http.Response, body []byte) *route.Failure {
+	o, err := shallow.Parse(body)
+	isAnswer := err == nil && slices.ContainsFunc(answers, func(field string) bool {
+		return o.Get(field).Kind() == '['
+	})
+
+	if isAnswer || !slices.Contains(answering, kind) {
+		return nil
+	}
+
+	status := res.StatusCode
+	if code, _ := strconv.Atoi(dialect.ParseError(body).Code); code >= 400 && code < 600 {
+		status = code
+	}
+
+	return route.Classify(status, res.Header, body, time.Now())
 }
 
 // spoken is the dialect a credential is asked in when the client's bytes will not do: the

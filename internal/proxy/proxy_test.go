@@ -1077,35 +1077,48 @@ func TestUnreachable(t *testing.T) {
 	}
 }
 
-// A page is no answer, in the client's dialect or another; JSON that goes by its name is one.
-func TestWebPage(t *testing.T) {
-	const page = "\n<!doctype html><title>Sign in</title>"
-	const answer = `{"choices":[{"message":{"content":"mislabelled"},"finish_reason":"stop"}]}`
+// What comes with a status of 200 and is no answer, in the client's dialect or another, and what
+// is one under another name.
+func TestFalseAnswer(t *testing.T) {
+	const (
+		page   = "\n<!doctype html><title>Sign in</title>"
+		answer = `{"choices":[{"message":{"content":"hi"},"finish_reason":"stop"}]}`
+		stream = `data: {"choices":[{"delta":{"content":"hi"},"finish_reason":"stop"}]}` + "\n\n"
+	)
 
-	for _, tt := range []struct{ path, sent, attempts string }{
-		{"/v1/chat/completions", page, "2"},
-		{"/v1/messages", page, "2"},
-		{"/v1/chat/completions", answer, "1"},
+	for _, tt := range []struct{ media, sent, said string }{
+		{"text/html; charset=utf-8", page, "a web page came in place of an answer: Sign in"},
+		{"application/json", `{"code":401,"msg":"token expired","success":false}`, `"class":"auth"`},
+		{"application/json", `{}`, `"class":"server"`},
+		{"text/plain", "service is starting", `"class":"server"`},
+		{"text/html", answer, ""},
+		{"text/plain", stream, ""},
 	} {
 		site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Content-Type", tt.media)
 			io.WriteString(w, tt.sent)
 		}))
 		defer site.Close()
 
-		w := newWorld(t, func(c *config.Config) {
-			c.Credentials[0].BaseURL = site.URL
-			c.Policies[0].Retries = 0
-		})
+		for _, path := range []string{"/v1/chat/completions", "/v1/messages"} {
+			w := newWorld(t, func(c *config.Config) {
+				c.Credentials[0].BaseURL = site.URL
+				c.Policies[0].Retries = 0
+			})
 
-		got := w.post(tt.path, ask)
-		if got.status != 200 || got.header.Get("X-Gyrouter-Attempts") != tt.attempts {
-			t.Errorf("%s: client got %d %s", tt.path, got.status, got.body)
-		}
+			attempts := "1"
+			if tt.said != "" {
+				attempts = "2"
+			}
 
-		trace := string(w.logged(1)[0].Trace)
-		if tt.sent == page && !strings.Contains(trace, "a web page came in place of an answer: Sign in") {
-			t.Errorf("the log says %s", trace)
+			got := w.post(path, ask)
+			if got.status != 200 || got.header.Get("X-Gyrouter-Attempts") != attempts {
+				t.Errorf("%s, %s: client got %d %s", path, tt.sent, got.status, got.body)
+			}
+
+			if trace := string(w.logged(1)[0].Trace); !strings.Contains(trace, tt.said) {
+				t.Errorf("%s, %s: the log says %s", path, tt.sent, trace)
+			}
 		}
 	}
 }
@@ -1341,7 +1354,7 @@ func TestContinuation(t *testing.T) {
 		made       http.HandlerFunc // what b answers the first request with
 	}{
 		{"whole", `{"model":"one","input":"hi"}`,
-			reply(200, `{"id":"resp_whole","object":"response","usage":{"input_tokens":4}}`)},
+			reply(200, `{"id":"resp_whole","object":"response","output":[],"usage":{"input_tokens":4}}`)},
 		{"streamed", `{"model":"one","input":"hi","stream":true}`, events(
 			sse("response.created", `{"type":"response.created","response":{"id":"resp_streamed"}}`),
 			sse("response.output_text.delta", `{"type":"response.output_text.delta","delta":"Hi"}`),
