@@ -300,9 +300,9 @@ onUnmounted(follow(arrived))
   font-size: 18px
   color: var(--healthy)
 
-// What is wrong goes under what it is wrong with, as wide as the page: only the name shares its
-// line with the buttons.
 @media (max-width: 1100px)
+  // What is wrong goes under what it is wrong with, as wide as the page: only the name shares its
+  // line with the buttons.
   .row
     grid-template-columns: 14px minmax(0, 1fr) auto
     padding-block: 7px
@@ -320,7 +320,6 @@ onUnmounted(follow(arrived))
     > a
       padding-block: 4px
 
-@media (max-width: 1100px)
   .trends
     grid-template-columns: repeat(2, minmax(0, 1fr))
 

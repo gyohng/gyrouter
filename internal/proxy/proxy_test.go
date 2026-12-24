@@ -573,6 +573,8 @@ func TestTakes(t *testing.T) {
 		c.Models = append(c.Models,
 			config.Model{ID: "blind", Meta: config.Meta{Input: []string{"text"}},
 				Targets: []config.Target{{Credential: "a", Model: "m"}}},
+			config.Model{ID: "twice", Meta: config.Meta{Input: []string{"text"}},
+				Targets: []config.Target{{Credential: "b", Model: "see"}, {Credential: "a", Model: "m"}}},
 			config.Model{ID: "eyes", Meta: config.Meta{Input: []string{"text", "image"}},
 				Targets: []config.Target{{Credential: "b", Model: "see"}}},
 			config.Model{ID: "both", Targets: []config.Target{{Use: "blind"}, {Use: "eyes"}}},
@@ -615,6 +617,12 @@ func TestTakes(t *testing.T) {
 
 	got := w.post("/v1/chat/completions", fmt.Sprintf(picture, "both"))
 	if got.status != 400 || !strings.Contains(got.body, "another upstream of both, which may,") {
+		t.Errorf("client got %d %s", got.status, got.body)
+	}
+
+	// What it takes is the model's to say: its other account would refuse the picture as well.
+	got = w.post("/v1/chat/completions", fmt.Sprintf(picture, "twice"))
+	if !strings.Contains(got.body, "twice takes no image") || strings.Contains(got.body, "which may") {
 		t.Errorf("client got %d %s", got.status, got.body)
 	}
 

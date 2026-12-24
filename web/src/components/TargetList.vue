@@ -201,6 +201,7 @@ import { bringBack } from '@/park'
 import { canAsk, retrying, tryAgain } from '@/retry'
 import { useAsked } from '@/selection'
 import {
+  bare,
   credentialName,
   credentialOf,
   credentialsByName,
@@ -406,11 +407,6 @@ async function recheck(t: Target) {
 
   await list(t)
   fields.get(t)?.$el.querySelector('input').select()
-}
-
-// Some take a name with or without these.
-function bare(name: string) {
-  return name.replace(/^models\//, '').replace(/:latest$/, '')
 }
 
 async function list(t: Target) {

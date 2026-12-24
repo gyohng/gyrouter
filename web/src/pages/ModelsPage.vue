@@ -325,6 +325,7 @@ import {
   byName,
   clone,
   config,
+  credentialOf,
   DEFAULT_POLICY,
   discover,
   folderOf,
@@ -343,6 +344,7 @@ import {
   tollOf,
   type Model,
   type Policy,
+  type Target,
 } from '@/stores/config'
 import { folderHealth, modelHealth, targetHealth } from '@/stores/state'
 import { offerSwap } from '@/swap'
@@ -392,8 +394,12 @@ const folders = computed(() => {
   })
 })
 
+// A model is found by the name of an account that serves it, too, when all that is typed is in it.
 const named = computed(() => {
-  return modelsByName.value.filter(m => fits(`${m.id} ${aliases(m)}`, find.value))
+  const isBy = (t: Target) => fits(credentialOf(t.credential)?.name ?? '', find.value)
+  const isNamed = (m: Model) => fits(`${m.id} ${aliases(m)}`, find.value)
+
+  return modelsByName.value.filter(m => isNamed(m) || m.targets.some(isBy))
 })
 
 function figure(m: Model, column: string) {

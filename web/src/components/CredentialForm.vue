@@ -204,14 +204,11 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
         span.chip(v-for="k in extras" :key="k") {{ k }}
 
     FoldSection(title="Quirks" :hint="set.length ? '' : 'None set.'")
-      .lane(v-if="preset")
-        q-btn.small(:label="`Use the settings for ${preset.name}`" @click="settleAs(preset)")
-        span.hint What is known to work with this endpoint.
       CompatFields(v-model="form.compat")
       template(#said)
         span.chip(v-for="q in set" :key="q") {{ q }}
+      template(v-if="preset" #tool)
         q-btn.small(
-          v-if="preset"
           :label="`Use the settings for ${preset.name}`"
           title="What is known to work with this endpoint"
           @click.stop="settleAs(preset)"

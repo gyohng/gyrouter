@@ -294,14 +294,8 @@ async function drop() {
     n = config.models.filter(m => m.policy === id).length,
     toll = n ? ` ${count(n, 'model')} on it will go back to the default policy.` : ''
 
-  if (
-    await erase(
-      name,
-      returning(router, { id }, () => remove('policies', id)),
-      toll
-    )
-  )
-    await leave(router, {})
+  const gone = returning(router, { id }, () => remove('policies', id))
+  if (await erase(name, gone, toll)) await leave(router, {})
 }
 </script>
 

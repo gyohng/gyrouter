@@ -37,6 +37,7 @@ type call struct {
 	cfg *config.Config
 	key *config.Key
 
+	model      string          // the id of the model it asks for
 	body       []byte          // as the client sent it
 	fields     *shallow.Object // its top level; nil for a multipart form
 	boundary   string          // of a multipart form
@@ -213,6 +214,8 @@ func cut(name string) string {
 
 // run walks the model's targets with the request, and logs how it went.
 func (c *call) run(m *config.Model) {
+	c.model = m.ID
+
 	ctx, stop := context.WithCancelCause(c.r.Context())
 	defer stop(nil)
 	c.r = c.r.WithContext(ctx)
@@ -484,7 +487,10 @@ type outgoing struct {
 // what it will not take is asked again without it, and remembered once that works.
 func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failure {
 	if kind, _ := c.untaken(l.Model.Meta.Input); kind != "" {
-		return unfit("%s takes no %s", l.Model.ID, kind)
+		f := unfit("%s takes no %s", l.Model.ID, kind)
+		f.Unfit = l.Model.ID != c.model // or its other targets take no more than this one
+
+		return f
 	}
 
 	if held := c.holder(); held != "" && held != l.Credential.ID {

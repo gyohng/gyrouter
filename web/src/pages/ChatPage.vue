@@ -296,9 +296,9 @@ import { gone, useAsked } from '@/selection'
 import { chats, choose, dropChat, findChats, keepSystem, newChat, openChat } from '@/stores/chat'
 import { flip, goOn, isEditing, lastQuestion, loadChats, retry, say, stopChat } from '@/stores/chat'
 import type { Chat, Found } from '@/stores/chat'
-import { isParked, LEVELS, modelOf, talks } from '@/stores/config'
+import { LEVELS, modelOf, talks } from '@/stores/config'
 import { requestAt } from '@/stores/log'
-import { isReady, modelHealth, nextStep, now, state, targetHealth } from '@/stores/state'
+import { isReady, leaves, modelHealth, nextStep, now, state } from '@/stores/state'
 import type { Health } from '@/stores/state'
 import { vWalk } from '@/walk'
 
@@ -396,8 +396,8 @@ const trouble = computed(() => {
   const health = modelHealth(model)
   if (isReady(health)) return ''
 
-  const targets = model.targets.filter(t => !isParked(t)).map(targetHealth)
-  if (targets.length < 2) return health.text
+  const targets = leaves(model)
+  if (targets.length < 2) return (targets[0] ?? health).text
 
   const until = (h: Health) => (h.cooling ? Date.parse(h.cooling.until) : Infinity),
     [soonest] = targets.filter(h => h.state === 'cooling').sort((a, b) => until(a) - until(b)),
@@ -799,9 +799,6 @@ function toEnd() {
 nav .head
   padding-inline: 8px
 
-.tree
-  grid-template-columns: minmax(0, 1fr)
-
 .tree a
   height: 44px
   line-height: 18px
@@ -887,10 +884,7 @@ nav .head
 
 // one box for the question and what it is asked with
 .box
-  border: 1px solid var(--line-strong)
-  border-radius: var(--radius-lg)
-  background: var(--white)
-  box-shadow: var(--float)
+  border-color: var(--line-strong)
 
   &:has(textarea:focus)
     border-color: var(--accent)

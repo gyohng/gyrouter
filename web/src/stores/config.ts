@@ -242,6 +242,11 @@ export function filed(folder: string, upstream: string) {
   return `${folder}/${name}`.split('/').filter(Boolean).join('/')
 }
 
+// Google lists its names after models/, and Ollama with the :latest that nobody types.
+export function bare(name: string) {
+  return name.replace(/^models\//, '').replace(/:latest$/, '')
+}
+
 export function newModel(): Model {
   const price = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 

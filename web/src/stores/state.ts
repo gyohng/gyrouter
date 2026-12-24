@@ -293,13 +293,17 @@ const isLimit = (c: Cooling) => LIMITS.includes(c.class),
 // The router keeps a limit until a request finds it lifted. One that has is no trouble, unless
 // it is a quota nobody said the end of.
 function isLifted(c: Cooling) {
-  return isLimit(c) && (c.class !== 'quota' || !!c.reset) && liftsAt(c) <= minute.value
+  return isLimit(c) && (c.class !== 'quota' || !!c.reset) && liftsAt(c) <= now.value
 }
 
-// What is in trouble, with that first which will not heal by itself.
-export const cooling = computed(() => {
-  const all = state.cooling.filter(c => !isLifted(c))
-  return [...all.filter(c => !isLimit(c)), ...all.filter(isLimit)]
+// What is in trouble, with that first which will not heal by itself. The list stays the same one
+// until something in it changes, or all that reads it would be worked out anew every second.
+export const cooling = computed<Cooling[]>(old => {
+  const all = state.cooling.filter(c => !isLifted(c)),
+    sorted = [...all.filter(c => !isLimit(c)), ...all.filter(isLimit)]
+
+  const isSame = old?.length === sorted.length && sorted.every((c, i) => c === old[i])
+  return isSame ? old : sorted
 })
 
 export const failures = computed(() => cooling.value.filter(c => !isLimit(c)).length)
@@ -493,14 +497,23 @@ export function modelHealth(m: Model): Health {
   return { state: first.state, text: said }
 }
 
-// The models that a failing target, with their others, leaves nobody to ask for.
+// What a model comes to ask in the end, through the models it uses.
+export function leaves(m: Model): Health[] {
+  const asked = m.targets.filter(t => !isParked(t))
+  return asked.flatMap(t => (t.use ? leaves(modelOf(t.use)!) : [targetHealth(t)]))
+}
+
+// The models that a failing target, with their others, leaves nobody to ask for. A hidden one is
+// there for the models that use it, and they are named themselves.
 export function stranded({ key }: Cooling) {
-  const isMet = (t: Target) => t.credential === key || `${t.credential}/${t.model}` === key
+  function isMet(t: Target): boolean {
+    if (isParked(t)) return false
+    if (t.use) return modelOf(t.use)!.targets.some(isMet)
+    return t.credential === key || `${t.credential}/${t.model}` === key
+  }
   const isDown = (t: Target) => ['failed', 'cooling', 'out'].includes(targetHealth(t).state)
 
-  return config.models.filter(
-    m => m.targets.some(t => !isParked(t) && isMet(t)) && m.targets.every(isDown)
-  )
+  return config.models.filter(m => !m.hidden && m.targets.some(isMet) && m.targets.every(isDown))
 }
 
 export function folderHealth(models: Model[]) {

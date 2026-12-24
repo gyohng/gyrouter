@@ -2,7 +2,7 @@ import { reactive, watch } from 'vue'
 import { ask, type Asked, type ChatEvent } from '@/api/chat'
 import { api, Refused } from '@/api/http'
 import { modelOf } from '@/stores/config'
-import { isReady, modelHealth, reset, targetHealth } from '@/stores/state'
+import { isReady, leaves, modelHealth, reset } from '@/stores/state'
 
 export type Stats = {
   first: number // ms to the first of the answer, thinking included
@@ -284,7 +284,8 @@ export async function flip(chat: Chat, turn: Turn, at: number) {
 
 // rouse has a model asked all the same where all that could answer for it is cooling down.
 async function rouse(chat: Chat) {
-  const health = modelOf(chat.model)?.targets.map(targetHealth) ?? []
+  const model = modelOf(chat.model),
+    health = model ? leaves(model) : []
   const cooling = health.flatMap(h => h.cooling?.key ?? [])
   if (!health.some(isReady)) await Promise.all(cooling.map(reset))
 }

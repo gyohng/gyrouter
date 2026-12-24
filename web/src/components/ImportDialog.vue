@@ -113,25 +113,13 @@ q-dialog(
           :to="`/models?new=${credential}`"
         )
         q-btn(
-          v-else-if="refusal && isMissing(credential, refusal)"
-          v-close-popup
-          color="dark"
-          v-bind="installing(credential)"
-        )
-        q-btn(
-          v-else-if="refusal && !isKeyRefused(refusal)"
-          :color="better || isAstray(refusal) ? undefined : 'dark'"
+          v-else-if="refusal && (!cure || isAstray(refusal))"
+          :color="better || cure ? undefined : 'dark'"
           label="Try again"
           @click="list"
         )
-        q-btn(
-          v-if="isAstray(refusal) && !better"
-          v-close-popup
-          color="dark"
-          v-bind="readdressing(credential)"
-        )
         q-btn(v-if="better" color="dark" :label="better.label" @click="move(better.url)")
-        q-btn(v-if="isKeyRefused(refusal)" v-close-popup color="dark" v-bind="mending(credential)")
+        q-btn(v-else-if="cure" v-close-popup color="dark" v-bind="cure")
         q-btn(
           v-if="!refusal"
           type="submit"
@@ -158,6 +146,7 @@ import { fits } from '@/find'
 import { count, short } from '@/format'
 import {
   addModels,
+  bare,
   clone,
   config,
   credentialName,
@@ -174,17 +163,7 @@ import {
   usersOf,
 } from '@/stores/config'
 import { type Model, type Target } from '@/stores/config'
-import {
-  describe,
-  installing,
-  isAstray,
-  isKeyRefused,
-  isMissing,
-  mending,
-  readdressing,
-  upstreamModels,
-  type Listed,
-} from '@/stores/state'
+import { amends, describe, isAstray, upstreamModels, type Listed } from '@/stores/state'
 
 // The credential to list first; otherwise the newest that no model uses yet.
 const props = defineProps<{ from?: string; near?: string | null }>()
@@ -216,7 +195,8 @@ const listed = ref<Listed[]>(),
   isBusy = ref(false),
   isStandIn = ref(false)
 
-const peers = computed(() => peersOf(credential.value))
+const peers = computed(() => peersOf(credential.value)),
+  cure = computed(() => amends(credential.value, refusal.value))
 
 // What models here ask the others for, and this one does not list.
 const missing = computed(() => {
@@ -232,11 +212,6 @@ function clearFind(e: KeyboardEvent) {
 
   e.stopPropagation()
   find.value = ''
-}
-
-// Google lists its names after models/, and Ollama with the :latest that nobody types.
-function bare(name: string) {
-  return name.replace(/^models\//, '').replace(/:latest$/, '')
 }
 
 // What models here ask this one for, and it does not list: it may be gone, or go by another name.

@@ -43,6 +43,7 @@ import { useRouter } from 'vue-router'
 import { symOutlinedAdd, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
 import { chord } from '@/chord'
 import { has } from '@/find'
+import { groups } from '@/presets'
 import { opened, recent } from '@/recent'
 import { clients } from '@/snippets'
 import { chats, loadChats } from '@/stores/chat'
@@ -56,10 +57,17 @@ type Place = { label: string; hint: string; to: string; icon: string; words?: st
 const WORDS: Record<string, string> = {
   '/': `base url snippet api keys client setup`,
   '/log': 'requests history',
-  '/analytics': 'cost spend usage tokens speed',
+  '/analytics': 'usage tokens statistics',
   '/quota': 'limits balance credits',
   '/settings': 'version listeners tls https certificates',
+  '/models': 'folder combo',
+  '/credentials': 'accounts providers subscription',
+  '/policies': 'fallback load balancing retry timeout cooldown',
+  '/chat': 'conversation',
 }
+
+const presets = groups.flatMap(g => g.presets),
+  vendors = presets.map(p => `${p.name} ${p.also ?? ''}`.toLowerCase()).join(' ')
 
 // The parts of pages worth going straight to: page, label, hash and words.
 const PARTS = [
@@ -122,14 +130,20 @@ function strategyName(id: string) {
 
 const places = computed(() => [
   made('New chat', '/chat'),
-  made('New model', '/models?new'),
+  made('New model', '/models?new', 'combo'),
   made('Import models', '/models?import'),
-  made('New credential', '/credentials?new'),
+  made(
+    'New credential',
+    '/credentials?new',
+    `account provider subscription sign in login ${vendors}`
+  ),
   made('New key', '/?new'),
   made('New policy', '/policies?new', strategies.map(s => s.name.toLowerCase()).join(' ')),
   made('Add tracker', '/quota?new'),
   ...props.pages.map(p => ({ ...p, hint: 'Page', words: WORDS[p.to] })),
   place('/log', 'Log', 'Failed requests', 'outcome', 'failed', 'errors failing failures'),
+  place('/analytics', 'Analytics', 'Cost', 'metric', 'cost', 'spending money'),
+  place('/analytics', 'Analytics', 'Speed', 'metric', 'speed', 'slow latency tokens per second'),
   ...modelsByName.value.map(m =>
     place('/models', 'Model', m.id, 'model', m.id, aliases(m).toLowerCase())
   ),
@@ -139,12 +153,12 @@ const places = computed(() => [
   ...config.policies.map(p =>
     place('/policies', 'Policy', p.name, 'id', p.id, strategyName(p.strategy))
   ),
-  ...config.trackers.map(t => part(['/quota', t.name, t.id, ''])),
+  ...config.trackers.map(t => part(['/quota', t.name, t.id, 'balance limits credits'])),
   ...config.keys.flatMap(({ id, name, note }) => {
     const about = note.toLowerCase()
     return [
-      place('/', 'Key', name, 'key', id, `limits models access ${about}`),
-      place('/log', 'Key, its requests', name, 'key', id, about),
+      place('/', 'Key', name, 'key', id, `limits models access rate daily disable ${about}`),
+      place('/log', 'Key, its requests', name, 'key', id, `log ${about}`),
       place('/analytics', 'Key, its usage', name, 'key', id, `tokens cost ${about}`),
     ]
   }),
@@ -172,9 +186,11 @@ function within(text: string) {
 }
 
 // Every word typed is somewhere in the name, in what it is or in what else it is looked for by.
-// A name that starts with the first word comes first, and one that has none of it last.
+// A name that starts with the first word comes first, and one that has none of it last, save for
+// the pages. A plural is looked for as the one.
 const shown = computed(() => {
-  const words = find.value.toLowerCase().split(/\s+/).filter(Boolean)
+  const typed = find.value.toLowerCase().split(/\s+/).filter(Boolean),
+    words = typed.map(w => (w.length > 3 ? w.replace(/s$/, '') : w))
   if (!words.length) return [...new Set([...lately.value, ...places.value])].slice(0, 40)
 
   function rank({ label, hint, words: more = '' }: Place) {
@@ -182,7 +198,7 @@ const shown = computed(() => {
     if (!words.every(w => has(`${said} ${more}`, w))) return -1
     if (label.toLowerCase().startsWith(words[0]!)) return 0
 
-    return has(said, words[0]!) ? 1 : 2
+    return hint === 'Page' || has(said, words[0]!) ? 1 : 2
   }
 
   const found = places.value.filter(o => rank(o) >= 0)

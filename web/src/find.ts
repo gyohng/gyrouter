@@ -2,8 +2,8 @@
 // and "opus-5.5" are in gpt-5.4 and claude-opus-5-5, and "qwen-3" is in qwen3. A digit stands
 // apart from another as typed.
 export function has(text: string, word: string) {
-  const said = text.toLowerCase(),
-    typed = word.toLowerCase()
+  const said = plain(text),
+    typed = plain(word)
   if (said.includes(typed)) return true
 
   const parts = typed.match(/[a-z]+|\d+|[-_. ]|[^a-z\d]/g) ?? []
@@ -17,6 +17,11 @@ export function has(text: string, word: string) {
   })
 
   return new RegExp(loose.join('')).test(said)
+}
+
+// "jose" finds José.
+function plain(text: string) {
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 }
 
 // fits is whether every word of a search is somewhere in the text: "opus 5" finds claude-opus-5-6.

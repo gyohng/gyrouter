@@ -639,14 +639,8 @@ async function drop() {
   const { id } = props.item
   const toll = async () => (await lastAsked('models', [id])) + tollOf('', [id])
 
-  if (
-    await erase(
-      id,
-      returning(router, { model: id }, () => removeModels([id])),
-      toll
-    )
-  )
-    await leave(router, {})
+  const gone = returning(router, { model: id }, () => removeModels([id]))
+  if (await erase(id, gone, toll)) await leave(router, {})
 }
 </script>
 
