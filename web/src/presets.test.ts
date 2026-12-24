@@ -1,5 +1,16 @@
 import { expect, test } from 'bun:test'
-import { baseOf, envOf, fromURL, headersOf, isKey, keyOf, known, modelIn, ownerOf } from '@/presets'
+import {
+  baseOf,
+  envOf,
+  fromURL,
+  headersOf,
+  isKey,
+  keyOf,
+  known,
+  keysIn,
+  modelIn,
+  ownerOf,
+} from '@/presets'
 import { state } from '@/stores/state'
 import { newCredential, unused } from '@/stores/config'
 
@@ -162,6 +173,21 @@ test('a key loses what was copied with it', () => {
 
   for (const said of [...plain, ...named, ...headers]) expect(keyOf(said)).toBe('abc-1')
   expect(keyOf('abcKEY==')).toBe('abcKEY==')
+})
+
+test('the keys of an .env are known by their looks or their names', () => {
+  const plain = '0123456789abcdefghijkl'
+  const env = `# mine
+export GROQ_API_KEY="gsk_${plain}"
+DEEPSEEK_API_KEY=sk-${plain}
+MOONSHOT_API_KEY=sk-${plain}k
+OPENAI_API_KEY=sk-or-${plain}
+CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat-${plain}
+GITHUB_TOKEN=ghp_${plain}
+DATABASE_URL=postgres://x
+XAI_API_KEY=your-key`
+
+  expect(keysIn(env).map(k => k.preset.name)).toEqual(['Groq', 'DeepSeek', 'Kimi', 'OpenRouter'])
 })
 
 test('an environment loses what only a shell reads', () => {

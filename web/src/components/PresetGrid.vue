@@ -6,10 +6,29 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
       h1 New credential
       q-btn.icon.push(v-close-popup flat :icon="symOutlinedClose" aria-label="Close")
 
-    .body
+    template(v-if="several.length")
+      .body
+        p New in what was pasted: {{ count(several.length, 'account') }}.
+        .keys.box
+          .lane(v-for="(s, i) in several" :key="i")
+            b.grow {{ s.preset.name }}
+            span.mono.dim {{ masked(s.key) }}
+
+      footer
+        q-space
+        q-btn(label="Back" @click="several = []")
+        q-btn(
+          color="dark"
+          autofocus
+          :label="several.length > 1 ? `Add all ${several.length}` : 'Add it'"
+          :loading="isBusy"
+          @click="addAll"
+        )
+
+    .body(v-else)
       q-input(
         v-model="find"
-        placeholder="Find, or paste a key, URL or curl command"
+        placeholder="Find, or paste a key, URL, curl command or .env"
         outlined
         dense
         autofocus
@@ -38,10 +57,13 @@ q-dialog(:model-value="true" :maximized="Screen.width <= 760" no-refocus @hide="
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Screen } from 'quasar'
+import { useRouter } from 'vue-router'
+import { Notify, Screen } from 'quasar'
 import { symOutlinedClose, symOutlinedSearch } from '@quasar/extras/material-symbols-outlined'
+import { attempt } from '@/attempt'
 import { fits } from '@/find'
-import { pasted, wanted } from '@/paste'
+import { count, masked } from '@/format'
+import { pasted, waiting, wanted } from '@/paste'
 import {
   fresh,
   fromURL,
@@ -49,12 +71,13 @@ import {
   isHost,
   isKey,
   keyOf,
+  keysIn,
   modelIn,
   ownerOf,
   TOKEN,
   type Preset,
 } from '@/presets'
-import type { Credential } from '@/stores/config'
+import { config, save, type Credential } from '@/stores/config'
 
 const emit = defineEmits<{ pick: [Credential]; done: [] }>()
 
@@ -66,7 +89,11 @@ function leave() {
 }
 
 const find = ref(''),
-  key = ref('') // pasted, and not known by its looks
+  key = ref(''), // pasted, and not known by its looks
+  several = ref<ReturnType<typeof keysIn>>([]), // pasted together, and not here yet
+  isBusy = ref(false)
+
+const router = useRouter()
 
 const typed = computed(() => pointedAt(find.value.trim()))
 
@@ -127,6 +154,13 @@ function paste(e: ClipboardEvent) {
 
 // take makes use of a URL or a key, and tells whether the text was one.
 function take(text: string) {
+  const keys = keysIn(text)
+  if (keys.length > 1) {
+    several.value = keys.filter(k => !config.credentials.some(c => c.key === k.key))
+    if (!several.value.length) Notify.create('Each of these keys is here already')
+    return true
+  }
+
   const pointed = pointedAt(text)
   if (pointed) {
     wanted.value = modelIn(text)
@@ -134,16 +168,32 @@ function take(text: string) {
     return true
   }
 
-  const said = keyOf(text)
+  const [named] = keys,
+    said = named?.key ?? keyOf(text)
   if (!isKey(said)) return false
 
   find.value = ''
   key.value = said
 
-  const owner = ownerOf(said)
+  const owner = named?.preset ?? ownerOf(said)
   if (owner) pick(owner)
 
   return true
+}
+
+// Each goes on to have its models imported, one account after another.
+async function addAll() {
+  isBusy.value = true
+
+  const isDone = await attempt(async () => {
+    for (const { preset, key } of [...several.value]) {
+      waiting.value.push(await save('credentials', { ...fresh(preset), key }))
+      several.value.shift()
+    }
+  })
+
+  isBusy.value = false
+  if (isDone) await router.push('/models?import')
 }
 
 onMounted(() => {
@@ -157,6 +207,11 @@ onMounted(() => {
   display: grid
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr))
   gap: 8px
+
+.keys
+  display: grid
+  gap: 8px
+  padding: 12px 16px
 
 .preset
   display: grid

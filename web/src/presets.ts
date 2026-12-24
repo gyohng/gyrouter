@@ -299,6 +299,20 @@ export function ownerOf(key: string) {
   return groups.flatMap(g => g.presets).find(p => p.keys?.test(key))
 }
 
+// keysIn finds the vendors' keys in an .env: whose each is, by its looks or else by the name of its
+// variable.
+export function keysIn(text: string) {
+  const lines = envOf(text).matchAll(/^([a-z]+)_(?:\w+_)?(?:KEY|TOKEN)=(\S+)$/gim)
+
+  return [...lines].flatMap(([, vendor, key]) => {
+    const isNamed = (p: Preset) =>
+      `${p.name} ${p.also}`.toLowerCase().split(' ').includes(vendor!.toLowerCase())
+    const preset = ownerOf(key!) ?? groups[0]!.presets.find(isNamed)
+
+    return isKey(key!) && preset?.apis && !preset.oauth ? [{ preset, key: key! }] : []
+  })
+}
+
 // What a request adds to a base URL, by dialect.
 const REQUESTS = {
   chat: '/chat/completions',

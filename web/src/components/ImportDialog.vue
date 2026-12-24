@@ -144,7 +144,7 @@ import { attempt } from '@/attempt'
 import { undoably } from '@/erase'
 import { exactFirst, fits } from '@/find'
 import { count, short } from '@/format'
-import { wanted } from '@/paste'
+import { waiting, wanted } from '@/paste'
 import {
   addModels,
   bare,
@@ -193,7 +193,9 @@ const router = useRouter()
 
 const unused = config.credentials.findLast(c => !usersOf(c.id).length)
 
-const credential = ref(props.from ?? (unused ?? config.credentials[0])?.id ?? ''),
+const credential = ref(
+    props.from ?? waiting.value.shift() ?? (unused ?? config.credentials[0])?.id ?? ''
+  ),
   folder = ref(''),
   find = ref('')
 
@@ -427,7 +429,12 @@ function greet(models: Model[]) {
 
 // Whoever closed the dialog and went on is not called back.
 const isGone = ref(false)
-onUnmounted(() => (isGone.value = true))
+onUnmounted(() => {
+  isGone.value = true
+  waiting.value = []
+})
+
+const isFirst = !config.models.length // as it opened
 
 async function store() {
   const models = listed.value!.filter(l => ticked.value.includes(l.id)).flatMap(imported)
@@ -436,8 +443,7 @@ async function store() {
     ? `${count(models.length, 'model')} can use ${credentialName(credential.value)}`
     : `${count(models.length, 'model')} imported${into && ` into ${into}`}`
 
-  const isFirst = !config.models.length,
-    isNew = !usersOf(credential.value).length
+  const isNew = !usersOf(credential.value).length
 
   isBusy.value = true
   const isStored = await undoably(() => add(models), said, 'The models are as they were')
@@ -445,9 +451,15 @@ async function store() {
   if (!isStored) return
   if (isNew) greet(models)
 
-  if (!isStandIn.value) emit('imported', into)
+  const next = waiting.value.shift()
+  if (next) {
+    credential.value = next
+    return void list()
+  }
+
   const setup = { path: '/', query: { client: null } } // with the snippet to paste
   if (isFirst && !isGone.value) void router.push(setup)
+  else if (!isStandIn.value) emit('imported', into)
   emit('done', '')
 }
 

@@ -1,11 +1,14 @@
 import { onMounted, onUnmounted, ref } from 'vue'
-import { fromURL, isHost, isKey, keyOf } from '@/presets'
+import { fromURL, isHost, isKey, keyOf, keysIn } from '@/presets'
 
 // A key or a URL pasted onto a page, for the new credential it begins.
 export const pasted = ref('')
 
 // The model a pasted example asks for, which the first import begins with.
 export const wanted = ref('')
+
+// The accounts of a pasted .env whose models are still to be imported.
+export const waiting = ref<string[]>([])
 
 // A config dropped on the first page, for Settings to bring in.
 export const brought = ref<File>()
@@ -44,7 +47,8 @@ export function usePaste(begin: () => void, isWanted = () => true) {
     if (isTaken || document.querySelector('.q-dialog')) return
 
     const text = e.clipboardData?.getData('text').trim() ?? ''
-    if (!fromURL(text) && !isKey(keyOf(text)) && !isHost(text)) return
+    const isKnown = keysIn(text).length || fromURL(text) || isKey(keyOf(text)) || isHost(text)
+    if (!isKnown) return
 
     e.preventDefault() // or it goes into the field that is about to have the focus
     pasted.value = text
