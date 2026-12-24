@@ -108,6 +108,16 @@ q-page.page
     section.sec
       header
         h2 API keys
+        q-input.find(
+          v-if="config.keys.length > MANY"
+          v-model="sought"
+          placeholder="Find a key"
+          outlined
+          dense
+          @keydown.enter="listed[0] && edit(listed[0])"
+        )
+          template(#prepend)
+            q-icon(:name="symOutlinedSearch")
         q-btn.push(
           v-if="state.logged && config.keys.length"
           flat
@@ -134,7 +144,7 @@ q-page.page
               th(scope="col" style="width: 68px") Enabled
               th.gt-xs(scope="col" style="width: 40px" aria-label="Edit")
           tbody
-            tr(v-for="k in keysByName" :key="k.id" @click="edit(k)")
+            tr(v-for="k in listed" :key="k.id" @click="edit(k)")
               td
                 b(:title="k.name") {{ k.name }}
                 .spent.lt-sm(v-if="isSpent(k)") {{ used(k) }}
@@ -191,6 +201,7 @@ q-page.page
                   :aria-label="`Edit ${k.name}`"
                   @click.stop="edit(k)"
                 )
+        .empty(v-if="!listed.length") Nothing by that name.
 
     section.sec(v-if="!isWide")
       TailscaleTile
@@ -230,6 +241,7 @@ import {
   symOutlinedContentCopy,
   symOutlinedEdit,
   symOutlinedReceiptLong,
+  symOutlinedSearch,
   symOutlinedVisibility,
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
@@ -354,6 +366,15 @@ const hasNotes = computed(() => config.keys.some(k => k.note))
 
 // A snippet is for a key that is answered, and a chat model it may use: it asks for chat.
 const keys = computed(() => keysByName.value.filter(k => k.enabled))
+
+// Keys enough to be looked for: by name, by note, or by a piece of the key that a log showed.
+const MANY = 12
+const sought = ref('')
+const listed = computed(() => {
+  const isSought = (k: Key) =>
+    fits(`${k.name} ${k.note}`, sought.value) || k.key.includes(sought.value.trim())
+  return config.keys.length > MANY ? keysByName.value.filter(isSought) : keysByName.value
+})
 const key = computed(() => keys.value.find(k => k.id === keyID.value))
 const models = computed(() =>
   config.models
@@ -503,6 +524,7 @@ onUnmounted(
 const tellOf = useOffer()
 
 async function offer(id: string) {
+  sought.value = '' // or the new one may be out of sight
   // Another may have been picked since. The model follows the key a tick later.
   const choose = async () => {
     keyID.value = id
@@ -579,6 +601,20 @@ async function enable(k: Key, enabled: boolean) {
 </script>
 
 <style lang="sass" scoped>
+@media (min-width: 761px)
+  .find
+    flex: 0 1 240px
+    margin-left: auto
+
+    ~ .push
+      margin-left: 0
+
+// a line of its own, under the buttons
+@media (max-width: 760px)
+  .find
+    order: 1
+    flex: 1 0 100%
+
 .gone
   text-decoration: line-through
 
