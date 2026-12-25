@@ -708,6 +708,15 @@ const list = useTemplateRef('list')
 const summed = () => [log.window, log.span, log.key, log.model, log.credential, log.text],
   picked = () => [...summed(), log.outcome, log.error]
 
+// Of an error and an outcome that no request has together, the one picked last is kept.
+watch([() => log.error, () => log.outcome], ([error, outcome], [was]) => {
+  const isFailed = outcome === 'failed' && error !== 'cancelled'
+  if (!error || !outcome || isFailed) return
+
+  if (error !== was) log.outcome = ''
+  else log.error = ''
+})
+
 watch(picked, (_, was) => {
   const isOwn = log.isFitting // the window was widened, and what is open stays
   log.isFitting &&= isAsAddressed() // not once a filter is set by hand

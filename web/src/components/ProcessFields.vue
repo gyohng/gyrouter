@@ -45,6 +45,7 @@ FoldSection(title="Home, sandbox and limits" :open="limiting")
       q-select(
         :model-value="form.sandbox || 'auto'"
         :options="['auto', ...Object.keys(SANDBOXES)]"
+        :option-disable="isMissing"
         options-dense
         outlined
         dense
@@ -123,6 +124,12 @@ const SANDBOXES: Record<string, string> = {
 const form = defineModel<Credential>({ required: true })
 defineProps<{ limiting?: boolean }>() // it is the limit that is to be changed
 
+// auto is the first of bwrap and landlock that works here: what comes before it does not.
+function isMissing(sandbox: string) {
+  if (sandbox === 'bwrap') return state.sandbox !== 'bwrap'
+  return sandbox === 'landlock' && state.sandbox === 'none'
+}
+
 // What the closed section says.
 const set = computed(() => {
   const { dir, sandbox, limit, shared } = form.value
@@ -144,6 +151,7 @@ const variables = computed(() => {
 
 const confined = computed(() => {
   const asked = form.value.sandbox || 'auto'
+  if (isMissing(asked)) return `${asked} does not work on this machine: every request would fail.`
   if (asked !== 'auto') return SANDBOXES[asked]
 
   return `On this machine auto is ${state.sandbox}. ${SANDBOXES[state.sandbox] ?? ''}`

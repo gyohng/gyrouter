@@ -5,7 +5,7 @@
       span.label {{ c.label }}
       q-select(
         :model-value="compat[c.key] ?? ''"
-        :options="c.options"
+        :options="optionsOf(c)"
         emit-value
         map-options
         options-dense
@@ -17,8 +17,14 @@
 
   .cols
     .flag(v-for="f in FLAGS" :key="f.key")
-      q-toggle(v-model="compat[f.key]" :label="f.label" dense)
-      span.hint {{ f.hint }}
+      q-toggle(
+        :model-value="compat[f.key] || under?.[f.key]"
+        :label="f.label"
+        :disable="under?.[f.key]"
+        dense
+        @update:model-value="compat[f.key] = $event"
+      )
+      span.hint {{ under?.[f.key] ? 'On for the whole credential.' : f.hint }}
 </template>
 
 <script setup lang="ts">
@@ -26,6 +32,9 @@ import type { Compat } from '@/stores/config'
 
 // The quirks of an endpoint. Unset, each is the ordinary behaviour.
 const compat = defineModel<Compat>({ required: true })
+
+// A target's are laid over those of its credential, and cannot take one away.
+const { under } = defineProps<{ under?: Compat }>()
 
 const SPELLINGS = [
   'effort',
@@ -103,6 +112,14 @@ const FLAGS = [
     hint: 'Its stream is not quite its dialect: every answer is rebuilt.',
   },
 ] as const
+
+// Left alone, a target's choice is that of its credential.
+function optionsOf({ key, options }: (typeof CHOICES)[number]) {
+  const set = under?.[key]
+  if (!set) return [...options]
+
+  return [{ label: set, value: '' }, ...options.filter(o => o.value && o.value !== set)]
+}
 </script>
 
 <style lang="sass" scoped>

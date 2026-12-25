@@ -163,7 +163,11 @@
 
         .field
           span.label Quirk overrides
-          CompatFields(v-if="isSet(t.compat)" v-model="t.compat")
+          CompatFields(
+            v-if="isSet(t.compat)"
+            v-model="t.compat"
+            :under="credentialOf(t.credential)!.compat"
+          )
           .lane(v-else)
             span.hint.grow None here: those of the credential are used.
             q-btn.small(label="Override" @click="shown.add(t.compat)")
