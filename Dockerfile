@@ -36,10 +36,9 @@ ENTRYPOINT ["/gyrouter"]
 
 # The default: what the CLI upstreams need. Node installs and runs them, and tini reaps
 # the children they leave behind. No vendor CLI is baked in; they update weekly.
-FROM debian:stable-slim AS full
+FROM node:lts-slim AS full
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl nodejs npm git \
-       bubblewrap tmux tini \
+    && apt-get install -y --no-install-recommends ca-certificates curl git bubblewrap tmux tini \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/gyrouter /gyrouter
 ENV DATA_DIR=/data
