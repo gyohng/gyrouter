@@ -1,10 +1,11 @@
 {
   "name": "gyrouter-web",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "The admin interface of gyrouter",
   "productName": "gyrouter",
   "type": "module",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "quasar dev",
     "build": "quasar build && bun dist.ts",

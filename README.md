@@ -122,3 +122,7 @@ Caddy needs only `reverse_proxy 127.0.0.1:8080`. Keep the plain port off the net
 - Switch **Consistent Container Names** on: a rolling update would run two instances on one
   data directory.
 - `GYROUTER_PASSWORD` as an environment variable.
+
+## Licence
+
+[MIT](LICENSE), © 2026 George Yohng. The fonts in the UI are under the SIL Open Font License.

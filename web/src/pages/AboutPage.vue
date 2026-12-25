@@ -26,7 +26,7 @@ q-page.page
     section.build(aria-label="This instance")
       InstanceFacts(:here="here")
 
-    p.hint © 2026 George Yohng
+    p.hint © 2026 George Yohng · MIT licence
 </template>
 
 <script setup lang="ts">

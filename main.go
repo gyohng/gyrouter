@@ -34,7 +34,7 @@ import (
 	"github.com/gyohng/gyrouter/web"
 )
 
-// version is set by the build, or is the commit it was built from.
+// version is set by the build, or is the release or the commit it was built from.
 var version = "dev"
 
 func main() {
@@ -65,6 +65,12 @@ func main() {
 
 func revision() string {
 	info, _ := debug.ReadBuildInfo()
+
+	// Between releases Go makes one up, with a dash: v1.0.1-0.20261225…
+	if v := info.Main.Version; strings.HasPrefix(v, "v") && !strings.ContainsAny(v, "-+") {
+		return v
+	}
+
 	for _, s := range info.Settings {
 		if s.Key == "vcs.revision" {
 			return s.Value[:7]
