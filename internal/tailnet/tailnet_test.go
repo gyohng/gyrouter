@@ -85,7 +85,7 @@ func TestIsPeer(t *testing.T) {
 	n := &Node{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		near <- IsPeer(r)
 	})}
-	go n.answer(ln)
+	go n.answer(ln, nil)
 
 	res, err := http.Get("http://" + ln.Addr().String())
 	if err != nil {
@@ -135,7 +135,7 @@ func TestFunnelOverHTTP2(t *testing.T) {
 			t.Errorf("%s from %s, a peer: %v", r.Proto, r.RemoteAddr, IsPeer(r))
 		}
 	})}
-	go n.answer(secure)
+	go n.answer(secure, nil)
 
 	client := &http.Client{Transport: &http.Transport{
 		TLSClientConfig:   &tls.Config{InsecureSkipVerify: true},

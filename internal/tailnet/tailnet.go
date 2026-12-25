@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"tailscale.com/envknob"
@@ -362,7 +363,8 @@ func (n *Node) serve(srv *tsnet.Server, funnel bool) *Status {
 		return &Status{Error: err.Error()}
 	}
 
-	go n.answer(plain)
+	var isCertified atomic.Bool
+	go n.answer(plain, &isCertified)
 
 	lc, err := srv.LocalClient()
 	if err != nil {
@@ -394,7 +396,13 @@ func (n *Node) serve(srv *tsnet.Server, funnel bool) *Status {
 
 	if secure != nil {
 		s.HTTPS = true
-		go n.answer(secure)
+		go n.answer(secure, nil)
+
+		// Asked for now, the certificate is there before the first visitor, who would wait for it.
+		go func() {
+			_, _, err := lc.CertPair(context.Background(), srv.CertDomains()[0])
+			isCertified.Store(err == nil)
+		}()
 	}
 
 	return &s
@@ -422,7 +430,7 @@ func listenTLS(srv *tsnet.Server, conf *tls.Config) (net.Listener, error) {
 
 // answer serves the handler on a listener until the node closes it. A request that came by
 // Funnel arrives from the relay; it is given the address of whoever sent it instead.
-func (n *Node) answer(ln net.Listener) {
+func (n *Node) answer(ln net.Listener, isCertified *atomic.Bool) {
 	srv := &http.Server{
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
@@ -434,6 +442,13 @@ func (n *Node) answer(ln net.Listener) {
 				r = r.WithContext(context.WithValue(r.Context(), peerKey{}, true))
 			}
 
+			// A browser is sent on to HTTPS once there is a certificate; an API client asks for no
+			// page, and is answered as it is.
+			if isCertified != nil && isCertified.Load() && isVisit(r) {
+				http.Redirect(w, r, "https://"+n.Status().Name+r.URL.RequestURI(), http.StatusFound)
+				return
+			}
+
 			n.Handler.ServeHTTP(w, r)
 		}),
 	}
@@ -441,6 +456,10 @@ func (n *Node) answer(ln net.Listener) {
 	if err := srv.Serve(ln); err != nil && !errors.Is(err, net.ErrClosed) {
 		n.Log.Warn("the tailnet listener stopped", "err", err)
 	}
+}
+
+func isVisit(r *http.Request) bool {
+	return r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/html")
 }
 
 type sourceKey struct{}
