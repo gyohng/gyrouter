@@ -5,6 +5,7 @@ export type Cli = {
   login: string
   isOurs: boolean // to install and update: one given by its path is not
   installer: string // the program that does
+  training: { says: string; at?: string } | undefined
 }
 
 // How each CLI signs in where there is no browser beside it.
@@ -14,6 +15,23 @@ const LOGINS: Record<string, string> = {
   agy: 'login --no-browser',
   grok: 'login --device-code',
   opencode: 'auth login',
+}
+
+// Whether a vendor trains on what an account sends is set there, and no CLI tells a program.
+const TRAINING: Record<string, Cli['training']> = {
+  claude: {
+    says: 'Whether Anthropic trains on what this account sends is set at claude.ai.',
+    at: 'https://claude.ai/settings/data-privacy-controls',
+  },
+  codex: {
+    says: "Whether OpenAI trains on what this account sends is set in ChatGPT's data controls.",
+    at: 'https://chatgpt.com/#settings',
+  },
+  agy: {
+    says: 'Google uses what this account sends to improve its models, unless Enable Telemetry is off in /config of agy.',
+    at: 'https://antigravity.google/docs/settings',
+  },
+  grok: { says: 'Whether xAI trains on what this account sends is set in /privacy of grok.' },
 }
 
 export function cliOf({ command }: Credential): Cli | undefined {
@@ -27,6 +45,7 @@ export function cliOf({ command }: Credential): Cli | undefined {
     login: `${path} ${login}`,
     isOurs: !path.includes('/'),
     installer: name === 'agy' ? 'curl' : 'npm',
+    training: TRAINING[name],
   }
 }
 

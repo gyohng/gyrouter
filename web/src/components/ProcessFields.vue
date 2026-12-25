@@ -32,6 +32,8 @@ section.sec
       span.label Command
       q-input.mono(v-model="form.command" outlined dense)
       span.hint {{ COMMAND[form.method] }}
+      span.hint(v-if="training")
+        | {{ training.says }} #[a(v-if="training.at" :href="training.at" target="_blank" rel="noopener") Look there]
 
 FoldSection(title="Home, sandbox and limits" :open="limiting")
   .cols
@@ -91,6 +93,7 @@ FoldSection(title="Environment" :hint="ENVIRONMENT")
 import { computed } from 'vue'
 import FoldSection from '@/components/FoldSection.vue'
 import NumberInput from '@/components/NumberInput.vue'
+import { cliOf } from '@/clis'
 import type { Credential } from '@/stores/config'
 import { state } from '@/stores/state'
 
@@ -132,6 +135,8 @@ const SANDBOXES: Record<string, string> = {
 // The process half of a credential: a CLI, an agent, a terminal program or a script.
 const form = defineModel<Credential>({ required: true })
 defineProps<{ limiting?: boolean }>() // it is the limit that is to be changed
+
+const training = computed(() => cliOf(form.value)?.training)
 
 // What the closed section says.
 const set = computed(() => {
