@@ -26,11 +26,6 @@ import (
 func (p *Local) Check(ctx context.Context) {
 	p.Sandbox, p.Sandboxes = "none", nil
 
-	// Its client alone may be here, as it is in gyrouter's own image.
-	if exec.CommandContext(ctx, onHost("docker"), "version").Run() == nil {
-		defer func() { p.Sandboxes = append(p.Sandboxes, "docker") }()
-	}
-
 	probe := &config.Credential{ID: ".probe"}
 	home := p.Home(probe)
 
@@ -57,27 +52,37 @@ func (p *Local) Check(ctx context.Context) {
 	if len(p.Sandboxes) > 0 {
 		p.Sandbox = p.Sandboxes[0]
 	}
+
+	// Its client alone may be here, as it is in gyrouter's own image, or wait for a daemon that
+	// does not answer: so it goes last.
+	if exec.CommandContext(ctx, onHost("docker"), "version").Run() == nil {
+		p.Sandboxes = append(p.Sandboxes, "docker")
+	}
+}
+
+// mode is the sandbox a credential's processes run in.
+func (p *Local) mode(cr *config.Credential) string {
+	if cr.Sandbox == "" || cr.Sandbox == "auto" {
+		return p.Sandbox
+	}
+
+	return cr.Sandbox
 }
 
 // confined is a command as it is run for a credential in dir: the program found on the
 // PATH the credential has, inside the sandbox it asks for.
 func (p *Local) confined(cr *config.Credential, dir string, argv []string) ([]string, error) {
-	mode := cr.Sandbox
+	mode := p.mode(cr)
 
-	switch mode {
-	case "auto", "":
-		mode = p.Sandbox
-	case "docker":
+	switch {
+	case mode == "docker":
 		return p.nested(cr, dir, argv, cr.Method == "tmux"), nil // whose daemon may have been started since
-	case "none":
-	default:
-		if !slices.Contains(p.Sandboxes, mode) {
-			return nil, fmt.Errorf("%s is to run in the sandbox %s, which does not work on this machine",
-				cr.Name, mode)
-		}
+	case mode != p.Sandbox && mode != "none" && !slices.Contains(p.Sandboxes, mode):
+		return nil, fmt.Errorf("%s is to run in the sandbox %s, which does not work on this machine",
+			cr.Name, mode)
 	}
 
-	bin, err := find(argv[0], p.Env(cr))
+	bin, err := p.find(cr, argv[0])
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +123,7 @@ func (p *Local) wrapped(
 
 	case "landlock":
 		// Landlock only allows, so it cannot take the data back out of a home that holds it.
-		if in, err := filepath.Rel(home, p.Dir); err == nil && filepath.IsLocal(in) {
+		if isWithin(home, p.Dir) {
 			return nil, fmt.Errorf("landlock cannot hide gyrouter's data, which is inside %s: "+
 				"give %s another home, or another sandbox", home, cr.Name)
 		}
@@ -173,11 +178,37 @@ func programs(bin string, env []string) []string {
 	at := real(bin)
 	dirs := append(filepath.SplitList(pathOf(env)), filepath.Dir(at))
 
+	// What a shell starts is not known beforehand: npm, say, which is a link into these.
+	for _, dir := range dirs {
+		dirs = append(dirs, filepath.Join(filepath.Dir(real(dir)), "lib", "node_modules"))
+	}
+
 	if root, _, ok := strings.Cut(at, "/node_modules/"); ok {
 		dirs = append(dirs, root+"/node_modules")
 	}
 
 	return slices.DeleteFunc(dirs, func(dir string) bool { return !filepath.IsAbs(dir) })
+}
+
+// find looks up a program that a credential's processes can start. On Linux a sandbox hides those
+// in the operator's home, which a Mac's leaves to read.
+func (p *Local) find(cr *config.Credential, name string) (string, error) {
+	var hidden []string
+	if mode := p.mode(cr); mode == "bwrap" || mode == "landlock" {
+		hidden = p.hidden(p.Home(cr))
+	}
+
+	home := real(p.Home(cr))
+
+	return find(name, p.Env(cr), func(bin string) bool {
+		isIn := func(dir string) bool { return isWithin(real(dir), bin) }
+		return !isWithin(home, bin) && slices.ContainsFunc(hidden, isIn)
+	})
+}
+
+func isWithin(dir, path string) bool {
+	in, err := filepath.Rel(dir, path)
+	return err == nil && filepath.IsLocal(in)
 }
 
 // real is a path without links, as the kernel sees it.

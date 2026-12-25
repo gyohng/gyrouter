@@ -626,7 +626,10 @@ func TestFind(t *testing.T) {
 		}
 	}
 
-	got, err := find("codex", []string{"PATH=" + shared, "PATH=" + own})
+	t.Setenv("PATH", shared)
+	p := &Local{Dir: t.TempDir()}
+
+	got, err := p.find(&config.Credential{ID: "c1", Env: "PATH=" + own}, "codex")
 	if err != nil || got != filepath.Join(own, "codex") {
 		t.Errorf("found %s, %v; want the credential's own", got, err)
 	}

@@ -229,9 +229,10 @@ func TestTeach(t *testing.T) {
 			learns:    Learned{MaxOutput: 8192}, what: "cap 8192",
 		},
 		{
-			name:      "as groq does",
-			complaint: "`max_tokens` must be less than or equal to `8192`, the maximum value",
-			learns:    Learned{MaxOutput: 8192}, what: "cap 8192",
+			name: "as groq does",
+			complaint: "`max_tokens` must be less than or equal to `8192`, the maximum value for " +
+				"`max_tokens` is less than the `context_window` for this model",
+			learns: Learned{MaxOutput: 8192}, what: "cap 8192",
 		},
 		{
 			name: "as openai does, which is no word against the name",

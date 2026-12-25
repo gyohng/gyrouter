@@ -65,6 +65,53 @@ test -x /bin/sh && echo "the system is there"`
 	}
 }
 
+// On Linux a sandbox hides the operator's home, and so the CLIs installed there.
+func TestHiddenProgram(t *testing.T) {
+	own := t.TempDir()
+	t.Setenv("HOME", own)
+	t.Setenv("PATH", filepath.Join(own, "bin"))
+
+	put := func(dir string) string {
+		bin := filepath.Join(dir, "bin", "claude")
+		os.MkdirAll(filepath.Dir(bin), 0o755)
+		if err := os.WriteFile(bin, nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		return bin
+	}
+	theirs := put(own)
+
+	p := &Local{Dir: t.TempDir(), Sandbox: "landlock"}
+	cr := &config.Credential{ID: "c1", Command: "claude"}
+
+	if p.IsInstalled(cr) {
+		t.Error("one in the operator's home counts, where the sandbox hides it")
+	}
+
+	cr.Sandbox = "none"
+	if got, err := p.find(cr, "claude"); got != theirs || err != nil {
+		t.Errorf("without a sandbox: %s, %v", got, err)
+	}
+
+	cr.Sandbox = ""
+	put(filepath.Join(p.Home(cr), ".local"))
+
+	if !p.IsInstalled(cr) {
+		t.Error("its own does not count")
+	}
+}
+
+// npm is a link out of a directory of the PATH, and it is a shell that starts it.
+func TestPrograms(t *testing.T) {
+	node := real(t.TempDir())
+	bin, lib := filepath.Join(node, "bin"), filepath.Join(node, "lib", "node_modules")
+
+	if got := programs("/bin/sh", []string{"PATH=" + bin}); !slices.Contains(got, lib) {
+		t.Errorf("%s is not left to read: %v", lib, got)
+	}
+}
+
 // Whatever its sandbox, a process on a Mac is refused the keychain, and at once: were it let
 // through, macOS would ask at the screen for one to use.
 func TestNoKeychain(t *testing.T) {

@@ -97,7 +97,8 @@ var lessons = []func(l *Learned, said string, sent *shallow.Object) string{
 	func(l *Learned, said string, _ *shallow.Object) string {
 		m := tooMany.FindStringSubmatch(said)
 		if m == nil || !strings.Contains(said, "max_") ||
-			strings.Contains(said, "context") { // what room this one conversation has left
+			// what room this one conversation has left; Groq names the context_window in passing
+			strings.Contains(strings.ReplaceAll(said, "context_window", ""), "context") {
 			return ""
 		}
 

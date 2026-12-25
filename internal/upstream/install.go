@@ -47,7 +47,7 @@ func (p *Local) IsInstalled(cr *config.Credential) bool {
 		return p.isOwn(cr)
 	}
 
-	_, err := find(Program(cr), p.Env(cr))
+	_, err := p.find(cr, Program(cr))
 	return err == nil
 }
 

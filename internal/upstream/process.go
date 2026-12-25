@@ -236,15 +236,17 @@ func reap(cmd *exec.Cmd) {
 	}
 }
 
-// find looks a program up on the PATH its process will have, which is not gyrouter's own.
-func find(name string, env []string) (string, error) {
+// find looks a program up on the PATH its process will have, which is not gyrouter's own, passing
+// over those that are hidden from it.
+func find(name string, env []string, isHidden func(bin string) bool) (string, error) {
 	if strings.ContainsRune(name, filepath.Separator) {
 		return name, nil
 	}
 
 	for _, dir := range filepath.SplitList(pathOf(env)) {
 		full := filepath.Join(dir, name)
-		if info, err := os.Stat(full); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+		if info, err := os.Stat(full); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 &&
+			!isHidden(real(full)) {
 			return full, nil
 		}
 	}

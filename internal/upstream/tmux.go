@@ -4,9 +4,9 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -42,10 +42,9 @@ func (p *Local) tmux(
 		env     = p.Env(cr)
 	)
 
-	// on this machine, whatever the PATH of the credential
-	bin, err := find("tmux", []string{"PATH=" + os.Getenv("PATH")})
+	bin, err := exec.LookPath("tmux") // on this machine, whatever the PATH of the credential
 	if err != nil {
-		return err
+		return errors.New("tmux is not installed: it is on no PATH gyrouter has")
 	}
 
 	// tmux itself runs as it is; what it shows a terminal to runs in the sandbox, started
