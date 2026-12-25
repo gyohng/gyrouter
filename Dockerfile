@@ -13,10 +13,15 @@ COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
-# The build cache outlives the layer, so a deploy compiles only what changed. Go notes the commit,
-# and fails over a .git it cannot read, as that of a worktree.
+# Go takes the version from the repository, which Coolify removes. Its history is fetched then, and
+# used if these are the files of its last commit, but for the two that Coolify rewrites.
+RUN git rev-parse HEAD >/dev/null 2>&1 || { rm -rf .git \
+    && git clone -qn --filter=tree:0 https://github.com/gyohng/gyrouter /tmp/history \
+    && mv /tmp/history/.git . && git reset -q \
+    && git diff --quiet -- . ':!Dockerfile' ':!docker-compose.yml' && git checkout -q .; } \
+    || rm -rf .git
+# The build cache outlives the layer, so a deploy compiles only what changed.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    git rev-parse -q HEAD || export GOFLAGS=-buildvcs=false; \
     CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/gyrouter . \
     && mkdir -m 1777 /out/tmp
 

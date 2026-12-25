@@ -22,6 +22,7 @@ import (
 
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
+	"golang.org/x/mod/module"
 
 	"github.com/gyohng/gyrouter/internal/admin"
 	"github.com/gyohng/gyrouter/internal/config"
@@ -34,7 +35,7 @@ import (
 	"github.com/gyohng/gyrouter/web"
 )
 
-// version is set by the build, or is the release or the commit it was built from.
+// version is set by the build, or is what it was built from.
 var version = "dev"
 
 func main() {
@@ -63,17 +64,21 @@ func main() {
 	}
 }
 
+// revision is the release this was built from, or else the last one before it with the commit:
+// v1.0.0, v1.0.0-dev-9396766. Go notes both, given the repository and its tags.
 func revision() string {
 	info, _ := debug.ReadBuildInfo()
+	release, changed, _ := strings.Cut(info.Main.Version, "+")
 
-	// Between releases Go makes one up, with a dash: v1.0.1-0.20261225…
-	if v := info.Main.Version; strings.HasPrefix(v, "v") && !strings.ContainsAny(v, "-+") {
-		return v
+	if module.IsPseudoVersion(release) {
+		release, _ = module.PseudoVersionBase(release)
+	} else if strings.HasPrefix(release, "v") && changed == "" {
+		return release
 	}
 
 	for _, s := range info.Settings {
 		if s.Key == "vcs.revision" {
-			return s.Value[:7]
+			return strings.TrimPrefix(release+"-dev-"+s.Value[:7], "-")
 		}
 	}
 
