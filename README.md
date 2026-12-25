@@ -124,14 +124,14 @@ location / {
 ```
 
 Caddy needs only `reverse_proxy 127.0.0.1:8080`. Keep the plain port off the network: publish
-`127.0.0.1:8080:8080` in the compose file, or without Docker set `LISTEN=127.0.0.1:8080`.
+`127.0.0.1:8080:8080` in `docker-compose.override.yml`, or without Docker set `LISTEN=127.0.0.1:8080`.
 
 ## Coolify
 
 - Build pack **Dockerfile**, port `8080`, a domain on the application. Coolify's proxy
   terminates TLS; leave `ACME_DOMAINS` unset.
-- Or build pack **Docker Compose** with `docker-compose.yml` minus its `ports` line, and the
-  domain as `https://llm.example.net:8080`: a published port would bypass Coolify's proxy.
+- Or build pack **Docker Compose** with `docker-compose.yml` as it is, and the domain as
+  `https://llm.example.net:8080`, which tells Coolify's proxy the port inside the container.
 - Persistent storage at `/data`.
 - Switch **Consistent Container Names** on: a rolling update would run two instances on one
   data directory.

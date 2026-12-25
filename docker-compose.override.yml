@@ -1,0 +1,4 @@
+# docker compose up reads this file too. Coolify does not, and must not: its proxy has the ports.
+services:
+  gyrouter:
+    ports: ["8080:8080"] # with built-in TLS: "80:80" and "443:443" instead
