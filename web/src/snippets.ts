@@ -43,17 +43,27 @@ function described({ context, maxOutput, reasoning, input, levels }: About) {
   return known.length ? `{${lines(known, 8)}}` : '{}'
 }
 
-// Without being told, pi offers no thinking and sends no pictures. It offers minimal to high to any
-// model that thinks, and what is above only when told; null takes one away.
-function listed({ id, context, maxOutput, reasoning, input, levels }: About) {
+// Without being told, pi offers no thinking and sends no pictures. It offers off to high to any
+// model that thinks, and what is above only when told; null takes one away. Off, it names no effort,
+// and the model may think all the same, unless told what to send.
+function listed({ id, context, maxOutput, reasoning, input, levels, price }: About) {
   const known = pairs({ contextWindow: context, maxTokens: maxOutput })
   if (reasoning) known.push('"reasoning": true')
   if (input.includes('image')) known.push('"input": ["text", "image"]')
 
-  const lacks = levels.length ? ['minimal', ...USUAL].filter(l => !levels.includes(l)) : []
+  const off = levels.includes('none') ? '"off": "none"' : '"off": null'
+  const lacks = ['minimal', ...USUAL].filter(l => !levels.includes(l))
   const above = levels.filter(l => l === 'xhigh' || l === 'max')
-  const map = [...lacks.map(l => `"${l}": null`), ...above.map(l => `"${l}": "${l}"`)]
-  if (map.length) known.push(`"thinkingLevelMap": { ${map.join(', ')} }`)
+  const map = [off, ...lacks.map(l => `"${l}": null`), ...above.map(l => `"${l}": "${l}"`)]
+  if (levels.length) known.push(`"thinkingLevelMap": { ${map.join(', ')} }`)
+
+  // It wants all four or none.
+  if (price.input || price.output) {
+    const { input, output, cacheRead, cacheWrite } = price
+    const cost = { input, output, cacheRead: cacheRead || input, cacheWrite: cacheWrite || input }
+    const fields = Object.entries(cost).map(([name, n]) => `"${name}": ${n}`)
+    known.push(`"cost": { ${fields.join(', ')} }`)
+  }
 
   return `{${lines([`"id": "${id}"`, `"name": "${id}"`, ...known], 8)}}`
 }
