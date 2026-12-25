@@ -113,7 +113,7 @@ const ENVIRONMENT =
 const HIDDEN = 'the system read-only, no data directory, no other home'
 
 const SANDBOXES: Record<string, string> = {
-  none: 'Nothing more: its own home and environment already keep accounts apart.',
+  none: 'Nothing more: its own home and environment already keep accounts apart. On a Mac, still no keychain.',
   landlock: `Landlock: ${HIDDEN}. Linux 6.2 or newer, no privileges.`,
   bwrap: `bubblewrap: ${HIDDEN}. Needs user namespaces.`,
   seatbelt: `Seatbelt, macOS's own: ${HIDDEN}. Programs on the PATH stay readable.`,

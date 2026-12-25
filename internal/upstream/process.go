@@ -129,7 +129,6 @@ func (p *Local) Env(cr *config.Credential) []string {
 		"LANG=" + cmp.Or(os.Getenv("LANG"), "C.UTF-8"), "TMPDIR=" + p.own(cr, "tmp"),
 	}
 
-	// macOS finds a login in the keychain by the user's name.
 	for _, name := range []string{"USER", "LOGNAME"} {
 		if v := os.Getenv(name); v != "" {
 			env = append(env, name+"="+v)

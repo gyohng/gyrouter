@@ -1,12 +1,15 @@
 package upstream
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
@@ -59,6 +62,29 @@ test -x /bin/sh && echo "the system is there"`
 				t.Errorf("it said\n%s\nwant\n%s", said.String(), want)
 			}
 		})
+	}
+}
+
+// Whatever its sandbox, a process on a Mac is refused the keychain, and at once: were it let
+// through, macOS would ask at the screen for one to use.
+func TestNoKeychain(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("only macOS has one")
+	}
+
+	p := &Local{Dir: t.TempDir()}
+	p.Check(t.Context())
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	for _, mode := range []string{"none", "seatbelt"} {
+		cr := &config.Credential{ID: "c1", Method: "cli", Sandbox: mode, Command: "security"}
+
+		_, err := p.Output(ctx, cr, "security", "add-generic-password", "-a", "gy", "-s", "gy", "-w", "x")
+		if err == nil || ctx.Err() != nil || !strings.Contains(err.Error(), "authorization") {
+			t.Errorf("%s: %v", mode, err)
+		}
 	}
 }
 

@@ -100,7 +100,8 @@ the one picked on the credential:
 - **bubblewrap** on Linux. In Docker it needs `--cap-add SYS_ADMIN --security-opt seccomp=unconfined`.
 - **Landlock** on Linux 6.2 or newer needs nothing. On Docker Desktop for Mac it cannot see into a
   bind-mounted data directory, and gyrouter falls back to no sandbox there.
-- **Seatbelt** on a Mac needs nothing.
+- **Seatbelt** on a Mac needs nothing. Whatever is picked, no CLI gets at the keychain there: its login is
+  a file in its directory, as on Linux.
 - **Docker**, a container for each, only when picked.
 
 ## Behind nginx or Caddy

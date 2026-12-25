@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -84,6 +85,13 @@ func (p *Local) confined(cr *config.Credential, dir string, argv []string) ([]st
 	return p.wrapped(mode, cr, p.Home(cr), append([]string{bin}, argv[1:]...))
 }
 
+// noKeychain keeps a process off macOS's keychain, whatever its sandbox: a login belongs in the
+// credential's home. There is no keychain in that, and macOS would ask at the screen for one to
+// keep the login in. Refused, the CLIs keep it in a file, as they do on Linux.
+const noKeychain = `(version 1)(allow default)(deny mach-lookup ` +
+	`(global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") ` +
+	`(global-name "com.apple.authd"))` // which is what asks at the screen
+
 // wrapped is a command inside one of the sandboxes of this machine itself.
 func (p *Local) wrapped(
 	mode string, cr *config.Credential, home string, argv []string,
@@ -124,6 +132,10 @@ func (p *Local) wrapped(
 		return append([]string{onHost("sandbox-exec"), "-p", p.profile(cr, home, argv[0])}, argv...), nil
 	}
 
+	if runtime.GOOS == "darwin" {
+		return append([]string{onHost("sandbox-exec"), "-p", noKeychain}, argv...), nil
+	}
+
 	return argv, nil
 }
 
@@ -145,7 +157,7 @@ func (p *Local) profile(cr *config.Credential, home, bin string) string {
 	quoted := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
 
 	var b strings.Builder
-	b.WriteString("(version 1)(allow default)(deny file-write*)")
+	b.WriteString(noKeychain + "(deny file-write*)")
 	fmt.Fprintf(&b, `(allow file-write* (subpath "/dev") (subpath "%s"))`, quoted.Replace(real(home)))
 
 	for _, dir := range slices.Sorted(maps.Keys(rules)) {
