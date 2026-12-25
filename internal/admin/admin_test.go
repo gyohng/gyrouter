@@ -303,10 +303,43 @@ func TestSession(t *testing.T) {
 		t.Errorf("settings were saved as %+v", cfg.Settings)
 	}
 
+	copied := httptest.NewRequest("GET", "/api/config", nil)
+	good := sign(d.s.Config.Snapshot().Settings.Secret, time.Now().Unix()+60)
+	copied.AddCookie(&http.Cookie{Name: cookie, Value: good})
+
+	if !d.s.signedIn(copied) {
+		t.Fatal("the cookie is no good to begin with")
+	}
+
 	d.ok("POST", "/api/logout", "", nil)
 
 	if status, _ := d.call("GET", "/api/config", "", nil); status != http.StatusUnauthorized {
 		t.Errorf("after signing out: %d", status)
+	}
+
+	if d.s.signedIn(copied) {
+		t.Error("a copy of the cookie is still good after signing out")
+	}
+}
+
+// A page on another port of the same host comes with the cookie, and is refused all the same.
+func TestOtherSites(t *testing.T) {
+	mux := http.NewServeMux()
+	newDesk(t).s.Routes(mux)
+
+	for site, want := range map[string]int{
+		"same-origin": http.StatusUnauthorized, "same-site": http.StatusForbidden,
+		"cross-site": http.StatusForbidden,
+	} {
+		r := httptest.NewRequest("POST", "/api/keys", strings.NewReader("{}"))
+		r.Header.Set("Sec-Fetch-Site", site)
+
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+
+		if w.Code != want {
+			t.Errorf("%s: %d, want %d", site, w.Code, want)
+		}
 	}
 }
 
@@ -1093,7 +1126,7 @@ func TestProcesses(t *testing.T) {
 		var cr config.Credential
 
 		d.ok("POST", "/api/credentials", fmt.Sprintf(
-			`{"name":%q,"method":"cli","driver":%[1]q,"command":%q,"env":"REPLAY=%s"}`,
+			`{"name":%q,"method":"cli","driver":%[1]q,"command":%q,"env":"REPLAY=%s","sandbox":"none"}`,
 			driver, fake, replay), &cr)
 
 		return cr.ID

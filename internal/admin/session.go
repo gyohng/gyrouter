@@ -80,14 +80,14 @@ func (s *Server) signedIn(r *http.Request) bool {
 
 // session lets a request through to next when it comes with a session.
 func (s *Server) session(next http.HandlerFunc) http.Handler {
-	return s.Private(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return s.open(func(w http.ResponseWriter, r *http.Request) {
 		if !s.signedIn(r) {
 			refuse(w, http.StatusUnauthorized, errors.New("sign in first"))
 			return
 		}
 
 		next(w, r)
-	}))
+	})
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +133,20 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, secret string) {
 	})
 }
 
+// logout ends every session, as there is no telling one from another: a copy of the cookie is no
+// good from then on.
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	if s.signedIn(r) {
+		err := s.Config.Update(func(c *config.Config) error {
+			c.Settings.Secret = config.NewSecret()
+			return nil
+		})
+		if err != nil {
+			refuse(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+
 	http.SetCookie(w, &http.Cookie{Name: cookie, Path: "/", MaxAge: -1})
 	reply(w, http.StatusOK, struct{}{})
 }

@@ -35,6 +35,9 @@ func Pages() http.Handler {
 			return
 		}
 
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+
 		name := strings.TrimPrefix(r.URL.Path, "/")
 
 		if path.Ext(name) == "" {

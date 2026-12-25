@@ -53,8 +53,8 @@ type Listener struct {
 
 // Routes registers the API on mux. Everything but signing in asks for a session.
 func (s *Server) Routes(mux *http.ServeMux) {
-	mux.Handle("POST /api/login", s.Private(http.HandlerFunc(s.login)))
-	mux.Handle("POST /api/logout", s.Private(http.HandlerFunc(s.logout)))
+	mux.Handle("POST /api/login", s.open(s.login))
+	mux.Handle("POST /api/logout", s.open(s.logout))
 
 	for pattern, h := range map[string]http.HandlerFunc{
 		"GET /api/config":     zipped(s.config),
@@ -154,6 +154,12 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		of: func(c *config.Config) *[]config.Tracker { return &c.Trackers },
 		id: func(v *config.Tracker) *string { return &v.ID },
 	})
+}
+
+// open lets a request through that needs no session, but not one that another site's page has the
+// browser send. A page on another port of the same host is one too, and comes with the cookie.
+func (s *Server) open(next http.HandlerFunc) http.Handler {
+	return s.Private(http.NewCrossOriginProtection().Handler(next))
 }
 
 // Private keeps a handler to this machine and the tailnet while the settings say the admin UI

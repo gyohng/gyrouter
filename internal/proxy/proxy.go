@@ -152,7 +152,10 @@ func secret(r *http.Request) string {
 func key(r *http.Request, cfg *config.Config) *config.Key {
 	sent := secret(r)
 	if sent == "" {
-		if !cfg.Settings.RequireKey && Local(r) {
+		// Not for the pages a browser on this machine has open, whosever they are.
+		isPage := http.NewCrossOriginProtection().Check(r) != nil
+
+		if !cfg.Settings.RequireKey && Local(r) && !isPage {
 			return anonymous
 		}
 

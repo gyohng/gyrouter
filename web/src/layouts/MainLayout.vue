@@ -28,7 +28,7 @@ q-layout(view="lHh LpR lFf")
       a.live(href="/log" title="The log" @click.exact.prevent="router.push('/log')")
         i.st(:class="pulse.glyph")
         | {{ pulse.label }}
-      a(href="/login" @click.prevent="leave")
+      a(href="/login" title="In every browser" @click.prevent="leave")
         q-icon(:name="sym.symOutlinedLogout")
         | Sign out
 
