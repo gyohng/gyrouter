@@ -65,6 +65,8 @@ A private admin UI that is out of reach is opened the same way: take out `privat
 
 ## Docker
 
+Uncomment `ports` in `docker-compose.yml`, which Coolify has no use for, and start it:
+
 ```sh
 GYROUTER_PASSWORD=change-me docker compose up -d
 ```
@@ -79,8 +81,8 @@ credentials, and no vendor's CLI: each credential installs its own, below. `dock
 is a 40 MB image for a router that only talks to HTTP APIs.
 
 A model server on the same machine, such as Ollama, is at `host.docker.internal` from inside the
-container. On Linux it has to listen on more than 127.0.0.1, and a plain `docker run` needs
-`--add-host host.docker.internal:host-gateway`. To the container that machine is another one: programs
+container. On Linux it has to listen on more than 127.0.0.1, and the container needs the `extra_hosts`
+line that `docker-compose.yml` has as a comment. To the container that machine is another one: programs
 there always need a key, and the admin UI can be made private only from your tailnet.
 
 A model server on another machine of your tailnet needs no more than Tailscale switched on here: its
@@ -124,7 +126,7 @@ location / {
 ```
 
 Caddy needs only `reverse_proxy 127.0.0.1:8080`. Keep the plain port off the network: publish
-`127.0.0.1:8080:8080` in `docker-compose.override.yml`, or without Docker set `LISTEN=127.0.0.1:8080`.
+it as `127.0.0.1:8080:8080` in `docker-compose.yml`, or without Docker set `LISTEN=127.0.0.1:8080`.
 
 ## Coolify
 

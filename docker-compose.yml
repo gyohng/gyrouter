@@ -3,9 +3,10 @@ services:
     build: .
     restart: unless-stopped
     stop_grace_period: 40s # streams in flight get 25 seconds to finish
-    expose: ["8080"] # docker-compose.override.yml publishes it; Coolify's proxy needs no more
+    expose: ["8080"] # all that Coolify's proxy needs
+    # ports: ["8080:8080"] # to open it from this machine; with built-in TLS "80:80" and "443:443"
     volumes: ["./data:/data"]
-    extra_hosts: ["host.docker.internal:host-gateway"] # for a model server on this machine
+    # extra_hosts: ["host.docker.internal:host-gateway"] # for a model server on this machine
     environment:
       GYROUTER_PASSWORD: ${GYROUTER_PASSWORD:-}
       # ACME_DOMAINS: llm.example.net # for built-in TLS
