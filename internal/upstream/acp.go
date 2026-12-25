@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -384,7 +383,7 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 	switch {
 	case g.codex:
 		argv = append(argv, p.codexArgs(cr, dir)...)
-	case p.optsOut() && filepath.Base(Program(cr)) == "agy":
+	case p.optsOut() && nameOf(cr) == "agy":
 		argv = append(argv, "--disable-telemetry") // which only `agy acp` has
 	}
 

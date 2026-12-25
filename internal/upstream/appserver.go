@@ -207,12 +207,18 @@ func (p *Local) thread(
 // it, of the same home and login.
 func (p *Local) codex(cr *config.Credential) (*agent, error) {
 	if cr.Method != "acp" {
-		beside := *cr
-		beside.Method, beside.Command = "acp", cr.Command+" app-server"
-		cr = &beside
+		cr = beside(cr, "app-server")
 	}
 
 	return p.agent(cr)
+}
+
+// beside is a credential whose CLI is asked as the agent that a command of it starts.
+func beside(cr *config.Credential, command string) *config.Credential {
+	agent := *cr
+	agent.Method, agent.Command = "acp", cr.Command+" "+command
+
+	return &agent
 }
 
 // CodexLimits is what codex says of its account's limits, as it is.

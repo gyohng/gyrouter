@@ -45,7 +45,7 @@ func processWorld(t *testing.T) *world {
 		model("cli/two", "claude-out", "codex")
 	})
 
-	w.s.Local = &upstream.Local{Dir: t.TempDir()}
+	w.s.Local = &upstream.Local{Dir: t.TempDir(), OptOut: func() bool { return false }}
 
 	return w
 }

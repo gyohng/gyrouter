@@ -65,6 +65,10 @@ func (p *Local) Run(
 
 	switch cr.Method {
 	case "cli":
+		if p.runsAsAgent(cr) {
+			return p.acp(ctx, beside(cr, "acp"), a, emit)
+		}
+
 		return p.cli(ctx, cr, a, emit)
 	case "acp":
 		if cr.Driver == "codex" {

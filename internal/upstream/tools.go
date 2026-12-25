@@ -1,6 +1,7 @@
 package upstream
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 
@@ -22,6 +23,16 @@ var unwatched = []string{
 var codexUnwatched = []string{"-c", "analytics.enabled=false", "-c", "feedback.enabled=false"}
 
 func (p *Local) optsOut() bool { return p.OptOut == nil || p.OptOut() }
+
+// runsAsAgent tells agy, which has a switch for its telemetry only as `agy acp`.
+func (p *Local) runsAsAgent(cr *config.Credential) bool {
+	return cr.Method == "cli" && cr.Driver == "agy" && p.optsOut()
+}
+
+// nameOf is which CLI a credential runs, whatever its command is called where a driver tells.
+func nameOf(cr *config.Credential) string {
+	return cmp.Or(cr.Driver, filepath.Base(Program(cr)))
+}
 
 // What Codex is never to do here: fetch a hundred megabytes of plugins, start a daemon, or keep
 // what nobody comes back to.
@@ -97,7 +108,7 @@ func stripped(cr config.Credential, dir string) (*config.Credential, error) {
 		err  error
 	)
 
-	switch filepath.Base(Program(&cr)) {
+	switch nameOf(&cr) {
 	case "agy":
 		cr.Command += " --agent plain"
 		err = agyAgent(dir)

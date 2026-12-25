@@ -284,6 +284,8 @@ stop end
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			p := &Local{Dir: t.TempDir()}
+			p.OptOut = func() bool { return c.driver != "agy" } // which is an agent otherwise
+
 			cr := &config.Credential{
 				ID: "c1", Method: "cli", Command: replay(t), Driver: c.driver, Env: c.env, Tools: c.tools,
 			}
@@ -690,7 +692,7 @@ func TestCustomTool(t *testing.T) {
 }
 
 func TestUnheard(t *testing.T) {
-	p := &Local{Dir: t.TempDir()}
+	p := &Local{Dir: t.TempDir(), OptOut: func() bool { return false }}
 	cr := &config.Credential{
 		ID: "c1", Name: "agy", Method: "cli", Command: replay(t), Driver: "agy",
 		Env: "REPLAY=agy.jsonl",

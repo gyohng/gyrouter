@@ -32,6 +32,10 @@ const TRAINING: Record<string, Cli['training']> = {
     at: 'https://antigravity.google/docs/settings',
   },
   grok: { says: 'Whether xAI trains on what this account sends is set in /privacy of grok.' },
+  opencode: {
+    says: 'Google may train on what a Google AI Ultra plan sends from here. Use Antigravity for that plan.',
+    at: 'https://aistudio.google.com/docs/google-ai-plan-in-other-apps',
+  },
 }
 
 export function cliOf({ command }: Credential): Cli | undefined {

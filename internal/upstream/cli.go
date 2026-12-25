@@ -69,7 +69,14 @@ func (p *Local) Models(ctx context.Context, cr *config.Credential) ([]Listed, er
 		models = append(models, Listed{ID: id})
 	}
 
-	if d.listed != nil {
+	if p.runsAsAgent(cr) {
+		var err error
+
+		models, err = p.offered(ctx, beside(cr, "acp"))
+		if err != nil {
+			return nil, err
+		}
+	} else if d.listed != nil {
 		out, err := p.Output(ctx, cr, append(strings.Fields(cr.Command), "models")...)
 		if err != nil {
 			return nil, err

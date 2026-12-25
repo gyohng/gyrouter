@@ -111,7 +111,7 @@ func newDesk(t *testing.T) *desk {
 		})
 	}
 
-	local := &upstream.Local{Dir: dir, Sandbox: "none"}
+	local := &upstream.Local{Dir: dir, Sandbox: "none", OptOut: func() bool { return false }}
 	t.Cleanup(local.Stop)
 
 	limits := &quota.Reader{Local: local}

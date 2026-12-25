@@ -245,11 +245,10 @@ export const groups: { title: string; presets: Preset[] }[] = [
         driver: 'codex',
         command: 'codex',
       },
-      { name: 'Antigravity', also: 'google', says: 'acp', method: 'acp', command: 'agy acp' },
       {
-        name: 'Antigravity exec',
+        name: 'Antigravity',
         also: 'google',
-        says: 'cli · telemetry stays on',
+        says: 'cli',
         method: 'cli',
         driver: 'agy',
         command: 'agy',

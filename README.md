@@ -98,9 +98,9 @@ send its login elsewhere. A program run at a terminal, over tmux, keeps the tool
 
 **Opt out of telemetry and training**, in the settings, is on from the start. The CLIs are then started
 with their telemetry off, and OpenRouter is told to leave out the providers that collect what they are sent.
-It goes no further than that: plain `agy` has no such switch, so the Antigravity preset runs `agy acp`,
-which has one. Whether a vendor trains on a subscription is set in the account, which the credential's page
-leads to. Custom endpoints, agents and scripts do as they please.
+It goes no further than that. `agy` has a switch for it only as an agent, so it is run as `agy acp`; reading
+its usage still reports. Whether a vendor trains on a subscription is set in the account, which the
+credential's page leads to. Custom endpoints, agents and scripts do as they please.
 
 Everything a CLI credential has is in one directory, `cli/<id>` in the data directory: the CLI itself,
 its login and its settings. So several accounts of one vendor run side by side, each signed in and

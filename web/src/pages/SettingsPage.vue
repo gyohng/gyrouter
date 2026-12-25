@@ -43,7 +43,7 @@ q-page.page
             dense
             @update:model-value="store"
           )
-          span.hint On: CLIs are started with their telemetry off, and OpenRouter is kept from providers that collect what they are sent. This is as far as it goes. Plain agy has no such switch, whether a subscription is trained on is set in its account, and custom endpoints, agents and scripts do as they please.
+          span.hint On: CLIs are started with their telemetry off, and OpenRouter is kept from providers that collect what they are sent. This is as far as it goes. Whether a subscription is trained on is set in its account, and custom endpoints, agents and scripts do as they please.
 
       section.sec
         header
