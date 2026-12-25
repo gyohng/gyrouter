@@ -62,3 +62,15 @@ func TestUnreached(t *testing.T) {
 		}
 	}
 }
+
+func TestHush(t *testing.T) {
+	for _, tt := range []struct{ key, said, want string }{
+		{"sk-12345678", "no such key: sk-12345678.", "no such key: [key]."},
+		{"none", "none of these models", "none of these models"},
+		{"", "a refusal", "a refusal"},
+	} {
+		if got := Hush(&config.Credential{Key: tt.key}, tt.said); got != tt.want {
+			t.Errorf("%q: %q, want %q", tt.key, got, tt.want)
+		}
+	}
+}

@@ -194,6 +194,10 @@ type Policy struct {
 	// A cooled target is probed with a small prompt of its own, beside the request that found
 	// it due, instead of with that request.
 	ProbeAside bool `json:"probeAside,omitzero"`
+
+	// A conversation goes where the strategy sends each of its requests, and not, as it does
+	// otherwise, back to the target that answered it last and has its prompt cached.
+	Roam bool `json:"roam,omitzero"`
 }
 
 // DefaultPolicy is the id of the policy a model uses when it names none.
@@ -262,6 +266,14 @@ type Tracker struct {
 	Credential string `json:"credential"`
 	Kind       string `json:"kind"`
 	Command    string `json:"command,omitzero"` // kind script
+
+	// Kind url: where to ask, a path standing for one on the credential's host, and where in the
+	// JSON of the answer the figures are, as in data.balance.
+	URL   string `json:"url,omitzero"`
+	Left  string `json:"left,omitzero"`
+	Used  string `json:"used,omitzero"`
+	Limit string `json:"limit,omitzero"`
+	Unit  string `json:"unit,omitzero"` // USD when empty
 }
 
 // Duration is a time.Duration written as "2s" or "5m".

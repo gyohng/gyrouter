@@ -57,6 +57,12 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
         b {{ c.key.slice(item.id.length + 1) || 'Every model' }}
 
   ProcessFields(v-if="isProcess" :key="`${isAtLimit}`" :model-value="form" :limiting="isAtLimit")
+  CliVersion(
+    v-if="item.id && cli?.isOurs"
+    :key="`${item.command} ${item.sandbox} ${isAtTerminal}`"
+    :credential="item.id"
+    @installed="installed"
+  )
   section.sec(v-if="!isProcess")
     header
       h2 Connection
@@ -287,6 +293,7 @@ import {
   symOutlinedVisibilityOff,
 } from '@quasar/extras/material-symbols-outlined'
 import AccountQuota from '@/components/AccountQuota.vue'
+import CliVersion from '@/components/CliVersion.vue'
 import CoolingRow from '@/components/CoolingRow.vue'
 import CompatFields from '@/components/CompatFields.vue'
 import ExtraFields from '@/components/ExtraFields.vue'
@@ -521,6 +528,11 @@ async function loggedIn(byLogin: boolean) {
   }
 
   await signedIn()
+}
+
+// What kept it from answering may have been that it was missing.
+async function installed() {
+  if (cooling.value.length) await attempt(() => reset(props.item.id))
 }
 
 async function signedIn() {

@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
@@ -1521,5 +1522,32 @@ func TestUndo(t *testing.T) {
 
 	if models, credentials := count(); models != 0 || credentials != 2 {
 		t.Errorf("%d models and %d credentials, want none and both", models, credentials)
+	}
+}
+
+// GYROUTER_PASSWORD may be the password or its bcrypt hash, and counts on the first start only.
+func TestSetup(t *testing.T) {
+	hash, err := bcrypt.GenerateFromPassword([]byte("open sesame"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, given := range []string{"open sesame", string(hash)} {
+		cfg, err := config.Open(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, v := range []string{given, "another"} {
+			t.Setenv("GYROUTER_PASSWORD", v)
+			if err := Setup(cfg, slog.New(slog.DiscardHandler)); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		set := cfg.Snapshot().Settings
+		if bcrypt.CompareHashAndPassword([]byte(set.Password), []byte("open sesame")) != nil || set.Secret == "" {
+			t.Errorf("%s does not let the password in", given)
+		}
 	}
 }

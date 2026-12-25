@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
 )
@@ -145,6 +146,9 @@ func plainly(err error, host string) error {
 		return fmt.Errorf("the proxy does not work, %w", plainly(op.Err, "its address"))
 	case isDialed && errors.Is(err, syscall.ECONNREFUSED):
 		return fmt.Errorf("nothing is listening at %s", host)
+	case isDialed && errors.As(err, &lookup) && lookup.IsNotFound && strings.HasSuffix(lookup.Name, ".ts.net"):
+		return fmt.Errorf("%s is not on a tailnet that gyrouter is on: Tailscale is switched on "+
+			"from the Endpoint page", lookup.Name)
 	case isDialed && errors.As(err, &lookup) && lookup.IsNotFound:
 		return fmt.Errorf("there is no host named %s", lookup.Name)
 	case isDialed && op.Timeout(), errors.Is(err, context.DeadlineExceeded):
@@ -155,6 +159,20 @@ func plainly(err error, host string) error {
 
 	return err
 }
+
+// Hush takes a credential's key out of what its upstream said, which goes on to clients: some
+// repeat the key they refuse.
+func Hush(cr *config.Credential, said string) string {
+	key := secret(cr)
+	if len(key) < 8 {
+		return said // a stand-in, such as "none", that may be a word of the message
+	}
+
+	return strings.ReplaceAll(said, key, "[key]")
+}
+
+// Dial connects to a host. It is set as gyrouter starts, for those on its tailnet.
+var Dial = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
 
 var (
 	mu         sync.Mutex
@@ -175,6 +193,7 @@ func transport(proxy string) (*http.Transport, error) {
 	t.MaxIdleConns = 0
 	t.MaxIdleConnsPerHost = 64
 	t.DisableCompression = true // a decompressor would buffer a stream
+	t.DialContext = Dial
 
 	if proxy != "" {
 		u, err := url.Parse(proxy)

@@ -3,6 +3,7 @@ package upstream
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,15 +15,20 @@ import (
 
 // A sandbox confines what a credential's process sees of the file system, on top of the
 // home and the environment that already keep accounts apart. Inside one the system is
-// read-only and some of it is not there at all: the data directory, anybody's home,
-// another credential's home wherever that was put. Then come the process's own home,
-// writable, and what every home shares.
+// read-only and some of it is not there at all: the data directory, anybody's home, other
+// disks, another credential's home wherever that was put. Then comes the process's own home,
+// writable.
 
-// Check finds the strongest sandbox that works on this machine. That is what auto means
-// from then on, and what the Credentials page says, so that sandboxed never means
-// silently not.
+// Check finds the sandboxes that work on this machine. The first of them, the strongest, is what
+// auto means from then on; the others can be asked for by name, and one that is not among them
+// is refused, so that sandboxed never means silently not.
 func (p *Local) Check(ctx context.Context) {
-	p.Sandbox = "none"
+	p.Sandbox, p.Sandboxes = "none", nil
+
+	// Its client alone may be here, as it is in gyrouter's own image.
+	if exec.CommandContext(ctx, onHost("docker"), "version").Run() == nil {
+		defer func() { p.Sandboxes = append(p.Sandboxes, "docker") }()
+	}
 
 	probe := &config.Credential{ID: ".probe"}
 	home := p.Home(probe)
@@ -40,31 +46,34 @@ func (p *Local) Check(ctx context.Context) {
 		return
 	}
 
-	for _, mode := range []string{"bwrap", "landlock"} {
-		probe.Sandbox = mode
-
-		argv, err := p.confined(probe, home, []string{"cat", file})
-		if err != nil {
-			continue
+	for _, mode := range []string{"bwrap", "landlock", "seatbelt"} {
+		argv, err := p.wrapped(mode, probe, home, []string{"/bin/cat", file})
+		if err == nil && exec.CommandContext(ctx, argv[0], argv[1:]...).Run() == nil {
+			p.Sandboxes = append(p.Sandboxes, mode)
 		}
+	}
 
-		if exec.CommandContext(ctx, argv[0], argv[1:]...).Run() == nil {
-			p.Sandbox = mode
-			return
-		}
+	if len(p.Sandboxes) > 0 {
+		p.Sandbox = p.Sandboxes[0]
 	}
 }
 
 // confined is a command as it is run for a credential in dir: the program found on the
 // PATH the credential has, inside the sandbox it asks for.
 func (p *Local) confined(cr *config.Credential, dir string, argv []string) ([]string, error) {
-	mode, home := cr.Sandbox, p.Home(cr)
-	if mode == "auto" || mode == "" {
-		mode = p.Sandbox
-	}
+	mode := cr.Sandbox
 
-	if mode == "docker" {
-		return p.nested(cr, dir, argv), nil
+	switch mode {
+	case "auto", "":
+		mode = p.Sandbox
+	case "docker":
+		return p.nested(cr, dir, argv, cr.Method == "tmux"), nil // whose daemon may have been started since
+	case "none":
+	default:
+		if !slices.Contains(p.Sandboxes, mode) {
+			return nil, fmt.Errorf("%s is to run in the sandbox %s, which does not work on this machine",
+				cr.Name, mode)
+		}
 	}
 
 	bin, err := find(argv[0], p.Env(cr))
@@ -72,12 +81,16 @@ func (p *Local) confined(cr *config.Credential, dir string, argv []string) ([]st
 		return nil, err
 	}
 
-	argv = append([]string{bin}, argv[1:]...)
+	return p.wrapped(mode, cr, p.Home(cr), append([]string{bin}, argv[1:]...))
+}
 
+// wrapped is a command inside one of the sandboxes of this machine itself.
+func (p *Local) wrapped(
+	mode string, cr *config.Credential, home string, argv []string,
+) ([]string, error) {
 	switch mode {
 	case "bwrap":
-		shared := p.shared()
-		mounts := [][]string{{"--ro-bind", shared, shared}, {"--bind", home, home}}
+		mounts := [][]string{{"--bind", home, home}}
 
 		for _, dir := range p.hidden(home) {
 			mounts = append(mounts, []string{"--tmpfs", dir})
@@ -87,15 +100,13 @@ func (p *Local) confined(cr *config.Credential, dir string, argv []string) ([]st
 		slices.SortFunc(mounts, func(a, b []string) int { return strings.Compare(a[1], b[1]) })
 
 		wrap := []string{onHost("bwrap"), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"}
-		wrap = append(wrap, "--tmpfs", "/tmp")
-
 		for _, m := range mounts {
 			wrap = append(wrap, m...)
 		}
 
 		wrap = append(wrap, "--unshare-pid", "--die-with-parent", "--")
 
-		return append(wrap, argv...), os.MkdirAll(shared, 0o755)
+		return append(wrap, argv...), nil
 
 	case "landlock":
 		// Landlock only allows, so it cannot take the data back out of a home that holds it.
@@ -105,17 +116,70 @@ func (p *Local) confined(cr *config.Credential, dir string, argv []string) ([]st
 		}
 
 		self, err := os.Executable()
-		wrap := append([]string{self, "confine", home, p.shared()}, p.hidden(home)...)
+		wrap := append([]string{self, "confine", home}, p.hidden(home)...)
 
 		return append(append(wrap, "--"), argv...), err
+
+	case "seatbelt":
+		return append([]string{onHost("sandbox-exec"), "-p", p.profile(cr, home, argv[0])}, argv...), nil
 	}
 
 	return argv, nil
 }
 
+// profile is Seatbelt's, macOS's own sandbox. The last rule that fits a path counts, so the rules
+// of outer directories go first. On a Mac programs live in the user's home, which is hidden:
+// those of the credential's PATH are left to read. So are names and dates everywhere, without
+// which Node cannot follow a path down to the credential's own home.
+func (p *Local) profile(cr *config.Credential, home, bin string) string {
+	rules := map[string]string{}
+
+	for _, dir := range p.hidden(home) {
+		rules[real(dir)] = "deny"
+	}
+
+	for _, dir := range append(programs(bin, p.Env(cr)), home) {
+		rules[real(dir)] = "allow"
+	}
+
+	quoted := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+
+	var b strings.Builder
+	b.WriteString("(version 1)(allow default)(deny file-write*)")
+	fmt.Fprintf(&b, `(allow file-write* (subpath "/dev") (subpath "%s"))`, quoted.Replace(real(home)))
+
+	for _, dir := range slices.Sorted(maps.Keys(rules)) {
+		fmt.Fprintf(&b, `(%s file-read-data (subpath "%s"))`, rules[dir], quoted.Replace(dir))
+	}
+
+	return b.String()
+}
+
+// programs is where a program and what it starts are installed: the PATH, and what a link there
+// leads to, with the packages around it.
+func programs(bin string, env []string) []string {
+	at := real(bin)
+	dirs := append(filepath.SplitList(pathOf(env)), filepath.Dir(at))
+
+	if root, _, ok := strings.Cut(at, "/node_modules/"); ok {
+		dirs = append(dirs, root+"/node_modules")
+	}
+
+	return slices.DeleteFunc(dirs, func(dir string) bool { return !filepath.IsAbs(dir) })
+}
+
+// real is a path without links, as the kernel sees it.
+func real(path string) string {
+	if at, err := filepath.EvalSymlinks(path); err == nil {
+		return at
+	}
+
+	return path
+}
+
 // hidden lists what a sandboxed process of the credential living in home must not see.
 func (p *Local) hidden(home string) []string {
-	dirs := []string{p.Dir, "/root", "/home", "/Users"}
+	dirs := []string{p.Dir, "/root", "/home", "/Users", "/tmp", "/mnt", "/media", "/srv", "/Volumes"}
 
 	if own, err := os.UserHomeDir(); err == nil {
 		dirs = append(dirs, own)
@@ -153,20 +217,23 @@ func onHost(name string) string {
 
 // nested runs the command in a container of its own. The Docker daemon has to see the
 // home at the path gyrouter does. The init passes on the signal that ends it: a program that
-// is a container's first process ignores one it does not handle, and would run on.
-func (p *Local) nested(cr *config.Credential, dir string, argv []string) []string {
+// is a container's first process ignores one it does not handle, and would run on. What is
+// installed in the home goes before what the image has. isShown gives it a terminal.
+func (p *Local) nested(cr *config.Credential, dir string, argv []string, isShown bool) []string {
 	home := p.Home(cr)
 	wrap := []string{onHost("docker"), "run", "--rm", "--init", "-i",
 		"-v", home + ":" + home, "-w", dir}
-	if cr.Method == "tmux" {
-		wrap = append(wrap, "-t") // what tmux shows is a terminal
+	if isShown {
+		wrap = append(wrap, "-t")
 	}
 
 	for _, kv := range p.Env(cr) {
-		if kv != "PATH="+p.path() { // the image has its own, unless the credential sets one
+		if kv != "PATH="+path(home) { // the image has its own, unless the credential sets one
 			wrap = append(wrap, "-e", kv)
 		}
 	}
 
-	return append(append(wrap, cr.Image), argv...)
+	const inside = `export PATH="$HOME/.local/bin:$PATH"; exec "$0" "$@"`
+
+	return append(append(wrap, cr.Image, "sh", "-c", inside), argv...)
 }

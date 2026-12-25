@@ -13,7 +13,7 @@ import (
 var (
 	apis       = []string{"chat", "responses", "messages", "completions"}
 	drivers    = []string{"claude", "codex", "agy", "grok"}
-	sandboxes  = []string{"", "auto", "none", "landlock", "bwrap", "docker"}
+	sandboxes  = []string{"", "auto", "none", "landlock", "bwrap", "seatbelt", "docker"}
 	strategies = []string{"failover", "round-robin", "weighted", "random", "sticky", "least-busy"}
 	modelKinds = []string{"", "chat", "embedding", "image", "speech", "transcription",
 		"realtime", "moderation", "rerank", "video"}
@@ -120,6 +120,10 @@ func (c *Config) check() error {
 
 		if c.credentials[t.Credential] == nil {
 			return fmt.Errorf("tracker %q names a credential that does not exist", t.Name)
+		}
+
+		if t.Kind == "url" && (t.URL == "" || t.Left == "" && t.Used == "") {
+			return fmt.Errorf("tracker %q needs an address, and which figure is what is left or used", t.Name)
 		}
 	}
 

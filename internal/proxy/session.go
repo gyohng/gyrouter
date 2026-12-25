@@ -9,8 +9,8 @@ import (
 	"github.com/gyohng/gyrouter/internal/shallow"
 )
 
-// conversation names the conversation a request belongs to. The sticky strategy keeps it
-// on one account, where its prompt cache is.
+// conversation names the conversation a request belongs to. A policy keeps it on
+// one account, where its prompt cache is.
 func (c *call) conversation() string {
 	if c.fields == nil {
 		return ""
@@ -26,7 +26,7 @@ func (c *call) conversation() string {
 		}
 	}
 
-	for _, name := range []string{"session_id", "conversation_id", "user"} {
+	for _, name := range []string{"session_id", "conversation_id"} {
 		if id := c.fields.Text(name); id != "" {
 			return id
 		}
@@ -38,7 +38,8 @@ func (c *call) conversation() string {
 		}
 	}
 
-	return opening(c.fields)
+	// Someone has many conversations, and an app may name the same user in all of them.
+	return c.fields.Text("user") + opening(c.fields)
 }
 
 // opening is what a conversation starts with — its system text and everything up to its

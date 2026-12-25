@@ -875,3 +875,43 @@ func TestProbeAsideRefused(t *testing.T) {
 		t.Errorf("probed aside %d times", probes)
 	}
 }
+
+// A conversation stays with the target that answered it, and moves only when that one fails.
+func TestKeep(t *testing.T) {
+	f := newFixture(t)
+
+	say := func(session, want string) {
+		t.Helper()
+
+		by := func(
+			ctx context.Context, cfg *config.Config, m *config.Model, _ func() string, try Try, pass Pass,
+		) *Failure {
+			return f.r.Walk(ctx, cfg, m, func() string { return session }, try, pass)
+		}
+
+		if got, _ := f.askBy(by, "spread"); got != want {
+			t.Fatalf("%s: tried [%s], want [%s]", session, got, want)
+		}
+	}
+
+	say("x", "a/m")
+	say("x", "a/m")
+	say("y", "b/m")
+	say("x", "a/m")
+
+	// It moves off a limit, takes the turn of a new one, and does not go back.
+	f.fails["a/m"] = &Failure{Class: RateLimit}
+	say("x", "a/m b/m")
+	delete(f.fails, "a/m")
+	f.clock = f.clock.Add(time.Minute)
+	say("x", "b/m")
+	say("z", "c/m")
+
+	// After an hour its cache is gone, and it is as good as new.
+	f.clock = f.clock.Add(2 * time.Hour)
+	say("x", "a/m")
+
+	f.cfg.Policy("round-robin").Roam = true
+	say("x", "b/m")
+	say("x", "c/m")
+}

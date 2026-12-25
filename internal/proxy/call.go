@@ -419,6 +419,9 @@ func (c *call) attempt(ctx context.Context, l route.Leaf) *route.Failure {
 	c.usage = dialect.Usage{}
 
 	f := c.send(ctx, l, &step)
+	if f != nil {
+		f.Message = upstream.Hush(l.Credential, f.Message)
+	}
 
 	// An upstream that does not count or compact answers 404, and one that does limits it apart
 	// from generation. Neither says anything against its models.

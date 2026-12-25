@@ -44,6 +44,7 @@ const KINDS: Kind[] = [
   { value: 'claude', label: 'Claude Code limits', driver: 'claude' },
   { value: 'codex', label: 'Codex limits', driver: 'codex' },
   { value: 'agy', label: 'Antigravity usage', driver: 'agy' },
+  { value: 'url', label: 'Balance at a URL' },
   { value: 'script', label: 'Script' },
 ]
 
@@ -96,6 +97,13 @@ export function offered() {
 
   if (!unofficial.length) return names
   return `${names}. For ${some(unofficial)} this asks undocumented endpoints`
+}
+
+// The numbers an address answers a credential with, and where they are in the answer.
+export type Figure = { path: string; value: number }
+
+export function figuresAt(credential: string, url: string) {
+  return api<Figure[]>('/figures', { credential, url })
 }
 
 // These read what the answers passing through a credential state anyway, and ask nothing.

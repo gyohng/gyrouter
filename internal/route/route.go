@@ -51,7 +51,19 @@ type Router struct {
 	turn     map[string]int       // where round-robin starts next, by model
 	owed     map[string]*debts    // of weighted turns, by model
 	answered map[string]time.Time // when each target last answered, by its key
+	kept     map[uint64]place     // where each conversation was answered last, by its hash
+	swept    time.Time            // when the old ones of those were last thrown out
 }
+
+// place is the target that answered a conversation, which has its prompt cached for a while.
+type place struct {
+	target string
+	at     time.Time
+}
+
+// keeps is how long a conversation that says nothing is still kept on its target: as long as
+// the longest prompt caches last.
+const keeps = time.Hour
 
 // debts are what weighted turns owe each target, for as long as targets and weights stay.
 type debts struct {
@@ -79,6 +91,7 @@ func New() *Router {
 		turn:     map[string]int{},
 		owed:     map[string]*debts{},
 		answered: map[string]time.Time{},
+		kept:     map[uint64]place{},
 	}
 }
 
@@ -242,21 +255,77 @@ func (w *walk) model(ctx context.Context, m *config.Model) bool {
 	for _, i := range w.r.order(w.cfg, m, policy, w.session) {
 		t := &m.Targets[i]
 
-		if t.Use != "" {
-			if w.model(ctx, w.cfg.Model(t.Use)) {
-				return true
-			}
+		isOver := false
 
-			continue
+		if t.Use != "" {
+			isOver = w.model(ctx, w.cfg.Model(t.Use))
+		} else {
+			l := Leaf{Model: m, Target: t, Credential: w.cfg.Credential(t.Credential), Policy: policy}
+			isOver = !w.tried[l.key()] && w.attempt(ctx, l)
 		}
 
-		l := Leaf{Model: m, Target: t, Credential: w.cfg.Credential(t.Credential), Policy: policy}
-		if !w.tried[l.key()] && w.attempt(ctx, l) {
+		if isOver {
+			if w.end == nil && isSpread(policy) {
+				w.r.keep(m, t, w.session())
+			}
+
 			return true
 		}
 	}
 
 	return false
+}
+
+// isSpread tells the policies that would send each request of a conversation elsewhere, and are
+// to keep it where it is. Failover means to go back to its first target, and sticky goes by the
+// conversation as it is.
+func isSpread(p *config.Policy) bool {
+	return !p.Roam && p.Strategy != "failover" && p.Strategy != "sticky"
+}
+
+// hash stands for a conversation with a model: its session may be a whole prompt.
+func hash(m *config.Model, session string) uint64 {
+	h := fnv.New64a()
+	fmt.Fprint(h, m.ID, " ", session)
+
+	return h.Sum64()
+}
+
+func placed(t *config.Target) string { return t.Use + " " + t.Credential + "/" + t.Model }
+
+// keep notes which of m's targets answered a conversation.
+func (r *Router) keep(m *config.Model, t *config.Target, session string) {
+	if session == "" {
+		return
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	now := r.now()
+	r.kept[hash(m, session)] = place{placed(t), now}
+
+	if now.Sub(r.swept) > keeps {
+		r.swept = now
+		maps.DeleteFunc(r.kept, func(_ uint64, p place) bool { return now.Sub(p.at) > keeps })
+	}
+}
+
+// keeper is which of m's live targets has a conversation, or -1: none does, or it cools down,
+// and then the strategy picks another.
+func (r *Router) keeper(m *config.Model, live []int, session string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	p := r.kept[hash(m, session)]
+	if r.now().Sub(p.at) > keeps {
+		return -1
+	}
+
+	return slices.IndexFunc(live, func(i int) bool {
+		t := &m.Targets[i]
+		return placed(t) == p.target && (t.Use != "" || !r.isCooling(t))
+	})
 }
 
 func (w *walk) goPast(l Leaf, why Class, left time.Duration) {
@@ -360,25 +429,34 @@ func (r *Router) order(
 		return nil
 	}
 
-	start := 0
+	start := -1
+	if isSpread(p) {
+		start = r.keeper(m, live, session())
+	}
 
-	switch p.Strategy {
-	case "round-robin":
+	isKept := start >= 0
+
+	switch {
+	case isKept:
+	case p.Strategy == "round-robin":
 		r.mu.Lock()
 		r.turn[m.ID]++
 		start = (r.turn[m.ID] - 1) % n
 		r.mu.Unlock()
 
-	case "weighted":
+	case p.Strategy == "weighted":
 		start = r.weigh(m, live)
 
-	case "random":
+	case p.Strategy == "random":
 		start = rand.IntN(n)
 
-	case "sticky":
+	case p.Strategy == "sticky":
 		h := fnv.New32a()
 		h.Write([]byte(session()))
 		start = int(h.Sum32() % uint32(n))
+
+	default:
+		start = 0
 	}
 
 	order := make([]int, n)
@@ -386,7 +464,7 @@ func (r *Router) order(
 		order[i] = live[(start+i)%n]
 	}
 
-	if p.Strategy == "least-busy" {
+	if p.Strategy == "least-busy" && !isKept {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 

@@ -45,6 +45,16 @@ q-form(:inert="isHeld" @submit="keep")
           b {{ s.name }}
         StrategyPicture(:of="s")
         span.hint {{ s.says }}
+    label.aside(v-if="SPREADING.includes(form.strategy)")
+      q-toggle(
+        :model-value="!form.roam"
+        aria-label="Keep a conversation on one account"
+        dense
+        @update:model-value="form.roam = !$event"
+      )
+      span
+        b Keep a conversation on one account
+        span.hint Its next requests go where the last was answered, so its prompt cache stays warm. It moves only if that account fails or is busy, or after an hour's silence.
     span.hint In the pictures, each line is a target and each dot a request, left to right. Letters are conversations; a long dot is a slow request.
 
   section.sec
@@ -163,6 +173,9 @@ import {
   type Policy,
 } from '@/stores/config'
 import { edit, isHeld, store } from '@/unsaved'
+
+// These would send each request of a conversation elsewhere.
+const SPREADING = ['round-robin', 'weighted', 'random', 'least-busy']
 
 const COOLING = [
   {

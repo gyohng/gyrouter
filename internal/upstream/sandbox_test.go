@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,7 +25,7 @@ test -x /bin/sh && echo "the system is there"`
 	const want = "its home is writable\nno config\nno other account\n" +
 		"the system is read-only\nthe system is there\n"
 
-	for _, mode := range []string{"bwrap", "landlock"} {
+	for _, mode := range []string{"bwrap", "landlock", "seatbelt"} {
 		t.Run(mode, func(t *testing.T) {
 			p := &Local{Dir: t.TempDir()}
 			cr := &config.Credential{ID: "c1", Method: "script", Sandbox: mode, Command: look}
@@ -39,8 +40,11 @@ test -x /bin/sh && echo "the system is there"`
 			os.WriteFile(filepath.Join(p.Dir, "config.json"), []byte("the config\n"), 0o600)
 			os.MkdirAll(p.Home(cr), 0o700)
 
-			probe, err := p.confined(cr, p.Home(cr), []string{"true"})
-			if err != nil || exec.Command(probe[0], probe[1:]...).Run() != nil {
+			p.Check(t.Context())
+			if !slices.Contains(p.Sandboxes, mode) {
+				if err := p.Run(t.Context(), cr, Ask{Request: parse(t, hello)}, func(dialect.Event) {}); err == nil {
+					t.Error("it runs without the sandbox it is to have")
+				}
 				t.Skip(mode + " does not work on this machine")
 			}
 
@@ -60,7 +64,7 @@ test -x /bin/sh && echo "the system is there"`
 
 func TestLandlockAroundData(t *testing.T) {
 	home := t.TempDir()
-	p := &Local{Dir: filepath.Join(home, "gyrouter")}
+	p := &Local{Dir: filepath.Join(home, "gyrouter"), Sandboxes: []string{"landlock"}}
 	cr := &config.Credential{Name: "codex", Sandbox: "landlock", Dir: home}
 
 	if _, err := p.confined(cr, home, []string{"true"}); err == nil {
@@ -73,7 +77,7 @@ func TestNested(t *testing.T) {
 	cr := &config.Credential{ID: "c1", Sandbox: "docker", Image: "cli:1", Env: "TOKEN_FILE=t"}
 	home := p.Home(cr)
 
-	got := strings.Join(p.nested(cr, home, []string{"claude", "-p"}), " ")
+	got := strings.Join(p.nested(cr, home, []string{"claude", "-p"}, false), " ")
 
 	for _, want := range []string{
 		"docker run --rm --init -i -v " + home + ":" + home + " -w " + home + " ",
@@ -85,7 +89,7 @@ func TestNested(t *testing.T) {
 		}
 	}
 
-	if strings.Contains(got, "-e PATH=") || !strings.HasSuffix(got, " cli:1 claude -p") {
+	if strings.Contains(got, "-e PATH=") || !strings.HasSuffix(got, ` "$@" claude -p`) {
 		t.Errorf("the image's own PATH, then the image and the command: %s", got)
 	}
 
@@ -93,13 +97,12 @@ func TestNested(t *testing.T) {
 		t.Errorf("docker is not this machine's own, as tmux would need: %s", got)
 	}
 
-	cr.Method = "tmux"
-	if got := strings.Join(p.nested(cr, home, nil), " "); !strings.Contains(got, " -t ") {
-		t.Errorf("a program tmux shows has no terminal: %s", got)
+	if got := strings.Join(p.nested(cr, home, nil, true), " "); !strings.Contains(got, " -t ") {
+		t.Errorf("a program that is shown has no terminal: %s", got)
 	}
 
 	cr.Env += "\nPATH={dir}/bin:/usr/bin"
-	got = strings.Join(p.nested(cr, home, []string{"claude"}), " ")
+	got = strings.Join(p.nested(cr, home, []string{"claude"}, false), " ")
 	if strings.Count(got, "-e PATH=") != 1 || !strings.Contains(got, "-e PATH="+home+"/bin:/usr/bin ") {
 		t.Errorf("a PATH the credential sets goes in: %s", got)
 	}

@@ -359,3 +359,70 @@ func TestKimiRefuses(t *testing.T) {
 		})
 	}
 }
+
+func TestFigures(t *testing.T) {
+	const said = `{"ok":true,"data":{"2026":"a year","left":"12.50","used":7.5,"max":20,` +
+		`"by":[{"sum":1},{"sum":2}]}}`
+
+	for _, tt := range []struct {
+		name string
+		t    config.Tracker
+		want string
+	}{
+		{"a balance", config.Tracker{Left: "data.left"}, "Balance 12.5/0 USD @0"},
+		{"a balance of its own unit", config.Tracker{Left: "data.by.1.sum", Unit: "EUR"}, "Balance 2/0 EUR @0"},
+		{"spent", config.Tracker{Used: "data.used"}, "Used 7.5/0 USD @0"},
+		{"spent of a limit", config.Tracker{Used: "data.used", Limit: "data.max"}, "Used 7.5/20 USD @0"},
+		{"left of a limit", config.Tracker{Left: "data.left", Limit: "data.max"}, "Used 7.5/20 USD @0"},
+		{"left and spent", config.Tracker{Left: "data.left", Used: "data.used"}, "Used 7.5/20 USD @0"},
+		{"what is not there", config.Tracker{Left: "data.gone"}, "the answer has no number at data.gone"},
+	} {
+		got, err := picked(tt.t, []byte(said))
+		if err != nil {
+			got.Note = err.Error()
+		}
+
+		if show(got) != tt.want {
+			t.Errorf("%s: %s, want %s", tt.name, show(got), tt.want)
+		}
+	}
+}
+
+// What an address answers is read off the credential's own host, or off another.
+func TestBalances(t *testing.T) {
+	mayAsk := true
+
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Header.Get("Authorization") != "Bearer k", r.URL.Path == "/api/v1/credits" && !mayAsk:
+			w.WriteHeader(http.StatusForbidden)
+		case r.URL.Path == "/api/v1/credits":
+			io.WriteString(w, `{"data":{"total_credits":50,"total_usage":8}}`)
+		case r.URL.Path == "/api/v1/key":
+			io.WriteString(w, `{"data":{"usage_daily":1}}`)
+		case r.URL.Path == "/mine":
+			io.WriteString(w, `{"left":3}`)
+		}
+	}))
+	defer up.Close()
+
+	cr := &config.Credential{Method: "http", Auth: "key", Key: "k", BaseURL: up.URL + "/api/v1"}
+	const spent = "Today, UTC 1/0 USD @0; This week 0/0 USD @0; This month 0/0 USD @0"
+
+	for _, tt := range []struct {
+		t      config.Tracker
+		mayAsk bool
+		want   string
+	}{
+		{config.Tracker{Kind: "openrouter"}, true, "Balance 42/0 USD @0; " + spent},
+		{config.Tracker{Kind: "openrouter"}, false, spent},
+		{config.Tracker{Kind: "url", URL: "/mine", Left: "left"}, true, "Balance 3/0 USD @0"},
+		{config.Tracker{Kind: "url", URL: up.URL + "/mine", Left: "left"}, true, "Balance 3/0 USD @0"},
+	} {
+		mayAsk = tt.mayAsk
+
+		if got := new(Reader).Again(t.Context(), tt.t, cr); show(got) != tt.want {
+			t.Errorf("%+v: %s %s, want %s", tt.t, show(got), got.Error, tt.want)
+		}
+	}
+}

@@ -168,9 +168,10 @@ func key(r *http.Request, cfg *config.Config) *config.Key {
 }
 
 // Local reports whether a request comes from this machine. One that a reverse proxy passed
-// on arrives from the proxy's address, which says nothing about where it began.
+// on arrives from the proxy's address, which says nothing about where it began. A header that is
+// there but empty counts: the client may have sent it, with the proxy's own after it.
 func Local(r *http.Request) bool {
-	if r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Forwarded") != "" {
+	if r.Header["X-Forwarded-For"] != nil || r.Header["Forwarded"] != nil {
 		return false
 	}
 

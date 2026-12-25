@@ -110,6 +110,7 @@ export type Policy = {
   firstByte: string
   idle: string
   probeAside?: boolean
+  roam?: boolean // a conversation is not kept on the target that answered it
 }
 
 export type Key = {
@@ -158,6 +159,13 @@ export type Tracker = {
   credential: string
   kind: string
   command?: string // kind script: what prints the reading
+
+  // kind url: where to ask, and where in the answer the figures are
+  url?: string
+  left?: string
+  used?: string
+  limit?: string
+  unit?: string
 }
 
 export type Settings = {

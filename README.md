@@ -46,7 +46,7 @@ it stopped and `LISTEN=:20128`, clients keep their address too.
 |---|---|---|
 | `LISTEN` | `:8080`; `127.0.0.1:8080` with built-in TLS | plain HTTP listener |
 | `DATA_DIR` | `./data` (`/data` in the image) | config, database, CLI homes, certificates, tailscale |
-| `GYROUTER_PASSWORD` | — | admin password on first start; otherwise one is generated and logged once |
+| `GYROUTER_PASSWORD` | — | admin password on first start, or its bcrypt hash; otherwise one is generated and logged once |
 | `ACME_DOMAINS` | — | comma-separated; serves `:443` with Let's Encrypt certificates, `:80` redirects |
 | `ACME_EMAIL` | — | account contact |
 | `ACME_DIRECTORY` | Let's Encrypt | another CA's directory, such as Let's Encrypt's staging one |
@@ -70,25 +70,38 @@ GYROUTER_PASSWORD=change-me docker compose up -d
 ```
 
 The password is read on the first start only; without one, `docker compose logs` shows the one
-generated. To update, `git pull && docker compose up -d --build`. To back up, stop gyrouter and copy
+generated. A bcrypt hash of it does as well; in a compose file or `.env` each `$` of the hash is written
+`$$`. To update, `git pull && docker compose up -d --build`. To back up, stop gyrouter and copy
 `data`: the config exported in the settings has no CLI logins, log or chats.
 
 The default image carries Node, git, tmux, bubblewrap and the Docker CLI for the CLI
-credentials. A credential's terminal types the vendor CLI's install where it is missing; it
-lands in `/data/npm`, so it survives a rebuild. `docker build --target slim` is a 40 MB image for a
-router that only talks to HTTP APIs.
+credentials, and no vendor's CLI: each credential installs its own, below. `docker build --target slim`
+is a 40 MB image for a router that only talks to HTTP APIs.
 
 A model server on the same machine, such as Ollama, is at `host.docker.internal` from inside the
 container. On Linux it has to listen on more than 127.0.0.1, and a plain `docker run` needs
 `--add-host host.docker.internal:host-gateway`. To the container that machine is another one: programs
 there always need a key, and the admin UI can be made private only from your tailnet.
 
-CLI credentials run sandboxed; the log says which sandbox was found at start:
+A model server on another machine of your tailnet needs no more than Tailscale switched on here: its
+address is `http://box.your-tailnet.ts.net:11434`, by its full name.
 
-- **Landlock** needs nothing. On Docker Desktop for Mac it cannot see into a bind-mounted
-  data directory, and gyrouter falls back to no sandbox there.
-- **bubblewrap** needs `--cap-add SYS_ADMIN --security-opt seccomp=unconfined`.
-- On a Mac outside Docker there is none.
+## CLIs and their sandboxes
+
+Everything a CLI credential has is in one directory, `cli/<id>` in the data directory: the CLI itself,
+its login, settings and history. So several accounts of one vendor run side by side, each signed in and
+updated by itself, and all of it outlives a new container. The credential's page installs the CLI,
+shows its version, updates it, and has a terminal to sign it in.
+
+The CLI, its terminal and its updates run in a sandbox. They can write to that directory only, and see
+neither gyrouter's data, nor another account, nor anybody's home. The first of these that works is used, or
+the one picked on the credential:
+
+- **bubblewrap** on Linux. In Docker it needs `--cap-add SYS_ADMIN --security-opt seccomp=unconfined`.
+- **Landlock** on Linux 6.2 or newer needs nothing. On Docker Desktop for Mac it cannot see into a
+  bind-mounted data directory, and gyrouter falls back to no sandbox there.
+- **Seatbelt** on a Mac needs nothing.
+- **Docker**, a container for each, only when picked.
 
 ## Behind nginx or Caddy
 

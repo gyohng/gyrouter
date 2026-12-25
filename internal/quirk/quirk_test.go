@@ -247,6 +247,8 @@ func TestTeach(t *testing.T) {
 			complaint: "Unknown parameter: 'seed'."},
 		{name: "an overflow is not a cap",
 			complaint: "prompt is too long: 210000 tokens > 200000 maximum"},
+		{name: "nor is the room a long conversation has left",
+			complaint: "max_tokens must be at most 30, as the context has 8162 of 8192 tokens taken"},
 		{name: "nor is a complaint about the conversation",
 			complaint: "messages: roles must alternate between user and assistant"},
 		{name: "a feature it lacks is not a parameter", complaint: "This model does not support image input"},

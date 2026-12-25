@@ -3,26 +3,23 @@ package admin
 import (
 	"context"
 	"encoding/json/v2"
-	"fmt"
 	"net/http"
+	"os"
+	"time"
 
 	"github.com/coder/websocket"
 	"github.com/creack/pty"
+
+	"github.com/gyohng/gyrouter/internal/upstream"
 )
 
-// terminal is a shell in a credential's home on a WebSocket, for signing its CLI in.
+// terminal is a shell in a credential's sandbox on a WebSocket, for signing its CLI in.
 // Binary messages are what is typed and what is shown. A text message is the size of the
-// window, and the first one back tells whether the CLI is installed.
+// window, and the first one back tells whether the CLI is installed, and how to install it.
 func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 	cr := s.Config.Snapshot().Credential(r.PathValue("id"))
 	if cr == nil || cr.Method == "http" {
 		refuse(w, http.StatusNotFound, errMissing)
-		return
-	}
-
-	shell, err := s.Proxy.Local.Shell(cr)
-	if err != nil {
-		refuse(w, http.StatusInternalServerError, err)
 		return
 	}
 
@@ -32,14 +29,28 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.CloseNow()
 
-	said := fmt.Appendf(nil, `{"isInstalled":%t}`, s.Proxy.Local.IsInstalled(cr))
+	install := upstream.Installer(cr)
+	if cr.Sandbox == "docker" { // its image may have it
+		install = "command -v " + upstream.Program(cr) + " || " + install
+	}
+
+	said, _ := json.Marshal(map[string]any{
+		"isInstalled": s.Proxy.Local.IsInstalled(cr), "install": install,
+	})
 	if conn.Write(r.Context(), websocket.MessageText, said) != nil {
 		return
 	}
 
-	tty, err := pty.Start(shell)
+	var tty *os.File
+
+	shell, err := s.Proxy.Local.Shell(cr)
+	if err == nil {
+		tty, err = pty.Start(shell)
+	}
 	if err != nil {
-		conn.Close(websocket.StatusInternalError, err.Error())
+		conn.Write(r.Context(), websocket.MessageBinary, []byte(err.Error()))
+		conn.Close(websocket.StatusInternalError, "")
+
 		return
 	}
 
@@ -51,11 +62,16 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 		close(ended)
 	}()
 
-	// Closing the terminal hangs up on whatever still runs in it.
+	// Closing the terminal hangs up on whatever still runs in it, which docker has to pass on.
 	defer func() {
 		tty.Close()
-		shell.Process.Kill()
-		<-ended
+
+		select {
+		case <-ended:
+		case <-time.After(2 * time.Second):
+			shell.Process.Kill()
+			<-ended
+		}
 	}()
 
 	ctx, cancel := context.WithCancel(r.Context())
@@ -108,4 +124,26 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 			pty.Setsize(tty, &pty.Winsize{Cols: size.Cols, Rows: size.Rows})
 		}
 	}
+}
+
+// version answers with which version of its CLI a credential runs; POST installs the latest first.
+func (s *Server) version(w http.ResponseWriter, r *http.Request) {
+	cr := s.Config.Snapshot().Credential(r.PathValue("id"))
+	if cr == nil || upstream.Installer(cr) == "" {
+		refuse(w, http.StatusNotFound, errMissing)
+		return
+	}
+
+	// Half an installation is worse than none, so it goes on when the page is left.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Minute)
+	defer cancel()
+
+	if r.Method == http.MethodPost {
+		if err := s.Proxy.Local.Update(ctx, cr); err != nil {
+			refuse(w, http.StatusBadGateway, err)
+			return
+		}
+	}
+
+	reply(w, http.StatusOK, s.Proxy.Local.Version(ctx, cr))
 }

@@ -116,6 +116,7 @@ export const state = reactive({
   answered: {} as Record<string, string>, // when each target last answered, by its key
   learned,
   sandbox: '', // what a credential's sandbox "auto" means on this machine
+  boxes: [] as string[] | null, // the sandboxes that work on it
   tailscale,
   domains: [] as string[], // served over built-in TLS
   inDocker: false, // this machine is host.docker.internal

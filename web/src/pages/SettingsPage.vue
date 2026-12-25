@@ -11,7 +11,7 @@ q-page.page
         #password.set
           span.name Password
           q-btn(label="Change password" @click="isChanging = true")
-          span.hint One operator, one password.
+          span.hint One operator, one password. GYROUTER_PASSWORD only sets the first one, and is not read again.
         #require-key.set
           span.name Require a key
           q-toggle(

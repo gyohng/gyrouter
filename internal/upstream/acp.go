@@ -24,6 +24,9 @@ import (
 // finished sessions of one that does not close them when told to.
 const idle = 10 * time.Minute
 
+// stall is how long an agent may take no input, or say nothing at all, before it is held to hang.
+var stall = 10 * time.Second
+
 // agent is one long-lived process that speaks the Agent Client Protocol on its stdio:
 // JSON-RPC, one message to a line. Every request of its credential is a session in it.
 // Codex's app-server frames its messages the same way, and has threads for sessions.
@@ -43,6 +46,8 @@ type agent struct {
 	answers  map[int]chan rpc    // by the id of a call that waits for one
 	sessions map[string]*session // by session or thread: where what it says of one goes
 	busy     int
+	isSpent  bool        // it takes no more requests: it hangs, or is stopping
+	heard    time.Time   // when it last said something
 	rest     *time.Timer // stops it once idle
 	gone     chan struct{}
 }
@@ -313,13 +318,8 @@ func (p *Local) agent(cr *config.Credential) (*agent, error) {
 	p.mu.Unlock()
 
 	// An agent started from settings since changed is left to finish and rest.
-	if g != nil && g.launch == launch(cr) {
-		select {
-		case <-g.gone:
-		default:
-			g.hold()
-			return g, nil
-		}
+	if g != nil && g.launch == launch(cr) && g.hold() {
+		return g, nil
 	}
 
 	g, err := p.startAgent(cr)
@@ -364,7 +364,7 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 		codex: cr.Driver == "codex", launch: launch(cr), stop: stop, answers: map[int]chan rpc{},
 		sessions: map[string]*session{}, gone: make(chan struct{}),
 	}
-	g.rest = time.AfterFunc(idle, stop)
+	g.rest = time.AfterFunc(idle, g.retire)
 
 	g.cmd, err = p.command(ctx, cr, dir, strings.Fields(cr.Command))
 	if err != nil {
@@ -430,13 +430,39 @@ func launch(cr *config.Credential) string {
 }
 
 // hold and release count the requests an agent is serving: it rests only when there are
-// none.
-func (g *agent) hold() {
+// none. One that is spent is not held.
+func (g *agent) hold() bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
+	if g.isSpent {
+		return false
+	}
+
 	g.busy++
 	g.rest.Stop()
+
+	return true
+}
+
+// end stops an agent at once, whatever it is serving.
+func (g *agent) end() {
+	g.mu.Lock()
+	g.isSpent = true
+	g.mu.Unlock()
+
+	g.stop()
+}
+
+// retire stops an agent that nobody has asked for a while.
+func (g *agent) retire() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.busy == 0 {
+		g.isSpent = true
+		g.stop()
+	}
 }
 
 func (g *agent) release() {
@@ -455,6 +481,10 @@ func (g *agent) read(out io.Reader) {
 	for {
 		line, err := lines.ReadBytes('\n')
 
+		g.mu.Lock()
+		g.heard, g.isSpent = time.Now(), g.isSpent || err != nil
+		g.mu.Unlock()
+
 		var m rpc
 		if json.Unmarshal(line, &m) == nil {
 			g.take(m)
@@ -472,10 +502,10 @@ func (g *agent) read(out io.Reader) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	for id, ch := range g.answers {
+	for _, ch := range g.answers {
 		close(ch)
-		delete(g.answers, id)
 	}
+	g.answers = nil
 
 	close(g.gone)
 }
@@ -561,6 +591,9 @@ func (g *agent) send(m rpc) {
 	g.write.Lock()
 	defer g.write.Unlock()
 
+	hung := time.AfterFunc(stall, g.end) // which ends the write too
+	defer hung.Stop()
+
 	g.in.Write(append(line, '\n'))
 }
 
@@ -583,8 +616,14 @@ func (g *agent) tell(method string, params any) {
 // call asks the agent and waits for its answer, read into result when one is wanted.
 func (g *agent) call(ctx context.Context, method string, params, result any) error {
 	g.mu.Lock()
+
+	if g.answers == nil {
+		g.mu.Unlock()
+		return errGone
+	}
+
 	g.next++
-	id, ch := g.next, make(chan rpc, 1)
+	id, ch, asked := g.next, make(chan rpc, 1), time.Now()
 	g.answers[id] = ch
 	g.mu.Unlock()
 
@@ -607,6 +646,8 @@ func (g *agent) call(ctx context.Context, method string, params, result any) err
 	case <-ctx.Done():
 		g.mu.Lock()
 		delete(g.answers, id)
+		// The next request gets a new agent. Whatever else this one is asked may yet be answered.
+		g.isSpent = g.isSpent || g.heard.Before(asked) && time.Since(asked) > stall
 		g.mu.Unlock()
 
 		return ctx.Err()

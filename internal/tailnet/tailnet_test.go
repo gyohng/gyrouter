@@ -6,13 +6,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
+	"tailscale.com/derp/derpserver"
 	"tailscale.com/ipn"
 	"tailscale.com/net/netns"
 	"tailscale.com/tailcfg"
+	"tailscale.com/tsnet"
 	"tailscale.com/tstest/integration/testcontrol"
+	"tailscale.com/types/key"
 	"tailscale.com/types/logger"
 )
 
@@ -160,5 +164,86 @@ func TestFunnelSource(t *testing.T) {
 	direct := tls.Server(relayed, &tls.Config{})
 	if got := funnelSource(t.Context(), direct).Value(sourceKey{}); got != nil {
 		t.Errorf("a tailnet connection: %v, want none", got)
+	}
+}
+
+// derp is a relay on this machine, through which nodes find each other.
+func derp(t *testing.T) *tailcfg.DERPMap {
+	d := derpserver.New(key.NewNode(), logger.Discard)
+
+	relay := httptest.NewUnstartedServer(derpserver.Handler(d))
+	relay.Config.ErrorLog = logger.StdLogger(logger.Discard)
+	relay.Config.TLSNextProto = map[string]func(*http.Server, *tls.Conn, http.Handler){}
+	relay.StartTLS()
+
+	t.Cleanup(func() {
+		d.Close()
+		relay.CloseClientConnections()
+		relay.Close()
+	})
+
+	return &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{1: {
+		RegionID: 1, RegionCode: "test",
+		Nodes: []*tailcfg.DERPNode{{
+			Name: "1", RegionID: 1, HostName: "127.0.0.1", IPv4: "127.0.0.1", IPv6: "none", STUNPort: -1,
+			DERPPort: relay.Listener.Addr().(*net.TCPAddr).Port, InsecureForTests: true,
+		}},
+	}}}
+}
+
+// What another machine of the tailnet serves is reached through the node, by its name and by its
+// address there, and everything else as ever.
+func TestDial(t *testing.T) {
+	netns.SetEnabled(false)
+	defer netns.SetEnabled(true)
+
+	control := httptest.NewServer(&testcontrol.Server{
+		DERPMap: derp(t), Logf: logger.Discard,
+		MagicDNSDomain: "tail-scale.ts.net",
+	})
+	defer control.Close()
+	t.Setenv("TS_CONTROL_URL", control.URL)
+
+	home := &tsnet.Server{Dir: t.TempDir(), Hostname: "home", Logf: logger.Discard}
+	defer home.Close()
+
+	st, err := home.Up(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	served, err := home.Listen("tcp", ":11434")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hello := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("hello")) })
+	go http.Serve(served, hello)
+
+	near := httptest.NewServer(hello)
+	defer near.Close()
+
+	up := make(chan bool, 99)
+	n := &Node{Dir: t.TempDir(), Handler: hello, Changed: func(s Status) { up <- s.State == "running" }}
+	n.Start("gyrouter", false)
+	defer n.Stop()
+
+	for !<-up {
+	}
+
+	client := &http.Client{Transport: &http.Transport{DialContext: n.Dial}, Timeout: 20 * time.Second}
+	defer client.CloseIdleConnections()
+
+	for _, address := range []string{
+		"http://" + strings.TrimSuffix(st.Self.DNSName, ".") + ":11434",
+		"http://" + st.TailscaleIPs[0].String() + ":11434",
+		near.URL,
+	} {
+		res, err := client.Get(address)
+		if err != nil {
+			t.Errorf("%s: %v", address, err)
+			continue
+		}
+		res.Body.Close()
 	}
 }

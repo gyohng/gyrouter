@@ -1340,7 +1340,8 @@ func TestSession(t *testing.T) {
 	}{
 		{`{"prompt_cache_key":"pck","user":"u"}`, nil, "pck"},
 		{`{"metadata":{"user_id":"claude-session"},"user":"u"}`, nil, "claude-session"},
-		{`{"user":"u"}`, []string{"x-session-id", "h"}, "u"},
+		{`{"user":"u"}`, []string{"x-session-id", "h"}, "h"},
+		{`{"user":"u","input":"plain"}`, nil, `u"plain"`},
 		{`{"input":"plain"}`, []string{"x-session-id", "h"}, "h"},
 		{`{"instructions":"be brief","input":"plain"}`, nil, `"be brief""plain"`},
 	}
@@ -1378,6 +1379,22 @@ func TestClient(t *testing.T) {
 				t.Errorf("Client = %s, want %s", got, c.want)
 			}
 		})
+	}
+}
+
+// A proxy that adds a header of its own leaves the client's first, and that may be empty.
+func TestLocal(t *testing.T) {
+	r := httptest.NewRequest("GET", "/v1/models", nil)
+	r.RemoteAddr = "127.0.0.1:4000"
+
+	if !Local(r) {
+		t.Error("a request from this machine is not local")
+	}
+
+	r.Header["X-Forwarded-For"] = []string{"", "203.0.113.7"}
+
+	if Local(r) {
+		t.Error("one a proxy passed on is")
 	}
 }
 

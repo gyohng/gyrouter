@@ -56,6 +56,40 @@ q-dialog(
           q-input.mono(v-model="form.command" outlined dense)
           span.hint Run by sh with the credential's environment; its home is ~, as in ~/quota.sh. It has to print a reading: #[span.mono {{ READING }}]
 
+        template(v-if="form.kind === 'url'")
+          label.field
+            span.label Address
+            q-input(
+              v-model="form.url"
+              :loading="isLooking"
+              :error="!!refusal"
+              :error-message="refusal"
+              placeholder="/v1/balance"
+              hide-bottom-space
+              outlined
+              dense
+              @keydown.enter.prevent="look"
+              @blur="look"
+            )
+            span.hint On the credential's own host, or a whole address elsewhere. It is asked with the credential's key, and has to answer in JSON.
+          .cols
+            label.field(v-for="f in FIGURES" :key="f.key")
+              span.label {{ f.label }}
+              q-select(
+                :model-value="form[f.key]"
+                :options="found"
+                emit-value
+                map-options
+                options-dense
+                clearable
+                outlined
+                dense
+                @update:model-value="form[f.key] = $event ?? ''"
+              )
+            label.field
+              span.label Unit
+              q-input(v-model="form.unit" placeholder="USD" outlined dense)
+
         .note(v-if="PASSING.includes(form.kind)")
           q-icon(:name="symOutlinedInfo")
           span Reads the limits off the answers that pass through anyway. It sends nothing of its own.
@@ -71,7 +105,13 @@ q-dialog(
         q-btn(v-if="form.id" flat text-color="negative" label="Delete" @click="drop")
         q-space
         q-btn(v-close-popup label="Cancel")
-        q-btn(type="submit" color="dark" label="Save" :disable="isBusy" :loading="isSaving")
+        q-btn(
+          type="submit"
+          color="dark"
+          label="Save"
+          :disable="isBusy || isBlank"
+          :loading="isSaving"
+        )
 </template>
 
 <script setup lang="ts">
@@ -89,7 +129,7 @@ import { typeOver } from '@/selection'
 import { clone, config, credentialName, credentialOf, credentialsByName } from '@/stores/config'
 import { remove, save } from '@/stores/config'
 import type { Tracker } from '@/stores/config'
-import { kindFor, kindsFor, PASSING, readAgain } from '@/stores/quota'
+import { figuresAt, kindFor, kindsFor, PASSING, readAgain } from '@/stores/quota'
 import { offered, trackAll, UNOFFICIAL, untracked } from '@/stores/quota'
 import { adopt, guard } from '@/unsaved'
 
@@ -104,6 +144,45 @@ watch(
   () => config.trackers.find(t => t.id === props.item.id),
   (now, was) => now && was && !isSaving.value && adopt(form, was, now)
 )
+
+const FIGURES = [
+  { key: 'left', label: 'What is left' },
+  { key: 'used', label: 'What is used' },
+  { key: 'limit', label: 'Out of' },
+] as const
+
+const found = ref<{ value: string; label: string }[]>([]),
+  isLooking = ref(false),
+  refusal = ref('')
+
+let looked = '' // the address the figures are of
+
+// look asks the address, for its figures to choose among. The likely one is chosen.
+async function look() {
+  const { credential, url = '' } = form
+  if (!url || looked === credential + url) return
+
+  looked = credential + url
+  isLooking.value = true
+  refusal.value = ''
+  found.value = []
+
+  try {
+    const all = await figuresAt(credential, url)
+    found.value = all.map(f => ({ value: f.path, label: `${f.path}: ${f.value}` }))
+    if (isBlank.value)
+      form.left = all.find(f => /balance|remain|left|avail/i.test(f.path))?.path ?? ''
+  } catch (e) {
+    refusal.value = (e as Error).message
+    looked = ''
+  } finally {
+    isLooking.value = false
+  }
+}
+
+const isBlank = computed(() => form.kind === 'url' && !form.left && !form.used)
+
+if (form.kind === 'url') void look()
 
 const kinds = computed(() => kindsFor(credentialOf(form.credential)))
 

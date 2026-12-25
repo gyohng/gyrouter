@@ -21,6 +21,7 @@ import (
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/proxy"
 	"github.com/gyohng/gyrouter/internal/quirk"
+	"github.com/gyohng/gyrouter/internal/quota"
 	"github.com/gyohng/gyrouter/internal/route"
 	"github.com/gyohng/gyrouter/internal/store"
 	"github.com/gyohng/gyrouter/internal/tailnet"
@@ -52,6 +53,7 @@ type State struct {
 	Answered map[string]time.Time     `json:"answered"` // when each target last answered
 	Learned  map[string]quirk.Learned `json:"learned"`  // by target
 	Sandbox  string                   `json:"sandbox"`  // what auto means on this machine
+	Boxes    []string                 `json:"boxes"`    // the sandboxes that work on it
 	Logged   int64                    `json:"logged"`   // the id of the request logged last
 	Unlogged string                   `json:"unlogged"` // why the requests since are not; empty while they are
 
@@ -68,7 +70,8 @@ func (s *Server) now() (State, error) {
 		Version: s.Version, Started: started.UnixMilli(),
 		Cooling: route.Asked(s.Config.Snapshot(), cooling),
 		Running: s.Proxy.Running(), Answered: answered, Learned: s.Proxy.Learned(),
-		Sandbox: s.Proxy.Local.Sandbox, Logged: logged, Unlogged: s.Store.Failure(),
+		Sandbox: s.Proxy.Local.Sandbox, Boxes: s.Proxy.Local.Sandboxes,
+		Logged: logged, Unlogged: s.Store.Failure(),
 		Tailscale: s.Tailnet.Status(), Domains: s.Domains, InDocker: inDocker(),
 	}, err
 }
@@ -573,4 +576,33 @@ func (s *Server) readQuota(w http.ResponseWriter, r *http.Request) {
 	// One asked for later may have come first, and is what the others are to see.
 	s.Events.Quota(s.Quota.Known([]config.Tracker{t}))
 	reply(w, http.StatusOK, got)
+}
+
+// figures answers with the numbers an address has for a credential, to choose a tracker's from.
+func (s *Server) figures(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Credential string `json:"credential"`
+		URL        string `json:"url"`
+	}
+
+	if !read(w, r, &in) {
+		return
+	}
+
+	cr := s.Config.Snapshot().Credential(in.Credential)
+	if cr == nil {
+		refuse(w, http.StatusNotFound, errMissing)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+
+	found, err := quota.Figures(ctx, cr, in.URL)
+	if err != nil {
+		refuse(w, http.StatusBadGateway, err)
+		return
+	}
+
+	reply(w, http.StatusOK, found)
 }

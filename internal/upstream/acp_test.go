@@ -3,6 +3,7 @@ package upstream
 import (
 	"bufio"
 	"cmp"
+	"context"
 	"encoding/json/v2"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gyohng/gyrouter/internal/config"
+	"github.com/gyohng/gyrouter/internal/dialect"
 )
 
 // fakeAgent speaks the Agent Client Protocol on its stdio.
@@ -120,6 +122,12 @@ func fakeAgent(mode string) {
 
 			answer(`{}`)
 
+			// The first of them hangs once it is asked: it reads nothing more, and says nothing.
+			if _, err := os.Stat(os.Getenv("GO")); mode == "hangs" && err != nil {
+				os.WriteFile(os.Getenv("GO"), nil, 0o600)
+				time.Sleep(time.Minute)
+			}
+
 		case "session/prompt":
 			if mode == "tool" {
 				update(`{"sessionUpdate":"tool_call","title":"Run ls"}`)
@@ -203,6 +211,39 @@ func TestSlowAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	wg.Wait()
+}
+
+// An agent that hangs is given up, and the next request gets another.
+func TestHungAgent(t *testing.T) {
+	stall = 100 * time.Millisecond
+	t.Cleanup(func() { stall = 10 * time.Second })
+
+	// More than a pipe holds is not even sent.
+	for _, said := range []string{"hi", strings.Repeat("hi ", 100_000)} {
+		p := &Local{Dir: t.TempDir()}
+		t.Cleanup(p.Stop)
+
+		cr := &config.Credential{ID: "c1", Name: "Agent", Method: "acp", Command: os.Args[0],
+			Env: "GY_FAKE=hangs\nGO=" + filepath.Join(t.TempDir(), "hung")}
+		body := fmt.Sprintf(`{"model":"m","messages":[{"role":"user","content":%q}]}`, said)
+
+		a := Ask{Request: parse(t, body), Model: "m-1", Told: io.Discard, Heard: io.Discard}
+		ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+		began := time.Now()
+
+		if err := p.Run(ctx, cr, a, func(dialect.Event) {}); err == nil {
+			t.Error("a hung agent answered")
+		}
+		cancel()
+
+		if took := time.Since(began); took > 5*time.Second {
+			t.Errorf("%d bytes for a hung agent held the request for %s", len(body), took)
+		}
+
+		if got, err := asked(t, p, cr, body, ""); err != nil || !strings.Contains(got, "Hello") {
+			t.Errorf("after a hung agent: %q, %v", got, err)
+		}
+	}
 }
 
 // Once unlisten returns nothing more is told, not even what was being said then.

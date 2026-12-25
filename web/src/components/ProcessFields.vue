@@ -44,8 +44,7 @@ FoldSection(title="Home, sandbox and limits" :open="limiting")
       span.label Sandbox
       q-select(
         :model-value="form.sandbox || 'auto'"
-        :options="['auto', ...Object.keys(SANDBOXES)]"
-        :option-disable="isMissing"
+        :options="['auto', 'none', ...(state.boxes ?? [])]"
         options-dense
         outlined
         dense
@@ -55,7 +54,7 @@ FoldSection(title="Home, sandbox and limits" :open="limiting")
     label.field(v-if="form.sandbox === 'docker'")
       span.label Image
       q-input(v-model="form.image" outlined dense)
-      span.hint What the container is made from. It has to hold the program.
+      span.hint What the container is made from. node:24, say: the program is installed in the home.
     label.field
       span.label Concurrent requests
       NumberInput.short(v-model="form.limit" :autofocus="limiting" placeholder="no limit")
@@ -117,18 +116,13 @@ const SANDBOXES: Record<string, string> = {
   none: 'Nothing more: its own home and environment already keep accounts apart.',
   landlock: `Landlock: ${HIDDEN}. Linux 6.2 or newer, no privileges.`,
   bwrap: `bubblewrap: ${HIDDEN}. Needs user namespaces.`,
+  seatbelt: `Seatbelt, macOS's own: ${HIDDEN}. Programs on the PATH stay readable.`,
   docker: 'A container of its own. The Docker daemon has to see the home at the same path.',
 }
 
 // The process half of a credential: a CLI, an agent, a terminal program or a script.
 const form = defineModel<Credential>({ required: true })
 defineProps<{ limiting?: boolean }>() // it is the limit that is to be changed
-
-// auto is the first of bwrap and landlock that works here: what comes before it does not.
-function isMissing(sandbox: string) {
-  if (sandbox === 'bwrap') return state.sandbox !== 'bwrap'
-  return sandbox === 'landlock' && state.sandbox === 'none'
-}
 
 // What the closed section says.
 const set = computed(() => {
@@ -151,7 +145,6 @@ const variables = computed(() => {
 
 const confined = computed(() => {
   const asked = form.value.sandbox || 'auto'
-  if (isMissing(asked)) return `${asked} does not work on this machine: every request would fail.`
   if (asked !== 'auto') return SANDBOXES[asked]
 
   return `On this machine auto is ${state.sandbox}. ${SANDBOXES[state.sandbox] ?? ''}`

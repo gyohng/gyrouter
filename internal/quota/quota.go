@@ -257,12 +257,21 @@ func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credent
 		}
 	case "script":
 		got, err = r.run(ctx, cr, script, "sh", "-c", t.Command)
+	case "url":
+		got, err = fetch(ctx, cr, t.URL, func(body []byte) (Reading, error) { return picked(t, body) })
 	default:
 		got, err = ask(ctx, t.Kind, cr)
 	}
 
 	if err == nil && t.Kind == "kimi" {
 		got.Refused = refuses(ctx, cr)
+	}
+
+	// Not every key may ask for the account's balance.
+	if err == nil && t.Kind == "openrouter" {
+		if all, err := fetch(ctx, cr, "/api/v1/credits", credits); err == nil {
+			got.Quotas = append(all.Quotas, got.Quotas...)
+		}
 	}
 
 	if err != nil {
@@ -300,30 +309,44 @@ func ask(ctx context.Context, name string, cr *config.Credential) (Reading, erro
 		return Reading{}, fmt.Errorf("there is no %q kind of tracker", name)
 	}
 
+	return fetch(ctx, cr, k.path, k.read)
+}
+
+// fetch reads what an address answers, or a path on the credential's host.
+func fetch[T any](
+	ctx context.Context, cr *config.Credential, address string, read func([]byte) (T, error),
+) (T, error) {
+	var none T
+
 	base, err := url.Parse(cr.BaseURL)
 	if err != nil || base.Host == "" {
-		return Reading{}, fmt.Errorf("%s has no base URL to ask at", cr.Name)
+		return none, fmt.Errorf("%s has no base URL to ask at", cr.Name)
 	}
 
-	res, err := upstream.Get(ctx, cr, base.Scheme+"://"+base.Host+k.path)
+	at, err := base.Parse(address)
 	if err != nil {
-		return Reading{}, err
+		return none, err
+	}
+
+	res, err := upstream.Get(ctx, cr, at.String())
+	if err != nil {
+		return none, err
 	}
 	defer res.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if err != nil {
-		return Reading{}, err
+		return none, err
 	}
 
 	if res.StatusCode/100 != 2 {
 		message := dialect.ParseError(body).Message
-		said := fmt.Sprintf("%s answered %d: %s", base.Host, res.StatusCode, message)
+		said := fmt.Sprintf("%s answered %d: %s", at.Host, res.StatusCode, message)
 
-		return Reading{}, errors.New(strings.TrimRight(said, ": \n"))
+		return none, errors.New(strings.TrimRight(said, ": \n"))
 	}
 
-	return k.read(body)
+	return read(body)
 }
 
 // refuses asks Kimi Code for an answer it will not give. An account past its month's total

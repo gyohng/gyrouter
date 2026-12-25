@@ -37,7 +37,7 @@ RUN apt-get update \
        bubblewrap tmux docker-cli tini \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/gyrouter /gyrouter
-ENV DATA_DIR=/data NPM_CONFIG_PREFIX=/data/npm PATH=/data/npm/bin:$PATH
+ENV DATA_DIR=/data
 EXPOSE 8080
 HEALTHCHECK --start-period=30s --start-interval=1s CMD ["/gyrouter", "healthcheck"]
 ENTRYPOINT ["tini", "--", "/gyrouter"]

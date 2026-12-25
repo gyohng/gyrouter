@@ -186,6 +186,8 @@ func run(log *slog.Logger) error {
 	node := &tailnet.Node{Dir: filepath.Join(dir, "tailscale"), Log: log}
 	node.Changed = func(tailnet.Status) { events.State("tailscale", func() any { return node.Status() }) }
 
+	upstream.Dial = node.Dial
+
 	ui := &admin.Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
 		Tokens: tokens, Tailnet: node, Domains: domains, Log: log, Version: version, Dir: dir,
@@ -318,7 +320,7 @@ func processes(dir string, cfg *config.File, log *slog.Logger) (*upstream.Local,
 	defer cancel()
 
 	local.Check(ctx)
-	log.Info("sandbox", "auto", local.Sandbox)
+	log.Info("sandbox", "auto", local.Sandbox, "works", local.Sandboxes)
 
 	return local, nil
 }
@@ -345,7 +347,7 @@ func listeners(mux http.Handler, domains []string, cache string) []*http.Server 
 	}
 
 	for _, srv := range servers {
-		srv.ReadHeaderTimeout = 10 * time.Second
+		srv.ReadHeaderTimeout, srv.IdleTimeout = 10*time.Second, 2*time.Minute
 	}
 
 	return servers

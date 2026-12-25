@@ -23,11 +23,12 @@ import (
 // What keeps two accounts apart is that each credential's process has a home of its own
 // and none of gyrouter's environment.
 type Local struct {
-	Dir string // the data directory: homes are under cli, what every home shares under npm
+	Dir string // the data directory: homes are under cli
 	Log *slog.Logger
 
-	Sandbox string          // what the auto sandbox is on this machine; Check finds it
-	Homes   func() []string // the homes credentials were given by hand, to hide from one another
+	Sandbox   string          // what the auto sandbox is on this machine; Check finds it
+	Sandboxes []string        // and which others work here
+	Homes     func() []string // the homes credentials were given by hand, to hide from one another
 
 	starts sync.Map // of *sync.Mutex by credential: held while its agent is started
 
@@ -85,9 +86,9 @@ func (u Unfit) Error() string { return string(u) }
 // Levels are the reasoning efforts a credential's CLI takes by name, where that is known.
 func Levels(cr *config.Credential) []string { return drivers[cr.Driver].levels }
 
-// Home is where a credential's process lives: its HOME, and so whatever a CLI keeps under
-// ~ — its login, its settings — belongs to this credential alone. It is absolute, as the
-// process runs in a directory of its own.
+// Home is where a credential's process lives, and all there is of it: the CLI itself, where one
+// was installed for this credential, its login, its settings. It is absolute, as the process
+// runs in a directory of its own.
 func (p *Local) Home(cr *config.Credential) string {
 	if cr.Dir == "" {
 		return filepath.Join(p.Dir, "cli", cr.ID)
@@ -111,13 +112,10 @@ func (p *Local) own(cr *config.Credential, sub string) string {
 	return filepath.Join(p.Home(cr), ".gyrouter", sub)
 }
 
-// shared is where the operator installs what every credential runs.
-func (p *Local) shared() string { return filepath.Join(p.Dir, "npm") }
-
-// path is the PATH of a credential's process that sets none of its own: the shared tools
-// first, then gyrouter's.
-func (p *Local) path() string {
-	return filepath.Join(p.shared(), "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
+// path is the PATH of a credential's process that sets none of its own: what is installed in
+// its home first, then gyrouter's.
+func path(home string) string {
+	return filepath.Join(home, ".local", "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
 }
 
 // Env is the environment of a credential's process, built from nothing: a vendor's key
@@ -126,7 +124,8 @@ func (p *Local) Env(cr *config.Credential) []string {
 	home := p.Home(cr)
 
 	env := []string{
-		"HOME=" + home, "PATH=" + p.path(), "TERM=xterm-256color",
+		"HOME=" + home, "PATH=" + path(home), "TERM=xterm-256color",
+		"NPM_CONFIG_PREFIX=" + filepath.Join(home, ".local"),
 		"LANG=" + cmp.Or(os.Getenv("LANG"), "C.UTF-8"), "TMPDIR=" + p.own(cr, "tmp"),
 	}
 
@@ -145,25 +144,30 @@ func (p *Local) Env(cr *config.Credential) []string {
 	return env
 }
 
-// Shell is a shell in a credential's home with its environment, for the operator: to sign
-// its CLI in, or to install one where every credential finds it. It is not confined.
+// Shell is a shell where a credential's processes run, for the operator to sign its CLI in or
+// to install it: in its home, with its environment, inside its sandbox.
 func (p *Local) Shell(cr *config.Credential) (*exec.Cmd, error) {
 	if err := os.MkdirAll(p.own(cr, "tmp"), 0o700); err != nil {
 		return nil, err
 	}
 
-	cmd := exec.Command(cmp.Or(os.Getenv("SHELL"), "/bin/sh"))
-	cmd.Dir, cmd.Env = p.Home(cr), append(p.Env(cr), "NPM_CONFIG_PREFIX="+p.shared())
+	var (
+		home = p.Home(cr)
+		argv = p.nested(cr, home, []string{"sh"}, true)
+		err  error
+	)
+
+	if cr.Sandbox != "docker" {
+		argv, err = p.confined(cr, home, []string{cmp.Or(os.Getenv("SHELL"), "/bin/sh")})
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Dir, cmd.Env = home, p.Env(cr)
 
 	return cmd, nil
-}
-
-// IsInstalled tells whether a credential's program is on the PATH its process will have.
-func (p *Local) IsInstalled(cr *config.Credential) bool {
-	name, _, _ := strings.Cut(strings.TrimSpace(cr.Command), " ")
-	_, err := find(name, p.Env(cr))
-
-	return err == nil
 }
 
 // scratch makes an empty directory for one request to run in, and returns how to remove it.
@@ -239,15 +243,7 @@ func find(name string, env []string) (string, error) {
 		return name, nil
 	}
 
-	// The last PATH is the one the process gets: a credential's own overrides the default.
-	var path string
-	for _, kv := range env {
-		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
-			path = v
-		}
-	}
-
-	for _, dir := range filepath.SplitList(path) {
+	for _, dir := range filepath.SplitList(pathOf(env)) {
 		full := filepath.Join(dir, name)
 		if info, err := os.Stat(full); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
 			return full, nil
@@ -255,6 +251,19 @@ func find(name string, env []string) (string, error) {
 	}
 
 	return "", fmt.Errorf("%s is not installed: it is on no PATH this credential has", name)
+}
+
+// pathOf is the PATH in an environment. The last is the one the process gets: a credential's own
+// overrides the default.
+func pathOf(env []string) string {
+	var path string
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			path = v
+		}
+	}
+
+	return path
 }
 
 // Window is how much of one of a subscription's windows is used, as Claude Code reports

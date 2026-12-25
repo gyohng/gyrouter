@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -41,7 +42,8 @@ func (p *Local) tmux(
 		env     = p.Env(cr)
 	)
 
-	bin, err := find("tmux", []string{"PATH=" + p.path()}) // on this machine, whatever its PATH
+	// on this machine, whatever the PATH of the credential
+	bin, err := find("tmux", []string{"PATH=" + os.Getenv("PATH")})
 	if err != nil {
 		return err
 	}

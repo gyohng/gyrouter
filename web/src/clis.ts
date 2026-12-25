@@ -1,41 +1,38 @@
+import { api } from '@/api/http'
 import type { Credential } from '@/stores/config'
 
-export type Cli = { login: string; install: string }
-
-const AGY = 'https://antigravity.google/cli/install.sh'
-
-// How each CLI signs in where there is no browser beside it, and how it is installed for every
-// credential.
-const CLIS: Record<string, Cli> = {
-  claude: {
-    login: 'claude auth login',
-    install: 'npm install -g @anthropic-ai/claude-code',
-  },
-  codex: {
-    login: 'codex login --device-auth',
-    install: 'npm install -g @openai/codex',
-  },
-  agy: {
-    login: 'agy login --no-browser',
-    install: `curl -fsSL ${AGY} | bash -s -- --dir "$NPM_CONFIG_PREFIX/bin"`,
-  },
-  grok: {
-    login: 'grok login --device-code',
-    install: 'npm install -g @xai-official/grok',
-  },
-  opencode: {
-    login: 'opencode auth login',
-    install: 'npm install -g opencode-ai',
-  },
+export type Cli = {
+  login: string
+  isOurs: boolean // to install and update: one given by its path is not
 }
 
-// One given by its path signs in by that path, and is not ours to install.
+// How each CLI signs in where there is no browser beside it.
+const LOGINS: Record<string, string> = {
+  claude: 'auth login',
+  codex: 'login --device-auth',
+  agy: 'login --no-browser',
+  grok: 'login --device-code',
+  opencode: 'auth login',
+}
+
 export function cliOf({ command }: Credential): Cli | undefined {
   const path = command.split(' ')[0]!,
-    cli = CLIS[path.slice(path.lastIndexOf('/') + 1)]
+    login = LOGINS[path.slice(path.lastIndexOf('/') + 1)]
 
-  if (!cli) return
+  return login ? { login: `${path} ${login}`, isOurs: !path.includes('/') } : undefined
+}
 
-  const login = path + cli.login.slice(cli.login.indexOf(' '))
-  return { login, install: path.includes('/') ? '' : cli.install }
+export type Version = {
+  installed: string // empty when it is not
+  latest?: string // where that can be told
+  isOwn: boolean // in the credential's home, and not the machine's or the image's
+}
+
+export function versionOf(credential: string) {
+  return api<Version>(`/credentials/${credential}/version`)
+}
+
+// install puts the latest version of its CLI in the credential's home.
+export function install(credential: string) {
+  return api<Version>(`/credentials/${credential}/version`, {})
 }

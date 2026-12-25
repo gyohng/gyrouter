@@ -32,15 +32,15 @@ const (
 )
 
 // Confine is gyrouter run as its own helper: it gives up the file system but for what the
-// arguments leave it — home and /dev to write, shared and the system around the hidden
-// directories to read — and then becomes the command after the --.
+// arguments leave it — home and /dev to write, the system around the hidden directories to
+// read — and then becomes the command after the --.
 func Confine(args []string) error {
 	at := slices.Index(args, "--")
-	if at < 2 || at == len(args)-1 {
-		return errors.New("usage: gyrouter confine <home> <shared> [hidden…] -- <command…>")
+	if at < 1 || at == len(args)-1 {
+		return errors.New("usage: gyrouter confine <home> [hidden…] -- <command…>")
 	}
 
-	home, shared, hidden, argv := args[0], args[1], args[2:at], args[at+1:]
+	home, hidden, argv := args[0], args[1:at], args[at+1:]
 
 	// The rules bind the thread that asks for them, and it is that thread that has to
 	// become the command.
@@ -84,7 +84,7 @@ func Confine(args []string) error {
 	}
 
 	for path, access := range map[string]uint64{
-		shared: reads | inDirs, home: reads | writes | inDirs | makes, "/dev": reads | writes | inDirs,
+		home: reads | writes | inDirs | makes, "/dev": reads | writes | inDirs,
 	} {
 		if err := allow(path, access); err != nil {
 			return err

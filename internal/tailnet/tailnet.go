@@ -210,6 +210,58 @@ func (n *Node) Login(ctx context.Context) error {
 	return lc.StartLoginInteractive(ctx)
 }
 
+// Dial connects to an address: through the node where a machine of its tailnet has it, by its
+// full name or its IP, and as this machine does otherwise.
+func (n *Node) Dial(ctx context.Context, network, address string) (net.Conn, error) {
+	n.mu.Lock()
+	srv := n.srv
+	n.mu.Unlock()
+
+	if host, _, err := net.SplitHostPort(address); err == nil && srv != nil && hasPeer(ctx, srv, host) {
+		return srv.Dial(ctx, network, address)
+	}
+
+	return dialer.DialContext(ctx, network, address)
+}
+
+var (
+	dialer = &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
+
+	// The addresses tailnets hand out, though others use the first range too.
+	ranges = []netip.Prefix{
+		netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("fd7a:115c:a1e0::/48"),
+	}
+)
+
+// hasPeer reports whether a host is a machine of the node's tailnet.
+func hasPeer(ctx context.Context, srv *tsnet.Server, host string) bool {
+	ip, err := netip.ParseAddr(host)
+	isInRange := slices.ContainsFunc(ranges, func(p netip.Prefix) bool { return p.Contains(ip) })
+
+	if err == nil && !isInRange || err != nil && !strings.Contains(host, ".") {
+		return false
+	}
+
+	lc, err := srv.LocalClient()
+	if err != nil {
+		return false
+	}
+
+	st, err := lc.Status(ctx)
+	if err != nil {
+		return false
+	}
+
+	for _, peer := range st.Peer {
+		name := strings.TrimSuffix(peer.DNSName, ".")
+		if slices.Contains(peer.TailscaleIPs, ip) || name != "" && strings.EqualFold(name, host) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // watch follows the node's state until it is stopped, and starts serving once it runs.
 func (n *Node) watch(ctx context.Context, srv *tsnet.Server, funnel bool) {
 	lc, err := srv.LocalClient()
@@ -370,6 +422,7 @@ func listenTLS(srv *tsnet.Server, conf *tls.Config) (net.Listener, error) {
 func (n *Node) answer(ln net.Listener) {
 	srv := &http.Server{
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 		ConnContext:       funnelSource,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if src, ok := r.Context().Value(sourceKey{}).(netip.AddrPort); ok {

@@ -20,7 +20,8 @@ import (
 const cookie = "gyrouter"
 
 // Setup gives a fresh instance its password — GYROUTER_PASSWORD, or one made up and shown
-// once in the log — and the secret its sessions are signed with.
+// once in the log — and the secret its sessions are signed with. The variable may hold the
+// password's bcrypt hash instead.
 func Setup(cfg *config.File, log *slog.Logger) error {
 	if cfg.Snapshot().Settings.Password != "" {
 		return nil
@@ -32,7 +33,14 @@ func Setup(cfg *config.File, log *slog.Logger) error {
 		log.Info("the admin password, shown this once", "password", password)
 	}
 
-	return cfg.Update(func(c *config.Config) error { return setPassword(&c.Settings, password) })
+	return cfg.Update(func(c *config.Config) error {
+		if _, err := bcrypt.Cost([]byte(password)); err == nil {
+			c.Settings.Password, c.Settings.Secret = password, config.NewSecret()
+			return nil
+		}
+
+		return setPassword(&c.Settings, password)
+	})
 }
 
 // setPassword changes the password, and the secret with it: every session signed with
@@ -87,6 +95,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10) // from anybody
+
 	if !read(w, r, &in) {
 		return
 	}
@@ -96,7 +106,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 
 	set := s.Config.Snapshot().Settings
 
-	if bcrypt.CompareHashAndPassword([]byte(set.Password), []byte(in.Password)) != nil {
+	// One at a time, so that many at once neither guess faster nor take every processor.
+	s.guess.Lock()
+	err := bcrypt.CompareHashAndPassword([]byte(set.Password), []byte(in.Password))
+	s.guess.Unlock()
+
+	if err != nil {
 		s.wrong.Add(1)
 		refuse(w, http.StatusUnauthorized, errors.New("that is not the password"))
 

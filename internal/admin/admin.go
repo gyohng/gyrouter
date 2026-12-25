@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/gyohng/gyrouter/internal/config"
@@ -40,6 +41,7 @@ type Server struct {
 	Events *Events
 
 	wrong atomic.Int32 // passwords, since the last right one
+	guess sync.Mutex   // held while a password is checked
 	steps []step       // that can be undone, the last one last; for the config's writers, one at a time
 }
 
@@ -78,6 +80,8 @@ func (s *Server) Routes(mux *http.ServeMux) {
 		"GET /api/credentials/{id}/models":   zipped(s.upstreamModels),
 		"GET /api/credentials/{id}/model":    s.upstreamModel,
 		"GET /api/credentials/{id}/terminal": s.terminal,
+		"GET /api/credentials/{id}/version":  s.version,
+		"POST /api/credentials/{id}/version": s.version,
 		"POST /api/credentials/{id}/signin":  s.beginSignIn,
 		"GET /api/live":                      s.socket,
 
@@ -100,6 +104,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 
 		"GET /api/quota/{id}":  s.readQuota,
 		"POST /api/quota/{id}": s.readQuota,
+		"POST /api/figures":    s.figures,
 
 		"PUT /api/tailscale":        s.tailscale,
 		"POST /api/tailscale/login": s.tailscaleLogin,

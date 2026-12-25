@@ -3,9 +3,9 @@ section.sec(ref="pane")
   header
     h2 Terminal
     span.hint(v-if="isTyping")
-      | Press Enter to {{ aim }}. This closes once that is done. The shell is not sandboxed.
+      | Press Enter to {{ aim }}. This closes once that is done.
     span.hint(v-else)
-      | A shell with this credential's home and environment. It is not sandboxed.
+      | A shell where this credential's program runs: in its home, inside its sandbox.
       | &nbsp;Shift+Tab leaves it.
     .lane.push
       q-btn.small(
@@ -13,12 +13,6 @@ section.sec(ref="pane")
         :label="isTyping ? 'Start over' : 'Sign in'"
         title="Starts afresh, with the command that signs in typed"
         @click="emit('login')"
-      )
-      q-btn.small(
-        v-if="cli?.install && !isTyping"
-        label="Update"
-        title="Types the command that installs its latest version, for every credential"
-        @click="update"
       )
       q-btn.icon.small(
         flat
@@ -96,12 +90,6 @@ function send(data: string | Uint8Array<ArrayBuffer>) {
   if (socket.readyState === WebSocket.OPEN) socket.send(data)
 }
 
-// Enter is left to them.
-function update() {
-  send(typed.encode(props.cli!.install))
-  term.focus()
-}
-
 // xterm does not scroll by touch. At either end of what it holds the page takes over.
 let touchedAt = 0
 
@@ -137,21 +125,23 @@ onMounted(() => {
     pane.value!.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }
 
-  let isTyped = false
+  let isTyped = false,
+    install = ''
 
   socket.onmessage = (e: MessageEvent<ArrayBuffer | string>) => {
     if (typeof e.data === 'string') {
-      isInstalled.value = (JSON.parse(e.data) as { isInstalled: boolean }).isInstalled
+      const said = JSON.parse(e.data) as { isInstalled: boolean; install: string }
+      isInstalled.value = said.isInstalled || !said.install
+      install = said.install
       return
     }
 
     term.write(new Uint8Array(e.data))
     if (isTyped || !isTyping.value) return
 
-    // Once the shell has said something, it is there to be typed to.
+    // Once the shell has said something, it is there to be typed to. Enter is left to them.
     // It ends by itself after a login that went well.
-    const { install, login } = props.cli!
-    const steps = [!isInstalled.value && install, isLogin.value && login, 'exit']
+    const steps = [!isInstalled.value && install, isLogin.value && props.cli!.login, 'exit']
     send(typed.encode(steps.filter(Boolean).join(' && ')))
     isTyped = true
   }
