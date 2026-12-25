@@ -249,7 +249,8 @@ func (r *Reader) Again(ctx context.Context, t config.Tracker, cr *config.Credent
 
 	switch t.Kind {
 	case "agy":
-		got, err = r.run(ctx, cr, agy, append(strings.Fields(cr.Command), "usage", "--json")...)
+		command, _, _ := strings.Cut(cr.Command, " acp") // an agent's usage is told beside it
+		got, err = r.run(ctx, cr, agy, append(strings.Fields(command), "usage", "--json")...)
 	case "codex":
 		var said []byte
 		if said, err = r.Local.CodexLimits(ctx, cr); err == nil {

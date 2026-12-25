@@ -2,6 +2,8 @@ package quota
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -53,6 +55,29 @@ func TestAgy(t *testing.T) {
 	_, err = agy([]byte(`{"status":"ERROR","error":"not signed in"}`))
 	if err == nil || err.Error() != "not signed in" {
 		t.Errorf("a refusal reads as %v", err)
+	}
+}
+
+// An agent is asked by a second agy beside it.
+func TestAgyAgent(t *testing.T) {
+	command := filepath.Join(t.TempDir(), "agy")
+	said := `#!/bin/sh
+[ "$*" = "usage --json" ] && echo '{"status":"SUCCESS","response":"Gemini Models\\tWeekly Limit Remaining\\t90%"}'
+`
+	if err := os.WriteFile(command, []byte(said), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	r := &Reader{Local: &upstream.Local{Dir: t.TempDir()}}
+
+	for _, cr := range []config.Credential{
+		{ID: "c1", Method: "cli", Driver: "agy", Command: command},
+		{ID: "c2", Method: "acp", Command: command + " acp"},
+	} {
+		got := r.Again(t.Context(), config.Tracker{ID: cr.ID, Kind: "agy"}, &cr)
+		if want := "Gemini Models, weekly 10/100 % @0"; got.Error != "" || show(got) != want {
+			t.Errorf("%s: got %s, %q; want %s", cr.Method, show(got), got.Error, want)
+		}
 	}
 }
 

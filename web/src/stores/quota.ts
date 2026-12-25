@@ -51,7 +51,9 @@ const KINDS: Kind[] = [
 // The kinds that can read a credential: an endpoint's or its CLI's own, and a script
 // either way.
 export function kindsFor(c?: Credential) {
-  const reads = (k: Kind) => (k.driver ? k.driver === c?.driver : c?.method === 'http')
+  const isAgy = c?.method === 'acp' && /^(\S*\/)?agy\b/.test(c.command),
+    driver = isAgy ? 'agy' : c?.driver
+  const reads = (k: Kind) => (k.driver ? k.driver === driver : c?.method === 'http')
   return KINDS.filter(k => k.value === 'script' || reads(k))
 }
 
