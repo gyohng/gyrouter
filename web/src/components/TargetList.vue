@@ -170,7 +170,7 @@
 
       .field
         span.label Effort levels of its own
-        EffortMap(v-if="isSet(t.efforts)" v-model="t.efforts")
+        EffortMap(v-if="isSet(t.efforts)" v-model="t.efforts" none="those of the model are used")
         .lane(v-else)
           span.hint.grow None here: those of the model are used.
           q-btn.small(label="Set" @click="shown.add(t.efforts)")

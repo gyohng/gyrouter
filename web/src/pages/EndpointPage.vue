@@ -173,6 +173,7 @@ q-page.page
                     :class="{ gone: isGone(p) }"
                     :title="isGone(p) ? 'Not here any more' : undefined"
                   ) {{ p }}
+                  span.dim(v-if="k.models.length > 3") and {{ k.models.length - 3 }} more
                   span.chip.off(v-if="k.rate") {{ whole(k.rate) }}/min
                   span.chip.off(
                     v-if="k.daily"
@@ -274,7 +275,7 @@ import {
   unused,
   type Key,
 } from '@/stores/config'
-import { ending, type Request } from '@/stores/log'
+import { ending, noteOf, type Request } from '@/stores/log'
 import { now, reason, state, when } from '@/stores/state'
 import { quarter } from '@/timeline'
 
@@ -417,8 +418,10 @@ watch([client, keyID, model], ([client, keyID, model]) => {
   for (const [name, v] of Object.entries({ client, keyID, model })) localStorage.setItem(name, v)
 })
 
+const near = () => (state.inDocker ? 'what runs in the container' : 'this machine')
+
 const keyless = computed(() => {
-  const answered = config.settings.requireKey ? 'no request is' : 'only this machine is'
+  const answered = config.settings.requireKey ? 'no request is' : `only ${near()} is`
   return `No keys yet. Without one, ${answered} answered.`
 })
 
@@ -578,8 +581,8 @@ const listening = follow(rows => {
 onUnmounted(listening)
 
 function outcome(r: Request) {
-  const note = r.trace.findLast(s => s.class === r.error)?.note
-  if (r.error) return `It got through, but the answer failed: ${reason(r.error, note)}.`
+  if (r.error === 'cancelled') return 'It got through, but the client left before the answer ended.'
+  if (r.error) return `It got through, but the answer failed: ${reason(r.error, noteOf(r))}.`
 
   return `It works: ${r.served} answered in ${secs(r.duration)}.`
 }

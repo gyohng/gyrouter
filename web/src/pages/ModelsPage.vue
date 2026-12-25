@@ -548,12 +548,12 @@ async function keep(form: Model, isTried: boolean) {
   if (!(await store(form, was, m => saveModel(m, was), `${id} saved`))) return
 
   if (was) offerSwap(before, modelOf(id)!)
-  if (was && was !== id) void offerName(was, id)
+  if (was && was.toLowerCase() !== id.toLowerCase()) void offerName(was, id)
   await select(id)
   if (isTried && !unsaved.value) await router.replace({ query: { model: id, test: null } })
 }
 
-// Clients that ask for a renamed model by the name it had are refused.
+// Clients that ask for a renamed model by the name it had are refused, unless only capitals differ.
 let offered = { was: '', id: '' } // follows the model through a further rename
 let withdraw = () => {}
 

@@ -20,7 +20,7 @@
 
   .lane.dim(v-else-if="isWaiting")
     q-spinner(size="14px")
-    | Asking the tailnet for a link.
+    | {{ state.tailscale.state === 'login' ? 'Asking the tailnet for a link.' : 'Connecting to the tailnet.' }}
 
   .pair(v-else-if="state.tailscale.state === 'login'")
     QrCode(:text="state.tailscale.url!" label="QR code of the approval link")

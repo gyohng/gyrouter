@@ -41,6 +41,11 @@ export function culprit(r: Request) {
   return away.find(s => !LIMITS.includes(s.class!)) ?? away[0]
 }
 
+// noteOf is what was said when a request failed that way.
+export function noteOf(r: Request, kind = r.error) {
+  return r.trace.findLast(s => s.class === kind)?.note
+}
+
 // What a request carried, each way: from the client, to the upstream, and back.
 export type Bodies = { request: string; sent: string; received: string; response: string }
 

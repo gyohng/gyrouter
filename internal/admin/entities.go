@@ -765,7 +765,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if set.PrivateAdmin && !isNear(r) {
-		refuse(w, http.StatusBadRequest, errLockout)
+		refuse(w, http.StatusBadRequest, lockout())
 		return
 	}
 

@@ -257,7 +257,7 @@ func TestLoggedWith(t *testing.T) {
 	})
 
 	w.post("/v1/messages/count_tokens", ask)
-	if row := w.logged(1)[0]; row.Status != 200 || row.Credential != "" {
+	if row := w.logged(1)[0]; row.Status != 200 || row.Credential != "" || row.Attempts != 0 {
 		t.Errorf("an estimate was logged as %+v", row)
 	}
 

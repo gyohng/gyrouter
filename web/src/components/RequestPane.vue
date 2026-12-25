@@ -124,7 +124,7 @@ section.bodies(v-else-if="bodies || failure")
       |
       | {{ c.input }}
     p.dim(v-if="words.isShort")
-      | {{ words.text ? 'It stops here' : 'It ended before it said anything' }}: the limit on output tokens was reached.
+      | {{ words.text || words.calls.length ? 'It stops here' : 'It ended before it said anything' }}: the limit on output tokens was reached.
   pre.code(v-else-if="shown") {{ shown }}
   p.dim(v-else-if="bodies") Nothing was sent here.
   .lane(v-else-if="failure")
@@ -149,7 +149,7 @@ import { prompt } from '@/stores/analytics'
 import { draftChat } from '@/stores/chat'
 import { alias, allowing, allows, config, hasPrice, isPaid, isParked } from '@/stores/config'
 import { keyName, modelOf, save, type Key } from '@/stores/config'
-import { bodiesOf, culprit, ending, log, type Bodies, type Request } from '@/stores/log'
+import { bodiesOf, culprit, ending, log, noteOf, type Bodies, type Request } from '@/stores/log'
 import { LIMITS, reason } from '@/stores/state'
 import { isRaw, written } from '@/yaml'
 
@@ -276,11 +276,10 @@ const facts = computed(() => {
 })
 
 const verdict = computed(() => {
-  const { status, error, attempts, trace } = props.row,
-    note = trace.findLast(s => s.class === error)?.note
+  const { status, error, attempts } = props.row
 
   if (error === 'cancelled') return 'The client left, or it was stopped here'
-  if (error) return `${reason(error, note)} · ${status}`
+  if (error) return `${reason(error, noteOf(props.row))} · ${status}`
   return attempts > 1 ? `${status} after falling back` : `${status} answered`
 })
 

@@ -186,12 +186,12 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
             :autofocus="isAtProxy"
             :rules="[v => isProxy(v) || 'Like http://host:8080 or socks5://host:1080']"
             inputmode="url"
-            placeholder="none"
+            placeholder="not set"
             hide-bottom-space
             outlined
             dense
           )
-          span.hint Optional. A URL this credential's requests leave through.
+          span.hint A URL this credential's requests leave through. Without one, that of the environment, if it has any.
         label.field
           span.label Concurrent requests
           NumberInput.short(v-model="form.limit" :autofocus="isAtLimit" placeholder="no limit")

@@ -1010,6 +1010,11 @@ func (c *call) record(model string, status int, f *route.Failure) {
 		CacheWrite: c.usage.CacheWrite, Reasoning: c.usage.Reasoning, Client: Client(c.r),
 	}
 
+	// A count nobody could give was estimated here: no target answered, and none failed.
+	if f == nil && !c.committed {
+		row.Attempts = 0
+	}
+
 	if f != nil {
 		row.Error = string(f.Class)
 

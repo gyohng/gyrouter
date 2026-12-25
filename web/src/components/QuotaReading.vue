@@ -48,7 +48,7 @@ p.hint(v-if="over") Reset since: {{ over }}
     @click="isAsking = true"
   )
 
-p.hint(v-if="isSilent") The account states no limits.
+p.hint(v-if="isSilent") No limits that can be read here.
 
 p.hint(v-if="reading?.note") {{ reading.note }}
 
@@ -66,7 +66,7 @@ import { symOutlinedBlock } from '@quasar/extras/material-symbols-outlined'
 import SaidText from '@/components/SaidText.vue'
 import TrialDialog from '@/components/TrialDialog.vue'
 import { attempt } from '@/attempt'
-import { short, whole } from '@/format'
+import { count, short, whole } from '@/format'
 import { isPast, paceOf } from '@/pace'
 import { canAsk, retrying, tryAgain } from '@/retry'
 import { usedAt, type Tracker } from '@/stores/config'
@@ -101,10 +101,16 @@ const over = computed(() => {
 // the credential is cooling for its quota, or the tracker's own check was refused for it.
 const cooling = computed(() => coolingOf(props.tracker.credential).filter(c => c.class === 'quota'))
 const refused = computed(() => {
-  const [first] = cooling.value
+  const [first, ...others] = cooling.value
   const { refused: said, at = 0 } = reading.value ?? {}
 
-  if (first) return { text: cooled(first).text, message: first.message }
+  if (first) {
+    const model = first.key.slice(props.tracker.credential.length + 1) // none where all share it
+    const more = others.length ? `, and ${count(others.length, 'more model')}` : ''
+    const text = cooled(first).text
+    return { text: model ? `${model}: ${text}${more}` : text, message: first.message }
+  }
+
   const isStill = said && lastAnswer(props.tracker.credential) < at // or it has answered since
   return isStill ? { text: 'Out of quota', message: said } : undefined
 })

@@ -269,11 +269,11 @@ const REASONS: Record<string, string> = {
 
 export const CLASSES = Object.keys(REASONS)
 
-// A timeout of the policy ran out.
-export const SILENT = / went silent$/
+// A timeout of the policy ran out. While its target rests, more follows the words.
+export const SILENT = / went silent(;|$)/
 
 const ABSENT = / is not installed: /,
-  CUT = / stopped short$/
+  CUT = / stopped short(;|$)/
 
 // said: what it said of itself, where that is known
 export function reason(kind: string, said = '') {

@@ -146,7 +146,7 @@ q-form(
         :loading="isAsking"
         @click="discover"
       )
-    EffortMap(v-model="form.efforts")
+    EffortMap(v-model="form.efforts" :none="unleveled" :is-told="isAllCombo")
 
   FoldSection(
     :key="`${isLookedUp || isPriced || isTaking}`"
@@ -568,8 +568,16 @@ const isCopy = isNew && props.item.targets.some(t => t.model || t.use)
 
 const isCombo = computed(() => form.targets.some(t => t.use !== undefined))
 
+const isAllCombo = computed(() => isCombo.value && form.targets.every(t => t.use !== undefined))
+
+// A CLI takes only the levels it has.
+const unleveled = computed(() => {
+  const isCLI = form.targets.some(t => credentialOf(t.credential)?.method === 'cli')
+  return isCLI ? 'a CLI gets the nearest it has to what a client asks for' : undefined
+})
+
 const leveling = computed(() => {
-  if (form.targets.every(t => t.use !== undefined))
+  if (isAllCombo.value)
     return 'What clients are told it accepts. Each member sends by its own levels and default.'
 
   const said = 'The levels this model accepts, and what is sent upstream for each.'

@@ -146,7 +146,7 @@ q-page.page
           router-link(:to="{ path: '/models', query: { model: id, price: '' } }") {{ id }}
         | {{ unpriced.length > 4 ? ` and ${count(unpriced.length - 4, 'other')}` : '' }}
       p.hint(v-if="metric === 'cost' && covered")
-        | {{ money(covered) }} of this was answered by subscriptions, at list prices.
+        | {{ money(covered) }} of this is at list prices only: subscriptions, local servers and free models are not billed by the token.
       p.hint(v-if="metric !== 'speed' && members.length > 1")
         | Answered by {{ members.join(', ') }}.
       p.hint(v-if="metric !== 'speed' && by !== 'model' && askers.length > 1")
@@ -583,7 +583,7 @@ function figure(s: Sum) {
 
 const isCut = computed(() => {
   const { days } = config.settings.log
-  return sums.value.length > 0 && days > 0 && span.value.from < now.value - days * DAY
+  return days > 0 && span.value.from < now.value - days * DAY
 })
 
 // A speed is not of a key and a model at once.

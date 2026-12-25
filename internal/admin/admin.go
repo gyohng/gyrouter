@@ -6,7 +6,7 @@ import (
 	"compress/gzip"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -164,8 +164,14 @@ func (s *Server) Private(next http.Handler) http.Handler {
 	})
 }
 
-var errLockout = errors.New(
-	"a private admin UI would lock you out here: turn it on from this machine or your tailnet")
+func lockout() error {
+	from := "this machine or your tailnet"
+	if inDocker() { // to which the machine it runs on is another one
+		from = "your tailnet"
+	}
+
+	return fmt.Errorf("a private admin UI would lock you out here: turn it on from %s", from)
+}
 
 func isNear(r *http.Request) bool {
 	return proxy.Local(r) || tailnet.IsPeer(r)

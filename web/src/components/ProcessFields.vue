@@ -108,7 +108,7 @@ const COMMAND: Record<string, string> = {
 }
 
 const ENVIRONMENT =
-  "One KEY=value per line; {dir} stands for the home. Of gyrouter's own environment only PATH is passed on."
+  "One KEY=value per line; {dir} stands for the home. Of gyrouter's own environment only PATH, LANG and the user's name are passed on."
 
 const HIDDEN = 'the system read-only, no data directory, no other home'
 

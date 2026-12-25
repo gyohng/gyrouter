@@ -1,6 +1,6 @@
 <template lang="pug">
 .stack
-  .effort(:class="{ bare: !isPicked }")
+  .effort(:class="{ bare: !isSent }")
     div(v-for="l in LEVELS" :key="l")
       button.chip.big(
         type="button"
@@ -9,7 +9,7 @@
         @click="toggle(l)"
       ) {{ l }}
       q-input(
-        v-if="isPicked"
+        v-if="isSent"
         :model-value="efforts[l] ?? sent(l)"
         :disable="!(l in efforts)"
         :aria-label="`${l} sends`"
@@ -17,7 +17,7 @@
         dense
         @update:model-value="efforts[l] = String($event)"
       )
-    div(v-if="isPicked")
+    div(v-if="isSent")
       span.label Default
       q-select(
         :model-value="efforts.default ?? ''"
@@ -31,7 +31,7 @@
         dense
         @update:model-value="setDefault"
       )
-  p.hint {{ explained }}
+  p.hint(v-if="!isTold") {{ explained }}
 </template>
 
 <script setup lang="ts">
@@ -42,7 +42,11 @@ import { LEVELS, type Efforts } from '@/stores/config'
 // client that says nothing gets.
 const efforts = defineModel<Efforts>({ required: true })
 
-const isPicked = computed(() => Object.keys(efforts.value).length > 0)
+// What happens with none picked, where it is not the usual; and whether clients are only told
+// of the levels, as a combo's are, whose members send by their own.
+const props = defineProps<{ none?: string; isTold?: boolean }>()
+
+const isSent = computed(() => !props.isTold && Object.keys(efforts.value).length > 0)
 const listed = computed(() => LEVELS.slice(1).filter(l => l in efforts.value))
 
 const defaults = computed(() => [
@@ -52,7 +56,7 @@ const defaults = computed(() => [
 
 const explained = computed(() => {
   if (!listed.value.length)
-    return 'No level is picked: what a client asks for is passed on as it is.'
+    return `No level is picked: ${props.none ?? 'what a client asks for is passed on as it is'}.`
 
   const said = 'The default is for a client that names no level; unset leaves it to the upstream.'
   const isAll = LEVELS.every(l => l in efforts.value)

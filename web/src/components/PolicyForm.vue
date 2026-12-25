@@ -181,7 +181,7 @@ const PATIENCE = [
   {
     field: 'wait',
     label: 'For a free target',
-    hint: 'Holds a request up to this long while a target is busy or due back within it. Otherwise, and at zero, the answer is 429 at once.',
+    hint: 'Holds a request up to this long while a target is busy or due back within it. Otherwise, and at zero, it is refused at once and told when to try again.',
   },
   {
     field: 'firstByte',
