@@ -61,6 +61,7 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
     v-if="item.id && cli?.isOurs"
     :key="[item.command, item.sandbox, item.dir, item.image, item.env, isAtTerminal].join(' ')"
     :credential="item.id"
+    :installer="cli.installer"
   )
   section.sec(v-if="!isProcess")
     header

@@ -125,6 +125,7 @@ func TestCLI(t *testing.T) {
 		name, driver, env string
 		body, effort      string
 		want, args, fails string
+		tools             bool
 	}{
 		{
 			name: "claude streams what the API streams", driver: "claude", env: "REPLAY=claude.jsonl",
@@ -165,12 +166,37 @@ usage in=40 out=31 read=0 write=0 thought=0
 			name: "grok prints the same envelope", driver: "grok",
 			env:  "REPLAY=grok-signed-out.jsonl\nEXIT=1",
 			want: "start\nerror \"Not signed in. To authenticate without a browser, run:\\n  grok login",
-			args: "-m m-1 --disallowed-tools",
+			args: "-m m-1 --no-memory --disallowed-tools run_terminal_command,",
 		},
 		{
 			name: "a CLI that kept tools of its own is not let answer", driver: "grok",
 			env:  "REPLAY=grok-tools.jsonl",
 			want: "start\nerror \"the CLI kept tools of its own: run_terminal_command, read_file\"",
+		},
+		{
+			name: "one that may use them goes on from what they said", driver: "claude", tools: true,
+			env: "REPLAY=claude-tools.jsonl",
+			want: `start
+usage in=40 out=1 read=0 write=0 thought=0
+text "Let me look."
+text "\n\n"
+usage in=0 out=31 read=0 write=0 thought=0
+usage in=90 out=1 read=0 write=0 thought=0
+text "It is empty."
+stop end
+usage in=0 out=9 read=0 write=0 thought=0
+`,
+			args: "--permission-mode dontAsk --allowedTools Bash,",
+		},
+		{
+			name: "codex that has a shell all the same is not let answer", driver: "codex",
+			env:  "REPLAY=codex-shell.jsonl",
+			want: "start\nerror \"codex reached for a tool of its own, command_execution\"",
+		},
+		{
+			name: "or may use it, in the sandbox around it", driver: "codex", tools: true,
+			env: "REPLAY=codex-shell.jsonl", want: "start\ntext \"It is empty.\"",
+			args: "-s danger-full-access",
 		},
 		{
 			name: "codex answers in whole messages", driver: "codex", env: "REPLAY=codex.jsonl",
@@ -182,8 +208,7 @@ text "Hello there, friend!"
 usage in=3222 out=9 read=9472 write=0 thought=3
 stop end
 `,
-			args: "exec --json --ephemeral --skip-git-repo-check -s read-only " +
-				"-c web_search=disabled -m m-1 -c model_reasoning_effort=low -",
+			args: "-c web_search=disabled -c features={shell_tool=false,",
 		},
 		{
 			name: "codex out of quota", driver: "codex", env: "REPLAY=codex-failed.jsonl\nEXIT=1",
@@ -206,7 +231,15 @@ text ", friend!\n"
 usage in=10114 out=42 read=2000 write=0 thought=26
 stop end
 `,
-			args: "--input-format stream-json --output-format stream-json --model m-1 --effort low -p=",
+			args: "--model m-1 --agent plain --settings " + agyDenies + " --effort low -p=",
+		},
+		{
+			name: "agy with a shell all the same", driver: "agy", env: "REPLAY=agy-shell.jsonl",
+			want: "start\nerror \"agy reached for a tool of its own, run_command\"",
+		},
+		{
+			name: "or allowed one", driver: "agy", tools: true, env: "REPLAY=agy-shell.jsonl",
+			want: "start\ntext \"It is empty.\"", args: "--dangerously-skip-permissions",
 		},
 		{
 			name: "agy refused", driver: "agy", env: "REPLAY=agy-failed.jsonl\nEXIT=1",
@@ -251,7 +284,7 @@ stop end
 		t.Run(c.name, func(t *testing.T) {
 			p := &Local{Dir: t.TempDir()}
 			cr := &config.Credential{
-				ID: "c1", Method: "cli", Command: replay(t), Driver: c.driver, Env: c.env,
+				ID: "c1", Method: "cli", Command: replay(t), Driver: c.driver, Env: c.env, Tools: c.tools,
 			}
 
 			if c.body == "" {
@@ -339,7 +372,7 @@ func TestEnvironment(t *testing.T) {
 		t.Errorf("stdin = %s", stdin)
 	}
 
-	if left, _ := os.ReadDir(filepath.Join(home, ".gyrouter", "scratch")); len(left) != 0 {
+	if left, _ := os.ReadDir(filepath.Join(home, ownDir)); len(left) != 0 {
 		t.Errorf("%d scratch directories were left behind", len(left))
 	}
 
@@ -461,7 +494,7 @@ package main
 And?
 </user>`
 
-	tools := "Be brief.\n\n" + toolsHead + "\n<tools>\n" +
+	tools := "Be brief.\n\n" + toolless + toolsHead + "\n<tools>\n" +
 		`{"name":"read_file","description":"Reads a file.",` +
 		`"parameters":{"type":"object","properties":{"path":{"type":"string"}}}}` +
 		"\n</tools>\n\n" + transcript
@@ -490,7 +523,7 @@ And?
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			f := flatten(parse(t, c.body), c.ownSystem)
+			f := flatten(parse(t, c.body), false, c.ownSystem)
 
 			if f.system != c.system {
 				t.Errorf("system =\n%s\nwant\n%s", f.system, c.system)
@@ -642,7 +675,7 @@ func TestCustomTool(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if f := flatten(r, true); !strings.Contains(f.system, `"input":{"type":"string"}`) {
+	if f := flatten(r, false, true); !strings.Contains(f.system, `"input":{"type":"string"}`) {
 		t.Errorf("a free-text tool is told without its one argument:\n%s", f.system)
 	}
 }
@@ -697,7 +730,7 @@ func TestTextFile(t *testing.T) {
 		t.Errorf("a text file is unheard, as %s", kind)
 	}
 
-	if f := flatten(r, false); !strings.Contains(f.prompt, "<file name=\"t.csv\">\na,b\n") {
+	if f := flatten(r, false, false); !strings.Contains(f.prompt, "<file name=\"t.csv\">\na,b\n") {
 		t.Errorf("the file is not told: %s", f.prompt)
 	}
 }
@@ -737,7 +770,9 @@ func TestScriptHearsAll(t *testing.T) {
 
 // agy refuses an effort beside a model that is pinned to a level by its name.
 func TestAgyPinned(t *testing.T) {
-	args, _, err := agyStart(&turn{ask: Ask{Model: "gemini-helium-low", Effort: "high"}})
+	args, _, err := agyStart(&turn{
+		cr: &config.Credential{}, dir: t.TempDir(), ask: Ask{Model: "gemini-helium-low", Effort: "high"},
+	})
 
 	if err != nil || slices.Contains(args, "--effort") {
 		t.Errorf("started with %q, %v", args, err)

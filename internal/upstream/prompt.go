@@ -31,18 +31,17 @@ const (
 
 	alone = "Answer from this conversation alone: run no commands, open no files, search nothing."
 
-	toolsHead = "You have no tools of your own here; the ones below are the caller's. " +
-		"To use one, write\n\n" +
+	toolless  = "You have no tools of your own here. "
+	toolsHead = "To call one of the caller's tools below, write\n\n" +
 		callOpen + `{"name": "…", "arguments": {…}}` + callClose + "\n\n" +
 		"and end your turn: the result comes back in the next one."
 )
 
 // flatten tells a request as text. A process with no place for a system prompt gets it
-// first in the prompt, and is one whose own tools cannot be taken away: it is told to
-// answer alone.
-func flatten(r *dialect.Request, ownSystem bool) flat {
+// first in the prompt, and is told to answer alone, unless it has tools of its own to use.
+func flatten(r *dialect.Request, ownTools, ownSystem bool) flat {
 	var system []string
-	if !ownSystem {
+	if !ownSystem && !ownTools {
 		system = []string{alone}
 	}
 
@@ -51,6 +50,10 @@ func flatten(r *dialect.Request, ownSystem bool) flat {
 	}
 
 	if tools := toolsText(r); tools != "" {
+		if !ownTools {
+			tools = toolless + tools
+		}
+
 		system = append(system, tools)
 	}
 

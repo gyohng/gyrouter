@@ -53,6 +53,7 @@ export type Credential = {
   env: string // KEY=value per line
   sandbox: string
   image: string // sandbox docker: what to run it in
+  tools?: boolean // cli, acp: it may use its own
 
   headers: string
   extra: Extra

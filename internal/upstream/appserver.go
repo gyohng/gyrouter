@@ -65,8 +65,8 @@ func (p *Local) thread(
 	}
 
 	place := map[string]any{
-		"model": a.Model, "cwd": dir, "approvalPolicy": "never", "sandbox": "read-only",
-		"ephemeral": true, "config": map[string]string{"web_search": "disabled"},
+		"model": a.Model, "cwd": dir, "approvalPolicy": "never", "sandbox": codexSandbox(cr),
+		"ephemeral": true,
 	}
 	if err := g.call(ctx, "thread/start", place, &started); err != nil {
 		return err
@@ -111,8 +111,10 @@ func (p *Local) thread(
 				spoke = spoke || c.Item.Phase != "commentary"
 			case "userMessage", "reasoning":
 			default:
-				own = c.Item.Type
-				go stop(c.Turn)
+				if !cr.Tools {
+					own = c.Item.Type
+					go stop(c.Turn)
+				}
 			}
 
 		case "item/agentMessage/delta":
@@ -138,7 +140,7 @@ func (p *Local) thread(
 	}, a.Heard)
 	defer g.unlisten(id)
 
-	f := flatten(a.Request, false)
+	f := flatten(a.Request, cr.Tools, false)
 
 	images, err := f.shown("codex", true, true)
 	if err != nil {

@@ -311,6 +311,7 @@ func TestACP(t *testing.T) {
 		want       []string // of one request after another, to the one agent
 		body       string
 		fails      string
+		tools      bool
 	}{
 		{name: "an agent answers, each request in a session of its own", mode: "say",
 			want: []string{said("s1"), said("s2")}},
@@ -321,6 +322,8 @@ func TestACP(t *testing.T) {
 			fails: "does not take the model m-1"},
 		{name: "an agent that reaches for a tool of its own is stopped", mode: "tool",
 			fails: "reached for a tool of its own, Run ls"},
+		{name: "one that may is granted what it asks for", mode: "say", tools: true,
+			want: []string{strings.Replace(said("s1"), "start\n", "start\ntext \"Granted. \"\n", 1)}},
 		{name: "an agent that will not start says why", mode: "dies",
 			fails: "Agent: not signed in"},
 		{name: "a command that is no agent", mode: "quits", fails: "stopped before it began"},
@@ -336,7 +339,7 @@ func TestACP(t *testing.T) {
 			t.Cleanup(p.Stop)
 
 			cr := &config.Credential{ID: "c1", Name: "Agent", Method: "acp", Command: os.Args[0]}
-			cr.Env = "GY_FAKE=" + c.mode
+			cr.Env, cr.Tools = "GY_FAKE="+c.mode, c.tools
 
 			if c.fails != "" {
 				_, err := asked(t, p, cr, cmp.Or(c.body, hello), "")

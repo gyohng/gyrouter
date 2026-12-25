@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gyohng/gyrouter/internal/config"
 	"github.com/gyohng/gyrouter/internal/dialect"
@@ -24,7 +26,7 @@ import (
 func (p *Local) tmux(
 	ctx context.Context, cr *config.Credential, a Ask, emit func(dialect.Event),
 ) error {
-	f := flatten(a.Request, false)
+	f := flatten(a.Request, cr.Tools, false)
 	if _, err := f.shown("a terminal", false, false); err != nil {
 		return err
 	}
@@ -38,9 +40,14 @@ func (p *Local) tmux(
 	var (
 		ready   = regexp.MustCompile(cr.Ready)
 		session = "gy-" + strings.ToLower(rand.Text()[:8])
-		socket  = filepath.Join(p.own(cr, "tmp"), "tmux")
-		env     = p.Env(cr)
+		sockets = filepath.Join(p.Dir, "tmux") // whoever reaches one is out of the sandbox
+		socket  = filepath.Join(sockets, session)
+		env     = p.Env(cr, dir)
 	)
+
+	if err := os.MkdirAll(sockets, 0o700); err != nil {
+		return err
+	}
 
 	bin, err := exec.LookPath("tmux") // on this machine, whatever the PATH of the credential
 	if err != nil {
@@ -110,13 +117,17 @@ func (p *Local) tmux(
 	if _, err := run("", append(open, program...)...); err != nil {
 		return err
 	}
-	defer run("", "kill-session", "-t", session)
+	defer func() {
+		run("", "kill-server")
+		os.Remove(socket)
+	}()
 
 	before, err := settled(time.Minute)
 	if err != nil {
 		return err
 	}
 
+	f.prompt = strings.Map(typed, f.prompt)
 	io.WriteString(a.Told, f.prompt)
 
 	// Pasted as a bracketed paste, the prompt's own newlines do not submit it.
@@ -157,6 +168,15 @@ func (p *Local) tmux(
 	}
 
 	return nil
+}
+
+// typed drops from a prompt what would end the paste and go on as keys pressed.
+func typed(r rune) rune {
+	if unicode.IsControl(r) && r != '\n' && r != '\t' {
+		return -1
+	}
+
+	return r
 }
 
 // lastWords is the end of what a program left on its screen, above tmux's own word on it.

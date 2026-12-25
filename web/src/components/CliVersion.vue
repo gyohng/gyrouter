@@ -6,7 +6,7 @@ section.sec
     span.hint(v-else-if="!version") {{ failure || 'Asking' }}
     span.hint(v-else) {{ said }}
     q-btn.push.small(
-      v-if="version && !isLatest"
+      v-if="version && !isLatest && !isStuck"
       :label="version.installed ? 'Update' : 'Install'"
       title="Installs the latest version in this credential's home"
       :loading="isInstalling"
@@ -18,13 +18,16 @@ section.sec
 import { computed, onMounted, ref } from 'vue'
 import { attempt } from '@/attempt'
 import { install, versionOf, type Version } from '@/clis'
+import { state } from '@/stores/state'
 
 // Which version of its CLI a credential runs, and the latest at a click.
-const props = defineProps<{ credential: string }>()
+const props = defineProps<{ credential: string; installer: string }>()
 
 const version = ref<Version>(),
   failure = ref(''),
   isInstalling = ref(false)
+
+const isStuck = computed(() => state.lacking.includes(props.installer))
 
 const isLatest = computed(() => {
   const { installed, latest } = version.value!
@@ -33,6 +36,8 @@ const isLatest = computed(() => {
 
 const said = computed(() => {
   const { installed, latest, isOwn } = version.value!
+  if (!installed && isStuck.value)
+    return `Not installed. That takes ${props.installer}, which is not here.`
   if (!installed) return latest ? `Not installed. The latest is ${latest}.` : 'Not installed.'
 
   const whose = isOwn ? '' : ', from outside its home'

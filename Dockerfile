@@ -34,7 +34,7 @@ ENTRYPOINT ["/gyrouter"]
 FROM debian:stable-slim AS full
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl nodejs npm git \
-       bubblewrap tmux docker-cli tini \
+       bubblewrap tmux tini \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/gyrouter /gyrouter
 ENV DATA_DIR=/data

@@ -59,6 +59,14 @@ func TestTmux(t *testing.T) {
 	}
 }
 
+// What ends a bracketed paste would have the rest of a prompt taken for keys pressed.
+func TestTyped(t *testing.T) {
+	got := strings.Map(typed, "Hello.\x1b[201~\r!id\n\tПривет\u009b")
+	if want := "Hello.[201~!id\n\tПривет"; got != want {
+		t.Errorf("typed as %q, want %q", got, want)
+	}
+}
+
 func TestGained(t *testing.T) {
 	prompt := "<user>\nRead main.go.\n</user>\n\n<assistant>\n<tool_call>{}</tool_call>\n" +
 		"</assistant>\n\n<user>\nThanks.\n</user>"

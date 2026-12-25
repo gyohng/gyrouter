@@ -79,6 +79,7 @@ import { fits } from '@/find'
 import { count, masked } from '@/format'
 import { pasted, waiting, wanted } from '@/paste'
 import {
+  canRun,
   fresh,
   fromURL,
   groups,
@@ -120,7 +121,9 @@ const byName = (p: Preset) => p.name,
 function search(words: string, by: (p: Preset, group: string) => string) {
   const some = groups.map(g => ({
     title: g.title,
-    presets: g.presets.filter(p => fits(by(p, g.title), words) && (!key.value || takesKey(p))),
+    presets: g.presets.filter(
+      p => canRun(p) && fits(by(p, g.title), words) && (!key.value || takesKey(p))
+    ),
   }))
 
   return some.filter(g => g.presets.length)

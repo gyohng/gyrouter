@@ -492,6 +492,13 @@ export function headersOf(text: string) {
 // The variable Claude Code takes the token of its setup-token from.
 export const TOKEN = 'CLAUDE_CODE_OAUTH_TOKEN'
 
+// canRun tells whether this machine has what a preset's process is started with. The slim image has
+// nothing to start one with.
+export function canRun({ method }: Preset) {
+  if (!method) return true
+  return !state.lacking.includes('sh') && !(method === 'tmux' && state.lacking.includes('tmux'))
+}
+
 // fresh is the credential a preset starts.
 export function fresh(p: Preset): Credential {
   return {

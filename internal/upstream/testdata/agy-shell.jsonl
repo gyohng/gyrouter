@@ -1,0 +1,4 @@
+{"event":"init","conversation_id":"c1","init":{"model":"gemini-helium-low","tools":["run_command"]}}
+{"event":"step_update","step_update":{"conversation_id":"c1","step_index":1,"state":"ACTIVE","step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":"ls"}}}}
+{"event":"step_update","step_update":{"conversation_id":"c1","step_index":2,"state":"DONE","step_type":"agent_response","text_delta":"It is empty."}}
+{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"It is empty.","usage":{"input_tokens":90,"output_tokens":4}}}

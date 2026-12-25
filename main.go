@@ -157,6 +157,13 @@ func run(log *slog.Logger) error {
 
 	limits.Local = local
 
+	local.Clear(cfg.Snapshot())
+	go func() {
+		for ; ; time.Sleep(time.Hour) {
+			local.Sweep(cfg.Snapshot())
+		}
+	}()
+
 	stated, err := kept.Stated()
 	if err != nil {
 		return err

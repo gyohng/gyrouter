@@ -43,8 +43,9 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 
 	var tty *os.File
 
-	shell, err := s.Proxy.Local.Shell(cr)
+	shell, tidy, err := s.Proxy.Local.Shell(cr)
 	if err == nil {
+		defer tidy()
 		tty, err = pty.Start(shell)
 	}
 	if err != nil {

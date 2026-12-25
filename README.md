@@ -54,7 +54,8 @@ it stopped and `LISTEN=:20128`, clients keep their address too.
 | `TS_CONTROL_URL` | Tailscale | another control server, such as Headscale |
 
 Everything else is set in the UI. Tailscale, Funnel included, is switched on from the
-Endpoint page.
+Endpoint page. With HTTPS certificates enabled in the tailnet, gyrouter gets one by itself and sends
+browsers to it; clients can go on using plain HTTP, which Tailscale encrypts anyway.
 
 A forgotten password: stop gyrouter, take `password` out of `settings` in `config.json` in the data
 directory, and start it again. It takes `GYROUTER_PASSWORD`, or logs a new one, as on a first start.
@@ -76,8 +77,8 @@ generated. A bcrypt hash of it does as well; in a compose file or `.env` each `$
 `$$`. To update, `git pull && docker compose up -d --build`. To back up, stop gyrouter and copy
 `data`: the config exported in the settings has no CLI logins, log or chats.
 
-The default image carries Node, git, tmux, bubblewrap and the Docker CLI for the CLI
-credentials, and no vendor's CLI: each credential installs its own, below. `docker build --target slim`
+The default image carries Node, git, tmux and bubblewrap for the CLI credentials, and no
+vendor's CLI: each credential installs its own, below. `docker build --target slim`
 is a 40 MB image for a router that only talks to HTTP APIs.
 
 A model server on the same machine, such as Ollama, is at `host.docker.internal` from inside the
@@ -90,21 +91,36 @@ address is `http://box.your-tailnet.ts.net:11434`, by its full name.
 
 ## CLIs and their sandboxes
 
+A CLI is asked the way an API is: it answers, and the tools it can call are the ones the client sent.
+Its own are taken away, so it has no shell and opens no files. **Let it use its own tools**, on the
+credential, gives them back: whoever has an API key can then have it run commands in its sandbox and
+send its login elsewhere. A program run at a terminal, over tmux, keeps the tools it has.
+
 Everything a CLI credential has is in one directory, `cli/<id>` in the data directory: the CLI itself,
-its login, settings and history. So several accounts of one vendor run side by side, each signed in and
+its login and its settings. So several accounts of one vendor run side by side, each signed in and
 updated by itself, and all of it outlives a new container. The credential's page installs the CLI,
-shows its version, updates it, and has a terminal to sign it in.
+shows its version, updates it, and has a terminal to sign it in. The conversations a CLI keeps are
+cleared within two hours, and the directory of a deleted credential at the next start.
 
-The CLI, its terminal and its updates run in a sandbox. They can write to that directory only, and see
-neither gyrouter's data, nor another account, nor anybody's home. The first of these that works is used, or
-the one picked on the credential:
+The CLI, its terminal and its updates run in a sandbox. There they have that directory, the programs of
+the system to read, and the network: not gyrouter's data, another account, anybody's home or the services
+of the machine. The first of these that works is used, or the one picked on the credential, which offers
+no others. Where none works, a CLI does not run until its sandbox is set to none.
 
-- **bubblewrap** on Linux. In Docker it needs `--cap-add SYS_ADMIN --security-opt seccomp=unconfined`.
-- **Landlock** on Linux 6.2 or newer needs nothing. On Docker Desktop for Mac it cannot see into a
-  bind-mounted data directory, and gyrouter falls back to no sandbox there.
-- **Seatbelt** on a Mac needs nothing. Whatever is picked, no CLI gets at the keychain there: its login is
-  a file in its directory, as on Linux.
-- **Docker**, a container for each, only when picked.
+| | In the default image, Coolify included | On the machine itself |
+|---|---|---|
+| bubblewrap | with `--cap-add SYS_ADMIN --security-opt seccomp=unconfined` | Linux, once installed |
+| Landlock | on a host with Linux 5.13 or newer | Linux 5.13 or newer |
+| Seatbelt | — | macOS |
+| Docker, a container for each CLI | — | with Docker, and only when picked |
+| To install the CLIs | nothing to set up | npm; for agy, curl |
+| Programs at a terminal | nothing to set up | tmux |
+
+- In Landlock agy cannot have its own tools: its shell wants a terminal, which is not there.
+- On Docker Desktop for Mac, Landlock does not work in a data directory mounted from the Mac.
+- In Seatbelt a CLI can see the names of files everywhere, and not what is in them.
+- Whatever is picked, no CLI gets at the keychain of a Mac: its login is a file in its directory, as on
+  Linux.
 
 ## Behind nginx or Caddy
 

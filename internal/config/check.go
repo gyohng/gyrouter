@@ -206,6 +206,10 @@ func (cr *Credential) check() error {
 			return errors.New("needs an image to run its container from")
 		}
 
+		if cr.Tools && cr.Sandbox == "none" {
+			return errors.New("can have the CLI's own tools only in a sandbox")
+		}
+
 	default:
 		return fmt.Errorf("does not know the access method %q", cr.Method)
 	}

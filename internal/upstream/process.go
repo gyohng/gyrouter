@@ -106,11 +106,8 @@ func (p *Local) Home(cr *config.Credential) string {
 	return dir
 }
 
-// own is what gyrouter itself keeps in a credential's home: tmp for its processes' temporary
-// files, scratch for the directories they run in.
-func (p *Local) own(cr *config.Credential, sub string) string {
-	return filepath.Join(p.Home(cr), ".gyrouter", sub)
-}
+// ownDir is what gyrouter keeps in a credential's home: the directories its processes run in.
+const ownDir = ".gyrouter"
 
 // path is the PATH of a credential's process that sets none of its own: what is installed in
 // its home first, then gyrouter's.
@@ -118,15 +115,18 @@ func path(home string) string {
 	return filepath.Join(home, ".local", "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
 }
 
-// Env is the environment of a credential's process, built from nothing: a vendor's key
-// in gyrouter's own environment must never stand in for a login.
-func (p *Local) Env(cr *config.Credential) []string {
+// Env is the environment of a credential's process in a scratch directory, where whatever is
+// temporary goes, built from nothing: a vendor's key in gyrouter's own environment must never
+// stand in for a login.
+func (p *Local) Env(cr *config.Credential, scratch string) []string {
 	home := p.Home(cr)
 
 	env := []string{
 		"HOME=" + home, "PATH=" + path(home), "TERM=xterm-256color",
 		"NPM_CONFIG_PREFIX=" + filepath.Join(home, ".local"),
-		"LANG=" + cmp.Or(os.Getenv("LANG"), "C.UTF-8"), "TMPDIR=" + p.own(cr, "tmp"),
+		"NPM_CONFIG_CACHE=" + filepath.Join(scratch, ".npm"), "TMPDIR=" + scratch,
+		"CLAUDE_CODE_TMPDIR=" + scratch, // or it is /tmp for Claude Code, whatever TMPDIR says
+		"LANG=" + cmp.Or(os.Getenv("LANG"), "C.UTF-8"),
 	}
 
 	for _, name := range []string{"USER", "LOGNAME"} {
@@ -144,47 +144,48 @@ func (p *Local) Env(cr *config.Credential) []string {
 }
 
 // Shell is a shell where a credential's processes run, for the operator to sign its CLI in or
-// to install it: in its home, with its environment, inside its sandbox.
-func (p *Local) Shell(cr *config.Credential) (*exec.Cmd, error) {
-	if err := os.MkdirAll(p.own(cr, "tmp"), 0o700); err != nil {
-		return nil, err
+// to install it: in its home, with its environment, inside its sandbox. ended clears up after it.
+func (p *Local) Shell(cr *config.Credential) (shell *exec.Cmd, ended func(), err error) {
+	dir, ended, err := p.scratch(cr)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	var (
 		home = p.Home(cr)
-		argv = p.nested(cr, home, []string{"sh"}, true)
-		err  error
+		argv = p.nested(cr, dir, []string{"sh", "-c", `cd "$HOME"; exec sh`}, true)
 	)
 
-	if cr.Sandbox != "docker" {
+	if cr.Sandbox != "docker" || inContainer() {
 		argv, err = p.confined(cr, home, []string{cmp.Or(os.Getenv("SHELL"), "/bin/sh")})
 		if err != nil {
-			return nil, err
+			ended()
+			return nil, nil, err
 		}
 	}
 
-	cmd := exec.Command(argv[0], argv[1:]...)
-	cmd.Dir, cmd.Env = home, p.Env(cr)
+	shell = exec.Command(argv[0], argv[1:]...)
+	shell.Dir, shell.Env = home, p.Env(cr, dir)
 
-	return cmd, nil
+	return shell, ended, nil
 }
 
-// scratch makes an empty directory for one request to run in, and returns how to remove it.
+// scratch makes an empty directory in the home for one request to run in, and returns how to
+// remove it, with all that was left there.
 func (p *Local) scratch(cr *config.Credential) (dir string, remove func(), err error) {
-	for _, sub := range []string{"tmp", "scratch"} {
-		if err := os.MkdirAll(p.own(cr, sub), 0o700); err != nil {
-			return "", nil, err
-		}
+	at := filepath.Join(p.Home(cr), ownDir)
+	if err := os.MkdirAll(at, 0o700); err != nil {
+		return "", nil, err
 	}
 
-	dir, err = os.MkdirTemp(p.own(cr, "scratch"), "")
+	dir, err = os.MkdirTemp(at, "")
 
 	return dir, func() { os.RemoveAll(dir) }, err
 }
 
 // command is argv made ready to run for a credential: in dir, with the credential's
-// environment, inside its sandbox, and in a process group of its own. Cancelling ctx
-// interrupts the group; reap ends whatever is left of it.
+// environment, inside its sandbox, and in a session of its own, with no hold on the terminal
+// gyrouter was started from. Cancelling ctx interrupts it; reap ends whatever is left of it.
 func (p *Local) command(
 	ctx context.Context, cr *config.Credential, dir string, argv []string,
 ) (*exec.Cmd, error) {
@@ -194,8 +195,8 @@ func (p *Local) command(
 	}
 
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Dir, cmd.Env = dir, p.Env(cr)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Dir, cmd.Env = dir, p.Env(cr, dir)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGINT) }
 	cmd.WaitDelay = 2 * time.Second
 

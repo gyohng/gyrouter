@@ -2,6 +2,9 @@ package upstream
 
 import (
 	"context"
+	"io"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,23 +19,42 @@ import (
 )
 
 // TestSandbox runs a script in each sandbox this machine has and looks at what it could
-// reach: its own home and the system, but neither gyrouter's data nor another account.
+// reach: its own home and the system, but neither gyrouter's data, nor another account, nor a
+// service of this machine.
 func TestSandbox(t *testing.T) {
 	const look = `cat > /dev/null
 echo mine > "$HOME/kept" && echo "its home is writable"
 cat "$DATA/config.json" 2>/dev/null || echo "no config"
 cat "$DATA/cli/other/login" 2>/dev/null || echo "no other account"
 touch /usr/gy-probe 2>/dev/null || echo "the system is read-only"
+curl -s --max-time 5 --unix-socket "$SERVICE" http://service || echo "no service"
 test -x /bin/sh && echo "the system is there"`
 
 	const want = "its home is writable\nno config\nno other account\n" +
-		"the system is read-only\nthe system is there\n"
+		"the system is read-only\nno service\nthe system is there\n"
+
+	// Not in the test's own directory, whose path is too long for a socket.
+	dir, err := os.MkdirTemp("", "gy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+
+	service, err := net.Listen("unix", filepath.Join(dir, "s"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer service.Close()
+
+	go http.Serve(service, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, "it reached the service\n")
+	}))
 
 	for _, mode := range []string{"bwrap", "landlock", "seatbelt"} {
 		t.Run(mode, func(t *testing.T) {
 			p := &Local{Dir: t.TempDir()}
 			cr := &config.Credential{ID: "c1", Method: "script", Sandbox: mode, Command: look}
-			cr.Env = "DATA=" + p.Dir
+			cr.Env = "DATA=" + p.Dir + "\nSERVICE=" + service.Addr().String()
 
 			other := filepath.Join(p.Dir, "cli", "other")
 			if err := os.MkdirAll(other, 0o700); err != nil {
@@ -135,6 +157,21 @@ func TestNoKeychain(t *testing.T) {
 	}
 }
 
+// Where no sandbox works a credential is not run without one unless it says so.
+func TestNoSandbox(t *testing.T) {
+	p := &Local{Dir: t.TempDir(), Sandbox: "none"}
+	cr := &config.Credential{ID: "c1", Name: "codex", Command: "sh"}
+
+	if _, err := p.Output(t.Context(), cr, "true"); err == nil {
+		t.Error("it runs without a sandbox, and nobody asked for that")
+	}
+
+	cr.Sandbox = "none"
+	if _, err := p.Output(t.Context(), cr, "true"); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestAroundData(t *testing.T) {
 	home := t.TempDir()
 
@@ -157,16 +194,17 @@ func TestNested(t *testing.T) {
 	got := strings.Join(p.nested(cr, home, []string{"claude", "-p"}, false), " ")
 
 	for _, want := range []string{
-		"docker run --rm --init -i -v " + home + ":" + home + " -w " + home + " ",
-		" -e HOME=" + home + " ",
-		" -e TOKEN_FILE=t ",
+		"docker run --rm --init -i --cap-drop ALL ",
+		" -v " + home + ":" + home + " -w " + home + " ",
+		" -e HOME ",
+		" -e TOKEN_FILE ", // and not what it is: anybody can read a command line
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s\nlacks %q", got, want)
 		}
 	}
 
-	if strings.Contains(got, "-e PATH=") || !strings.HasSuffix(got, ` "$@" claude -p`) {
+	if strings.Contains(got, "-e PATH ") || !strings.HasSuffix(got, ` "$@" claude -p`) {
 		t.Errorf("the image's own PATH, then the image and the command: %s", got)
 	}
 
@@ -180,7 +218,7 @@ func TestNested(t *testing.T) {
 
 	cr.Env += "\nPATH={dir}/bin:/usr/bin"
 	got = strings.Join(p.nested(cr, home, []string{"claude"}, false), " ")
-	if strings.Count(got, "-e PATH=") != 1 || !strings.Contains(got, "-e PATH="+home+"/bin:/usr/bin ") {
+	if !strings.Contains(got, "-e PATH ") {
 		t.Errorf("a PATH the credential sets goes in: %s", got)
 	}
 }

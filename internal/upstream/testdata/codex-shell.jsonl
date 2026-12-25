@@ -1,0 +1,5 @@
+{"type":"thread.started","thread_id":"t"}
+{"type":"item.started","item":{"id":"i0","type":"command_execution","command":"ls"}}
+{"type":"item.completed","item":{"id":"i0","type":"command_execution","command":"ls","exit_code":0}}
+{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"It is empty."}}
+{"type":"turn.completed","usage":{"input_tokens":5,"cached_input_tokens":0,"output_tokens":3,"reasoning_output_tokens":0}}

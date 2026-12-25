@@ -126,6 +126,7 @@ type turn struct {
 	dir   string // the scratch directory it runs in
 
 	inner  dialect.Reader  // claude, grok: reads the stream inside their envelope
+	spoke  bool            // and some of the answer has come
 	resets string          // claude: when the window that refused resets, in words
 	whole  map[string]bool // codex: the kinds a whole message went out in already
 	failed string          // codex: what went wrong last, which it may yet recover from
@@ -138,7 +139,7 @@ func (p *Local) cli(
 ) error {
 	d := drivers[cr.Driver]
 	t := &turn{local: p, cr: cr, ask: a, whole: map[string]bool{}}
-	t.flat = flatten(a.Request, d.system)
+	t.flat = flatten(a.Request, cr.Tools, d.system)
 
 	images, err := t.flat.shown(cr.Driver, d.images, cr.Driver != "codex")
 	if err != nil {
@@ -275,20 +276,18 @@ func claudeStart(t *turn) ([]string, string, error) {
 	args := []string{
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--model", t.ask.Model, "--system-prompt-file", system,
-		"--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands",
-		"--no-session-persistence", "--permission-mode", "dontAsk", "--max-turns", "1",
+		"--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands",
+		"--no-session-persistence", "--permission-mode", "dontAsk",
+	}
+
+	if t.cr.Tools {
+		args = append(args, "--allowedTools", "Bash,Read,Edit,Write,Glob,Grep,WebFetch,WebSearch")
+	} else {
+		args = append(args, "--tools", "", "--max-turns", "1")
 	}
 
 	return t.withEffort(args, "--effort"), t.userLine(`{"type":"user","message":%s}`, true), err
 }
-
-// grokTools are Grok Build's own tools. It took `--tools ""` for none until it did not, so
-// they are named one by one, and a stream that still lists any is refused by enveloped.
-const grokTools = "run_terminal_command,read_file,search_replace,list_dir,grep," +
-	"kill_command_or_subagent,todo_write,get_command_or_subagent_output,spawn_subagent," +
-	"scheduler_create,scheduler_delete,scheduler_list,monitor,search_tool,use_tool,workflow," +
-	"enter_plan_mode,exit_plan_mode,ask_user_question,send_feedback,web_search,web_fetch," +
-	"image_gen,image_edit,image_to_video,reference_to_video,write"
 
 func grokStart(t *turn) ([]string, string, error) {
 	prompt, err := t.file("prompt.txt", []byte(t.flat.prompt))
@@ -298,9 +297,14 @@ func grokStart(t *turn) ([]string, string, error) {
 
 	args := []string{
 		"--prompt-file", prompt, "--output-format", "streaming-messages-json",
-		"--include-partial-messages", "-m", t.ask.Model, "--disallowed-tools", grokTools,
-		"--permission-mode", "dontAsk", "--disable-web-search", "--no-memory", "--no-subagents",
-		"--max-turns", "1",
+		"--include-partial-messages", "-m", t.ask.Model, "--no-memory",
+	}
+
+	if t.cr.Tools {
+		args = append(args, "--always-approve")
+	} else {
+		args = append(args, "--disallowed-tools", grokTools, "--permission-mode", "dontAsk",
+			"--disable-web-search", "--no-subagents", "--max-turns", "1")
 	}
 
 	return t.withEffort(args, "--reasoning-effort"), "", nil
@@ -347,7 +351,7 @@ func enveloped(t *turn, line []byte) []dialect.Event {
 	switch l.Type {
 	case "system":
 		// A CLI that kept a tool could act on this machine for whoever sent the request.
-		if len(l.Tools) > 0 {
+		if len(l.Tools) > 0 && !t.cr.Tools {
 			message := "the CLI kept tools of its own: " + strings.Join(l.Tools, ", ")
 			return []dialect.Event{{Kind: "error", Err: &dialect.Error{Message: message}}}
 		}
@@ -362,7 +366,15 @@ func enveloped(t *turn, line []byte) []dialect.Event {
 		// The proof on a thought is good for the conversation the CLI held, not for the
 		// one the client holds.
 		for _, e := range t.inner.Read(dialect.Frame{Data: l.Event}) {
-			if e.Kind != "start" && e.Kind != "signature" && e.Kind != "redacted" {
+			switch {
+			case e.Kind == "start" || e.Kind == "signature" || e.Kind == "redacted":
+			case e.Kind == "call" || e.Kind == "args": // of a tool of its own
+			case e.Kind == "stop" && e.Stop == "tool": // whose result it goes on from
+				if t.spoke {
+					events = append(events, dialect.Event{Kind: "text", Text: "\n\n"})
+				}
+			default:
+				t.spoke = t.spoke || e.Kind == "text"
 				events = append(events, e)
 			}
 		}
@@ -408,10 +420,10 @@ func enveloped(t *turn, line []byte) []dialect.Event {
 }
 
 func codexStart(t *turn) ([]string, string, error) {
-	args := []string{
-		"exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", "read-only",
-		"-c", "web_search=disabled", "-m", t.ask.Model,
-	}
+	args := append([]string{
+		"exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", codexSandbox(t.cr),
+		"-m", t.ask.Model,
+	}, codexArgs(t.cr, t.dir)...)
 
 	if t.ask.Effort != "" {
 		args = append(args, "-c", "model_reasoning_effort="+t.ask.Effort)
@@ -487,6 +499,11 @@ func codexRead(t *turn, line []byte) []dialect.Event {
 	case l.Type == "item.completed" && l.Item.Type == "reasoning":
 		return t.message("thinking", l.Item.Text)
 
+	case l.Type == "item.started" && !t.cr.Tools && l.Item.Type != "agent_message" &&
+		l.Item.Type != "reasoning":
+		message := "codex reached for a tool of its own, " + l.Item.Type
+		return []dialect.Event{{Kind: "error", Err: &dialect.Error{Message: message}}}
+
 	case l.Type == "turn.completed":
 		u := l.Usage
 
@@ -512,6 +529,16 @@ func agyStart(t *turn) ([]string, string, error) {
 		"--input-format", "stream-json", "--output-format", "stream-json", "--model", t.ask.Model,
 	}
 
+	if t.cr.Tools {
+		args = append(args, "--dangerously-skip-permissions") // nobody is there to ask
+	} else {
+		if err := agyAgent(t.dir); err != nil {
+			return nil, "", err
+		}
+
+		args = append(args, "--agent", "plain", "--settings", agyDenies)
+	}
+
 	// It refuses an effort beside a model whose name ends in a level.
 	if _, level := leveled(t.ask.Model); level == "" {
 		args = t.withEffort(args, "--effort")
@@ -524,7 +551,7 @@ func agyStart(t *turn) ([]string, string, error) {
 }
 
 // agyRead reads a line of Antigravity's stream-json.
-func agyRead(_ *turn, line []byte) []dialect.Event {
+func agyRead(t *turn, line []byte) []dialect.Event {
 	type usage struct {
 		Input    int `json:"input_tokens"`
 		Output   int `json:"output_tokens"`
@@ -537,6 +564,7 @@ func agyRead(_ *turn, line []byte) []dialect.Event {
 		Step  struct {
 			Type string `json:"step_type"`
 			Text string `json:"text_delta"`
+			Tool string `json:"tool_name"`
 		} `json:"step_update"`
 		Result struct {
 			Status string `json:"status"`
@@ -552,6 +580,10 @@ func agyRead(_ *turn, line []byte) []dialect.Event {
 	switch {
 	case l.Event == "step_update" && l.Step.Type == "agent_response" && l.Step.Text != "":
 		return []dialect.Event{{Kind: "text", Text: l.Step.Text}}
+
+	case l.Event == "step_update" && l.Step.Type == "tool" && !t.cr.Tools:
+		message := "agy reached for a tool of its own, " + l.Step.Tool
+		return []dialect.Event{{Kind: "error", Err: &dialect.Error{Message: message}}}
 
 	case l.Event == "result" && l.Result.Status != "SUCCESS":
 		return []dialect.Event{{Kind: "error", Err: &dialect.Error{Message: l.Result.Error}}}

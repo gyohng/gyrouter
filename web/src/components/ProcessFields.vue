@@ -44,11 +44,11 @@ FoldSection(title="Home, sandbox and limits" :open="limiting")
       span.label Sandbox
       q-select(
         :model-value="form.sandbox || 'auto'"
-        :options="['auto', 'none', ...(state.boxes ?? [])]"
+        :options="sandboxes"
         options-dense
         outlined
         dense
-        @update:model-value="form.sandbox = $event"
+        @update:model-value="box"
       )
       span.hint {{ confined }}
     label.field(v-if="form.sandbox === 'docker'")
@@ -59,6 +59,14 @@ FoldSection(title="Home, sandbox and limits" :open="limiting")
       span.label Concurrent requests
       NumberInput.short(v-model="form.limit" :autofocus="limiting" placeholder="no limit")
       span.hint A request beyond it goes to the next target, or gets a 429 unless its policy waits for a free one.
+    .field.span2(v-if="hasTools")
+      q-toggle(v-model="form.tools" label="Let it use its own tools" :disable="!isBoxed" dense)
+      span.hint(v-if="!isBoxed") Only in a sandbox.
+      span.hint.risky(v-else-if="form.tools")
+        | Whoever has an API key, and any text that finds its way into a prompt, can have it run
+        | commands, change its files and send its login elsewhere. The sandbox keeps it from the
+        | rest of this machine, and from nothing else.
+      span.hint(v-else) Off, it only answers, as a model behind an API does. It has no shell and opens no files.
     .field
       q-toggle(v-model="form.shared" label="Limits are the account's" dense)
       span.hint For an account whose models share one quota: a refusal of one cools them all.
@@ -102,7 +110,7 @@ const RUNS: Record<string, string> = {
 const COMMAND: Record<string, string> = {
   cli: 'Fixed arguments included. The driver adds the rest.',
   acp: 'What starts the agent speaking the Agent Client Protocol on its stdio.',
-  tmux: 'The program the prompt is typed into. {model} is filled in.',
+  tmux: 'The program the prompt is typed into. {model} is filled in. It keeps its own tools, unless an argument here takes them away.',
   script:
     "Given to sh, with a chat completions body on its stdin: jq -r '.messages[-1].content' reads the question. What it prints is the answer, as text, a chat completion or a chat stream of data: lines.",
 }
@@ -110,14 +118,15 @@ const COMMAND: Record<string, string> = {
 const ENVIRONMENT =
   "One KEY=value per line; {dir} stands for the home. Of gyrouter's own environment only PATH, LANG and the user's name are passed on."
 
-const HIDDEN = 'the system read-only, no data directory, no other home'
+const INSIDE =
+  'its own home, the programs of the system, the network, and nothing else of this machine'
 
 const SANDBOXES: Record<string, string> = {
-  none: 'Nothing more: its own home and environment already keep accounts apart. On a Mac, still no keychain.',
-  landlock: `Landlock: ${HIDDEN}. Linux 6.2 or newer, no privileges.`,
-  bwrap: `bubblewrap: ${HIDDEN}. Needs user namespaces.`,
-  seatbelt: `Seatbelt, macOS's own: ${HIDDEN}. Programs on the PATH stay readable.`,
-  docker: 'A container of its own. The Docker daemon has to see the home at the same path.',
+  none: 'None: it gets at whatever gyrouter does, the keys of every credential included.',
+  landlock: `Landlock: ${INSIDE}.`,
+  bwrap: `bubblewrap: ${INSIDE}. Other processes are out of sight too.`,
+  seatbelt: `Seatbelt, macOS's own: ${INSIDE}.`,
+  docker: 'A container of its own, from an image you name.',
 }
 
 // The process half of a credential: a CLI, an agent, a terminal program or a script.
@@ -126,11 +135,12 @@ defineProps<{ limiting?: boolean }>() // it is the limit that is to be changed
 
 // What the closed section says.
 const set = computed(() => {
-  const { dir, sandbox, limit, shared } = form.value
+  const { dir, sandbox, tools, limit, shared } = form.value
   const list: string[] = []
 
   if (dir) list.push('home')
   if (sandbox) list.push(`sandbox: ${sandbox}`)
+  if (tools) list.push('its own tools')
   if (limit) list.push(`${limit} at once`)
   if (shared) list.push("limits are the account's")
 
@@ -143,10 +153,43 @@ const variables = computed(() => {
   return lines.map(l => l.split('=')[0])
 })
 
+const boxes = computed(() => state.boxes ?? [])
+
+const sandboxes = computed(() => (boxes.value.length ? ['auto', ...boxes.value, 'none'] : ['none']))
+
+const isBoxed = computed(() => form.value.sandbox !== 'none')
+
+const hasTools = computed(() => {
+  const { method, command, sandbox } = form.value
+  if (!['cli', 'acp'].includes(method)) return false
+
+  // agy runs a command only at a terminal it opens itself, and Landlock lets it open none.
+  const box = !sandbox || sandbox === 'auto' ? state.sandbox : sandbox
+  return !(box === 'landlock' && /^(\S*\/)?agy\b/.test(command))
+})
+
+function box(sandbox: string) {
+  form.value.sandbox = sandbox
+  if (sandbox === 'none') form.value.tools = false
+}
+
 const confined = computed(() => {
   const asked = form.value.sandbox || 'auto'
-  if (asked !== 'auto') return SANDBOXES[asked]
+  if (asked === 'none') return SANDBOXES.none
 
-  return `On this machine auto is ${state.sandbox}. ${SANDBOXES[state.sandbox] ?? ''}`
+  if (asked === 'auto') {
+    if (!boxes.value.length)
+      return 'No sandbox works on this machine, so it does not run. Choose none to run it without.'
+    return SANDBOXES[state.sandbox]
+  }
+
+  return boxes.value.includes(asked)
+    ? SANDBOXES[asked]
+    : `${asked} does not work on this machine, so it does not run.`
 })
 </script>
+
+<style lang="sass" scoped>
+.risky
+  color: var(--cooling)
+</style>

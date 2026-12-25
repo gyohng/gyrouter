@@ -35,7 +35,9 @@ type agent struct {
 	stop   context.CancelFunc
 	said   tail
 	images bool   // it takes images in a prompt
+	closes string // the method that ends a session, and forgets it where the agent can
 	codex  bool   // it is codex app-server
+	tools  bool   // it may use its own
 	launch string // what it was started with: a credential edited since has another
 
 	write sync.Mutex // one message at a time
@@ -146,7 +148,7 @@ func (p *Local) acp(
 	}
 	defer g.release()
 
-	f := flatten(a.Request, false)
+	f := flatten(a.Request, cr.Tools, false)
 
 	f.images, err = f.shown(cr.Name, g.images, false)
 	if err != nil {
@@ -165,7 +167,7 @@ func (p *Local) acp(
 	if err := g.call(ctx, "session/new", place, &session); err != nil {
 		return err
 	}
-	defer g.tell("session/close", map[string]string{"sessionId": session.ID})
+	defer g.tell(g.closes, map[string]string{"sessionId": session.ID})
 
 	// A session offers its models one way or the other, or answers with the only one it has.
 	if len(session.Models.Available) > 0 {
@@ -206,8 +208,10 @@ func (p *Local) acp(
 		case "agent_thought_chunk":
 			emit(dialect.Event{Kind: "thinking", Text: u.Content.Text})
 		case "tool_call":
-			own = u.Title
-			go g.notify("session/cancel", map[string]string{"sessionId": session.ID})
+			if !g.tools {
+				own = u.Title
+				go g.notify("session/cancel", map[string]string{"sessionId": session.ID})
+			}
 		}
 	}, a.Heard)
 
@@ -277,7 +281,7 @@ func (p *Local) offered(ctx context.Context, cr *config.Credential) ([]Listed, e
 	if err := g.call(ctx, "session/new", place, &session); err != nil {
 		return nil, err
 	}
-	defer g.tell("session/close", map[string]string{"sessionId": session.ID})
+	defer g.tell(g.closes, map[string]string{"sessionId": session.ID})
 
 	var models []Listed
 	for _, m := range session.Models.Available {
@@ -361,12 +365,25 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 	context.AfterFunc(ctx, remove)
 
 	g := &agent{
-		codex: cr.Driver == "codex", launch: launch(cr), stop: stop, answers: map[int]chan rpc{},
-		sessions: map[string]*session{}, gone: make(chan struct{}),
+		codex: cr.Driver == "codex", tools: cr.Tools, launch: launch(cr), stop: stop,
+		answers: map[int]chan rpc{}, sessions: map[string]*session{}, gone: make(chan struct{}),
 	}
 	g.rest = time.AfterFunc(idle, g.retire)
 
-	g.cmd, err = p.command(ctx, cr, dir, strings.Fields(cr.Command))
+	if !cr.Tools {
+		cr, err = stripped(*cr, dir)
+		if err != nil {
+			stop()
+			return nil, err
+		}
+	}
+
+	argv := strings.Fields(cr.Command)
+	if g.codex {
+		argv = append(argv, codexArgs(cr, dir)...)
+	}
+
+	g.cmd, err = p.command(ctx, cr, dir, argv)
 	if err != nil {
 		stop()
 		return nil, err
@@ -388,6 +405,9 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 			Prompt struct {
 				Image bool `json:"image"`
 			} `json:"promptCapabilities"`
+			Session struct {
+				Delete jsontext.Value `json:"delete"`
+			} `json:"sessionCapabilities"`
 		} `json:"agentCapabilities"`
 	}
 
@@ -417,6 +437,11 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 
 	g.images = hello.Capabilities.Prompt.Image || g.codex
 
+	g.closes = "session/close"
+	if hello.Capabilities.Session.Delete != nil {
+		g.closes = "session/delete"
+	}
+
 	if g.codex {
 		g.notify("initialized", nil)
 	}
@@ -426,7 +451,7 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 
 // launch is what an agent is started from.
 func launch(cr *config.Credential) string {
-	return fmt.Sprint(cr.Command, cr.Env, cr.Dir, cr.Driver, cr.Sandbox, cr.Image)
+	return fmt.Sprint(cr.Command, cr.Env, cr.Dir, cr.Driver, cr.Sandbox, cr.Image, cr.Tools)
 }
 
 // hold and release count the requests an agent is serving: it rests only when there are
@@ -527,6 +552,9 @@ func (g *agent) take(m rpc) {
 			s.tell(m)
 		}
 
+	case m.Method == "session/request_permission" && g.tools:
+		go g.send(rpc{ID: m.ID, Result: allowed(m.Params)})
+
 	// The agent asks for something of ours — a permission, a file, a terminal. It gets none.
 	case m.Method != "" && m.ID != nil:
 		// Not from here, where what it says is read: it may have to be read for it to take more in.
@@ -544,6 +572,30 @@ func (g *agent) take(m rpc) {
 			ch <- m
 		}
 	}
+}
+
+// allowed answers an agent that asks whether it may use a tool: this once, where it offers that.
+func allowed(params jsontext.Value) jsontext.Value {
+	var asked struct {
+		Options []struct {
+			ID   string `json:"optionId"`
+			Kind string `json:"kind"`
+		} `json:"options"`
+	}
+	_ = json.Unmarshal(params, &asked)
+
+	var chosen string
+	for _, o := range asked.Options {
+		if o.Kind == "allow_once" || o.Kind == "allow_always" && chosen == "" {
+			chosen = o.ID
+		}
+	}
+
+	answer, _ := json.Marshal(map[string]any{
+		"outcome": map[string]string{"outcome": "selected", "optionId": chosen},
+	})
+
+	return answer
 }
 
 // session is where what the agent says of one goes.

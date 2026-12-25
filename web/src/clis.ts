@@ -4,6 +4,7 @@ import type { Credential } from '@/stores/config'
 export type Cli = {
   login: string
   isOurs: boolean // to install and update: one given by its path is not
+  installer: string // the program that does
 }
 
 // How each CLI signs in where there is no browser beside it.
@@ -17,9 +18,16 @@ const LOGINS: Record<string, string> = {
 
 export function cliOf({ command }: Credential): Cli | undefined {
   const path = command.split(' ')[0]!,
-    login = LOGINS[path.slice(path.lastIndexOf('/') + 1)]
+    name = path.slice(path.lastIndexOf('/') + 1),
+    login = LOGINS[name]
 
-  return login ? { login: `${path} ${login}`, isOurs: !path.includes('/') } : undefined
+  if (!login) return
+
+  return {
+    login: `${path} ${login}`,
+    isOurs: !path.includes('/'),
+    installer: name === 'agy' ? 'curl' : 'npm',
+  }
 }
 
 export type Version = {

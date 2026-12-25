@@ -71,6 +71,7 @@ type Credential struct {
 	Env     string `json:"env,omitzero"`    // KEY=value per line
 	Sandbox string `json:"sandbox,omitzero"`
 	Image   string `json:"image,omitzero"`
+	Tools   bool   `json:"tools,omitzero"` // cli, acp: it may use its own, and is no longer only a model
 
 	Headers string                    `json:"headers,omitzero"` // Name: value per line
 	Extra   map[string]jsontext.Value `json:"extra,omitempty"`  // by request kind
