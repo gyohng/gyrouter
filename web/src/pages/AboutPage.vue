@@ -5,9 +5,7 @@ q-page.page
   .about
     GyroMark(:size="72")
     h2.wordmark gyrouter
-    p.lead One address for every model you have, and it keeps its balance: when one account runs out, the next one answers.
-
-    p Made with care by George Yohng, whose home page has more to find: audio tools and other software, articles, pictures and music. Come and have a look around.
+    p.lead A self-hosted router for language models. When one account runs out, requests go to the next.
 
     .lane.justify-center
       q-btn(
