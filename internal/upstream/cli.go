@@ -423,7 +423,7 @@ func codexStart(t *turn) ([]string, string, error) {
 	args := append([]string{
 		"exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", codexSandbox(t.cr),
 		"-m", t.ask.Model,
-	}, codexArgs(t.cr, t.dir)...)
+	}, t.local.codexArgs(t.cr, t.dir)...)
 
 	if t.ask.Effort != "" {
 		args = append(args, "-c", "model_reasoning_effort="+t.ask.Effort)

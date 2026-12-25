@@ -34,6 +34,7 @@ type Settings struct {
 	PublicURL    string    `json:"publicURL"`
 	RequireKey   bool      `json:"requireKey"`
 	PrivateAdmin bool      `json:"privateAdmin"`
+	OptOut       bool      `json:"optOut"` // of vendors' telemetry and training, as far as it goes
 	Tailscale    Tailscale `json:"tailscale"`
 	Log          Log       `json:"log"`
 }

@@ -208,7 +208,8 @@ text "Hello there, friend!"
 usage in=3222 out=9 read=9472 write=0 thought=3
 stop end
 `,
-			args: "-c web_search=disabled -c features={shell_tool=false,",
+			args: "-c analytics.enabled=false -c feedback.enabled=false -c web_search=disabled " +
+				"-c features={shell_tool=false,",
 		},
 		{
 			name: "codex out of quota", driver: "codex", env: "REPLAY=codex-failed.jsonl\nEXIT=1",
@@ -357,10 +358,18 @@ func TestEnvironment(t *testing.T) {
 	home := filepath.Join(p.Dir, "cli", "c1")
 	env, _ := os.ReadFile(filepath.Join(home, "env"))
 
-	for _, want := range []string{"HOME=" + home, "STATE=" + home + "/state", "TMPDIR=" + home} {
+	for _, want := range []string{
+		"HOME=" + home, "STATE=" + home + "/state", "TMPDIR=" + home,
+		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "GROK_TELEMETRY_ENABLED=0",
+	} {
 		if !strings.Contains(string(env), want) {
 			t.Errorf("the environment lacks %s:\n%s", want, env)
 		}
+	}
+
+	p.OptOut = func() bool { return false }
+	if left := p.Env(cr, home); slices.Contains(left, "DISABLE_TELEMETRY=1") {
+		t.Errorf("telemetry is off though nobody opted out: %v", left)
 	}
 
 	if strings.Contains(string(env), "ANTHROPIC_API_KEY") {

@@ -316,6 +316,7 @@ func processes(dir string, cfg *config.File, log *slog.Logger) (*upstream.Local,
 	}
 
 	local := &upstream.Local{Dir: dir, Log: log}
+	local.OptOut = func() bool { return cfg.Snapshot().Settings.OptOut }
 
 	local.Homes = func() []string {
 		var homes []string

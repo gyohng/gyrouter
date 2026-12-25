@@ -87,6 +87,23 @@ func TestEffort(t *testing.T) {
 			want: `{"model":"m","reasoning_effort":"high",` + hi + `}`,
 		},
 		{
+			name: "OpenRouter is kept from providers that train, whatever the client says",
+			edit: func(c *config.Config) { c.Credentials[0].BaseURL += "?at=openrouter.ai" },
+			path: "/chat/completions",
+			body: `{"model":"one","provider":{"sort":"price","data_collection":"allow"},` + hi + `}`,
+			want: `{"model":"m","provider":{"sort":"price","data_collection":"deny"},` + hi + `}`,
+		},
+		{
+			name: "unless the operator has not opted out",
+			edit: func(c *config.Config) {
+				c.Credentials[0].BaseURL += "?at=openrouter.ai"
+				c.Settings.OptOut = false
+			},
+			path: "/chat/completions",
+			body: `{"model":"one","provider":{"data_collection":"allow"},` + hi + `}`,
+			want: `{"model":"m","provider":{"data_collection":"allow"},` + hi + `}`,
+		},
+		{
 			name: "one it lacks is replaced where it stands",
 			edit: efforts(some), path: "/chat/completions",
 			body: `{"model":"one","reasoning_effort":"medium",` + hi + `}`,

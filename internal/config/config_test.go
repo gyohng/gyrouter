@@ -205,7 +205,7 @@ func TestFile(t *testing.T) {
 	}
 
 	before := f.Snapshot()
-	if before.Policy("") == nil || !before.Settings.RequireKey {
+	if before.Policy("") == nil || !before.Settings.RequireKey || !before.Settings.OptOut {
 		t.Fatal("a fresh config lacks its defaults")
 	}
 

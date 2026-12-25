@@ -26,10 +26,11 @@ type terms struct {
 	compat  config.Compat
 	efforts map[string]string
 	know    quirk.Learned
+	optOut  bool // of being trained on
 }
 
-func termsOf(l route.Leaf, to string, know quirk.Learned) terms {
-	t := terms{to: to, know: know, efforts: levels(l)}
+func termsOf(l route.Leaf, to string, know quirk.Learned, optOut bool) terms {
+	t := terms{to: to, know: know, optOut: optOut, efforts: levels(l)}
 
 	t.compat = l.Credential.Compat.Over(l.Target.Compat).Over(config.Compat{
 		Thinking: know.Thinking, MaxTokens: know.MaxTokens, NoDeveloper: know.NoDeveloper,
@@ -150,6 +151,11 @@ func (t terms) fit(o *shallow.Object, l route.Leaf, in effort.Intent, how effort
 		if !quirk.Needs(o, name) { // the request that taught it may have asked for less
 			o.Delete(name)
 		}
+	}
+
+	// Unless told not to, OpenRouter also asks providers that train on what they are sent.
+	if t.optOut && strings.Contains(l.Credential.BaseURL, "openrouter.ai") {
+		o.Merge([]byte(`{"provider":{"data_collection":"deny"}}`))
 	}
 
 	extra(o, l, t.to)

@@ -29,6 +29,7 @@ type Local struct {
 	Sandbox   string          // what the auto sandbox is on this machine; Check finds it
 	Sandboxes []string        // and which others work here
 	Homes     func() []string // the homes credentials were given by hand, to hide from one another
+	OptOut    func() bool     // whether to switch the CLIs' telemetry off, as is done without it
 
 	starts sync.Map // of *sync.Mutex by credential: held while its agent is started
 
@@ -127,6 +128,9 @@ func (p *Local) Env(cr *config.Credential, scratch string) []string {
 		"NPM_CONFIG_CACHE=" + filepath.Join(scratch, ".npm"), "TMPDIR=" + scratch,
 		"CLAUDE_CODE_TMPDIR=" + scratch, // or it is /tmp for Claude Code, whatever TMPDIR says
 		"LANG=" + cmp.Or(os.Getenv("LANG"), "C.UTF-8"),
+	}
+	if p.optsOut() {
+		env = append(env, unwatched...)
 	}
 
 	for _, name := range []string{"USER", "LOGNAME"} {

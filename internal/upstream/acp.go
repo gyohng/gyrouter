@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -322,7 +323,7 @@ func (p *Local) agent(cr *config.Credential) (*agent, error) {
 	p.mu.Unlock()
 
 	// An agent started from settings since changed is left to finish and rest.
-	if g != nil && g.launch == launch(cr) && g.hold() {
+	if g != nil && g.launch == p.launch(cr) && g.hold() {
 		return g, nil
 	}
 
@@ -365,7 +366,7 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 	context.AfterFunc(ctx, remove)
 
 	g := &agent{
-		codex: cr.Driver == "codex", tools: cr.Tools, launch: launch(cr), stop: stop,
+		codex: cr.Driver == "codex", tools: cr.Tools, launch: p.launch(cr), stop: stop,
 		answers: map[int]chan rpc{}, sessions: map[string]*session{}, gone: make(chan struct{}),
 	}
 	g.rest = time.AfterFunc(idle, g.retire)
@@ -379,8 +380,12 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 	}
 
 	argv := strings.Fields(cr.Command)
-	if g.codex {
-		argv = append(argv, codexArgs(cr, dir)...)
+
+	switch {
+	case g.codex:
+		argv = append(argv, p.codexArgs(cr, dir)...)
+	case p.optsOut() && filepath.Base(Program(cr)) == "agy":
+		argv = append(argv, "--disable-telemetry") // which only `agy acp` has
 	}
 
 	g.cmd, err = p.command(ctx, cr, dir, argv)
@@ -450,8 +455,9 @@ func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
 }
 
 // launch is what an agent is started from.
-func launch(cr *config.Credential) string {
-	return fmt.Sprint(cr.Command, cr.Env, cr.Dir, cr.Driver, cr.Sandbox, cr.Image, cr.Tools)
+func (p *Local) launch(cr *config.Credential) string {
+	return fmt.Sprint(cr.Command, cr.Env, cr.Dir, cr.Driver, cr.Sandbox, cr.Image, cr.Tools,
+		p.optsOut())
 }
 
 // hold and release count the requests an agent is serving: it rests only when there are

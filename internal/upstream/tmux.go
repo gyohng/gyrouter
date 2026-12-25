@@ -56,9 +56,12 @@ func (p *Local) tmux(
 
 	// tmux itself runs as it is; what it shows a terminal to runs in the sandbox, started
 	// on the model asked for where its command names one: claude --model {model}.
-	command := strings.ReplaceAll(cr.Command, "{model}", a.Model)
+	argv := strings.Fields(strings.ReplaceAll(cr.Command, "{model}", a.Model))
+	if p.optsOut() && filepath.Base(argv[0]) == "codex" {
+		argv = append(argv, codexUnwatched...)
+	}
 
-	program, err := p.confined(cr, dir, strings.Fields(command))
+	program, err := p.confined(cr, dir, argv)
 	if err != nil {
 		return err
 	}

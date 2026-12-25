@@ -53,6 +53,7 @@ func defaults() *Config {
 	return &Config{
 		Settings: Settings{
 			RequireKey: true,
+			OptOut:     true,
 			Tailscale:  Tailscale{Hostname: "gyrouter"},
 			Log:        Log{Bodies: true, Days: 70, BodyRows: 2000},
 		},

@@ -564,7 +564,7 @@ func (c *call) send(ctx context.Context, l route.Leaf, step *Step) *route.Failur
 		var (
 			out outgoing
 			err error
-			t   = termsOf(l, to, know)
+			t   = termsOf(l, to, know, c.cfg.Settings.OptOut)
 		)
 
 		if pipe {

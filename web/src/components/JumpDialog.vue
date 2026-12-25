@@ -76,6 +76,7 @@ const PARTS = [
   ['/settings', 'Change password', 'password', ''],
   ['/settings', 'Require a key', 'require-key', ''],
   ['/settings', 'Keep the admin UI private', 'private', ''],
+  ['/settings', 'Opt out of telemetry and training', 'opt-out', 'privacy data tracking'],
   ['/settings', 'Public URL', 'public-url', 'address domain'],
   ['/settings', 'Keep requests for', 'keep-requests', 'log days history retention delete disk'],
   ['/settings', 'Keep bodies', 'keep-bodies', 'log'],

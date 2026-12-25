@@ -11,6 +11,18 @@ import (
 // Its own read files and run commands for whoever holds an API key, so it is started without
 // them, before the model is told of any, unless its credential lets it keep them.
 
+// unwatched is what keeps the CLIs from reporting on their use. Some take any value for a yes.
+var unwatched = []string{
+	"DO_NOT_TRACK=1", "DISABLE_TELEMETRY=1", "DISABLE_ERROR_REPORTING=1", "DISABLE_FEEDBACK_COMMAND=1",
+	"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+	"GROK_TELEMETRY_ENABLED=0", "GROK_TELEMETRY_TRACE_UPLOAD=0", "GROK_FEEDBACK_ENABLED=0",
+}
+
+// codexUnwatched is the same for Codex, which reads no variable for it.
+var codexUnwatched = []string{"-c", "analytics.enabled=false", "-c", "feedback.enabled=false"}
+
+func (p *Local) optsOut() bool { return p.OptOut == nil || p.OptOut() }
+
 // What Codex is never to do here: fetch a hundred megabytes of plugins, start a daemon, or keep
 // what nobody comes back to.
 const codexQuiet = "apps=false,plugins=false,remote_plugin=false,tool_suggest=false," +
@@ -23,8 +35,12 @@ const codexBare = "shell_tool=false,unified_exec=false,view_image=false,multi_ag
 
 // codexArgs are for Codex however it is run. Its databases are of threads nobody comes back to,
 // and go with the directory it runs in.
-func codexArgs(cr *config.Credential, dir string) []string {
+func (p *Local) codexArgs(cr *config.Credential, dir string) []string {
 	args := []string{"-c", "sqlite_home=" + dir}
+	if p.optsOut() {
+		args = append(args, codexUnwatched...)
+	}
+
 	if cr.Tools {
 		return append(args, "-c", "features={"+codexQuiet+"}")
 	}
