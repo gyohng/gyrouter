@@ -31,52 +31,29 @@ func (p *Local) tmux(
 		return err
 	}
 
+	if err := p.silence(cr); err != nil {
+		return err
+	}
+
 	dir, remove, err := p.scratch(cr)
 	if err != nil {
 		return err
 	}
 	defer remove()
 
-	var (
-		ready   = regexp.MustCompile(cr.Ready)
-		session = "gy-" + strings.ToLower(rand.Text()[:8])
-		sockets = filepath.Join(p.Dir, "tmux") // whoever reaches one is out of the sandbox
-		socket  = filepath.Join(sockets, session)
-		env     = p.Env(cr, dir)
-	)
+	ready := regexp.MustCompile(cr.Ready)
 
-	if err := os.MkdirAll(sockets, 0o700); err != nil {
-		return err
-	}
-
-	bin, err := exec.LookPath("tmux") // on this machine, whatever the PATH of the credential
-	if err != nil {
-		return errors.New("tmux is not installed: it is on no PATH gyrouter has")
-	}
-
-	// tmux itself runs as it is; what it shows a terminal to runs in the sandbox, started
-	// on the model asked for where its command names one: claude --model {model}.
+	// It is started on the model asked for where its command names one: claude --model {model}.
 	argv := strings.Fields(strings.ReplaceAll(cr.Command, "{model}", a.Model))
 	if p.optsOut() && filepath.Base(argv[0]) == "codex" {
 		argv = append(argv, codexUnwatched...)
 	}
 
-	program, err := p.confined(cr, dir, argv)
+	t, err := p.terminal(cr, dir, p.Env(cr, dir), argv)
 	if err != nil {
 		return err
 	}
-
-	run := func(stdin string, args ...string) (string, error) {
-		cmd := exec.Command(bin, append([]string{"-S", socket}, args...)...)
-		cmd.Dir, cmd.Env, cmd.Stdin = dir, env, strings.NewReader(stdin)
-
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			err = fmt.Errorf("tmux %s: %s", args[0], strings.TrimSpace(string(out)))
-		}
-
-		return string(out), err
-	}
+	defer t.close()
 
 	// settled waits until the screen shows the idle prompt and has stopped changing. One that
 	// stands still for the patience given, if any, is not going to; a blank one is yet to begin.
@@ -84,8 +61,8 @@ func (p *Local) tmux(
 		last, since := "", time.Now()
 
 		for {
-			shown, err := run("", "display-message", "-p", "-t", session, "#{pane_dead}", ";",
-				"capture-pane", "-p", "-J", "-S", "-", "-t", session)
+			shown, err := t.run("", "display-message", "-p", "-t", t.session, "#{pane_dead}", ";",
+				"capture-pane", "-p", "-J", "-S", "-", "-t", t.session)
 			if err != nil {
 				return "", err
 			}
@@ -114,17 +91,6 @@ func (p *Local) tmux(
 		}
 	}
 
-	// A program that ends leaves its last words on the screen.
-	open := []string{"start-server", ";", "set-option", "-g", "remain-on-exit", "on", ";",
-		"new-session", "-d", "-s", session, "-x", "200", "-y", "50"}
-	if _, err := run("", append(open, program...)...); err != nil {
-		return err
-	}
-	defer func() {
-		run("", "kill-server")
-		os.Remove(socket)
-	}()
-
 	before, err := settled(time.Minute)
 	if err != nil {
 		return err
@@ -135,11 +101,11 @@ func (p *Local) tmux(
 
 	// Pasted as a bracketed paste, the prompt's own newlines do not submit it.
 	for _, step := range [][]string{
-		{"load-buffer", "-b", session, "-"},
-		{"paste-buffer", "-p", "-d", "-b", session, "-t", session},
-		{"send-keys", "-t", session, "Enter"},
+		{"load-buffer", "-b", t.session, "-"},
+		{"paste-buffer", "-p", "-d", "-b", t.session, "-t", t.session},
+		{"send-keys", "-t", t.session, "Enter"},
 	} {
-		if _, err := run(f.prompt, step...); err != nil {
+		if _, err := t.run(f.prompt, step...); err != nil {
 			return err
 		}
 	}
@@ -171,6 +137,65 @@ func (p *Local) tmux(
 	}
 
 	return nil
+}
+
+// terminal is a tmux server of its own, showing a terminal to one program.
+type terminal struct {
+	bin, socket, session string
+
+	dir string
+	env []string
+}
+
+// terminal starts a program in one. tmux itself runs as it is, the program in the sandbox.
+func (p *Local) terminal(
+	cr *config.Credential, dir string, env, argv []string,
+) (*terminal, error) {
+	sockets := filepath.Join(p.Dir, "tmux") // whoever reaches one is out of the sandbox
+	if err := os.MkdirAll(sockets, 0o700); err != nil {
+		return nil, err
+	}
+
+	bin, err := exec.LookPath("tmux") // on this machine, whatever the PATH of the credential
+	if err != nil {
+		return nil, errors.New("tmux is not installed: it is on no PATH gyrouter has")
+	}
+
+	program, err := p.confined(cr, dir, argv)
+	if err != nil {
+		return nil, err
+	}
+
+	session := "gy-" + strings.ToLower(rand.Text()[:8])
+	t := &terminal{
+		bin: bin, socket: filepath.Join(sockets, session), session: session, dir: dir, env: env,
+	}
+
+	// A program that ends leaves its last words on the screen.
+	open := []string{"start-server", ";", "set-option", "-g", "remain-on-exit", "on", ";",
+		"new-session", "-d", "-s", session, "-x", "200", "-y", "50"}
+	if _, err := t.run("", append(open, program...)...); err != nil {
+		return nil, err
+	}
+
+	return t, nil
+}
+
+func (t *terminal) run(stdin string, args ...string) (string, error) {
+	cmd := exec.Command(t.bin, append([]string{"-S", t.socket}, args...)...)
+	cmd.Dir, cmd.Env, cmd.Stdin = t.dir, t.env, strings.NewReader(stdin)
+
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		err = fmt.Errorf("tmux %s: %s", args[0], strings.TrimSpace(string(out)))
+	}
+
+	return string(out), err
+}
+
+func (t *terminal) close() {
+	t.run("", "kill-server")
+	os.Remove(t.socket)
 }
 
 // typed drops from a prompt what would end the paste and go on as keys pressed.

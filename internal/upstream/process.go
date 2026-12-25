@@ -35,6 +35,7 @@ type Local struct {
 
 	mu     sync.Mutex
 	agents map[string]*agent // acp: the agent running for a credential
+	silent map[string]string // agy: what a credential was launched from when its telemetry was seen off
 
 	seeing  sync.Mutex
 	windows map[string]seen // by credential

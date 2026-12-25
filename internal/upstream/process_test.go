@@ -32,6 +32,8 @@ func TestMain(m *testing.M) {
 		os.Exit(126)
 	case mode == "repl":
 		fakeREPL()
+	case strings.HasPrefix(mode, "agy") && len(os.Args) == 1:
+		fakeAgy(mode)
 	case strings.HasPrefix(mode, "codex"):
 		fakeCodex(mode)
 	case mode != "":

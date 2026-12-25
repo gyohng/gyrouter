@@ -98,9 +98,13 @@ send its login elsewhere. A program run at a terminal, over tmux, keeps the tool
 
 **Opt out of telemetry and training**, in the settings, is on from the start. The CLIs are then started
 with their telemetry off, and OpenRouter is told to leave out the providers that collect what they are sent.
-It goes no further than that. `agy` has a switch for it only as an agent, so it is run as `agy acp`; reading
-its usage still reports. Whether a vendor trains on a subscription is set in the account, which the
-credential's page leads to. Custom endpoints, agents and scripts do as they please.
+`agy` has a switch for it only as an agent, so it is run as `agy acp`; reading its usage still reports.
+
+Whether a vendor trains on a subscription is set in the account, which the credential's page leads to. For
+Antigravity gyrouter sees to it: before it first asks `agy`, and after a sign-in, it opens `/config` in tmux
+and switches **Enable Telemetry** off, for the whole account. A credential where it cannot see it off is not
+used. Some models want it on, and are not to be had then. Custom endpoints, agents and scripts do as they
+please.
 
 Everything a CLI credential has is in one directory, `cli/<id>` in the data directory: the CLI itself,
 its login and its settings. So several accounts of one vendor run side by side, each signed in and
@@ -120,7 +124,7 @@ no others. Where none works, a CLI does not run until its sandbox is set to none
 | Seatbelt | — | macOS |
 | Docker, a container for each CLI | — | with Docker, and only when picked |
 | To install the CLIs | nothing to set up | npm; for agy, curl |
-| Programs at a terminal | nothing to set up | tmux |
+| Programs at a terminal, and Antigravity | nothing to set up | tmux |
 
 - In Landlock agy cannot have its own tools: its shell wants a terminal, which is not there.
 - On Docker Desktop for Mac, Landlock does not work in a data directory mounted from the Mac.

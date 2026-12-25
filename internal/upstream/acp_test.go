@@ -165,25 +165,6 @@ func fakeAgent(mode string) {
 	}
 }
 
-// Only as an agent can agy be kept from reporting on its use.
-func TestAgyOptedOut(t *testing.T) {
-	p := &Local{Dir: t.TempDir()}
-	t.Cleanup(p.Stop)
-
-	cr := &config.Credential{ID: "c1", Name: "Agy", Method: "cli", Driver: "agy",
-		Command: os.Args[0], Env: "GY_FAKE=agy"}
-
-	got, err := asked(t, p, cr, hello, "")
-	if err != nil || !strings.Contains(got, "Hello from s1") {
-		t.Errorf("got %q, %v; want the agent's answer", got, err)
-	}
-
-	models, err := p.Models(t.Context(), cr)
-	if err != nil || len(models) != 1 || models[0].ID != "m-1" || len(models[0].Efforts) == 0 {
-		t.Errorf("models = %+v, %v; want the agent's, with agy's efforts", models, err)
-	}
-}
-
 func TestACPEdited(t *testing.T) {
 	p := &Local{Dir: t.TempDir()}
 	t.Cleanup(p.Stop)

@@ -353,9 +353,14 @@ func (p *Local) LetGo(credential string) {
 	defer p.mu.Unlock()
 
 	delete(p.agents, credential)
+	delete(p.silent, credential)
 }
 
 func (p *Local) startAgent(cr *config.Credential) (*agent, error) {
+	if err := p.silence(cr); err != nil {
+		return nil, err
+	}
+
 	dir, remove, err := p.scratch(cr)
 	if err != nil {
 		return nil, err

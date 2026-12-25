@@ -28,7 +28,7 @@ const TRAINING: Record<string, Cli['training']> = {
     at: 'https://chatgpt.com/#settings',
   },
   agy: {
-    says: 'Google uses what this account sends to improve its models, unless Enable Telemetry is off in /config of agy.',
+    says: 'Google uses what this account sends to improve its models, unless Enable Telemetry is off in /config of agy. While gyrouter opts out, it switches it off.',
     at: 'https://antigravity.google/docs/settings',
   },
   grok: { says: 'Whether xAI trains on what this account sends is set in /privacy of grok.' },
