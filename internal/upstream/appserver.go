@@ -112,7 +112,7 @@ func (p *Local) thread(
 			case "userMessage", "reasoning":
 			default:
 				own = c.Item.Type
-				stop(c.Turn)
+				go stop(c.Turn)
 			}
 
 		case "item/agentMessage/delta":

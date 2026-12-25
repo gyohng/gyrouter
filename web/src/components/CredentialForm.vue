@@ -59,9 +59,8 @@ q-form(ref="editor" :inert="isHeld" @submit="keep()")
   ProcessFields(v-if="isProcess" :key="`${isAtLimit}`" :model-value="form" :limiting="isAtLimit")
   CliVersion(
     v-if="item.id && cli?.isOurs"
-    :key="`${item.command} ${item.sandbox} ${isAtTerminal}`"
+    :key="[item.command, item.sandbox, item.dir, item.image, item.env, isAtTerminal].join(' ')"
     :credential="item.id"
-    @installed="installed"
   )
   section.sec(v-if="!isProcess")
     header
@@ -528,11 +527,6 @@ async function loggedIn(byLogin: boolean) {
   }
 
   await signedIn()
-}
-
-// What kept it from answering may have been that it was missing.
-async function installed() {
-  if (cooling.value.length) await attempt(() => reset(props.item.id))
 }
 
 async function signedIn() {

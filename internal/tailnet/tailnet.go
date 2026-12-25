@@ -218,6 +218,9 @@ func (n *Node) Dial(ctx context.Context, network, address string) (net.Conn, err
 	n.mu.Unlock()
 
 	if host, _, err := net.SplitHostPort(address); err == nil && srv != nil && hasPeer(ctx, srv, host) {
+		ctx, cancel := context.WithTimeout(ctx, dialer.Timeout)
+		defer cancel()
+
 		return srv.Dial(ctx, network, address)
 	}
 
@@ -248,7 +251,7 @@ func hasPeer(ctx context.Context, srv *tsnet.Server, host string) bool {
 	}
 
 	st, err := lc.Status(ctx)
-	if err != nil {
+	if err != nil || st.BackendState != ipn.Running.String() {
 		return false
 	}
 

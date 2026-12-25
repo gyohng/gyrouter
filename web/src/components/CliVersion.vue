@@ -21,7 +21,6 @@ import { install, versionOf, type Version } from '@/clis'
 
 // Which version of its CLI a credential runs, and the latest at a click.
 const props = defineProps<{ credential: string }>()
-const emit = defineEmits<{ installed: [] }>()
 
 const version = ref<Version>(),
   failure = ref(''),
@@ -44,12 +43,11 @@ const said = computed(() => {
 async function update() {
   isInstalling.value = true
 
-  const isDone = await attempt(async () => {
+  await attempt(async () => {
     version.value = await install(props.credential)
   })
 
   isInstalling.value = false
-  if (isDone) emit('installed')
 }
 
 onMounted(async () => {

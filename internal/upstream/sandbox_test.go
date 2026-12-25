@@ -135,13 +135,17 @@ func TestNoKeychain(t *testing.T) {
 	}
 }
 
-func TestLandlockAroundData(t *testing.T) {
+func TestAroundData(t *testing.T) {
 	home := t.TempDir()
-	p := &Local{Dir: filepath.Join(home, "gyrouter"), Sandboxes: []string{"landlock"}}
-	cr := &config.Credential{Name: "codex", Sandbox: "landlock", Dir: home}
 
-	if _, err := p.confined(cr, home, []string{"true"}); err == nil {
-		t.Error("a home that holds gyrouter's data is taken for a confined one")
+	for _, mode := range []string{"landlock", "seatbelt"} {
+		p := &Local{Dir: filepath.Join(home, "gyrouter"), Sandboxes: []string{mode}}
+		cr := &config.Credential{Name: "codex", Sandbox: mode, Dir: home}
+		os.MkdirAll(p.Dir, 0o700)
+
+		if _, err := p.confined(cr, home, []string{"/bin/sh"}); err == nil {
+			t.Errorf("%s takes a home that holds gyrouter's data for a confined one", mode)
+		}
 	}
 }
 

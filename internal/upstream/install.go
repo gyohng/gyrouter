@@ -34,7 +34,8 @@ func Installer(cr *config.Credential) string {
 	case packages[name] != "":
 		return "npm install -g " + packages[name] + "@latest"
 	case name == "agy":
-		return `curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- --dir "$HOME/.local/bin"`
+		return `bash -o pipefail -c 'curl -fsSL https://antigravity.google/cli/install.sh | ` +
+			`bash -s -- --dir "$HOME/.local/bin"'`
 	}
 
 	return ""

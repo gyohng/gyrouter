@@ -101,6 +101,13 @@ const noKeychain = `(version 1)(allow default)(deny mach-lookup ` +
 func (p *Local) wrapped(
 	mode string, cr *config.Credential, home string, argv []string,
 ) ([]string, error) {
+	// Landlock only allows, so it cannot take the data back out of a home that holds it. Seatbelt
+	// can, but not once a directory around it is moved.
+	if (mode == "landlock" || mode == "seatbelt") && isWithin(real(home), real(p.Dir)) {
+		return nil, fmt.Errorf("%s cannot hide gyrouter's data, which is inside %s: "+
+			"give %s another home, or another sandbox", mode, home, cr.Name)
+	}
+
 	switch mode {
 	case "bwrap":
 		mounts := [][]string{{"--bind", home, home}}
@@ -122,12 +129,6 @@ func (p *Local) wrapped(
 		return append(wrap, argv...), nil
 
 	case "landlock":
-		// Landlock only allows, so it cannot take the data back out of a home that holds it.
-		if isWithin(home, p.Dir) {
-			return nil, fmt.Errorf("landlock cannot hide gyrouter's data, which is inside %s: "+
-				"give %s another home, or another sandbox", home, cr.Name)
-		}
-
 		self, err := os.Executable()
 		wrap := append([]string{self, "confine", home}, p.hidden(home)...)
 
@@ -151,13 +152,19 @@ func (p *Local) wrapped(
 func (p *Local) profile(cr *config.Credential, home, bin string) string {
 	rules := map[string]string{}
 
+	readable := programs(bin, p.Env(cr))
+	if own, err := p.find(cr, Program(cr)); err == nil { // which a shell may start
+		readable = append(readable, programs(own, nil)...)
+	}
+
+	for _, dir := range readable {
+		rules[real(dir)] = "allow"
+	}
+
 	for _, dir := range p.hidden(home) {
 		rules[real(dir)] = "deny"
 	}
-
-	for _, dir := range append(programs(bin, p.Env(cr)), home) {
-		rules[real(dir)] = "allow"
-	}
+	rules[real(home)] = "allow"
 
 	quoted := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
 

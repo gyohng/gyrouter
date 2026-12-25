@@ -311,8 +311,8 @@ func (r *Router) keep(m *config.Model, t *config.Target, session string) {
 	}
 }
 
-// keeper is which of m's live targets has a conversation, or -1: none does, or it cools down,
-// and then the strategy picks another.
+// keeper is which of m's live targets has a conversation, or -1: none does, or it failed and
+// has not answered since, and then the strategy picks another.
 func (r *Router) keeper(m *config.Model, live []int, session string) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -324,7 +324,9 @@ func (r *Router) keeper(m *config.Model, live []int, session string) int {
 
 	return slices.IndexFunc(live, func(i int) bool {
 		t := &m.Targets[i]
-		return placed(t) == p.target && (t.Use != "" || !r.isCooling(t))
+		hasFailed := r.cooling[t.Credential+"/"+t.Model] != nil || r.cooling[t.Credential] != nil
+
+		return placed(t) == p.target && !hasFailed
 	})
 }
 

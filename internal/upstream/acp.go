@@ -207,7 +207,7 @@ func (p *Local) acp(
 			emit(dialect.Event{Kind: "thinking", Text: u.Content.Text})
 		case "tool_call":
 			own = u.Title
-			g.notify("session/cancel", map[string]string{"sessionId": session.ID})
+			go g.notify("session/cancel", map[string]string{"sessionId": session.ID})
 		}
 	}, a.Heard)
 
@@ -529,7 +529,8 @@ func (g *agent) take(m rpc) {
 
 	// The agent asks for something of ours — a permission, a file, a terminal. It gets none.
 	case m.Method != "" && m.ID != nil:
-		g.send(rpc{ID: m.ID, Error: &rpcError{Code: -32601, Message: "this client grants nothing"}})
+		// Not from here, where what it says is read: it may have to be read for it to take more in.
+		go g.send(rpc{ID: m.ID, Error: &rpcError{Code: -32601, Message: "this client grants nothing"}})
 
 	case m.ID != nil:
 		id, _ := strconv.Atoi(string(m.ID))

@@ -907,11 +907,18 @@ func TestKeep(t *testing.T) {
 	say("x", "b/m")
 	say("z", "c/m")
 
+	// One that broke off is not gone back to, though its short cooldown is over by then.
+	f.fails["c/m"] = &Failure{Class: Server, Final: true}
+	say("z", "c/m")
+	delete(f.fails, "c/m")
+	f.clock = f.clock.Add(time.Minute)
+	say("z", "a/m") // whose turn it is
+
 	// After an hour its cache is gone, and it is as good as new.
 	f.clock = f.clock.Add(2 * time.Hour)
-	say("x", "a/m")
+	say("x", "b/m")
 
 	f.cfg.Policy("round-robin").Roam = true
-	say("x", "b/m")
 	say("x", "c/m")
+	say("x", "a/m")
 }

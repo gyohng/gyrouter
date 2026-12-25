@@ -171,7 +171,6 @@ func run(log *slog.Logger) error {
 
 		events.SignIn(credential, failure)
 	}
-	go tokens.Keep(context.Background())
 
 	api := &proxy.Server{
 		Config: cfg, Router: router, Store: kept, Log: log, Local: local, Tokens: tokens,
@@ -186,7 +185,8 @@ func run(log *slog.Logger) error {
 	node := &tailnet.Node{Dir: filepath.Join(dir, "tailscale"), Log: log}
 	node.Changed = func(tailnet.Status) { events.State("tailscale", func() any { return node.Status() }) }
 
-	upstream.Dial = node.Dial
+	upstream.Dial = node.Dial // before anything is asked
+	go tokens.Keep(context.Background())
 
 	ui := &admin.Server{
 		Config: cfg, Router: router, Store: kept, Proxy: api, Events: events, Quota: limits,
@@ -309,7 +309,7 @@ func processes(dir string, cfg *config.File, log *slog.Logger) (*upstream.Local,
 		var homes []string
 		for _, cr := range cfg.Snapshot().Credentials {
 			if cr.Dir != "" {
-				homes = append(homes, cr.Dir)
+				homes = append(homes, local.Home(&cr))
 			}
 		}
 

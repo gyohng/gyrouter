@@ -30,7 +30,7 @@ func (s *Server) terminal(w http.ResponseWriter, r *http.Request) {
 	defer conn.CloseNow()
 
 	install := upstream.Installer(cr)
-	if cr.Sandbox == "docker" { // its image may have it
+	if cr.Sandbox == "docker" && install != "" { // its image may have it
 		install = "command -v " + upstream.Program(cr) + " || " + install
 	}
 
@@ -143,6 +143,8 @@ func (s *Server) version(w http.ResponseWriter, r *http.Request) {
 			refuse(w, http.StatusBadGateway, err)
 			return
 		}
+
+		s.Router.Reset(cr.ID) // it may have failed for want of it
 	}
 
 	reply(w, http.StatusOK, s.Proxy.Local.Version(ctx, cr))
