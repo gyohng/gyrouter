@@ -32,8 +32,10 @@ section.sec
       span.label Command
       q-input.mono(v-model="form.command" outlined dense)
       span.hint {{ COMMAND[form.method] }}
-      span.hint(v-if="training")
-        | {{ training.says }} #[a(v-if="training.at" :href="training.at" target="_blank" rel="noopener") Look there]
+      span.hint.risky(v-if="cli?.terms")
+        | {{ cli.terms.says }} #[a(:href="cli.terms.at" target="_blank" rel="noopener") Read them]
+      span.hint(v-if="cli?.training")
+        | {{ cli.training.says }} #[a(v-if="cli.training.at" :href="cli.training.at" target="_blank" rel="noopener") Look there]
 
 FoldSection(title="Home, sandbox and limits" :open="limiting")
   .cols
@@ -136,7 +138,7 @@ const SANDBOXES: Record<string, string> = {
 const form = defineModel<Credential>({ required: true })
 defineProps<{ limiting?: boolean }>() // it is the limit that is to be changed
 
-const training = computed(() => cliOf(form.value)?.training)
+const cli = computed(() => cliOf(form.value))
 
 // What the closed section says.
 const set = computed(() => {
