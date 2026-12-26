@@ -16,7 +16,7 @@ COPY --from=web /src/web/dist ./web/dist
 # Go takes the version from the repository, which Coolify removes. Its history is fetched then, and
 # used if these are the files of its last commit, but for the two that Coolify rewrites.
 RUN git rev-parse HEAD >/dev/null 2>&1 || { rm -rf .git \
-    && git clone -qn --filter=tree:0 https://github.com/gyohng/gyrouter /tmp/history \
+    && git clone -qn https://github.com/gyohng/gyrouter /tmp/history \
     && mv /tmp/history/.git . && git reset -q \
     && git diff --quiet -- . ':!Dockerfile' ':!docker-compose.yml' && git checkout -q .; } \
     || rm -rf .git
