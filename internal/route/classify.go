@@ -171,6 +171,7 @@ var (
 	waitPhrase = regexp.MustCompile(
 		`(?i)(?:try again in|retry after|resets? in)\s+((?:\d+(?:\.\d+)?\s*[a-z]+\s*)+)`)
 	waitMoment = regexp.MustCompile(`resets at (\d[\dT:+Z-]+)`)
+	waitClock  = regexp.MustCompile(`[Tt]ry again at (?:(\w+ \d+)[a-z]{2}, (\d{4}) )?(\d+:\d\d [AP]M)`)
 	waitPart   = regexp.MustCompile(`(\d+(?:\.\d+)?)\s*([a-z]+)`)
 )
 
@@ -247,6 +248,10 @@ func fromBody(body []byte, now time.Time) time.Duration {
 		return until(string(m[1]), now)
 	}
 
+	if m := waitClock.FindStringSubmatch(string(body)); m != nil {
+		return untilClock(m[1], m[2], m[3], now)
+	}
+
 	m := waitPhrase.FindSubmatch(body)
 	if m == nil {
 		return 0
@@ -260,6 +265,21 @@ func fromBody(body []byte, now time.Time) time.Duration {
 	}
 
 	return total
+}
+
+// untilClock reads a moment as Codex words it, by the clock of this machine: 9:58 PM, with the
+// day, Dec 26, and the year where that is not today.
+func untilClock(day, year, clock string, now time.Time) time.Duration {
+	if day == "" {
+		day, year = now.Format("Jan 2"), now.Format("2006")
+	}
+
+	at, err := time.ParseInLocation("Jan 2 2006 3:04 PM", day+" "+year+" "+clock, now.Location())
+	if err != nil {
+		return 0
+	}
+
+	return at.Sub(now)
 }
 
 // unit reads s, sec, seconds, m, min, minutes and the like.

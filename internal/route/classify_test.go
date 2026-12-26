@@ -208,6 +208,16 @@ func TestClassify(t *testing.T) {
 			wait:   62500 * time.Millisecond,
 		},
 		{
+			name:   "Codex's moment on another day",
+			status: 200,
+			body: "You've hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase " +
+				"more credits or try again at Dec 23rd, 2026 9:58 PM.",
+			class: Quota,
+			wait:  81*time.Hour + 58*time.Minute,
+		},
+		{name: "Codex's moment today", status: 200, class: Quota, wait: 9*time.Hour + 58*time.Minute,
+			body: "You've hit your usage limit. Try again at 9:58 PM."},
+		{
 			name:   "resets in, spelled out",
 			status: 429,
 			body:   `{"error":{"message":"Weekly limit reached, resets in 3 hours 20 minutes"}}`,
