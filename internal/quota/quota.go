@@ -41,6 +41,10 @@ type Reading struct {
 	Refused string `json:"refused,omitzero"`
 	Error   string `json:"error,omitzero"` // why there is nothing to show
 	At      int64  `json:"at"`             // unix ms; of the response, for the headers kind
+
+	// HasRoom is set by a kind that tells of everything an account can be refused for, when
+	// none of it is spent.
+	HasRoom bool `json:"-"`
 }
 
 // kind is a path on the host a credential points at, and what its answer says.

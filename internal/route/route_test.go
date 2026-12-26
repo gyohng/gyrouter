@@ -373,6 +373,33 @@ func TestRestore(t *testing.T) {
 	}
 }
 
+func TestRenewed(t *testing.T) {
+	f := newFixture(t)
+	f.fails["a/m"] = &Failure{Class: Quota, Wait: 72 * time.Hour}
+	f.fails["b/m"] = &Failure{Class: Auth}
+	f.expect("one", "a/m b/m", "auth")
+
+	left := func() (keys string) {
+		cooling, _ := f.r.State()
+		for _, c := range cooling {
+			keys += c.Key + " "
+		}
+
+		return keys
+	}
+
+	f.r.Renewed("a", f.clock.Add(-time.Second))
+	if got := left(); got != "a/m b " {
+		t.Errorf("after a reading older than the refusal: %q", got)
+	}
+
+	f.r.Renewed("a", f.clock.Add(time.Second))
+	f.r.Renewed("b", f.clock.Add(time.Second))
+	if got := left(); got != "b " {
+		t.Errorf("after a newer one: %q", got)
+	}
+}
+
 func TestComboTriesATargetOnce(t *testing.T) {
 	f := newFixture(t)
 	for _, key := range []string{"a/m", "b/m", "c/m"} {

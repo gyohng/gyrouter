@@ -869,6 +869,25 @@ func (r *Router) Reset(key string) {
 	}
 }
 
+// Renewed ends the cooldowns for quota of a credential that were booked before at, when its
+// account was seen to have quota left.
+func (r *Router) Renewed(credential string, at time.Time) {
+	r.mu.Lock()
+
+	n := len(r.cooling)
+	maps.DeleteFunc(r.cooling, func(k string, c *cooldown) bool {
+		isOf := k == credential || strings.HasPrefix(k, credential+"/")
+		return isOf && c.class == Quota && c.booked.Before(at)
+	})
+	isOver := len(r.cooling) < n
+
+	r.mu.Unlock()
+
+	if isOver && r.Changed != nil {
+		r.Changed()
+	}
+}
+
 // sleep waits for d and reports whether ctx is still alive.
 func sleep(ctx context.Context, d time.Duration) bool {
 	t := time.NewTimer(d)

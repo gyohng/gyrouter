@@ -107,6 +107,10 @@ func codex(out []byte) (Reading, error) {
 		Name      string  `json:"limitName"`
 		Primary   *window `json:"primary"`
 		Secondary *window `json:"secondary"`
+
+		// what no window shows, such as credits that ran out
+		Reached     string `json:"rateLimitReachedType"`
+		IsOverSpend bool   `json:"spendControlReached"`
 	}
 
 	var got struct {
@@ -126,9 +130,13 @@ func codex(out []byte) (Reading, error) {
 		}
 	}
 
-	var r Reading
+	r := Reading{HasRoom: true}
 
 	for _, l := range limits {
+		if l.Reached != "" || l.IsOverSpend {
+			r.HasRoom = false
+		}
+
 		for _, w := range []*window{l.Primary, l.Secondary} {
 			if w == nil {
 				continue
@@ -140,6 +148,7 @@ func codex(out []byte) (Reading, error) {
 			}
 
 			r.Quotas = append(r.Quotas, Quota{name, w.Used, 100, "%", w.Resets * 1000})
+			r.HasRoom = r.HasRoom && w.Used < 100
 		}
 	}
 

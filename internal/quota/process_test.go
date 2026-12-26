@@ -96,6 +96,18 @@ func TestCodex(t *testing.T) {
 		t.Errorf("got  %s\nwant %s", show(got), want)
 	}
 
+	for said, want := range map[string]bool{
+		`"primary":{"usedPercent":0}`:                                                            true,
+		`"primary":{"usedPercent":100}`:                                                          false,
+		`"primary":{"usedPercent":0},"secondary":{"usedPercent":100}`:                            false,
+		`"primary":{"usedPercent":0},"spendControlReached":true`:                                 false,
+		`"primary":{"usedPercent":0},"rateLimitReachedType":"workspace_member_credits_depleted"`: false,
+	} {
+		if got, err := codex([]byte(`{"rateLimits":{` + said + `}}`)); err != nil || got.HasRoom != want {
+			t.Errorf("%s has room: %v, %v", said, got.HasRoom, err)
+		}
+	}
+
 	if _, err := codex([]byte(`{"rateLimits":{}}`)); err == nil {
 		t.Error("an account without limits reads as one with figures")
 	}

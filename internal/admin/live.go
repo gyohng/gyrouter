@@ -574,6 +574,11 @@ func (s *Server) readQuota(w http.ResponseWriter, r *http.Request) {
 	t := cfg.Trackers[i]
 	got := read(r.Context(), t, cfg.Credential(t.Credential))
 
+	// A limit can start over before the refusal said it would.
+	if got.HasRoom {
+		s.Router.Renewed(t.Credential, time.UnixMilli(got.At))
+	}
+
 	// One asked for later may have come first, and is what the others are to see.
 	s.Events.Quota(s.Quota.Known([]config.Tracker{t}))
 	reply(w, http.StatusOK, got)
