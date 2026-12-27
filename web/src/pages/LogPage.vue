@@ -131,19 +131,19 @@ q-page.page
           table.grid.dense.pick.log(v-else)
             thead
               tr
-                th(scope="col" style="width: 2.9%" aria-label="Outcome")
-                th(scope="col" style="width: 9.8%") Time
-                th(scope="col" style="width: 8.4%") Key
-                th(scope="col" style="width: 14%") Model
-                th(scope="col" style="width: 15%") Credential → upstream
-                th.spare(scope="col" style="width: 9%") API
-                th.r(scope="col" style="width: 5.6%") In
-                th.r.spare(scope="col" style="width: 5.9%") Cached
-                th.r(scope="col" style="width: 5.1%") Out
-                th.r(scope="col" style="width: 5%") Tok/s
-                th.r.spare(scope="col" style="width: 5.9%" title="Time to first byte") TTFB
-                th(scope="col" style="width: 6.6%") Duration
-                th.r(scope="col" style="width: 7.3%") Cost $
+                th(scope="col" style="width: 28px" aria-label="Outcome")
+                th(scope="col" style="width: 96px") Time
+                th(scope="col" style="width: 8%") Key
+                th(scope="col" style="width: max(118px, 14cqw)") Model
+                th(scope="col") Credential → upstream
+                th.spare(scope="col" style="width: 88px") API
+                th.r(scope="col" style="width: 54px") In
+                th.r.spare(scope="col" style="width: 58px") Cached
+                th.r(scope="col" style="width: 48px") Out
+                th.r(scope="col" style="width: 48px") Tok/s
+                th.r.spare(scope="col" style="width: 56px" title="Time to first byte") TTFB
+                th(scope="col" style="width: 70px") Duration
+                th.r(scope="col" style="width: 72px") Cost $
             tbody(v-walk)
               tr(v-for="r in busy" :key="`running ${r.id}`")
                 td
