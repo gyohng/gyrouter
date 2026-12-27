@@ -82,6 +82,20 @@ func (t tap) Write(p []byte) (int, error) {
 
 func (t tap) Unwrap() http.ResponseWriter { return t.ResponseWriter }
 
+// keep has the log hold the payloads of a request that was read, whatever becomes of it.
+func (c *call) keep() {
+	if !c.cfg.Settings.Log.Bodies {
+		return
+	}
+
+	c.kept = &store.Bodies{Request: c.body}
+	c.w = tap{c.w, &c.response}
+
+	if c.fields == nil {
+		c.kept.Request = note(c.r.Header.Get("Content-Type"))
+	}
+}
+
 // textual reports whether a body of this type is one to keep in the log as it is.
 func textual(contentType string) bool {
 	media, _, _ := mime.ParseMediaType(contentType)
@@ -118,9 +132,10 @@ func (s *Server) serve(ep endpoint) http.HandlerFunc {
 
 		k := key(r, cfg)
 		if k == nil {
-			unauthorized(w, r, ep, cfg)
 			if off := cfg.Key(secret(r)); off != nil {
 				s.turnedOff(ep, w, r, off)
+			} else {
+				unauthorized(w, r, ep, cfg)
 			}
 
 			return
@@ -130,11 +145,17 @@ func (s *Server) serve(ep endpoint) http.HandlerFunc {
 	}
 }
 
-// turnedOff logs a request refused for its key, whose holder may come to ask about it.
+// turnedOff refuses a request for its key, and logs it: the holder may come to ask about it.
 func (s *Server) turnedOff(ep endpoint, w http.ResponseWriter, r *http.Request, k *config.Key) {
 	c := &call{s: s, ep: ep, w: w, r: r, cfg: s.Config.Snapshot(), key: k, began: time.Now()}
 
 	name, err := c.read()
+	if err == nil {
+		c.keep()
+	}
+
+	unauthorized(c.w, r, ep, c.cfg)
+
 	if err != nil {
 		return
 	}
@@ -172,6 +193,8 @@ func (s *Server) answer(ep endpoint, w http.ResponseWriter, r *http.Request, k *
 		refuse(w, ep, http.StatusBadRequest, "invalid_request_error", "", err.Error())
 		return
 	}
+
+	c.keep()
 
 	m := c.cfg.Model(name)
 	if base, level := effort.Named(name); m == nil && c.cfg.Model(base) != nil {
@@ -238,15 +261,6 @@ func (c *call) run(m *config.Model) {
 
 	// With its key, this finds the request in the log.
 	c.w.Header().Set("X-Gyrouter-Began", strconv.FormatInt(c.began.UnixMilli(), 10))
-
-	if c.cfg.Settings.Log.Bodies {
-		c.kept = &store.Bodies{Request: c.body}
-		c.w = tap{c.w, &c.response}
-
-		if c.fields == nil {
-			c.kept.Request = note(c.r.Header.Get("Content-Type"))
-		}
-	}
 
 	c.prepare()
 
@@ -347,6 +361,7 @@ func (s *Server) Try(ctx context.Context, m *config.Model) Trial {
 	c.body = fmt.Appendf(nil, body, m.ID)
 	c.fields, _ = shallow.Parse(c.body)
 
+	c.keep()
 	c.run(m)
 
 	return Trial{heard.status, heard.body.String(), c.trace, time.Since(c.began).Milliseconds()}

@@ -88,9 +88,7 @@ section.sec(v-if="isCounted")
         router-link(:to="{ path: '/models', query: { model: row.served, price: '' } }") Set a price
 
 section.sec(v-if="isBare")
-  p.hint(v-if="row.error === 'key_limit'") Refused for the key's limit. Its content was not kept.
-  p.hint(v-else-if="/^(key_off$|model_)/.test(row.error)") It went no further, and its content was not kept.
-  p.hint(v-else)
+  p.hint
     | The content of this request is not kept.
     |
     router-link(to="/settings#keep-bodies") The settings

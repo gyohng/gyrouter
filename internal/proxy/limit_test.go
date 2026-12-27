@@ -120,6 +120,34 @@ func TestKeyOffLogged(t *testing.T) {
 	}
 }
 
+// What is refused before any target is asked is kept as well: what was sent, and what was said.
+func TestRefusedKept(t *testing.T) {
+	w := newWorld(t, func(c *config.Config) {
+		c.Keys = append(c.Keys, config.Key{ID: "k4", Name: "slow", Key: "gy-slow", Enabled: true, Rate: 1})
+	})
+
+	w.post("/v1/chat/completions", ask, "Authorization", "Bearer gy-slow")
+
+	for i, tt := range []struct{ key, body, says string }{
+		{"gy-off", ask, keyOff},
+		{"gy-slow", ask, "limited to 1 a minute"},
+		{"gy-slow", `{"model":"nope"}`, "nope does not exist"},
+	} {
+		got := w.post("/v1/chat/completions", tt.body, "Authorization", "Bearer "+tt.key)
+		row := w.logged(i + 2)[0]
+
+		kept, err := w.store.Bodies(row.ID)
+		if err != nil || kept == nil {
+			t.Fatalf("%s: kept %v, %v", tt.says, kept, err)
+		}
+
+		if string(kept.Request) != tt.body || string(kept.Response) != got.body ||
+			!strings.Contains(got.body, tt.says) {
+			t.Errorf("%s: kept %s and %s", tt.says, kept.Request, kept.Response)
+		}
+	}
+}
+
 // A model that is not there and one its key may not use are answered alike, and logged apart.
 func TestNoModelLogged(t *testing.T) {
 	w := newWorld(t, func(c *config.Config) {
