@@ -771,8 +771,8 @@ func TestWait(t *testing.T) {
 	f := newFixture(t)
 	f.r.now = time.Now
 
-	f.fails["a/m"] = &Failure{Class: Overloaded}
-	f.expect("waits", "a/m", Overloaded)
+	f.fails["a/m"] = &Failure{Class: Server}
+	f.expect("waits", "a/m", Server)
 
 	delete(f.fails, "a/m")
 
@@ -781,6 +781,48 @@ func TestWait(t *testing.T) {
 
 	if waited := time.Since(began); waited < 20*time.Millisecond || waited > 500*time.Millisecond {
 		t.Errorf("waited %v", waited)
+	}
+}
+
+// A limit that lifts while a request waits is asked again, as often as the wait allows.
+func TestWaitForLimit(t *testing.T) {
+	f := newFixture(t)
+	f.r.now = time.Now
+	m := f.cfg.Model("one")
+	m.Policy = "patient"
+
+	ask := func(class Class, limited int) (asked int, end *Failure) {
+		end = f.r.Walk(t.Context(), f.cfg, m, func() string { return "" },
+			func(context.Context, Leaf) *Failure {
+				if asked++; asked <= limited {
+					return &Failure{Class: class}
+				}
+
+				return nil
+			}, nil)
+
+		return asked, end
+	}
+
+	for _, class := range []Class{RateLimit, Overloaded} {
+		if asked, end := ask(class, 3); asked != 4 || end != nil {
+			t.Errorf("%s: asked %d times, and ended in %v", class, asked, end)
+		}
+	}
+
+	f.cfg.Policy("patient").Wait = config.Duration(100 * time.Millisecond)
+
+	asked, end := ask(RateLimit, 1000)
+	if asked < 3 || asked > 8 || end == nil || end.Class != RateLimit || end.Wait <= 0 || end.Lasting {
+		t.Errorf("asked %d times, and ended in %+v", asked, end)
+	}
+
+	f.r.Reset("a")
+	f.r.Reset("b")
+	f.cfg.Policy("patient").Backoff = 0
+
+	if asked, _ := ask(RateLimit, 1000); asked != 2 {
+		t.Errorf("with no backoff, asked %d times", asked)
 	}
 }
 

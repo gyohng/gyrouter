@@ -226,7 +226,7 @@ type walk struct {
 	try     Try
 	pass    Pass
 
-	tried   map[string]bool // a target reachable through two branches is attempted once
+	tried   map[string]bool // a target reachable through two branches is attempted once, a limited one again
 	passed  map[string]bool // and told of once, when it is passed over
 	most    int             // the targets it may try; 0 for all
 	spent   int             // the targets tried that did more than refuse the request
@@ -339,6 +339,16 @@ func (w *walk) goPast(l Leaf, why Class, left time.Duration) {
 	w.pass(l, why, left)
 }
 
+// later notes when a leaf may be asked, and why not now.
+func (w *walk) later(until time.Time, why reason) {
+	if w.soonest.IsZero() || until.Before(w.soonest) {
+		w.soonest, w.why = until, why
+	}
+
+	w.isPassing = w.isPassing || !why.isLasting
+	w.isFull = w.isFull && why.class == ""
+}
+
 // attempt tries one leaf, again after a dropped connection or a server error — one of
 // those should not bench an account — and reports whether the walk is over.
 func (w *walk) attempt(ctx context.Context, l Leaf) bool {
@@ -349,13 +359,7 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 
 	claim, until, why := w.r.take(l, w.past)
 	if claim == nil {
-		if w.soonest.IsZero() || until.Before(w.soonest) {
-			w.soonest, w.why = until, why
-		}
-
-		w.isPassing = w.isPassing || !why.isLasting
-		w.isFull = w.isFull && why.class == ""
-
+		w.later(until, why)
 		w.goPast(l, why.class, until.Sub(w.r.now()))
 
 		return false
@@ -388,7 +392,19 @@ func (w *walk) attempt(ctx context.Context, l Leaf) bool {
 
 	w.r.give(l, claim, f)
 
-	if until, isLasting := w.r.cools(l); !until.IsZero() {
+	until, isLasting := w.r.cools(l)
+	isLimited := f != nil && (f.Class == RateLimit || f.Class == Overloaded)
+
+	switch {
+	case until.IsZero():
+
+	// A limit may lift while the request waits, and then its target is asked again. With no
+	// backoff it would be asked without a pause.
+	case isLimited && until.After(w.r.now()):
+		w.tried[l.key()], w.passed[l.key()] = false, true
+		w.later(until, reason{f.Class, f.Message, isLasting})
+
+	default:
 		w.back = earlier(w.back, until)
 		w.isBack = w.isBack || !isLasting
 	}
