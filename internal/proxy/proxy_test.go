@@ -66,7 +66,7 @@ func newWorld(t testing.TB, edit func(c *config.Config)) *world {
 			})
 		}
 
-		c.Policies[0].Retries = 0
+		c.Policies[0].Retries, c.Policies[0].Wait = 0, 0
 
 		c.Models = []config.Model{
 			{ID: "one", Targets: []config.Target{

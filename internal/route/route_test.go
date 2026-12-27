@@ -71,7 +71,7 @@ func newFixture(t *testing.T) *fixture {
 		})
 
 		base := c.Policies[0]
-		base.Retries = 0
+		base.Retries, base.Wait = 0, 0
 		c.Policies = nil
 
 		policies := []string{

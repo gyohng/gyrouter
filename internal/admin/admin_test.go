@@ -94,6 +94,14 @@ func newDesk(t *testing.T) *desk {
 		t.Fatal(err)
 	}
 
+	err = cfg.Update(func(c *config.Config) error {
+		c.Policies[0].Wait = 0 // what is refused is refused at once
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	events := new(Events)
 	cfg.Saved = events.Config
 

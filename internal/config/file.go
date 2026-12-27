@@ -64,6 +64,7 @@ func defaults() *Config {
 			Retries:   1,
 			Backoff:   Duration(2 * time.Second),
 			Probe:     Duration(5 * time.Minute),
+			Wait:      Duration(30 * time.Second),
 			FirstByte: Duration(2 * time.Minute),
 			Idle:      Duration(5 * time.Minute),
 		}},
