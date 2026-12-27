@@ -70,6 +70,7 @@ export type Target = {
   use?: string
   parked?: boolean // kept in the list, and not tried
   weight?: number // its part of the requests where they are weighted; none is 1
+  limit?: number // how many requests at once it takes; the credential's own limit holds too
 
   extra: Extra
   compat: Compat

@@ -151,6 +151,7 @@ type Target struct {
 	Use        string `json:"use,omitzero"`
 	Parked     bool   `json:"parked,omitzero"` // kept in the list, and not tried
 	Weight     int    `json:"weight,omitzero"` // its part of the requests where they are weighted; 0 is 1
+	Limit      int    `json:"limit,omitzero"`  // of this model at once, beside the credential's own limit
 
 	Extra   map[string]jsontext.Value `json:"extra,omitempty"`
 	Compat  Compat                    `json:"compat,omitzero"`

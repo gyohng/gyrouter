@@ -309,6 +309,8 @@ func (c *Config) checkModel(m *Model) error {
 			return fmt.Errorf("target %d names a credential that does not exist", i+1)
 		case t.Weight < 0:
 			return fmt.Errorf("target %d cannot have a negative weight", i+1)
+		case t.Limit < 0:
+			return fmt.Errorf("target %d cannot have a negative concurrency limit", i+1)
 		}
 
 		if err := checkTuning(t.Extra, t.Compat); err != nil {

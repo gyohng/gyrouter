@@ -154,6 +154,11 @@
       .hint Its models could not be listed, so type the name. {{ refusals.get(t.credential) }}
 
     .more(v-if="open.has(t)")
+      label.field
+        span.label Concurrent requests
+        NumberInput.short(v-model="t.limit" placeholder="no limit")
+        span.hint Of this model on this account. The credential's own limit, if it has one, holds as well.
+
       //- What shapes an HTTP request means nothing to a process.
       template(v-if="credentialOf(t.credential)?.method === 'http'")
         .field

@@ -663,6 +663,28 @@ func TestLimit(t *testing.T) {
 	f.expect("limited", "narrow/m", "")
 }
 
+// A target's limit is of its model alone: the account's others go on.
+func TestTargetLimit(t *testing.T) {
+	f := newFixture(t)
+	f.cfg.Model("one").Targets[0].Limit = 1
+
+	var same, other string
+
+	f.r.Walk(t.Context(), f.cfg, f.cfg.Model("one"), func() string { return "" },
+		func(context.Context, Leaf) *Failure {
+			same, _ = f.ask("one")
+			other, _ = f.ask("other")
+
+			return nil
+		}, nil)
+
+	if same != "b/m" || other != "a/other" {
+		t.Errorf("the second request tried [%s], and one for another model [%s]", same, other)
+	}
+
+	f.expect("one", "a/m", "")
+}
+
 func TestParked(t *testing.T) {
 	f := newFixture(t)
 	f.expect("parked", "b/m", "")

@@ -47,7 +47,7 @@ type Router struct {
 
 	mu       sync.Mutex
 	cooling  map[string]*cooldown // by "<credential>/<upstream model>", and by credential
-	busy     map[string]int       // requests in flight, by credential
+	busy     map[string]int       // requests in flight, by the same
 	turn     map[string]int       // where round-robin starts next, by model
 	owed     map[string]*debts    // of weighted turns, by model
 	answered map[string]time.Time // when each target last answered, by its key
@@ -600,7 +600,7 @@ func (c *cooldown) isLasting() bool {
 const glance = 100 * time.Millisecond
 
 // take claims a leaf for one attempt. It is not free while its target or credential cools
-// down, while another request is probing either, or while the credential is at its limit;
+// down, while another request is probing either, or while either is at its limit;
 // until then says when to look again, and why what it cools down for. A cooldown booked before
 // past does not hold it.
 func (r *Router) take(l Leaf, past time.Time) (cl *claim, until time.Time, why reason) {
@@ -623,7 +623,9 @@ func (r *Router) take(l Leaf, past time.Time) (cl *claim, until time.Time, why r
 		}
 	}
 
-	if limit := l.Credential.Limit; limit > 0 && r.busy[id] >= limit {
+	isFull := func(limit int, key string) bool { return limit > 0 && r.busy[key] >= limit }
+
+	if isFull(l.Credential.Limit, id) || isFull(l.Target.Limit, l.key()) {
 		return nil, now.Add(glance), reason{}
 	}
 
@@ -640,6 +642,7 @@ func (r *Router) take(l Leaf, past time.Time) (cl *claim, until time.Time, why r
 	}
 
 	r.busy[id]++
+	r.busy[l.key()]++
 
 	return cl, time.Time{}, why
 }
@@ -730,8 +733,10 @@ func (r *Router) settle(l Leaf, cl *claim, f *Failure) bool {
 
 	id := l.Credential.ID
 
-	if r.busy[id]--; r.busy[id] <= 0 {
-		delete(r.busy, id)
+	for _, key := range []string{id, l.key()} {
+		if r.busy[key]--; r.busy[key] <= 0 {
+			delete(r.busy, key)
+		}
 	}
 
 	isNews := func(c *cooldown) bool {
