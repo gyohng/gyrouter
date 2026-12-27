@@ -45,13 +45,8 @@ q-form(:inert="isHeld" @submit="keep")
           b {{ s.name }}
         StrategyPicture(:of="s")
         span.hint {{ s.says }}
-    label.aside(v-if="SPREADING.includes(form.strategy)")
-      q-toggle(
-        :model-value="!form.roam"
-        aria-label="Keep a conversation on one account"
-        dense
-        @update:model-value="form.roam = !$event"
-      )
+    label.aside(v-if="form.strategy !== 'sticky'")
+      q-toggle(v-model="isKept" aria-label="Keep a conversation on one account" dense)
       span
         b Keep a conversation on one account
         span.hint Its next requests go where the last was answered, so its prompt cache stays warm. It moves only if that account fails or is busy, or after an hour's silence.
@@ -174,9 +169,6 @@ import {
 } from '@/stores/config'
 import { edit, isHeld, store } from '@/unsaved'
 
-// These would send each request of a conversation elsewhere.
-const SPREADING = ['round-robin', 'weighted', 'random', 'least-busy']
-
 const COOLING = [
   {
     field: 'backoff',
@@ -225,6 +217,15 @@ function checked(field: string, text: string) {
 
   return ms > 0 || field === 'backoff' || field === 'wait' || 'Above zero'
 }
+
+// Failover keeps a conversation only when told to, the others unless told not to.
+const isKept = computed({
+  get: () => (form.strategy === 'failover' ? !!form.stay : !form.roam),
+  set: on => {
+    if (form.strategy === 'failover') form.stay = on
+    else form.roam = !on
+  },
+})
 
 const isDefault = computed(() => props.item.id === DEFAULT_POLICY)
 

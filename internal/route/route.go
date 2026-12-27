@@ -265,7 +265,7 @@ func (w *walk) model(ctx context.Context, m *config.Model) bool {
 		}
 
 		if isOver {
-			if w.end == nil && isSpread(policy) {
+			if w.end == nil && isKeeping(policy) {
 				w.r.keep(m, t, w.session())
 			}
 
@@ -276,11 +276,18 @@ func (w *walk) model(ctx context.Context, m *config.Model) bool {
 	return false
 }
 
-// isSpread tells the policies that would send each request of a conversation elsewhere, and are
-// to keep it where it is. Failover means to go back to its first target, and sticky goes by the
-// conversation as it is.
-func isSpread(p *config.Policy) bool {
-	return !p.Roam && p.Strategy != "failover" && p.Strategy != "sticky"
+// isKeeping tells the policies that leave a conversation where it was answered. Failover means to
+// go back to its first target and does it only when told, and sticky goes by the conversation as
+// it is.
+func isKeeping(p *config.Policy) bool {
+	switch p.Strategy {
+	case "failover":
+		return p.Stay
+	case "sticky":
+		return false
+	}
+
+	return !p.Roam
 }
 
 // hash stands for a conversation with a model: its session may be a whole prompt.
@@ -448,13 +455,16 @@ func (r *Router) order(
 	}
 
 	start := -1
-	if isSpread(p) {
+	if isKeeping(p) {
 		start = r.keeper(m, live, session())
 	}
 
 	isKept := start >= 0
 
 	switch {
+	case isKept && p.Strategy == "failover": // past that one, it goes on from the top
+		return slices.Concat(live[start:start+1], live[:start], live[start+1:])
+
 	case isKept:
 	case p.Strategy == "round-robin":
 		r.mu.Lock()

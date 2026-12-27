@@ -200,6 +200,9 @@ type Policy struct {
 	// A conversation goes where the strategy sends each of its requests, and not, as it does
 	// otherwise, back to the target that answered it last and has its prompt cached.
 	Roam bool `json:"roam,omitzero"`
+
+	// The same for failover, which otherwise goes back to its first target as soon as it can.
+	Stay bool `json:"stay,omitzero"`
 }
 
 // DefaultPolicy is the id of the policy a model uses when it names none.

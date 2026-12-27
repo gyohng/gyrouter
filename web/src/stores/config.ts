@@ -112,6 +112,7 @@ export type Policy = {
   idle: string
   probeAside?: boolean
   roam?: boolean // a conversation is not kept on the target that answered it
+  stay?: boolean // it is, by failover, which does not by itself
 }
 
 export type Key = {

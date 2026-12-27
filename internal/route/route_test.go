@@ -945,22 +945,28 @@ func TestProbeAsideRefused(t *testing.T) {
 	}
 }
 
+// say asks a model as part of a conversation.
+func (f *fixture) say(model, session, want string) {
+	f.t.Helper()
+
+	by := func(
+		ctx context.Context, cfg *config.Config, m *config.Model, _ func() string, try Try, pass Pass,
+	) *Failure {
+		return f.r.Walk(ctx, cfg, m, func() string { return session }, try, pass)
+	}
+
+	if got, _ := f.askBy(by, model); got != want {
+		f.t.Fatalf("%s: tried [%s], want [%s]", session, got, want)
+	}
+}
+
 // A conversation stays with the target that answered it, and moves only when that one fails.
 func TestKeep(t *testing.T) {
 	f := newFixture(t)
 
 	say := func(session, want string) {
 		t.Helper()
-
-		by := func(
-			ctx context.Context, cfg *config.Config, m *config.Model, _ func() string, try Try, pass Pass,
-		) *Failure {
-			return f.r.Walk(ctx, cfg, m, func() string { return session }, try, pass)
-		}
-
-		if got, _ := f.askBy(by, "spread"); got != want {
-			t.Fatalf("%s: tried [%s], want [%s]", session, got, want)
-		}
+		f.say("spread", session, want)
 	}
 
 	say("x", "a/m")
@@ -990,4 +996,32 @@ func TestKeep(t *testing.T) {
 	f.cfg.Policy("round-robin").Roam = true
 	say("x", "c/m")
 	say("x", "a/m")
+}
+
+// Failover goes back to its first target, unless it is to leave a conversation where it is.
+func TestStay(t *testing.T) {
+	for _, tt := range []struct {
+		stay        bool
+		then, after string // where x goes with a back, and with b failing as well
+	}{
+		{false, "a/m", "a/m"},
+		{true, "b/m", "b/m a/m"},
+	} {
+		f := newFixture(t)
+		f.cfg.Policy("default").Stay = tt.stay
+
+		m := f.cfg.Model("one")
+		m.Targets = append(m.Targets, config.Target{Credential: "c", Model: "m"})
+
+		f.fails["a/m"] = &Failure{Class: RateLimit}
+		f.say("one", "x", "a/m b/m")
+
+		delete(f.fails, "a/m")
+		f.clock = f.clock.Add(time.Minute)
+		f.say("one", "x", tt.then)
+		f.say("one", "y", "a/m")
+
+		f.fails["b/m"] = &Failure{Class: RateLimit}
+		f.say("one", "x", tt.after)
+	}
 }
